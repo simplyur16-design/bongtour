@@ -1,17 +1,27 @@
+/**
+ * REGRESSION-FREEZE[photo-nightly-audit-cap-1130]: 가짜 시계로 진입 건너뜀·도중 중단·여유 있을 때 완주, 타임아웃 증가 없음 — manifest
+ */
 import { describe, expect, it } from 'vitest'
 import type { AcquireInput, AcquireResult } from '@/lib/photo-autofill-acquire'
 import type { PhotoException } from '@/lib/photo-exception-list'
+import { readFileSync } from 'node:fs'
 import {
   checkPhotoUrl,
   isNightlyAuditWindowKst,
+  NIGHTLY_HEAD_ATTEMPT_BUDGET_MS,
+  NIGHTLY_HEAD_GAP_MS,
+  NIGHTLY_HEAD_JITTER_MS,
+  NIGHTLY_HEAD_TIMEOUT_MS,
   NIGHTLY_MAX_PRODUCTS_PER_RUN,
   NIGHTLY_MAX_REPLACEMENTS_PER_RUN,
   nightlyProductWindow,
   planDuplicateIssues,
   runPublicPhotoNightlyAudit,
+  shouldSkipNightlyHeadForOverallCap,
   type NightlyDeps,
   type PublicProductPhotos,
 } from '@/lib/photo-nightly-audit'
+import { overallDeadlineAtMs, PHOTO_RUN_STAGE_MIN_REMAINING_MS, shouldSkipStageForOverallCap } from '@/lib/photo-run-order-cap-1129'
 import { parseReplaceNote } from '@/lib/photo-slot-apply'
 
 function product(id: string, createdAt: string, photos: Array<{ url: string; extId: string; manual?: boolean }>, cover?: { url: string; extId: string }): PublicProductPhotos {
@@ -276,5 +286,138 @@ describe('photo-nightly-audit: 깨진·중복 사진을 같은 게이트 후보�
     const h = harness([a, b])
     await runPublicPhotoNightlyAudit(h.deps)
     expect(h.heads.filter((u) => u.endsWith('same.webp'))).toHaveLength(1)
+  })
+})
+
+describe('가짜 시계: 야간 점검 회차 상한', () => {
+  it('HEAD 1회 예산은 15초 타임아웃+간격 최대이며 타임아웃을 늘리지 않는다', () => {
+    expect(NIGHTLY_HEAD_TIMEOUT_MS).toBe(15_000)
+    expect(NIGHTLY_HEAD_ATTEMPT_BUDGET_MS).toBe(15_000 + NIGHTLY_HEAD_GAP_MS + NIGHTLY_HEAD_JITTER_MS)
+    expect(NIGHTLY_HEAD_ATTEMPT_BUDGET_MS).toBe(15_700)
+    const runner = readFileSync('lib/photo-gate-runner.ts', 'utf8')
+    expect(runner).toContain('setTimeout(() => ac.abort(), 15000)')
+    expect(shouldSkipNightlyHeadForOverallCap(0, 15_700)).toBe(false)
+    expect(shouldSkipNightlyHeadForOverallCap(1, 15_700)).toBe(true)
+    expect(shouldSkipNightlyHeadForOverallCap(0, 15_699)).toBe(true)
+  })
+
+  it('진입 건너뜀: 회차 잔여가 단계 최소치(30초)보다 적으면 야간 점검을 시작하지 않는다', () => {
+    const overall = overallDeadlineAtMs(0)
+    const MIN = 60 * 1000
+    expect(shouldSkipStageForOverallCap(50 * MIN - 26_000, overall)).toBe(true)
+    expect(shouldSkipStageForOverallCap(50 * MIN - PHOTO_RUN_STAGE_MIN_REMAINING_MS, overall)).toBe(false)
+    const job = readFileSync('lib/register-auto-photo-register-job.ts', 'utf8')
+    expect(job).toContain('if (!shouldSkipStageForOverallCap(nowMs(), runDeadlineAtMs))')
+    expect(job).toContain('deadlineAtMs: runDeadlineAtMs')
+    expect(job).not.toContain('if (nowMs() < runDeadlineAtMs)')
+    let t = 50 * MIN - 26_000
+    const products = Array.from({ length: 3 }, (_, i) => product(`p${i}`, '2026-01-01', [{ url: `https://cdn.example.com/${i}.jpg`, extId: `e${i}` }]))
+    const h = harness(products)
+    h.deps.deadlineAtMs = overall
+    h.deps.nowMs = () => t
+    // job 은 이 시점에 점검 함수를 호출하지 않는다. 호출되더라도 HEAD 시작 전 상한을 보면 1회 예산(15.7초)보다 잔여(26초)가 커서 한 번은 시작할 수 있으므로, 진입 차단은 30초 최소 잔여가 맞다.
+    expect(shouldSkipStageForOverallCap(t, overall)).toBe(true)
+  })
+
+  it('진입 건너뜀: 1회 HEAD 예산보다 잔여가 짧으면 HEAD·pause 0회, 쓰기 없음', async () => {
+    let t = 0
+    const deadline = NIGHTLY_HEAD_ATTEMPT_BUDGET_MS - 1
+    const products = Array.from({ length: 4 }, (_, i) => product(`p${i}`, '2026-01-01', [{ url: `https://cdn.example.com/u${i}.jpg`, extId: `e${i}` }]))
+    const h = harness(products)
+    h.deps.deadlineAtMs = deadline
+    h.deps.nowMs = () => t
+    const r = await runPublicPhotoNightlyAudit(h.deps)
+    expect(r.deadlineReached).toBe(true)
+    expect(r.headChecked).toBe(0)
+    expect(h.heads).toHaveLength(0)
+    expect(h.stats().pauses).toBe(0)
+    expect(h.replaceNotes).toHaveLength(0)
+    expect(t).toBe(0)
+    expect(t).toBeLessThan(deadline)
+  })
+
+  it('도중 중단: 다음 HEAD를 시작하기 전에 상한·1회 예산을 보고 멈추고, 그 뒤 쓰기·pause·HEAD가 없다', async () => {
+    let t = 0
+    const deadline = 40_000
+    const products = Array.from({ length: 20 }, (_, i) =>
+      product(`p${String(i).padStart(2, '0')}`, '2026-01-01', [{ url: `https://cdn.example.com/u${i}.jpg`, extId: `e${i}` }]),
+    )
+    const h = harness(products)
+    h.deps.deadlineAtMs = deadline
+    h.deps.nowMs = () => t
+    const origPause = h.deps.pause
+    const origHead = h.deps.head
+    h.deps.pause = async () => {
+      t += NIGHTLY_HEAD_GAP_MS + NIGHTLY_HEAD_JITTER_MS
+      await origPause()
+    }
+    h.deps.head = async (url) => {
+      t += 1_000
+      return origHead(url)
+    }
+    const r = await runPublicPhotoNightlyAudit(h.deps)
+    expect(r.deadlineReached).toBe(true)
+    expect(r.headChecked).toBeGreaterThan(0)
+    expect(r.headChecked).toBeLessThan(20)
+    expect(h.heads).toHaveLength(r.headChecked)
+    expect(h.stats().pauses).toBe(r.headChecked)
+    expect(h.replaceNotes).toHaveLength(0)
+    // 마지막 시도는 시작 시점에 1회 예산이 남아 있었고, 끝난 시각은 상한을 넘지 않는다
+    expect(t).toBeLessThanOrEqual(deadline)
+    const lastStartBudget = NIGHTLY_HEAD_ATTEMPT_BUDGET_MS
+    // 다음 항목을 시작하지 않았으므로, 종료 시점 잔여는 1회 예산보다 짧다
+    expect(deadline - t).toBeLessThan(lastStartBudget)
+  })
+
+  it('여유 있을 때 정상 완주: 모든 URL을 확인하고 deadlineReached 가 아니다', async () => {
+    let t = 0
+    const products = Array.from({ length: 5 }, (_, i) =>
+      product(`p${i}`, '2026-01-01', [{ url: `https://cdn.example.com/ok${i}.jpg`, extId: `e${i}` }]),
+    )
+    const h = harness(products)
+    h.deps.deadlineAtMs = 50 * 60 * 1000
+    h.deps.nowMs = () => t
+    const origPause = h.deps.pause
+    const origHead = h.deps.head
+    h.deps.pause = async () => {
+      t += 500
+      await origPause()
+    }
+    h.deps.head = async (url) => {
+      t += 200
+      return origHead(url)
+    }
+    const r = await runPublicPhotoNightlyAudit(h.deps)
+    expect(r.deadlineReached).toBe(false)
+    expect(r.headChecked).toBe(5)
+    expect(h.heads).toHaveLength(5)
+    expect(h.replaceNotes).toHaveLength(0)
+    expect(t).toBe(5 * 700)
+    expect(t).toBeLessThan(h.deps.deadlineAtMs)
+  })
+
+  it('재시도 전에 잔여가 부족하면 깨짐으로 보지 않고 중단한다', async () => {
+    let t = 0
+    const deadline = NIGHTLY_HEAD_ATTEMPT_BUDGET_MS + 100
+    const products = [product('p0', '2026-01-01', [{ url: 'https://cdn.example.com/gone.jpg', extId: 'e0' }])]
+    const h = harness(products, { status: () => 404 })
+    h.deps.deadlineAtMs = deadline
+    h.deps.nowMs = () => t
+    const origPause = h.deps.pause
+    const origHead = h.deps.head
+    h.deps.pause = async () => {
+      t += 50
+      await origPause()
+    }
+    h.deps.head = async (url) => {
+      t += NIGHTLY_HEAD_ATTEMPT_BUDGET_MS
+      return origHead(url)
+    }
+    const r = await runPublicPhotoNightlyAudit(h.deps)
+    expect(r.deadlineReached).toBe(true)
+    expect(r.broken).toBe(0)
+    expect(h.heads).toHaveLength(1)
+    expect(h.replaceNotes).toHaveLength(0)
+    expect(t).toBeLessThanOrEqual(deadline + NIGHTLY_HEAD_ATTEMPT_BUDGET_MS)
   })
 })

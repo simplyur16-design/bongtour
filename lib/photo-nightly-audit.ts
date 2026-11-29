@@ -6,6 +6,7 @@
  * - 한 번 실행당 교체 상한 NIGHTLY_MAX_REPLACEMENTS_PER_RUN. 넘는 건 다음 밤으로 미룬다(deferred).
  * - 끝내 못 고친 것만 예외 목록. 외부 호출: 순차·간격+지터·읽기 재시도 1회·외부 장애는 SKIP+사유.
  * REGRESSION-FREEZE[photo-nightly-audit]: 깨짐·중복 재확인·교체 상한·되돌리기 기록 — manifest
+ * REGRESSION-FREEZE[photo-nightly-audit-cap-1130]: HEAD 루프는 회차 상한·간격+15초 타임아웃 여유를 보고 중단, 상한 뒤 커서 재저장 없음 — manifest
  */
 import type { AcquireInput, AcquireResult } from '@/lib/photo-autofill-acquire'
 import { buildPublicPhotoUsage, photoIdentityKeys, type PublicPhotoUsage } from '@/lib/photo-autofill-gate'
@@ -13,11 +14,21 @@ import { deriveDaySights, sightProfile } from '@/lib/photo-autofill-sight'
 import { applyDayPhotoReplacement, coverReplacementData, replaceNote } from '@/lib/photo-slot-apply'
 import type { PhotoException } from '@/lib/photo-exception-list'
 import { mapDestination } from '@/lib/pexels-keyword'
+import { shouldSkipStageForOverallCap } from '@/lib/photo-run-order-cap-1129'
 
 export const NIGHTLY_MAX_REPLACEMENTS_PER_RUN = 10
 export const NIGHTLY_MAX_PRODUCTS_PER_RUN = 60
 export const NIGHTLY_HEAD_GAP_MS = 400
 export const NIGHTLY_HEAD_JITTER_MS = 300
+/** HEAD 한 번의 Abort 상한(ms). photo-gate-runner headStatus 와 같고, 늘리지 않는다. */
+export const NIGHTLY_HEAD_TIMEOUT_MS = 15_000
+/** pause 최대(간격+지터)와 HEAD 타임아웃을 더한 1회 시도 예산. 이보다 잔여가 짧으면 다음 HEAD를 시작하지 않아 상한을 넘기지 않는다. */
+export const NIGHTLY_HEAD_ATTEMPT_BUDGET_MS = NIGHTLY_HEAD_TIMEOUT_MS + NIGHTLY_HEAD_GAP_MS + NIGHTLY_HEAD_JITTER_MS
+
+/** 고유 URL 하나(또는 재시도)를 시작하려면 회차 잔여가 1회 시도 예산보다 짧으면 건너뛴다. */
+export function shouldSkipNightlyHeadForOverallCap(nowMs: number, deadlineAtMs: number): boolean {
+  return shouldSkipStageForOverallCap(nowMs, deadlineAtMs, NIGHTLY_HEAD_ATTEMPT_BUDGET_MS)
+}
 
 /** 한국 시간 22시~다음날 5시 59분 */
 export function isNightlyAuditWindowKst(now: Date): boolean {
@@ -104,11 +115,17 @@ export async function checkPhotoUrl(
   url: string,
   head: (url: string) => Promise<HeadResult>,
   pause: () => Promise<void>,
+  cap?: { deadlineAtMs?: number; nowMs?: () => number },
 ): Promise<HeadOutcome> {
   if (!/^https:\/\//i.test(url)) return { url, outcome: 'skip', status: null, reason: 'not_https' }
   let last: HeadResult = { status: null, error: 'no_attempt' }
   for (let attempt = 0; attempt < 2; attempt++) {
-    if (attempt > 0) await pause()
+    if (attempt > 0) {
+      if (cap?.deadlineAtMs != null && shouldSkipNightlyHeadForOverallCap(cap.nowMs?.() ?? Date.now(), cap.deadlineAtMs)) {
+        return { url, outcome: 'skip', status: last.status, reason: 'time_budget' }
+      }
+      await pause()
+    }
     try {
       last = await head(url)
     } catch (e) {
@@ -142,6 +159,8 @@ export type NightlyDeps = {
   recordReplace: (input: { productId: string; day: number; assetPath: string; sourceType: string; notes: string }) => Promise<void>
   afterChange?: (productId: string) => Promise<void>
   now?: () => Date
+  deadlineAtMs?: number
+  nowMs?: () => number
 }
 
 export type NightlyResult = {
@@ -154,6 +173,7 @@ export type NightlyResult = {
   replaced: Array<{ productId: string; kind: 'day' | 'cover'; day: number | null; reason: PhotoIssueReason }>
   deferred: number
   exceptions: PhotoException[]
+  deadlineReached: boolean
 }
 
 function coverSight(p: PublicProductPhotos, destTerms: string): string[] {
@@ -179,7 +199,7 @@ export async function runPublicPhotoNightlyAudit(deps: NightlyDeps): Promise<Nig
   const now = deps.now?.() ?? new Date()
   const at = now.toISOString()
   const all = await deps.listProducts()
-  const result: NightlyResult = { products: all.length, scanned: 0, headChecked: 0, broken: 0, headSkipped: [], duplicates: 0, replaced: [], deferred: 0, exceptions: [] }
+  const result: NightlyResult = { products: all.length, scanned: 0, headChecked: 0, broken: 0, headSkipped: [], duplicates: 0, replaced: [], deferred: 0, exceptions: [], deadlineReached: false }
   const byId = new Map(all.map((p) => [p.id, { ...p }]))
 
   const dupIssues = planDuplicateIssues(all)
@@ -189,15 +209,21 @@ export async function runPublicPhotoNightlyAudit(deps: NightlyDeps): Promise<Nig
   result.scanned = windowProducts.length
   const brokenIssues: PhotoIssue[] = []
   const headCache = new Map<string, HeadOutcome>()
-  for (const p of windowProducts) {
+  // REGRESSION-FREEZE[photo-nightly-audit-cap-1130]
+  headLoop: for (const p of windowProducts) {
     for (const s of slotsOfProduct(p)) {
       let o = headCache.get(s.url)
       if (!o) {
+        if (deps.deadlineAtMs != null && shouldSkipNightlyHeadForOverallCap(deps.nowMs?.() ?? Date.now(), deps.deadlineAtMs)) {
+          result.deadlineReached = true
+          break headLoop
+        }
         await deps.pause()
-        o = await checkPhotoUrl(s.url, deps.head, deps.pause)
+        o = await checkPhotoUrl(s.url, deps.head, deps.pause, { deadlineAtMs: deps.deadlineAtMs, nowMs: deps.nowMs })
         headCache.set(s.url, o)
         result.headChecked++
         if (o.outcome === 'skip') result.headSkipped.push({ url: s.url, reason: o.reason })
+        if (o.reason === 'time_budget') result.deadlineReached = true
       }
       if (o.outcome === 'broken') {
         result.broken++
@@ -223,6 +249,11 @@ export async function runPublicPhotoNightlyAudit(deps: NightlyDeps): Promise<Nig
   }
 
   for (const issue of issues) {
+    if (deps.deadlineAtMs != null && shouldSkipStageForOverallCap(deps.nowMs?.() ?? Date.now(), deps.deadlineAtMs)) {
+      result.deadlineReached = true
+      result.deferred++
+      continue
+    }
     if (result.replaced.length >= NIGHTLY_MAX_REPLACEMENTS_PER_RUN) {
       result.deferred++
       continue
