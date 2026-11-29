@@ -41,6 +41,7 @@ import {
   PUBLIC_WRONG_STAGE_BUDGET_MS,
   clipDeadlineAtMs,
   overallDeadlineAtMs,
+  shouldSkipStageForOverallCap,
 } from '@/lib/photo-run-order-cap-1129'
 import { createPhotoRunRecorder, liveRunStateStore, loadRunCursor, saveRunCursor, type RunStateStore } from '@/lib/photo-run-state-1129'
 import { isNightlyAuditWindowKst } from '@/lib/photo-nightly-audit'
@@ -166,6 +167,8 @@ export async function runAutoPhotoRegisterJob(opts?: {
   const runStartedAtMs = Number(runRec.runId)
   const runDeadlineAtMs = overallDeadlineAtMs(runStartedAtMs)
   console.log(JSON.stringify({ kind: 'auto-photo-run-start', runId: runRec.runId }))
+  try {
+  // REGRESSION-FREEZE[photo-leave-existing-wikimedia-1129]: 회차 lastFinishedAt 은 예외가 나도 기록 — manifest
   // REGRESSION-FREEZE[pexels-stop-persist-1128]: 재배포·재시작 직후에도 저장된 Pexels 멈춤을 먼저 복원 — 이 실행의 모든 칸이 처음부터 Unsplash→Pixabay→Openverse 순서로 간다(R03-06/17) — manifest
   if (String(env.PEXELS_API_KEY ?? '').trim()) await hydrateSharedPexelsStop()
   const f = opts?.fetchImpl ?? fetch
@@ -228,6 +231,10 @@ export async function runAutoPhotoRegisterJob(opts?: {
   // REGRESSION-FREEZE[photo-run-budget-judge-1129]: 공개·등록대기 틀린 칸 단계는 시간 한도를 나눠 쓴다(등록대기는 공개 단계가 끝난 시각부터 새 한도) — 공유하던 한도를 공개가 다 써서 등록대기가 0건이던 22:30 회차 교정 — manifest
   if (sw.fill && publicLimit > 0) {
     const publicStartedAtMs = nowMs()
+    if (shouldSkipStageForOverallCap(publicStartedAtMs, runDeadlineAtMs)) {
+      await runRec.stage('public-wrong', 'time_budget', publicStartedAtMs)
+      wrongRemainingIds = await loadRunCursor(runStateStore, 'public-wrong')
+    } else {
     try {
       const publicResume = await loadRunCursor(runStateStore, 'public-wrong')
       const w = await runPublicWrongPhotoReplaceLive(prisma, (u) => probeStoredImage(u, f), {
@@ -254,12 +261,17 @@ export async function runAutoPhotoRegisterJob(opts?: {
         result: 'failed',
       })
     }
+    }
   }
 
   // 등록대기(pending) 틀린 칸 교체 — 공개 경로와 같은 원칙: 50상품 창·교체 예산 없이, 틀린 칸 가진 상품 먼저, 가드에 막히면 대기 후 재개. auto_unpublished 는 범위 밖.
   // REGRESSION-FREEZE[self-heal-no-cap-1128]: 등록대기도 상한 없이 틀린 칸 상품 우선 — 빈칸 채움 반복문보다 먼저 돈다 — manifest
   if (sw.fill) {
     const pendingStartedAtMs = nowMs()
+    if (shouldSkipStageForOverallCap(pendingStartedAtMs, runDeadlineAtMs)) {
+      await runRec.stage('pending-wrong', 'time_budget', pendingStartedAtMs)
+      pendingRemainingIds = await loadRunCursor(runStateStore, 'pending-wrong')
+    } else {
     try {
       const pendingResume = await loadRunCursor(runStateStore, 'pending-wrong')
       const pw = await runPendingWrongPhotoReplaceLive(prisma, (u) => probeStoredImage(u, f), {
@@ -285,11 +297,15 @@ export async function runAutoPhotoRegisterJob(opts?: {
         result: 'failed',
       })
     }
+    }
   }
 
   // REGRESSION-FREEZE[photo-run-budget-judge-1129]: 등록대기 이어서 처리는 빈칸 채움 반복문 앞에서(반복문이 1시간을 넘겨도 등록대기가 먼저 처리된다) — manifest
   if (pendingRemainingIds.length > 0 && sw.fill) {
     const pendingContinuedStartedAtMs = nowMs()
+    if (shouldSkipStageForOverallCap(pendingContinuedStartedAtMs, runDeadlineAtMs)) {
+      await runRec.stage('pending-wrong-continued', 'time_budget', pendingContinuedStartedAtMs)
+    } else {
     try {
       const c = await runPendingWrongPhotoReplaceLive(prisma, (u) => probeStoredImage(u, f), {
         now: opts?.now,
@@ -320,11 +336,15 @@ export async function runAutoPhotoRegisterJob(opts?: {
         result: 'failed',
       })
     }
+    }
   }
 
   // REGRESSION-FREEZE[photo-run-order-cap-1129]: 공개 잔여(Wikimedia·확정 불일치·출처 메타 불일치) 이어서 처리는 빈칸 채움보다 앞 — manifest
   if (wrongRemainingIds.length > 0 && sw.fill) {
     const publicContinuedStartedAtMs = nowMs()
+    if (shouldSkipStageForOverallCap(publicContinuedStartedAtMs, runDeadlineAtMs)) {
+      await runRec.stage('public-wrong-continued', 'time_budget', publicContinuedStartedAtMs)
+    } else {
     try {
       const c = await runPublicWrongPhotoReplaceLive(prisma, (u) => probeStoredImage(u, f), {
         now: opts?.now,
@@ -354,10 +374,13 @@ export async function runAutoPhotoRegisterJob(opts?: {
         result: 'failed',
       })
     }
+    }
   }
 
+  const fillGateAtMs = nowMs()
+  const skipFillList = shouldSkipStageForOverallCap(fillGateAtMs, runDeadlineAtMs)
   const picked =
-    sw.fill && publicLimit > 0
+    sw.fill && publicLimit > 0 && !skipFillList
       ? await pickPublicMissingDayProducts(publicLimit, opts?.now ?? new Date(), healthRefillIds)
       : { rows: [], frontIds: new Set<string>() }
   // REGRESSION-FREEZE[cleared-slot-queue-front-1122]: 비운 칸 공개 상품을 등록대기보다 먼저 채운다 — manifest
@@ -366,14 +389,18 @@ export async function runAutoPhotoRegisterJob(opts?: {
   const fillStartedAtMs = nowMs()
   const fillDeadlineAtMs = clipDeadlineAtMs(fillStartedAtMs, FILL_STAGE_BUDGET_MS, runDeadlineAtMs)
   const fillResume = await loadRunCursor(runStateStore, 'fill')
+  let fillStop: 'done' | 'time_budget' = 'done'
+  const fillRemaining: string[] = []
+  if (skipFillList || shouldSkipStageForOverallCap(fillStartedAtMs, runDeadlineAtMs)) {
+    fillStop = 'time_budget'
+    fillRemaining.push(...(fillResume.length > 0 ? fillResume : queue.map((r) => r.id)))
+  } else {
   if (fillResume.length > 0) {
     const head = new Set(fillResume)
     const front = queue.filter((r) => head.has(r.id))
     const rest = queue.filter((r) => !head.has(r.id))
     queue.splice(0, queue.length, ...front, ...rest)
   }
-  let fillStop: 'done' | 'time_budget' = 'done'
-  const fillRemaining: string[] = []
   for (const row of queue) {
     if (nowMs() >= fillDeadlineAtMs) {
       fillStop = 'time_budget'
@@ -665,6 +692,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
     }
   }
 
+  }
   await saveRunCursor(runStateStore, 'fill', fillRemaining, nowMs)
   await runRec.stage('fill', fillStop, fillStartedAtMs)
 
@@ -695,7 +723,6 @@ export async function runAutoPhotoRegisterJob(opts?: {
       }
     }
   }
-  await runRec.finish()
   // 시도 한 줄(auto-photo-attempt)과 같이 stdout 에 남긴다. HTTP 202 ACK 는 이 요약보다 먼저 돌아간다.
   console.log(
     JSON.stringify({
@@ -716,6 +743,9 @@ export async function runAutoPhotoRegisterJob(opts?: {
     }),
   )
   return result
+  } finally {
+    await runRec.finish()
+  }
 }
 
 /**

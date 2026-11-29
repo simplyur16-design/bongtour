@@ -29,6 +29,18 @@ export function clipDeadlineAtMs(stageStartedAtMs: number, stageBudgetMs: number
   return Math.min(stageStartedAtMs + stageBudgetMs, overallDeadlineAtMs)
 }
 
+/** 단계 하나를 시작하려면 회차 잔여가 이보다 짧으면 건너뛴다(상한 직전 무의미한 시작 방지). */
+export const PHOTO_RUN_STAGE_MIN_REMAINING_MS = 30 * 1000
+
+/** 회차 50분 상한이 지났거나 잔여가 단계 최소치보다 적으면 그 단계를 시작하지 않는다. */
+export function shouldSkipStageForOverallCap(
+  nowMs: number,
+  overallDeadlineAtMs: number,
+  minRemainingMs: number = PHOTO_RUN_STAGE_MIN_REMAINING_MS,
+): boolean {
+  return nowMs >= overallDeadlineAtMs || overallDeadlineAtMs - nowMs < minRemainingMs
+}
+
 /** Wikimedia·확정 명소 불일치·출처 메타 불일치(C) 상품을 공개 교체 큐 앞으로 */
 export function isPriorityPublicWrong(productId: string, blocks: readonly RegistrationPhotoBlock[], externalIdFor?: (day: number | null) => unknown): boolean {
   for (const b of blocks) {

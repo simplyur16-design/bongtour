@@ -133,7 +133,9 @@ export function publicWrongPhotoBlocks(blocks: readonly RegistrationPhotoBlock[]
     }
     // 일차 공개 중복은 틀린 사진이 아니다(사장님 12:01). 목록 카드 대표 중복만 대상이나, 공개 상품 대표는 AI만 교체.
     if (b.reason === 'photo_public_duplicate') return false
-    if (b.kind === 'cover') return b.reason === 'photo_ai_generated' || b.reason === 'photo_banned_source'
+    // 사장님 2026-11-29 17:34: 기존 Wikimedia 는 교체 대상이 아니다(다른 사유는 그대로).
+    if (b.reason === 'photo_banned_source') return false
+    if (b.kind === 'cover') return b.reason === 'photo_ai_generated'
     if (b.reason === 'photo_sight_mismatch') {
       return b.detail.startsWith(STORED_SIGHT_MISMATCH_DETAIL) || b.detail.startsWith(SOURCE_META_MISMATCH_DETAIL)
     }
@@ -142,12 +144,13 @@ export function publicWrongPhotoBlocks(blocks: readonly RegistrationPhotoBlock[]
 }
 
 /**
- * 맞는 사진을 못 찾았을 때 칸을 비우는 대상(틀린·쓰지 않는 출처 사진을 공개 상품에 두지 않는다, 사장님 2026-11-29 00:14).
- * - Wikimedia·Wikipedia·Commons 출처(photo_banned_source)
+ * 맞는 사진을 못 찾았을 때 칸을 비우는 대상.
  * - 저장된 명소 이름표가 그날 정답 명소에 없는 확정 불일치(STORED_SIGHT_MISMATCH)
  * - 91칸 재판정에서 확정된 기존 오답(CONFIRMED_WRONG_PHOTOS_1129: 상품·일차·사진이 같을 때만)
  * 출처 메타가 일반 단어뿐이라 확인이 안 되는 경우(SOURCE_META_MISMATCH)는 비우지 않고 기존대로 유지한다.
+ * 기존 Wikimedia·Wikipedia·Commons 사진은 사장님 2026-11-29 17:34로 이 사유만으로는 비우지 않는다.
  * REGRESSION-FREEZE[photo-run-budget-judge-1129]: 맞는 사진이 없으면 빈칸 — manifest
+ * REGRESSION-FREEZE[photo-leave-existing-wikimedia-1129]: 기존 Wikimedia 는 교체·비우기 대상 아님 — manifest
  */
 export function shouldClearWhenUnreplaceable(ctx: {
   productId: string
@@ -156,7 +159,6 @@ export function shouldClearWhenUnreplaceable(ctx: {
   details: readonly string[]
   externalId?: unknown
 }): boolean {
-  if (ctx.reasons.includes('photo_banned_source')) return true
   if (ctx.details.some((d) => d.startsWith(STORED_SIGHT_MISMATCH_DETAIL))) return true
   return photoIsConfirmedWrong(ctx.productId, ctx.day, ctx.externalId)
 }
@@ -182,6 +184,8 @@ export function pendingWrongPhotoBlocks(blocks: readonly RegistrationPhotoBlock[
     if (!WRONG_PHOTO_REPLACE_REASONS.has(b.reason)) return false
     if (b.reason === 'photo_travel_day_empty') return false
     if (b.reason === 'photo_public_duplicate') return false
+    // 사장님 2026-11-29 17:34: 기존 Wikimedia 는 등록대기에서도 교체·비우기 대상이 아니다.
+    if (b.reason === 'photo_banned_source') return false
     return true
   })
 }

@@ -35493,7 +35493,9 @@
             "REGRESSION-FREEZE[photo-run-order-cap-1129]",
             "export const PHOTO_RUN_TOTAL_BUDGET_MS = 50 * 60 * 1000",
             "export function clipDeadlineAtMs",
-            "export function prioritizePublicWrongIds"
+            "export function prioritizePublicWrongIds",
+            "export function shouldSkipStageForOverallCap",
+            "export const PHOTO_RUN_STAGE_MIN_REMAINING_MS"
           ]
         },
         {
@@ -35504,7 +35506,11 @@
             "clipDeadlineAtMs(fillStartedAtMs, FILL_STAGE_BUDGET_MS, runDeadlineAtMs)",
             "loadRunCursor(runStateStore, 'public-wrong')",
             "saveRunCursor(runStateStore, 'public-wrong'",
-            "opts?.clock?.now"
+            "opts?.clock?.now",
+            "shouldSkipStageForOverallCap(fillGateAtMs, runDeadlineAtMs)",
+            "shouldSkipStageForOverallCap(publicStartedAtMs, runDeadlineAtMs)",
+            "} finally {",
+            "await runRec.finish()"
           ]
         },
         {
@@ -35525,6 +35531,61 @@
         }
       ],
       "vitestSuites": [
+        "lib/photo-run-order-cap-1129.test.ts"
+      ]
+    },
+    {
+      "id": "photo-leave-existing-wikimedia-1129",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "사장님 2026-11-29 17:34 기존 Wikimedia 사진은 그대로 둔다. 공개·등록대기 교체 목록에서 photo_banned_source 를 빼고, 그 사유만으로는 비우지 않으며, 관리자 선택 예외로 기존 Wikimedia 를 건드리지 않는다. 신규 후보 Wikimedia 차단(photoIsBannedSource)은 유지. 단계·fill 목록 시작 전 회차 50분 상한 가드.",
+      "checks": [
+        {
+          "file": "lib/photo-replace-wrong-1128.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-leave-existing-wikimedia-1129]",
+            "if (b.reason === 'photo_banned_source') return false",
+            "if (b.kind === 'cover') return b.reason === 'photo_ai_generated'"
+          ],
+          "mustNotInclude": [
+            "if (ctx.reasons.includes('photo_banned_source')) return true",
+            "b.reason === 'photo_ai_generated' || b.reason === 'photo_banned_source'"
+          ]
+        },
+        {
+          "file": "lib/photo-heal.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-leave-existing-wikimedia-1129]",
+            "if (reasons.every((r) => r === 'photo_banned_source')) continue",
+            "const overrideManual = false",
+            "if (photoIsBannedSource(res.photo))"
+          ],
+          "mustNotInclude": [
+            "const overrideManual = reasons.includes('photo_banned_source')"
+          ]
+        },
+        {
+          "file": "lib/photo-run-order-cap-1129.ts",
+          "mustInclude": [
+            "export function shouldSkipStageForOverallCap",
+            "export const PHOTO_RUN_STAGE_MIN_REMAINING_MS"
+          ]
+        },
+        {
+          "file": "lib/register-auto-photo-register-job.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-leave-existing-wikimedia-1129]",
+            "shouldSkipStageForOverallCap(publicStartedAtMs, runDeadlineAtMs)",
+            "shouldSkipStageForOverallCap(fillGateAtMs, runDeadlineAtMs)",
+            "} finally {",
+            "await runRec.finish()"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/photo-banned-source-1129.test.ts",
         "lib/photo-run-order-cap-1129.test.ts"
       ]
     },
