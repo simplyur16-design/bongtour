@@ -32,6 +32,29 @@ export function clipDeadlineAtMs(stageStartedAtMs: number, stageBudgetMs: number
 /** 단계 하나를 시작하려면 회차 잔여가 이보다 짧으면 건너뛴다(상한 직전 무의미한 시작 방지). */
 export const PHOTO_RUN_STAGE_MIN_REMAINING_MS = 30 * 1000
 
+/** 기존 HEAD/probe Abort 한도. 늘리지 않고, 회차 잔여가 더 짧으면 그 값으로만 줄인다. */
+export const PHOTO_RUN_HEAD_TIMEOUT_MS = 15_000
+/** ScraperSupplierState upsert 한 건 한도(lib/photo-run-state-1129 STORE_TIMEOUT_MS). 늘리지 않는다. */
+export const PHOTO_RUN_STATE_UPSERT_TIMEOUT_MS = 3_000
+/**
+ * 단계 행·커서 일괄 저장·lastFinishedAt 을 상한 안에 남기기 위한 종료 예산.
+ * 근거(04:30, result-0430.json): 끝난 public-wrong 커서 28건을 건건이 저장해 05:20:04.975–05:20:16.244(11.3초)가 상한을 넘겼다.
+ * 일괄 저장은 upsert 한도(3초) 한 번 + 단계 행(3초) + finish(3초) = 9초를 남긴다. 타임아웃은 늘리지 않는다.
+ * REGRESSION-FREEZE[photo-run-cap-all-1130]
+ */
+export const PHOTO_RUN_CLOSEOUT_BUDGET_MS = PHOTO_RUN_STATE_UPSERT_TIMEOUT_MS * 3
+/**
+ * 칸/항목 하나를 시작하기 전 최소 여유: HEAD 15초(기존 한도) + 기록·예외 저장 5초.
+ * 상한 *이후*만 보던 heal 칸 확인(04:30 예외 05:20:03.723)을 막는다. 타임아웃은 늘리지 않는다.
+ * REGRESSION-FREEZE[photo-run-cap-all-1130]
+ */
+export const PHOTO_RUN_SLOT_MIN_REMAINING_MS = PHOTO_RUN_HEAD_TIMEOUT_MS + 5_000
+
+/** 작업(칸·상품·외부 호출)은 이 시각 전에 끝낸다. 남은 시간은 일괄 저장과 finish 몫. */
+export function workDeadlineAtMs(overallDeadlineAtMs: number): number {
+  return overallDeadlineAtMs - PHOTO_RUN_CLOSEOUT_BUDGET_MS
+}
+
 /** 회차 50분 상한이 지났거나 잔여가 단계 최소치보다 적으면 그 단계를 시작하지 않는다. */
 export function shouldSkipStageForOverallCap(
   nowMs: number,
@@ -39,6 +62,24 @@ export function shouldSkipStageForOverallCap(
   minRemainingMs: number = PHOTO_RUN_STAGE_MIN_REMAINING_MS,
 ): boolean {
   return nowMs >= overallDeadlineAtMs || overallDeadlineAtMs - nowMs < minRemainingMs
+}
+
+/**
+ * 칸·상품·외부 호출을 시작하기 전 공통 확인. 기본 여유는 칸 하나 최대 소요(HEAD 15초+기록 5초).
+ * deadline 에는 보통 workDeadlineAtMs(회차 상한)를 넣는다.
+ * REGRESSION-FREEZE[photo-run-cap-all-1130]
+ */
+export function shouldSkipItemForOverallCap(
+  nowMs: number,
+  deadlineAtMs: number,
+  minRemainingMs: number = PHOTO_RUN_SLOT_MIN_REMAINING_MS,
+): boolean {
+  return shouldSkipStageForOverallCap(nowMs, deadlineAtMs, minRemainingMs)
+}
+
+/** 외부 호출 Abort 한도: 기존 한도를 넘기지 않고, 작업 마감까지 남은 시간으로만 줄인다. */
+export function remainingTimeoutMs(nowMs: number, deadlineAtMs: number, capMs: number = PHOTO_RUN_HEAD_TIMEOUT_MS): number {
+  return Math.max(0, Math.min(capMs, deadlineAtMs - nowMs))
 }
 
 /**

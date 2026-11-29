@@ -13,6 +13,7 @@ import { applyDayPhotoClear, applyDayPhotoReplacement, coverClearData, coverRepl
 import { photoIsBannedSource } from '@/lib/photo-banned-source-1129'
 import { planDayPhotoSave } from '@/lib/photo-day-save-gate-1128'
 import type { PhotoException } from '@/lib/photo-exception-list'
+import { shouldSkipItemForOverallCap } from '@/lib/photo-run-order-cap-1129'
 
 export const HEAL_MAX_SLOTS_PER_PRODUCT = 8
 
@@ -141,6 +142,12 @@ export async function healBlockedSlots(input: HealInput, deps: HealDeps): Promis
   for (const { block, reasons, details } of byKey.values()) {
     // REGRESSION-FREEZE[photo-run-cap-fix-1129]: 다음 칸은 상한이 지나기 전에만 시작한다 — manifest
     const nowMs = deps.nowMs?.() ?? deps.now?.().getTime() ?? Date.now()
+    // REGRESSION-FREEZE[photo-run-cap-all-1130]: 칸 시작 전 최소 여유(HEAD 15초+기록). 04:30은 now>=deadline 만 봐 예외가 상한+3.7초에 남았다 — manifest
+    if (deps.deadlineAtMs != null && shouldSkipItemForOverallCap(nowMs, deps.deadlineAtMs)) {
+      result.deadlineReached = true
+      result.deferred = (result.deferred ?? 0) + 1
+      break
+    }
     if (deps.deadlineAtMs != null && nowMs >= deps.deadlineAtMs) {
       result.deadlineReached = true
       result.deferred = (result.deferred ?? 0) + 1

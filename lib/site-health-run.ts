@@ -17,6 +17,7 @@ import { collectMegaMenuHrefs } from '@/lib/mega-menu-live-menu'
 import { computeMegaMenuLiveCounts } from '@/lib/mega-menu-live-counts'
 import { TOP_NAV_MEGA_REGIONS } from '@/lib/top-nav-resolve'
 import { parseSitemapLocs, pathOf } from '@/lib/site-health-seo-parse'
+import { remainingTimeoutMs, shouldSkipItemForOverallCap } from '@/lib/photo-run-order-cap-1129'
 
 export const SITE_HEALTH_PROBE_BUDGET = 40
 export const SITE_HEALTH_MONO_BUDGET = 6
@@ -46,10 +47,12 @@ function rotateAll<T>(list: readonly T[], now: Date, step: number): T[] {
   return [...list.slice(start), ...list.slice(0, start)]
 }
 
-async function fetchText(url: string, f: typeof fetch): Promise<{ status: number; text: string | null }> {
+async function fetchText(url: string, f: typeof fetch, timeoutMs: number = 15_000): Promise<{ status: number; text: string | null }> {
+  const ms = Math.max(0, Math.min(15_000, timeoutMs))
+  if (ms <= 0) return { status: 0, text: null }
   try {
     const ctrl = new AbortController()
-    const t = setTimeout(() => ctrl.abort(), 15_000)
+    const t = setTimeout(() => ctrl.abort(), ms)
     const res = await f(url, { signal: ctrl.signal, headers: { 'user-agent': 'bongtour-site-health' } })
     clearTimeout(t)
     return { status: res.status, text: res.ok ? await res.text() : null }
@@ -97,10 +100,23 @@ export async function runSiteHealthHourly(opts: {
   fetchImpl?: typeof fetch
   /** 한 실행에서 비울 최대 칸 수(= 같은 실행에서 다시 채울 수 있는 공개 상품 수) */
   clearBudget?: number
+  /** 회차 작업 마감(있으면 다음 외부 호출·대기 전에 확인) */
+  deadlineAtMs?: number
+  nowMs?: () => number
 }): Promise<SiteHealthRunResult> {
   const now = opts.now ?? new Date()
   const f = opts.fetchImpl ?? fetch
   const origin = opts.origin.replace(/\/$/, '')
+  const nowMs = opts.nowMs ?? (() => Date.now())
+  const deadline = opts.deadlineAtMs
+  // REGRESSION-FREEZE[photo-run-cap-all-1130]: 점검 루프는 칸/페이지 시작 전 최소 여유를 보고, 외부 한도는 15초를 넘기지 않으며 잔여로만 줄인다 — manifest
+  const past = () => deadline != null && shouldSkipItemForOverallCap(nowMs(), deadline)
+  const timeout = () => (deadline == null ? 15_000 : remainingTimeoutMs(nowMs(), deadline, 15_000))
+  const cappedGap = async (base: number, jitter: number) => {
+    if (deadline == null) return gap(base, jitter)
+    const wait = remainingTimeoutMs(nowMs(), deadline, base + jitter)
+    if (wait > 0) await sleep(wait)
+  }
   const all = await prisma.product.findMany({
     where: { registrationStatus: { equals: 'registered' } },
     select: { id: true, slug: true, bgImageUrl: true, schedule: true },
@@ -120,11 +136,15 @@ export async function runSiteHealthHourly(opts: {
       const hit = probeCache.get(url)
       if (hit) return hit
       if (probes >= SITE_HEALTH_PROBE_BUDGET) return null
+      if (past()) return null
       probes++
-      await gap(300, 200)
+      await cappedGap(300, 200)
+      if (past()) return null
       let r: PhotoProbe
       try {
-        const res = await f(url, { method: 'HEAD' })
+        const ac = new AbortController()
+        const ht = setTimeout(() => ac.abort(), timeout())
+        const res = await f(url, { method: 'HEAD', signal: ac.signal }).finally(() => clearTimeout(ht))
         const len = Number(res.headers.get('content-length'))
         r = { status: res.status, bytes: Number.isFinite(len) && len > 0 ? len : null }
       } catch {
@@ -137,8 +157,10 @@ export async function runSiteHealthHourly(opts: {
     },
     async isMonochrome(url) {
       if (monos >= SITE_HEALTH_MONO_BUDGET) return null
+      if (past()) return null
       monos++
-      await gap(300, 200)
+      await cappedGap(300, 200)
+      if (past()) return null
       return isMonochromePhotoUrl(url, { fetchImpl: f })
     },
     async clearDayPhoto(productId, day, prevUrl, reason) {
@@ -150,7 +172,7 @@ export async function runSiteHealthHourly(opts: {
     refillIds,
   })
 
-  const sm = await fetchText(`${origin}/sitemap.xml`, f)
+  const sm = await fetchText(`${origin}/sitemap.xml`, f, timeout())
   const locs = sm.text ? parseSitemapLocs(sm.text) : []
   const sitemapPaths = sm.text ? new Set(locs.map(pathOf)) : null
   const productPaths = all.map((p) => publicProductPath(p))
@@ -164,8 +186,10 @@ export async function runSiteHealthHourly(opts: {
   ]
   const pages: SeoPage[] = []
   for (const t of targets) {
-    await gap(800, 400)
-    const r = await fetchText(`${origin}${t.path}`, f)
+    if (past()) break
+    await cappedGap(800, 400)
+    if (past()) break
+    const r = await fetchText(`${origin}${t.path}`, f, timeout())
     pages.push({ path: t.path, kind: t.kind, status: r.status, html: r.text })
   }
   const seo = await runHealthChecks(SEO_HEALTH_CHECKS, { pages, sitemapPaths, publicProductPaths: productPaths })
@@ -186,12 +210,15 @@ export async function runSiteHealthHourly(opts: {
   const shownHrefs = menuHrefs.filter((h) => (menuCounts?.[h] ?? 1) > 0)
   const menuProbes: MenuLinkProbe[] = []
   for (const href of rotateByHour(shownHrefs, SITE_HEALTH_MEGA_LINKS_PER_RUN, now)) {
-    await gap(800, 400)
-    const page = await fetchText(`${origin}${href}`, f)
+    if (past()) break
+    await cappedGap(800, 400)
+    if (past()) break
+    const page = await fetchText(`${origin}${href}`, f, timeout())
     const qs = new URL(href, origin).searchParams
     qs.set('limit', '1')
-    await gap(300, 200)
-    const api = await fetchText(`${origin}/api/products/browse?${qs.toString()}`, f)
+    await cappedGap(300, 200)
+    if (past()) break
+    const api = await fetchText(`${origin}/api/products/browse?${qs.toString()}`, f, timeout())
     let listTotal: number | null = null
     try {
       const j = api.text ? (JSON.parse(api.text) as { total?: unknown }) : null

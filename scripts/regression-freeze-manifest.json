@@ -36113,6 +36113,74 @@
       "vitestSuites": [
         "lib/pexels-stop-persist-1128.test.ts"
       ]
+    },
+    {
+      "id": "photo-run-cap-all-1130",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "2026-11-30 04:30 회차 +17초 교정: 회차 안 모든 단계·루프·커서/상태 저장·외부 호출이 상한(작업 마감=상한-종료 예산 9초)과 칸 최소 여유(HEAD 15초+기록 5초)를 본다. 커서는 한 번에 묶어 저장하고, 상한 뒤 종료 갱신은 생략해 다음 회차가 이어간다. lastFinishedAt 은 finally 에 두되 상한 안에 찍힌다. 가짜 시계로 각 단계가 상한 직전에 도달해도 finish 가 50분 안임을 증명. 타임아웃 증가·테스트 약화 없음.",
+      "checks": [
+        {
+          "file": "lib/photo-run-order-cap-1129.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-run-cap-all-1130]",
+            "export const PHOTO_RUN_HEAD_TIMEOUT_MS = 15_000",
+            "export const PHOTO_RUN_CLOSEOUT_BUDGET_MS",
+            "export function shouldSkipItemForOverallCap",
+            "export function workDeadlineAtMs"
+          ]
+        },
+        {
+          "file": "lib/photo-run-state-1129.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-run-cap-all-1130]",
+            "if (store.saveMany) await store.saveMany(writes)",
+            "const late = deadlineAtMs != null && now() >= deadlineAtMs"
+          ]
+        },
+        {
+          "file": "lib/register-auto-photo-register-job.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-run-cap-all-1130]",
+            "workDeadlineAtMs(runDeadlineAtMs)",
+            "if (rewriteFillCursors) await saveRunCursor(runStateStore, 'fill', fillRemaining, nowMs)",
+            "await runRec.finish()"
+          ]
+        },
+        {
+          "file": "lib/photo-heal.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-run-cap-all-1130]",
+            "shouldSkipItemForOverallCap(nowMs, deps.deadlineAtMs)",
+            "if (deps.deadlineAtMs != null && nowMs >= deps.deadlineAtMs)"
+          ]
+        },
+        {
+          "file": "lib/site-health-run.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-run-cap-all-1130]",
+            "deadlineAtMs?: number",
+            "shouldSkipItemForOverallCap(nowMs(), deadline)"
+          ]
+        },
+        {
+          "file": "lib/photo-run-cap-all-1130.test.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-run-cap-all-1130]",
+            "끝난 커서 28건을 한 번에 저장하고, 건건이 0.4초씩 쓰면 넘길 시각에도 상한 안에 끝난다",
+            "이미 상한을 지났으면 종료 갱신은 생략하고, 아직 없는 잔여 키만 남겨 다음 회차가 이어간다",
+            "heal 칸은 잔여가 최소 여유보다 짧으면 시작하지 않는다(04:30 now>=deadline 구멍)",
+            "각 단계가 상한 직전에 도달해도 finish는 50분 안"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/photo-run-cap-all-1130.test.ts",
+        "lib/photo-run-order-cap-1129.test.ts",
+        "lib/photo-heal.test.ts"
+      ]
     }
   ],
   "vitestSuites": [

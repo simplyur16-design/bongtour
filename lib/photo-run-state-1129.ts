@@ -28,9 +28,13 @@ export type PhotoRunStage =
 
 export type RunStateRow = { key: string; lastStartedAt: Date | null; lastFinishedAt: Date | null }
 
+export type RunStateWrite = { key: string; startedAt: Date; finishedAt: Date | null }
+
 export type RunStateStore = {
   /** 키 하나를 시작·종료 시각으로 덮어쓴다(없으면 만든다). finishedAt 이 null 이면 종료 칸을 비운다. */
   save: (key: string, startedAt: Date, finishedAt: Date | null) => Promise<void>
+  /** 여러 키를 한 번에 저장한다(한 트랜잭션 또는 한 번의 묶음). 없으면 save 를 동시에 부른다. */
+  saveMany?: (rows: readonly RunStateWrite[]) => Promise<void>
   /** 커서 이어가기용. 없으면 빈 목록(기록 실패와 같이 작업을 막지 않는다). */
   listPrefix?: (prefix: string) => Promise<RunStateRow[]>
 }
@@ -47,6 +51,7 @@ type StateClient = {
       select: { supplierKey: true; lastStartedAt: true; lastFinishedAt: true }
     }) => Promise<Array<{ supplierKey: string; lastStartedAt: Date | null; lastFinishedAt: Date | null }>>
   }
+  $transaction?: (ops: Promise<unknown>[]) => Promise<unknown>
 }
 
 export function photoRunStageKey(stage: PhotoRunStage, stopReason: string): string {
@@ -54,14 +59,24 @@ export function photoRunStageKey(stage: PhotoRunStage, stopReason: string): stri
   return `${PHOTO_RUN_STAGE_KEY_PREFIX}${stage}:${reason}`
 }
 
+function upsertArgs(key: string, startedAt: Date, finishedAt: Date | null) {
+  return {
+    where: { supplierKey: key },
+    update: { lastStartedAt: startedAt, lastFinishedAt: finishedAt },
+    create: { supplierKey: key, lastStartedAt: startedAt, lastFinishedAt: finishedAt },
+  }
+}
+
 export function prismaRunStateStore(prisma: StateClient): RunStateStore {
   return {
     save: async (key, startedAt, finishedAt) => {
-      await prisma.scraperSupplierState.upsert({
-        where: { supplierKey: key },
-        update: { lastStartedAt: startedAt, lastFinishedAt: finishedAt },
-        create: { supplierKey: key, lastStartedAt: startedAt, lastFinishedAt: finishedAt },
-      })
+      await prisma.scraperSupplierState.upsert(upsertArgs(key, startedAt, finishedAt))
+    },
+    saveMany: async (rows) => {
+      if (rows.length === 0) return
+      const ops = rows.map((r) => prisma.scraperSupplierState.upsert(upsertArgs(r.key, r.startedAt, r.finishedAt)))
+      if (prisma.$transaction) await prisma.$transaction(ops)
+      else await Promise.all(ops)
     },
     listPrefix: async (prefix) => {
       const rows = await prisma.scraperSupplierState.findMany({
@@ -94,6 +109,11 @@ export function liveRunStateStore(): RunStateStore {
     listPrefix: (prefix) =>
       withTimeout(
         import('@/lib/prisma').then((m) => prismaRunStateStore(m.prisma as unknown as StateClient).listPrefix!(prefix)),
+        STORE_TIMEOUT_MS,
+      ),
+    saveMany: (rows) =>
+      withTimeout(
+        import('@/lib/prisma').then((m) => prismaRunStateStore(m.prisma as unknown as StateClient).saveMany!(rows)),
         STORE_TIMEOUT_MS,
       ),
   }
@@ -171,24 +191,35 @@ export async function loadRunCursor(store: RunStateStore, stage: string): Promis
  * 실패해도 던지지 않는다.
  * REGRESSION-FREEZE[photo-run-cap-fix-1129]: 열린 잔여 커서는 재저장하지 않고 해제·신규만 쓴다 — manifest
  */
-export async function saveRunCursor(store: RunStateStore, stage: string, remainingIds: readonly string[], now: () => number = Date.now): Promise<void> {
+async function persistCursorWrites(store: RunStateStore, writes: RunStateWrite[]): Promise<void> {
+  if (writes.length === 0) return
+  if (store.saveMany) await store.saveMany(writes)
+  else await Promise.all(writes.map((w) => store.save(w.key, w.startedAt, w.finishedAt)))
+}
+
+export async function saveRunCursor(store: RunStateStore, stage: string, remainingIds: readonly string[], now: () => number = Date.now, deadlineAtMs?: number): Promise<void> {
   const keep = new Set(remainingIds.filter(Boolean))
   try {
     const existing = await listCursorRows(store, stage)
     const at = new Date(now())
     const openIds = new Set<string>()
+    const closes: RunStateWrite[] = []
+    const opens: RunStateWrite[] = []
     for (const r of existing) {
       const p = parsePhotoRunCursorKey(r.key)
       if (!p || p.stage !== stage) continue
       if (r.lastFinishedAt == null) openIds.add(p.productId)
       if (!keep.has(p.productId) && r.lastFinishedAt == null) {
-        await store.save(r.key, r.lastStartedAt ?? at, at)
+        closes.push({ key: r.key, startedAt: r.lastStartedAt ?? at, finishedAt: at })
       }
     }
     for (const id of keep) {
       if (openIds.has(id)) continue
-      await store.save(photoRunCursorKey(stage, id), at, null)
+      opens.push({ key: photoRunCursorKey(stage, id), startedAt: at, finishedAt: null })
     }
+    // REGRESSION-FREEZE[photo-run-cap-all-1130]: 커서는 한 번에 묶어 저장한다. 이미 상한을 지났으면 종료 갱신은 생략하고(다음 회차가 열린 커서로 이어감, 사진은 이미 저장됨) 아직 없는 잔여 키만 남긴다 — manifest
+    const late = deadlineAtMs != null && now() >= deadlineAtMs
+    await persistCursorWrites(store, late ? opens : [...closes, ...opens])
   } catch {
     /* 커서 저장 실패 — 작업은 계속 */
   }

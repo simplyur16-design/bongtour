@@ -185,12 +185,12 @@ describe('REGRESSION-FREEZE[photo-run-cap-fix-1129]: 칸 단위 상한', () => {
     const { deps } = harness({
       acquire: (i) => {
         acquired.push(i.day)
-        t = 20
+        t = 20_000
         return okResult(`d${i.day}`, i)
       },
     })
     deps.nowMs = () => t
-    deps.deadlineAtMs = 10
+    deps.deadlineAtMs = 30_000
     const r = await healBlockedSlots(baseInput({ blocks: [block(1), block(2), block(3)] }), deps)
     expect(acquired).toEqual([1])
     expect(r.replaced).toHaveLength(1)
