@@ -35420,8 +35420,8 @@
           "mustInclude": [
             "REGRESSION-FREEZE[photo-run-budget-judge-1129]",
             "REGRESSION-FREEZE[photo-run-budget-judge-1129]",
-            "pendingWrongPhotoDeadlineAtMs(pendingStartedAtMs)",
-            "publicWrongPhotoDeadlineAtMs(publicStartedAtMs)",
+            "clipDeadlineAtMs(pendingStartedAtMs, PENDING_WRONG_STAGE_BUDGET_MS, runDeadlineAtMs)",
+            "clipDeadlineAtMs(publicStartedAtMs, PUBLIC_WRONG_STAGE_BUDGET_MS, runDeadlineAtMs)",
             "await runRec.finish()"
           ],
           "mustNotInclude": [
@@ -35477,6 +35477,55 @@
       "vitestSuites": [
         "lib/photo-run-budget-judge-1129.test.ts",
         "lib/photo-banned-source-1129.test.ts"
+      ]
+    },
+    {
+      "id": "photo-run-order-cap-1129",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "2026-11-29 09:30 회차 교정: (1) 공개 잔여(Wikimedia·확정 불일치 B8·출처 메타 불일치 C15) 이어서 처리를 빈칸 채움보다 앞으로 (2) 모든 단계 개별 한도 + 회차 전체 상한 50분(다음 매시 :30 틱이 건너뛰지 않게 10분 여유) (3) 다음 회차는 직전 회차가 남긴 커서를 기존 ScraperSupplierState 행에 저장해 이어감(스키마 변경 없음) (4) 대표 14·B8·C15 가 공개 단계 한도 안에서 우선 처리되는지 가짜 시계로 검증. 출처 추가·가드 완화 없음",
+      "checks": [
+        {
+          "file": "lib/photo-run-order-cap-1129.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-run-order-cap-1129]",
+            "export const PHOTO_RUN_TOTAL_BUDGET_MS = 50 * 60 * 1000",
+            "export function clipDeadlineAtMs",
+            "export function prioritizePublicWrongIds"
+          ]
+        },
+        {
+          "file": "lib/register-auto-photo-register-job.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-run-order-cap-1129]",
+            "clipDeadlineAtMs(publicContinuedStartedAtMs, PUBLIC_WRONG_CONTINUED_STAGE_BUDGET_MS, runDeadlineAtMs)",
+            "clipDeadlineAtMs(fillStartedAtMs, FILL_STAGE_BUDGET_MS, runDeadlineAtMs)",
+            "loadRunCursor(runStateStore, 'public-wrong')",
+            "saveRunCursor(runStateStore, 'public-wrong'",
+            "opts?.clock?.now"
+          ]
+        },
+        {
+          "file": "lib/photo-run-state-1129.ts",
+          "mustInclude": [
+            "export const PHOTO_RUN_CURSOR_PREFIX = 'photo-autofill:cursor:'",
+            "export async function loadRunCursor",
+            "export async function saveRunCursor"
+          ]
+        },
+        {
+          "file": "lib/photo-gate-runner.ts",
+          "mustInclude": [
+            "prioritizePublicWrongIds(targetIds",
+            "opts.resumeProductIds ?? []",
+            "opts.nowMs ?? (() => Date.now())"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/photo-run-order-cap-1129.test.ts"
       ]
     },
     {

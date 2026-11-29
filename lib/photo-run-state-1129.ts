@@ -26,9 +26,13 @@ export type PhotoRunStage =
   | 'nightly'
   | 'public-wrong-continued'
 
+export type RunStateRow = { key: string; lastStartedAt: Date | null; lastFinishedAt: Date | null }
+
 export type RunStateStore = {
   /** 키 하나를 시작·종료 시각으로 덮어쓴다(없으면 만든다). finishedAt 이 null 이면 종료 칸을 비운다. */
   save: (key: string, startedAt: Date, finishedAt: Date | null) => Promise<void>
+  /** 커서 이어가기용. 없으면 빈 목록(기록 실패와 같이 작업을 막지 않는다). */
+  listPrefix?: (prefix: string) => Promise<RunStateRow[]>
 }
 
 type StateClient = {
@@ -38,6 +42,10 @@ type StateClient = {
       update: { lastStartedAt: Date; lastFinishedAt: Date | null }
       create: { supplierKey: string; lastStartedAt: Date; lastFinishedAt: Date | null }
     }) => Promise<unknown>
+    findMany: (args: {
+      where: { supplierKey: { startsWith: string } }
+      select: { supplierKey: true; lastStartedAt: true; lastFinishedAt: true }
+    }) => Promise<Array<{ supplierKey: string; lastStartedAt: Date | null; lastFinishedAt: Date | null }>>
   }
 }
 
@@ -54,6 +62,13 @@ export function prismaRunStateStore(prisma: StateClient): RunStateStore {
         update: { lastStartedAt: startedAt, lastFinishedAt: finishedAt },
         create: { supplierKey: key, lastStartedAt: startedAt, lastFinishedAt: finishedAt },
       })
+    },
+    listPrefix: async (prefix) => {
+      const rows = await prisma.scraperSupplierState.findMany({
+        where: { supplierKey: { startsWith: prefix } },
+        select: { supplierKey: true, lastStartedAt: true, lastFinishedAt: true },
+      })
+      return rows.map((r) => ({ key: r.supplierKey, lastStartedAt: r.lastStartedAt, lastFinishedAt: r.lastFinishedAt }))
     },
   }
 }
@@ -74,6 +89,11 @@ export function liveRunStateStore(): RunStateStore {
     save: (key, s, f) =>
       withTimeout(
         import('@/lib/prisma').then((m) => prismaRunStateStore(m.prisma as unknown as StateClient).save(key, s, f)),
+        STORE_TIMEOUT_MS,
+      ),
+    listPrefix: (prefix) =>
+      withTimeout(
+        import('@/lib/prisma').then((m) => prismaRunStateStore(m.prisma as unknown as StateClient).listPrefix!(prefix)),
         STORE_TIMEOUT_MS,
       ),
   }
@@ -102,5 +122,69 @@ export function createPhotoRunRecorder(store: RunStateStore, now: () => number =
     start: () => safe(PHOTO_RUN_STATE_KEY, startedAtMs, null),
     stage: (stage, stopReason, stageStartedAtMs) => safe(photoRunStageKey(stage, stopReason), stageStartedAtMs, now()),
     finish: () => safe(PHOTO_RUN_STATE_KEY, startedAtMs, now()),
+  }
+}
+
+
+/** 커서는 기존 표의 키에 상품 id 를 넣어 저장한다(컬럼 추가·스키마 변경 없음). lastFinishedAt 이 null 이면 아직 남은 대상. */
+export const PHOTO_RUN_CURSOR_PREFIX = 'photo-autofill:cursor:'
+
+export function photoRunCursorKey(stage: string, productId: string): string {
+  return `${PHOTO_RUN_CURSOR_PREFIX}${stage}:${productId}`
+}
+
+export function parsePhotoRunCursorKey(key: string): { stage: string; productId: string } | null {
+  if (!key.startsWith(PHOTO_RUN_CURSOR_PREFIX)) return null
+  const rest = key.slice(PHOTO_RUN_CURSOR_PREFIX.length)
+  const cut = rest.indexOf(':')
+  if (cut <= 0) return null
+  const stage = rest.slice(0, cut)
+  const productId = rest.slice(cut + 1)
+  if (!stage || !productId) return null
+  return { stage, productId }
+}
+
+async function listCursorRows(store: RunStateStore, stage: string): Promise<RunStateRow[]> {
+  if (!store.listPrefix) return []
+  try {
+    return await store.listPrefix(`${PHOTO_RUN_CURSOR_PREFIX}${stage}:`)
+  } catch {
+    return []
+  }
+}
+
+/** 남은 상품 id. 저장 실패·목록 도구 없음이면 빈 배열(작업을 막지 않음). */
+export async function loadRunCursor(store: RunStateStore, stage: string): Promise<string[]> {
+  const rows = await listCursorRows(store, stage)
+  const ids: string[] = []
+  for (const r of rows) {
+    if (r.lastFinishedAt != null) continue
+    const p = parsePhotoRunCursorKey(r.key)
+    if (p && p.stage === stage) ids.push(p.productId)
+  }
+  return ids
+}
+
+/**
+ * 이 단계의 남은 상품을 덮어쓴다. 이전에 남은 것으로 표시된 id 중 이번 목록에 없는 것은 종료 시각을 넣어 해제한다(행 삭제 없음).
+ * 실패해도 던지지 않는다.
+ */
+export async function saveRunCursor(store: RunStateStore, stage: string, remainingIds: readonly string[], now: () => number = Date.now): Promise<void> {
+  const keep = new Set(remainingIds.filter(Boolean))
+  try {
+    const existing = await listCursorRows(store, stage)
+    const at = new Date(now())
+    for (const r of existing) {
+      const p = parsePhotoRunCursorKey(r.key)
+      if (!p || p.stage !== stage) continue
+      if (!keep.has(p.productId) && r.lastFinishedAt == null) {
+        await store.save(r.key, r.lastStartedAt ?? at, at)
+      }
+    }
+    for (const id of keep) {
+      await store.save(photoRunCursorKey(stage, id), at, null)
+    }
+  } catch {
+    /* 커서 저장 실패 — 작업은 계속 */
   }
 }

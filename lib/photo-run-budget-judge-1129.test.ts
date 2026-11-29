@@ -101,14 +101,15 @@ describe('1) 등록대기 단계 전용 시간 한도', () => {
   it('작업 소스: 한도 공유 변수 없음 + 등록대기 이어서 처리가 빈칸 채움 반복문 앞 + 단계 기록', () => {
     const job = readFileSync(new URL('./register-auto-photo-register-job.ts', import.meta.url), 'utf8')
     expect(job).not.toContain('wrongDeadlineAtMs')
-    expect(job).toContain('publicWrongPhotoDeadlineAtMs(publicStartedAtMs)')
-    expect(job).toContain('pendingWrongPhotoDeadlineAtMs(pendingStartedAtMs)')
+    expect(job).toContain('clipDeadlineAtMs(publicStartedAtMs, PUBLIC_WRONG_STAGE_BUDGET_MS, runDeadlineAtMs)')
+    expect(job).toContain('clipDeadlineAtMs(pendingStartedAtMs, PENDING_WRONG_STAGE_BUDGET_MS, runDeadlineAtMs)')
     const cont = job.indexOf("kind: 'photo-replace-wrong-pending-continued'")
     const fillLoop = job.indexOf('for (const row of queue) {')
     const pubCont = job.indexOf("kind: 'photo-replace-wrong-continued'")
     expect(cont).toBeGreaterThan(0)
     expect(cont).toBeLessThan(fillLoop)
-    expect(pubCont).toBeGreaterThan(fillLoop) // 공개 이어서 처리는 기존 위치 유지
+    expect(pubCont).toBeGreaterThan(0)
+    expect(pubCont).toBeLessThan(fillLoop) // 공개 이어서 처리도 빈칸 채움보다 앞(photo-run-order-cap-1129)
     // 겹침 보호는 그대로
     const cron = readFileSync(new URL('./instrumentation-register-pre-photo-self-heal-cron.ts', import.meta.url), 'utf8')
     expect(cron).toContain('if (healOnlyTickRunning || autoPhotoTickRunning) return')
