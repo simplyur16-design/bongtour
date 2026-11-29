@@ -703,10 +703,14 @@ export async function runAutoPhotoRegisterJob(opts?: {
 
   // 야간 점검: 기존 스케줄(KST 22시~06시 구간 실행)에 붙는 단계. 공개 상품은 사진 칸만 교체하고, 외부 장애는 건너뛴다.
   // REGRESSION-FREEZE[photo-nightly-audit]: 야간 구간에서만, 실패해도 job 은 계속 — manifest
+  // REGRESSION-FREEZE[photo-nightly-audit-cap-1130]: 진입은 shouldSkipStageForOverallCap(30초 최소 잔여), 점검은 deadlineAtMs, 상한 뒤 커서 재저장 없음 — manifest
   if (sw.fill && isNightlyAuditWindowKst(new Date())) {
-    if (nowMs() < runDeadlineAtMs) {
+    if (!shouldSkipStageForOverallCap(nowMs(), runDeadlineAtMs)) {
       try {
-        const n = await runPublicPhotoNightlyAuditLive(prisma, (u) => probeStoredImage(u, f), f)
+        const n = await runPublicPhotoNightlyAuditLive(prisma, (u) => probeStoredImage(u, f), f, {
+          deadlineAtMs: runDeadlineAtMs,
+          nowMs,
+        })
         result.photoExceptions += n.exceptions.length
         result.nightly = {
           ran: true,

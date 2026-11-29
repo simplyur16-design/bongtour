@@ -501,7 +501,13 @@ export async function headStatus(url: string, fetchImpl: typeof fetch = fetch): 
   }
 }
 
-export async function runPublicPhotoNightlyAuditLive(prisma: PrismaClient, probe: PhotoProbe, fetchImpl: typeof fetch = fetch): Promise<NightlyResult> {
+export async function runPublicPhotoNightlyAuditLive(
+  prisma: PrismaClient,
+  probe: PhotoProbe,
+  fetchImpl: typeof fetch = fetch,
+  cap?: { deadlineAtMs: number; nowMs?: () => number },
+): Promise<NightlyResult> {
+  // REGRESSION-FREEZE[photo-nightly-audit-cap-1130]: 회차 상한을 야간 점검 HEAD 루프에 넘긴다 — manifest
   return runPublicPhotoNightlyAudit({
     listProducts: async () =>
       (await prisma.product.findMany({
@@ -516,5 +522,6 @@ export async function runPublicPhotoNightlyAuditLive(prisma: PrismaClient, probe
     recordException: (e) => recordPhotoException(e),
     recordReplace: recordReplaceLive,
     afterChange: revalidateAfterPhotoChange,
+    ...(cap?.deadlineAtMs != null ? { deadlineAtMs: cap.deadlineAtMs, nowMs: cap.nowMs } : {}),
   })
 }
