@@ -16,6 +16,7 @@ import {
   WRONG_PHOTO_REPLACE_REASONS,
   type RegistrationPhotoBlock,
 } from '@/lib/register-photo-registration-gate'
+import { shouldSkipStageForOverallCap } from '@/lib/photo-run-order-cap-1129'
 
 /**
  * 사장님 2026-11-28 17:16 '제대로 자가힐이 되게 하는 게 목적' — 교체 칸 수 상한(12·6)과 상품 판정 수 상한(60)을 없앴다.
@@ -46,6 +47,8 @@ export type WrongPhotoProductOutcome = {
   replaced: number
   /** 한도(Unsplash·Pixabay)에 막혀 이번에 못 고친 칸이 있음 */
   quotaLimited: boolean
+  /** 칸 처리 도중 시간 한도에 걸림 — 이 상품은 아직 끝나지 않음 */
+  deadlineReached?: boolean
 }
 
 export type WrongPhotoRoundsResult = {
@@ -80,11 +83,15 @@ export async function runWrongPhotoRounds(input: {
     rounds++
     const limited: string[] = []
     for (let i = 0; i < queue.length; i++) {
-      if (input.now() >= input.deadlineAtMs) {
+      // REGRESSION-FREEZE[photo-run-cap-fix-1129]: 다음 상품은 상한·최소 잔여를 본 뒤에만 시작한다 — manifest
+      if (shouldSkipStageForOverallCap(input.now(), input.deadlineAtMs)) {
         return { rounds, settled, remaining: [...limited, ...queue.slice(i)], waitedMs, stopReason: 'time_budget' }
       }
       const id = queue[i]!
       const out = await input.processOne(id)
+      if (out.deadlineReached) {
+        return { rounds, settled, remaining: [id, ...limited, ...queue.slice(i + 1)], waitedMs, stopReason: 'time_budget' }
+      }
       if (out.quotaLimited) limited.push(id)
       else settled.push(id)
     }

@@ -45,6 +45,9 @@ export type HealDeps = {
   now?: () => Date
   /** 한 실행 전체 교체 상한(외부 검색 쿼터 보호). false 면 이 칸은 다음 실행으로 미룬다(기존 사진 유지). */
   takeRunBudget?: () => boolean
+  /** 회차·단계 상한(ms). 다음 칸을 시작하기 전에 이 시각을 넘겼으면 acquire 하지 않는다. */
+  deadlineAtMs?: number
+  nowMs?: () => number
   /** 한 상품에서 한 번에 고치는 칸 수 상한(기본 8). 공개 상품 자가치유는 틀린 칸을 모두 고치려고 무제한으로 넘긴다. */
   maxSlotsPerProduct?: number
   /** false 면 칸을 비우는 처리(이동·공항만의 날)를 하지 않고 건너뛴다(틀린 칸 교체 단계는 비우기 0). 기본 true. */
@@ -82,6 +85,8 @@ export type HealResult = {
   schedule: string | null
   /** 실행 상한으로 미룬 칸(기존 사진 그대로) */
   deferred?: number
+  /** 시간 한도에 다음 칸을 시작하지 못하고 멈춤(상품은 미완료) */
+  deadlineReached?: boolean
   /** 맞는 사진을 못 찾아 비운 칸 수(replaced 에도 포함) */
   cleared?: number
 }
@@ -134,6 +139,13 @@ export async function healBlockedSlots(input: HealInput, deps: HealDeps): Promis
   const dest = input.destinationTerms.join(' ')
 
   for (const { block, reasons, details } of byKey.values()) {
+    // REGRESSION-FREEZE[photo-run-cap-fix-1129]: 다음 칸은 상한이 지나기 전에만 시작한다 — manifest
+    const nowMs = deps.nowMs?.() ?? deps.now?.().getTime() ?? Date.now()
+    if (deps.deadlineAtMs != null && nowMs >= deps.deadlineAtMs) {
+      result.deadlineReached = true
+      result.deferred = (result.deferred ?? 0) + 1
+      break
+    }
     if (healed >= (deps.maxSlotsPerProduct ?? HEAL_MAX_SLOTS_PER_PRODUCT)) {
       await addException({ productId: input.productId, day: block.day, kind: block.kind, sight: null, query: null, reason: 'heal_cap', detail: `max ${HEAL_MAX_SLOTS_PER_PRODUCT} slots per product`, origin: 'heal', at })
       continue

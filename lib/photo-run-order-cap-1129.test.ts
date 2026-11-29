@@ -1,5 +1,6 @@
 /**
  * REGRESSION-FREEZE[photo-run-order-cap-1129]
+ * REGRESSION-FREEZE[photo-run-cap-fix-1129]: 상한 뒤 fill 미진입·열린 커서 재저장 없음·항목 단위 상한·50분 내 종료 — manifest
  * 공개 잔여를 빈칸 채움 앞, 단계·회차 한도, 커서 이어가기, 대표 14·B8·C15 우선 처리
  */
 import { readFileSync } from 'node:fs'
@@ -17,6 +18,7 @@ import {
   overallDeadlineAtMs,
   PHOTO_RUN_STAGE_MIN_REMAINING_MS,
   prioritizePublicWrongIds,
+  shouldRewriteFillCursorsOnCapSkip,
   shouldSkipStageForOverallCap,
 } from '@/lib/photo-run-order-cap-1129'
 import {
@@ -141,6 +143,34 @@ describe('커서(기존 ScraperSupplierState 행, 스키마 변경 없음)', () 
     expect(finished?.lastFinishedAt).toEqual(new Date(2_000))
     expect(rows.find((r) => r.key.endsWith(':b-01'))?.lastFinishedAt).toBeNull()
   })
+
+  it('이미 열린 잔여 커서는 다시 쓰지 않고, 끝난 id 만 종료한다', async () => {
+    const rows = new Map<string, { lastStartedAt: Date | null; lastFinishedAt: Date | null }>()
+    const saved: string[] = []
+    const store: RunStateStore = {
+      save: async (key, startedAt, finishedAt) => {
+        saved.push(key)
+        rows.set(key, { lastStartedAt: startedAt, lastFinishedAt: finishedAt })
+      },
+      listPrefix: async (prefix) => {
+        const out: RunStateRow[] = []
+        for (const [key, v] of rows) if (key.startsWith(prefix)) out.push({ key, ...v })
+        return out
+      },
+    }
+    const remaining = Array.from({ length: 191 }, (_, i) => `p${i}`)
+    await saveRunCursor(store, 'fill', remaining, () => 1_000)
+    expect(saved).toHaveLength(191)
+    const firstOpenStarted = rows.get('photo-autofill:cursor:fill:p0')?.lastStartedAt
+    saved.length = 0
+    const keep = remaining.slice(0, 140)
+    await saveRunCursor(store, 'fill', keep, () => 50 * MIN)
+    expect(saved).toHaveLength(51)
+    expect(saved.every((k) => !keep.includes(k.slice('photo-autofill:cursor:fill:'.length)))).toBe(true)
+    expect(rows.get('photo-autofill:cursor:fill:p0')?.lastStartedAt).toEqual(firstOpenStarted)
+    expect(rows.get('photo-autofill:cursor:fill:p0')?.lastFinishedAt).toBeNull()
+    expect(await loadRunCursor(store, 'fill')).toHaveLength(140)
+  })
 })
 
 
@@ -158,6 +188,56 @@ describe('가짜 시계: 회차 상한·단계 최소 잔여', () => {
     expect(shouldSkipStageForOverallCap(clock.now(), overallDeadlineAtMs(0))).toBe(true)
     t = 49 * MIN
     expect(shouldSkipStageForOverallCap(clock.now(), overallDeadlineAtMs(0))).toBe(false)
+  })
+
+  it('상한으로 fill 을 건너뛰면 기존 커서를 다시 쓰지 않는다', () => {
+    expect(shouldRewriteFillCursorsOnCapSkip(191, 50)).toBe(false)
+    expect(shouldRewriteFillCursorsOnCapSkip(0, 50)).toBe(false)
+  })
+
+  it('상한 뒤에도 열린 커서가 많아도 재저장이 없어 종료 시각이 50분을 넘지 않는다', async () => {
+    let t = 0
+    const saves: number[] = []
+    const rows = new Map<string, { lastStartedAt: Date | null; lastFinishedAt: Date | null }>()
+    const store: RunStateStore = {
+      save: async (key, startedAt, finishedAt) => {
+        saves.push(t)
+        rows.set(key, { lastStartedAt: startedAt, lastFinishedAt: finishedAt })
+        t += 500
+      },
+      listPrefix: async (prefix) => {
+        const out: RunStateRow[] = []
+        for (const [key, v] of rows) if (key.startsWith(prefix)) out.push({ key, ...v })
+        return out
+      },
+    }
+    const ids = Array.from({ length: 191 }, (_, i) => `f${i}`)
+    await saveRunCursor(store, 'fill', ids, () => t)
+    t = 50 * MIN
+    const capSaves = saves.length
+    if (shouldRewriteFillCursorsOnCapSkip(ids.length, 10)) {
+      await saveRunCursor(store, 'fill', ids, () => t)
+    }
+    expect(saves.length).toBe(capSaves)
+    expect(t).toBe(50 * MIN)
+    expect(t).toBe(overallDeadlineAtMs(0))
+    const processed: string[] = []
+    const r = await runWrongPhotoRounds({
+      productIds: ['late-1', 'late-2'],
+      processOne: async (id) => {
+        processed.push(id)
+        t += 60_000
+        return { replaced: 1, quotaLimited: false }
+      },
+      quotaResumeAtMs: () => null,
+      now: () => t,
+      sleep: async () => {},
+      deadlineAtMs: overallDeadlineAtMs(0),
+    })
+    expect(processed).toEqual([])
+    expect(r.stopReason).toBe('time_budget')
+    expect(r.remaining).toEqual(['late-1', 'late-2'])
+    expect(t).toBe(50 * MIN)
   })
 })
 
@@ -190,6 +270,10 @@ describe('작업 소스', () => {
     expect(job).toContain('shouldSkipStageForOverallCap(publicContinuedStartedAtMs, runDeadlineAtMs)')
     expect(job).toContain('shouldSkipStageForOverallCap(fillGateAtMs, runDeadlineAtMs)')
     expect(job).toContain('shouldSkipStageForOverallCap(fillStartedAtMs, runDeadlineAtMs)')
+    expect(job).toContain('shouldRewriteFillCursorsOnCapSkip(fillResume.length, queue.length)')
+    expect(job).toContain("if (rewriteFillCursors) await saveRunCursor(runStateStore, 'fill', fillRemaining, nowMs)")
+    expect(job).toContain('shouldSkipStageForOverallCap(nowMs(), fillDeadlineAtMs)')
+    expect(job).toContain('REGRESSION-FREEZE[photo-run-cap-fix-1129]')
     expect(job).toContain('} finally {')
     expect(job).toContain('await runRec.finish()')
     expect(job).not.toContain('testTimeout')

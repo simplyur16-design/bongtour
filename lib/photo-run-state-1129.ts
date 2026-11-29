@@ -167,21 +167,26 @@ export async function loadRunCursor(store: RunStateStore, stage: string): Promis
 
 /**
  * 이 단계의 남은 상품을 덮어쓴다. 이전에 남은 것으로 표시된 id 중 이번 목록에 없는 것은 종료 시각을 넣어 해제한다(행 삭제 없음).
+ * 이미 열린 잔여 id 는 다시 upsert 하지 않는다(20:30 회차: 잔여 250건 재저장이 단계 종료 후 약 2분을 씀).
  * 실패해도 던지지 않는다.
+ * REGRESSION-FREEZE[photo-run-cap-fix-1129]: 열린 잔여 커서는 재저장하지 않고 해제·신규만 쓴다 — manifest
  */
 export async function saveRunCursor(store: RunStateStore, stage: string, remainingIds: readonly string[], now: () => number = Date.now): Promise<void> {
   const keep = new Set(remainingIds.filter(Boolean))
   try {
     const existing = await listCursorRows(store, stage)
     const at = new Date(now())
+    const openIds = new Set<string>()
     for (const r of existing) {
       const p = parsePhotoRunCursorKey(r.key)
       if (!p || p.stage !== stage) continue
+      if (r.lastFinishedAt == null) openIds.add(p.productId)
       if (!keep.has(p.productId) && r.lastFinishedAt == null) {
         await store.save(r.key, r.lastStartedAt ?? at, at)
       }
     }
     for (const id of keep) {
+      if (openIds.has(id)) continue
       await store.save(photoRunCursorKey(stage, id), at, null)
     }
   } catch {

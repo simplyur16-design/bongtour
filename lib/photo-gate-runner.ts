@@ -182,7 +182,7 @@ export async function runPhotoHealForProduct(
   productId: string,
   probe: PhotoProbe,
   takeRunBudget?: () => boolean,
-  healOpts?: { maxSlotsPerProduct?: number; allowClear?: boolean },
+  healOpts?: { maxSlotsPerProduct?: number; allowClear?: boolean; deadlineAtMs?: number; nowMs?: () => number },
 ): Promise<{ blocks: number; heal: HealResult | null; exceptions: PhotoException[] }> {
   const p = (await prisma.product.findUnique({ where: { id: productId }, select: PHOTO_FACTS_SELECT })) as ProductPhotoFacts | null
   if (!p) return { blocks: 0, heal: null, exceptions: [] }
@@ -219,6 +219,8 @@ export async function runPhotoHealForProduct(
       takeRunBudget,
       ...(healOpts?.maxSlotsPerProduct != null ? { maxSlotsPerProduct: healOpts.maxSlotsPerProduct } : {}),
       ...(healOpts?.allowClear != null ? { allowClear: healOpts.allowClear } : {}),
+      ...(healOpts?.deadlineAtMs != null ? { deadlineAtMs: healOpts.deadlineAtMs } : {}),
+      ...(healOpts?.nowMs ? { nowMs: healOpts.nowMs } : {}),
     },
   )
   if (heal.replaced.length > 0) await revalidateAfterPhotoChange(productId)
@@ -341,12 +343,14 @@ export async function runPublicWrongPhotoReplaceLive(
         maxSlotsPerProduct: Number.POSITIVE_INFINITY,
         // REGRESSION-FREEZE[photo-run-budget-judge-1129]: 공개 상품은 맞는 사진이 없으면 Wikimedia·확정 불일치 칸을 비운다(틀린 사진 유지 금지) — manifest
         clearUnreplaceable: shouldClearWhenUnreplaceable,
+        deadlineAtMs: opts.deadlineAtMs,
+        nowMs: opts.nowMs,
       },
     )
     for (const r of heal.replaced) out.replaced.push({ productId: p.id, ...r })
     for (const e of heal.exceptions) out.kept.push({ productId: p.id, kind: e.kind === 'cover' ? 'cover' : 'day', day: e.day ?? null, reason: String(e.reason) })
     if (heal.replaced.length > 0) await revalidateAfterPhotoChange(p.id)
-    return { replaced: heal.replaced.length, quotaLimited: exceptionsHitStockQuota(heal.exceptions) }
+    return { replaced: heal.replaced.length, quotaLimited: exceptionsHitStockQuota(heal.exceptions), deadlineReached: heal.deadlineReached }
   }
   const r = await runWrongPhotoRounds({
     productIds: orderedIds,
@@ -395,7 +399,7 @@ export async function runPendingWrongPhotoReplaceLive(
     nowMs?: () => number
     sleep?: (ms: number) => Promise<void>
     /** 테스트용: 상품 하나를 고치는 함수. 기본은 runPhotoHealForProduct(무제한·비우기 금지). */
-    healOne?: (productId: string) => Promise<{ replaced: number; exceptions: ReadonlyArray<{ detail?: string | null }> }>
+    healOne?: (productId: string) => Promise<{ replaced: number; exceptions: ReadonlyArray<{ detail?: string | null }>; deadlineReached?: boolean }>
     quotaResumeAtMs?: () => number | null
   } = {},
 ): Promise<PendingWrongPhotoReplaceResult> {
@@ -454,8 +458,13 @@ export async function runPendingWrongPhotoReplaceLive(
   const healOne =
     opts.healOne ??
     (async (id: string) => {
-      const h = await runPhotoHealForProduct(prisma, id, probe, undefined, { maxSlotsPerProduct: Number.POSITIVE_INFINITY, allowClear: false })
-      return { replaced: h.heal?.replaced.length ?? 0, exceptions: h.exceptions }
+      const h = await runPhotoHealForProduct(prisma, id, probe, undefined, {
+        maxSlotsPerProduct: Number.POSITIVE_INFINITY,
+        allowClear: false,
+        deadlineAtMs: opts.deadlineAtMs,
+        nowMs: opts.nowMs,
+      })
+      return { replaced: h.heal?.replaced.length ?? 0, exceptions: h.exceptions, deadlineReached: h.heal?.deadlineReached }
     })
   const r = await runWrongPhotoRounds({
     productIds: pendingOrdered,
@@ -464,7 +473,7 @@ export async function runPendingWrongPhotoReplaceLive(
       out.replaced += h.replaced
       out.kept += h.exceptions.length
       if (h.replaced > 0) await revalidateAfterPhotoChange(id)
-      return { replaced: h.replaced, quotaLimited: exceptionsHitStockQuota(h.exceptions) }
+      return { replaced: h.replaced, quotaLimited: exceptionsHitStockQuota(h.exceptions), deadlineReached: h.deadlineReached }
     },
     quotaResumeAtMs: opts.quotaResumeAtMs ?? stockQuotaResumeAtMs,
     now: opts.nowMs ?? (() => Date.now()),
