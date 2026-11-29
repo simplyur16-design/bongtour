@@ -35590,6 +35590,72 @@
       ]
     },
     {
+      "id": "photo-run-cap-fix-1129",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "2026-11-29 20:30 회차 교정: 회차 50분 상한 뒤 fill 목록·채움 루프는 건너뛰고 기존 fill 커서는 다시 쓰지 않는다. 이미 열린 잔여 커서는 재저장하지 않고 종료·신규만 쓴다. 다음 상품은 상한·최소 잔여를, 다음 칸은 상한을 본 뒤에만 시작한다. lastFinishedAt 은 finally 유지. 가짜 시계로 상한 뒤 fill 미진입·항목 단위 확인·50분 내 종료를 검증. 타임아웃 증가·테스트 약화 없음.",
+      "checks": [
+        {
+          "file": "lib/photo-run-order-cap-1129.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-run-cap-fix-1129]",
+            "export function shouldRewriteFillCursorsOnCapSkip",
+            "return false"
+          ]
+        },
+        {
+          "file": "lib/photo-run-state-1129.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-run-cap-fix-1129]",
+            "const openIds = new Set<string>()",
+            "if (openIds.has(id)) continue"
+          ]
+        },
+        {
+          "file": "lib/register-auto-photo-register-job.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-run-cap-fix-1129]",
+            "shouldRewriteFillCursorsOnCapSkip(fillResume.length, queue.length)",
+            "if (rewriteFillCursors) await saveRunCursor(runStateStore, 'fill', fillRemaining, nowMs)",
+            "shouldSkipStageForOverallCap(nowMs(), fillDeadlineAtMs)",
+            "} finally {",
+            "await runRec.finish()"
+          ]
+        },
+        {
+          "file": "lib/photo-replace-wrong-1128.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-run-cap-fix-1129]",
+            "if (shouldSkipStageForOverallCap(input.now(), input.deadlineAtMs))",
+            "if (out.deadlineReached)"
+          ]
+        },
+        {
+          "file": "lib/photo-heal.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-run-cap-fix-1129]",
+            "if (deps.deadlineAtMs != null && nowMs >= deps.deadlineAtMs)",
+            "result.deadlineReached = true"
+          ]
+        },
+        {
+          "file": "lib/photo-run-order-cap-1129.test.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-run-cap-fix-1129]",
+            "shouldRewriteFillCursorsOnCapSkip(191, 50)",
+            "상한 뒤에도 열린 커서가 많아도 재저장이 없어 종료 시각이 50분을 넘지 않는다"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/photo-run-order-cap-1129.test.ts",
+        "lib/photo-heal.test.ts",
+        "lib/photo-replace-wrong-1128.test.ts"
+      ]
+    },
+    {
       "id": "pexels-quota-1128",
       "tier": [
         "prebuild",

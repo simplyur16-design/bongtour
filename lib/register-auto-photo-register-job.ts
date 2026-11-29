@@ -41,6 +41,7 @@ import {
   PUBLIC_WRONG_STAGE_BUDGET_MS,
   clipDeadlineAtMs,
   overallDeadlineAtMs,
+  shouldRewriteFillCursorsOnCapSkip,
   shouldSkipStageForOverallCap,
 } from '@/lib/photo-run-order-cap-1129'
 import { createPhotoRunRecorder, liveRunStateStore, loadRunCursor, saveRunCursor, type RunStateStore } from '@/lib/photo-run-state-1129'
@@ -391,9 +392,13 @@ export async function runAutoPhotoRegisterJob(opts?: {
   const fillResume = await loadRunCursor(runStateStore, 'fill')
   let fillStop: 'done' | 'time_budget' = 'done'
   const fillRemaining: string[] = []
-  if (skipFillList || shouldSkipStageForOverallCap(fillStartedAtMs, runDeadlineAtMs)) {
+  // REGRESSION-FREEZE[photo-run-cap-fix-1129]: 상한 뒤 fill 목록·루프는 건너뛰고, 기존 fill 커서는 다시 쓰지 않는다 — manifest
+  const skippedFill = skipFillList || shouldSkipStageForOverallCap(fillStartedAtMs, runDeadlineAtMs)
+  let rewriteFillCursors = true
+  if (skippedFill) {
     fillStop = 'time_budget'
-    fillRemaining.push(...(fillResume.length > 0 ? fillResume : queue.map((r) => r.id)))
+    rewriteFillCursors = shouldRewriteFillCursorsOnCapSkip(fillResume.length, queue.length)
+    if (rewriteFillCursors) fillRemaining.push(...(fillResume.length > 0 ? fillResume : queue.map((r) => r.id)))
   } else {
   if (fillResume.length > 0) {
     const head = new Set(fillResume)
@@ -402,7 +407,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
     queue.splice(0, queue.length, ...front, ...rest)
   }
   for (const row of queue) {
-    if (nowMs() >= fillDeadlineAtMs) {
+    if (shouldSkipStageForOverallCap(nowMs(), fillDeadlineAtMs)) {
       fillStop = 'time_budget'
       fillRemaining.push(row.id)
       continue
@@ -693,7 +698,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
   }
 
   }
-  await saveRunCursor(runStateStore, 'fill', fillRemaining, nowMs)
+  if (rewriteFillCursors) await saveRunCursor(runStateStore, 'fill', fillRemaining, nowMs)
   await runRec.stage('fill', fillStop, fillStartedAtMs)
 
   // 야간 점검: 기존 스케줄(KST 22시~06시 구간 실행)에 붙는 단계. 공개 상품은 사진 칸만 교체하고, 외부 장애는 건너뛴다.

@@ -177,3 +177,24 @@ describe('photo-heal: 막힌 칸만 다음 후보로 교체', () => {
     expect(parseReplaceNote(h.replaced[0]!.notes)?.prev).toMatchObject({ bgImageUrl: 'https://cdn.example.com/oldcover.webp' })
   })
 })
+
+describe('REGRESSION-FREEZE[photo-run-cap-fix-1129]: 칸 단위 상한', () => {
+  it('상한이 지나면 다음 칸을 시작하지 않고 deadlineReached 로 남긴다', async () => {
+    let t = 0
+    const acquired: Array<number | null> = []
+    const { deps } = harness({
+      acquire: (i) => {
+        acquired.push(i.day)
+        t = 20
+        return okResult(`d${i.day}`, i)
+      },
+    })
+    deps.nowMs = () => t
+    deps.deadlineAtMs = 10
+    const r = await healBlockedSlots(baseInput({ blocks: [block(1), block(2), block(3)] }), deps)
+    expect(acquired).toEqual([1])
+    expect(r.replaced).toHaveLength(1)
+    expect(r.deadlineReached).toBe(true)
+    expect(r.deferred).toBe(1)
+  })
+})

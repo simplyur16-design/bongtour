@@ -440,6 +440,49 @@ describe('self-heal-no-cap-1128: 상한 없이 한 실행에서 모두 처리, �
     expect(r.stopReason).toBe('time_budget')
   })
 
+  it('칸 처리 중 상한에 걸리면 그 상품을 남은 목록에 두고 다음 상품을 시작하지 않는다', async () => {
+    const c = mk()
+    const seen: string[] = []
+    const r = await runWrongPhotoRounds({
+      productIds: ['a', 'b', 'c'],
+      processOne: async (id) => {
+        seen.push(id)
+        return { replaced: 1, quotaLimited: false, deadlineReached: id === 'a' }
+      },
+      quotaResumeAtMs: () => null,
+      now: c.now,
+      sleep: c.sleep,
+      deadlineAtMs: WRONG_PHOTO_REPLACE_TIME_BUDGET_MS,
+    })
+    expect(seen).toEqual(['a'])
+    expect(r.settled).toEqual([])
+    expect(r.remaining).toEqual(['a', 'b', 'c'])
+    expect(r.stopReason).toBe('time_budget')
+  })
+
+  it('잔여가 단계 최소치보다 짧으면 다음 상품을 시작하지 않는다', async () => {
+    const { PHOTO_RUN_STAGE_MIN_REMAINING_MS } = await import('@/lib/photo-run-order-cap-1129')
+    let t = 0
+    const seen: string[] = []
+    const r = await runWrongPhotoRounds({
+      productIds: ['a', 'b'],
+      processOne: async (id) => {
+        seen.push(id)
+        t += 40_000
+        return { replaced: 1, quotaLimited: false }
+      },
+      quotaResumeAtMs: () => null,
+      now: () => t,
+      sleep: async () => {},
+      deadlineAtMs: 50_000,
+    })
+    expect(seen).toEqual(['a'])
+    expect(r.settled).toEqual(['a'])
+    expect(r.remaining).toEqual(['b'])
+    expect(r.stopReason).toBe('time_budget')
+    expect(50_000 - 40_000).toBeLessThan(PHOTO_RUN_STAGE_MIN_REMAINING_MS)
+  })
+
   it('Unsplash·Pixabay 한도 메모를 쿼터 막힘으로 읽고, Pexels 월 한도는 기다리지 않는다', () => {
     expect(exceptionsHitStockQuota([{ detail: 'rejects=- evaluated=0/5 notes=unsplash_limit,no_real_photo' }])).toBe(true)
     expect(exceptionsHitStockQuota([{ detail: 'notes=pixabay_limit' }])).toBe(true)

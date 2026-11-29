@@ -41,6 +41,15 @@ export function shouldSkipStageForOverallCap(
   return nowMs >= overallDeadlineAtMs || overallDeadlineAtMs - nowMs < minRemainingMs
 }
 
+/**
+ * 회차 상한으로 fill 단계를 건너뛸 때 잔여 커서를 다시 쓸지.
+ * 기존 열린 커서는 그대로 두면 다음 회차 이어가기에 충분하다. 20:30 회차는 skip 경로가 fill 커서 191건을 다시 저장해 상한 뒤 1분 26초를 썼다.
+ * REGRESSION-FREEZE[photo-run-cap-fix-1129]: 상한으로 fill 을 건너뛰면 커서를 다시 쓰지 않는다 — manifest
+ */
+export function shouldRewriteFillCursorsOnCapSkip(_resumeCount: number = 0, _queueCount: number = 0): boolean {
+  return false
+}
+
 /** Wikimedia·확정 명소 불일치·출처 메타 불일치(C) 상품을 공개 교체 큐 앞으로 */
 export function isPriorityPublicWrong(productId: string, blocks: readonly RegistrationPhotoBlock[], externalIdFor?: (day: number | null) => unknown): boolean {
   for (const b of blocks) {
