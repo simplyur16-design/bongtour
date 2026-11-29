@@ -29,6 +29,7 @@ const HEALABLE: ReadonlySet<RegistrationPhotoReason> = new Set([
   'photo_in_product_duplicate',
   'photo_travel_day_empty',
   // REGRESSION-FREEZE[photo-run-budget-judge-1129]: Wikimedia·Wikipedia·Commons 사진은 교체(못 찾으면 공개 단계만 빈칸) — manifest
+  // REGRESSION-FREEZE[photo-leave-existing-wikimedia-1129]: 기존 Wikimedia 칸은 이 사유만으로 교체·비우지 않음(사장님 2026-11-29 17:34). 신규 후보는 계속 거부 — manifest
   'photo_banned_source',
 ])
 
@@ -143,6 +144,8 @@ export async function healBlockedSlots(input: HealInput, deps: HealDeps): Promis
     }
     healed++
     const reasonText = reasons.join(',')
+    // 사장님 2026-11-29 17:34: 기존 Wikimedia 는 그 이유만으로 교체·비우지 않는다. 다른 사유는 그대로.
+    if (reasons.every((r) => r === 'photo_banned_source')) continue
 
     if (block.kind === 'cover') {
       const cover = input.cover
@@ -237,8 +240,8 @@ export async function healBlockedSlots(input: HealInput, deps: HealDeps): Promis
       await addException({ productId: input.productId, day, kind: 'day', sight: null, query: null, reason: 'day_not_found', detail: reasonText, origin: 'heal', at })
       continue
     }
-    // 관리자가 고른 칸은 건드리지 않는다. 단 Wikimedia 등 쓰지 않는 출처(R03-25)는 선택 칸이어도 교체한다(사장님 2026-11-29 00:14 '전부').
-    const overrideManual = reasons.includes('photo_banned_source')
+    // 관리자가 고른 칸은 건드리지 않는다. 기존 Wikimedia 도 사장님 2026-11-29 17:34로 이 사유만으로는 예외가 아니다.
+    const overrideManual = false
     if (row.imageManualSelected === true && !overrideManual) continue
     const rowsNow = parseRows(result.schedule)
     const maxDay = Math.max(1, ...rowsNow.map((r, i) => (Math.floor(Number(r.day)) > 0 ? Math.floor(Number(r.day)) : i + 1)))

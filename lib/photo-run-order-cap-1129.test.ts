@@ -15,7 +15,9 @@ import {
   clipDeadlineAtMs,
   isPriorityPublicWrong,
   overallDeadlineAtMs,
+  PHOTO_RUN_STAGE_MIN_REMAINING_MS,
   prioritizePublicWrongIds,
+  shouldSkipStageForOverallCap,
 } from '@/lib/photo-run-order-cap-1129'
 import {
   loadRunCursor,
@@ -141,6 +143,24 @@ describe('커서(기존 ScraperSupplierState 행, 스키마 변경 없음)', () 
   })
 })
 
+
+describe('가짜 시계: 회차 상한·단계 최소 잔여', () => {
+  it('상한이 지났거나 잔여가 최소치보다 적으면 단계를 건너뛴다', () => {
+    const overall = overallDeadlineAtMs(0)
+    expect(shouldSkipStageForOverallCap(0, overall)).toBe(false)
+    expect(shouldSkipStageForOverallCap(overall, overall)).toBe(true)
+    expect(shouldSkipStageForOverallCap(overall + 1, overall)).toBe(true)
+    expect(shouldSkipStageForOverallCap(overall - (PHOTO_RUN_STAGE_MIN_REMAINING_MS - 1), overall)).toBe(true)
+    expect(shouldSkipStageForOverallCap(overall - PHOTO_RUN_STAGE_MIN_REMAINING_MS, overall)).toBe(false)
+    let t = 0
+    const clock = { now: () => t }
+    t = 50 * MIN
+    expect(shouldSkipStageForOverallCap(clock.now(), overallDeadlineAtMs(0))).toBe(true)
+    t = 49 * MIN
+    expect(shouldSkipStageForOverallCap(clock.now(), overallDeadlineAtMs(0))).toBe(false)
+  })
+})
+
 describe('작업 소스', () => {
   it('공개 이어서 처리가 빈칸 채움보다 앞이고, 단계·회차 한도와 커서를 쓴다', () => {
     const job = readFileSync(new URL('./register-auto-photo-register-job.ts', import.meta.url), 'utf8')
@@ -164,6 +184,14 @@ describe('작업 소스', () => {
     expect(job).toContain("saveRunCursor(runStateStore, 'public-wrong'")
     expect(job).toContain("loadRunCursor(runStateStore, 'fill')")
     expect(job).toContain('opts?.clock?.now')
+    expect(job).toContain('shouldSkipStageForOverallCap(publicStartedAtMs, runDeadlineAtMs)')
+    expect(job).toContain('shouldSkipStageForOverallCap(pendingStartedAtMs, runDeadlineAtMs)')
+    expect(job).toContain('shouldSkipStageForOverallCap(pendingContinuedStartedAtMs, runDeadlineAtMs)')
+    expect(job).toContain('shouldSkipStageForOverallCap(publicContinuedStartedAtMs, runDeadlineAtMs)')
+    expect(job).toContain('shouldSkipStageForOverallCap(fillGateAtMs, runDeadlineAtMs)')
+    expect(job).toContain('shouldSkipStageForOverallCap(fillStartedAtMs, runDeadlineAtMs)')
+    expect(job).toContain('} finally {')
+    expect(job).toContain('await runRec.finish()')
     expect(job).not.toContain('testTimeout')
     const cron = readFileSync(new URL('./instrumentation-register-pre-photo-self-heal-cron.ts', import.meta.url), 'utf8')
     expect(cron).toContain('if (healOnlyTickRunning || autoPhotoTickRunning) return')
