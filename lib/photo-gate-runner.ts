@@ -17,6 +17,7 @@ import {
 } from '@/lib/photo-nightly-audit'
 import { recordPhotoException, type PhotoException } from '@/lib/photo-exception-list'
 import { evaluateRegistrationPhotos, type RegistrationPhotoBlock, type RegistrationPhotoInput } from '@/lib/register-photo-registration-gate'
+import { isPriorityPublicWrong, prioritizePublicWrongIds } from '@/lib/photo-run-order-cap-1129'
 import type { PublicPhotoUsage } from '@/lib/photo-autofill-gate'
 import { mapDestination } from '@/lib/pexels-keyword'
 
@@ -249,10 +250,23 @@ export function exceptionsHitStockQuota(exceptions: ReadonlyArray<{ detail?: str
  * REGRESSION-FREEZE[photo-replace-wrong-1128]: 공개 상품 교체는 registered·같은 일정일 때만 쓰기 — manifest
  * REGRESSION-FREEZE[self-heal-no-cap-1128]: 교체·판정 칸 수 상한 없음, 쿼터 대기 후 재개 — manifest
  */
+function coverOrDayExternalId(p: ProductPhotoFacts, day: number | null): unknown {
+  if (day == null) return p.bgImageExternalId
+  try {
+    const rows = p.schedule ? JSON.parse(p.schedule) : []
+    if (!Array.isArray(rows)) return undefined
+    const row = rows.find((r: Record<string, unknown>, i: number) => (Math.floor(Number(r?.day)) || i + 1) === day) as Record<string, unknown> | undefined
+    const src = row?.imageSource && typeof row.imageSource === 'object' ? (row.imageSource as Record<string, unknown>) : {}
+    return src.externalId
+  } catch {
+    return undefined
+  }
+}
+
 export async function runPublicWrongPhotoReplaceLive(
   prisma: PrismaClient,
   probe: PhotoProbe,
-  opts: { now?: Date; deadlineAtMs?: number; onlyProductIds?: readonly string[]; sleep?: (ms: number) => Promise<void> } = {},
+  opts: { now?: Date; deadlineAtMs?: number; onlyProductIds?: readonly string[]; resumeProductIds?: readonly string[]; nowMs?: () => number; sleep?: (ms: number) => Promise<void> } = {},
 ): Promise<PublicWrongPhotoReplaceResult> {
   const { publicWrongPhotoBlocks, rotateForHour, runWrongPhotoRounds, shouldClearWhenUnreplaceable, WRONG_PHOTO_REPLACE_TIME_BUDGET_MS } = await import('@/lib/photo-replace-wrong-1128')
   const { stockQuotaResumeAtMs } = await import('@/lib/register-photo-stock-rate-guard')
@@ -275,6 +289,7 @@ export async function runPublicWrongPhotoReplaceLive(
   const usage = await loadPublicPhotoUsageCached(prisma)
   const only = opts.onlyProductIds ? new Set(opts.onlyProductIds) : null
   const targetIds: string[] = []
+  const priorityFlags = new Map<string, boolean>()
   // 전 상품 판정(사진 측정 없음, DB 글만) — 상한 없음. 틀린 칸이 있는 상품만 모은다.
   for (const p of rotateForHour(rows, opts.now ?? new Date(), rows.length)) {
     if (only && !only.has(p.id)) continue
@@ -283,7 +298,9 @@ export async function runPublicWrongPhotoReplaceLive(
     if (blocks.length === 0) continue
     out.targets += blocks.length
     targetIds.push(p.id)
+    priorityFlags.set(p.id, isPriorityPublicWrong(p.id, blocks, (day) => coverOrDayExternalId(p, day)))
   }
+  const orderedIds = prioritizePublicWrongIds(targetIds, (id) => priorityFlags.get(id) === true, opts.resumeProductIds ?? [])
   const processOne = async (productId: string) => {
     // 이전 라운드에서 일정이 바뀌었을 수 있어 매번 새로 읽어 판정한다(이미 고친 칸은 빠진다)
     const p = (await prisma.product.findFirst({ where: { id: productId, registrationStatus: 'registered' }, select: PHOTO_FACTS_SELECT })) as ProductPhotoFacts | null
@@ -332,10 +349,10 @@ export async function runPublicWrongPhotoReplaceLive(
     return { replaced: heal.replaced.length, quotaLimited: exceptionsHitStockQuota(heal.exceptions) }
   }
   const r = await runWrongPhotoRounds({
-    productIds: targetIds,
+    productIds: orderedIds,
     processOne,
     quotaResumeAtMs: stockQuotaResumeAtMs,
-    now: () => Date.now(),
+    now: opts.nowMs ?? (() => Date.now()),
     sleep: opts.sleep ?? sleep,
     deadlineAtMs: opts.deadlineAtMs ?? Date.now() + WRONG_PHOTO_REPLACE_TIME_BUDGET_MS,
   })
@@ -374,6 +391,8 @@ export async function runPendingWrongPhotoReplaceLive(
     now?: Date
     deadlineAtMs?: number
     onlyProductIds?: readonly string[]
+    resumeProductIds?: readonly string[]
+    nowMs?: () => number
     sleep?: (ms: number) => Promise<void>
     /** 테스트용: 상품 하나를 고치는 함수. 기본은 runPhotoHealForProduct(무제한·비우기 금지). */
     healOne?: (productId: string) => Promise<{ replaced: number; exceptions: ReadonlyArray<{ detail?: string | null }> }>
@@ -415,6 +434,23 @@ export async function runPendingWrongPhotoReplaceLive(
     targetIds.push(p.id)
   }
   out.targetProducts = targetIds.length
+  const pendingOrdered = (() => {
+    const resume = opts.resumeProductIds ?? []
+    if (resume.length === 0) return targetIds
+    const seen = new Set<string>()
+    const outIds: string[] = []
+    for (const id of resume) {
+      if (!targetIds.includes(id) || seen.has(id)) continue
+      seen.add(id)
+      outIds.push(id)
+    }
+    for (const id of targetIds) {
+      if (seen.has(id)) continue
+      seen.add(id)
+      outIds.push(id)
+    }
+    return outIds
+  })()
   const healOne =
     opts.healOne ??
     (async (id: string) => {
@@ -422,7 +458,7 @@ export async function runPendingWrongPhotoReplaceLive(
       return { replaced: h.heal?.replaced.length ?? 0, exceptions: h.exceptions }
     })
   const r = await runWrongPhotoRounds({
-    productIds: targetIds,
+    productIds: pendingOrdered,
     processOne: async (id) => {
       const h = await healOne(id)
       out.replaced += h.replaced
@@ -431,7 +467,7 @@ export async function runPendingWrongPhotoReplaceLive(
       return { replaced: h.replaced, quotaLimited: exceptionsHitStockQuota(h.exceptions) }
     },
     quotaResumeAtMs: opts.quotaResumeAtMs ?? stockQuotaResumeAtMs,
-    now: () => Date.now(),
+    now: opts.nowMs ?? (() => Date.now()),
     sleep: opts.sleep ?? sleep,
     deadlineAtMs: opts.deadlineAtMs ?? Date.now() + WRONG_PHOTO_REPLACE_TIME_BUDGET_MS,
   })
