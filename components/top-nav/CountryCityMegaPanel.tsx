@@ -4,6 +4,7 @@ import Link from 'next/link'
 import type { MegaMenuCountryGroup } from '@/lib/travel-landing-mega-menu-data'
 import { SPORTS_THEME_TAG_VALUES } from '@/lib/product-listing-kind'
 import { resolveMegaMenuPanelLayout } from '@/lib/mega-menu-panel-layout'
+import { prefetchMegaMenuCityListBrowse } from '@/lib/prefetch-mega-menu-city-browse'
 import { prefetchPropForHref } from '@/lib/route-prefetch-policy'
 import { buildMegaMenuGroupHeaderHref, buildMegaMenuLeafHref } from '@/lib/top-nav-resolve'
 import type { ProductBrowseType } from '@/lib/products-browse-filter'
@@ -59,6 +60,8 @@ export default function CountryCityMegaPanel({ regionId, countryGroups, activePr
                   <Link
                     href={href}
                     prefetch={prefetchPropForHref(href)}
+                    onPointerEnter={() => prefetchMegaMenuCityListBrowse(href)}
+                    onFocus={() => prefetchMegaMenuCityListBrowse(href)}
                     className="block text-center text-sm font-medium text-slate-700 transition hover:text-orange-500 leading-8"
                     title={c.label}
                   >
@@ -92,6 +95,8 @@ export default function CountryCityMegaPanel({ regionId, countryGroups, activePr
                 <Link
                   href={href}
                   prefetch={prefetchPropForHref(href)}
+                  onPointerEnter={() => prefetchMegaMenuCityListBrowse(href)}
+                  onFocus={() => prefetchMegaMenuCityListBrowse(href)}
                   className="block whitespace-nowrap text-center text-[15px] font-bold text-slate-800 transition hover:text-orange-500"
                   title={g.countryLabel}
                 >
@@ -139,6 +144,8 @@ export default function CountryCityMegaPanel({ regionId, countryGroups, activePr
                     <Link
                       href={href}
                       prefetch={prefetchPropForHref(href)}
+                      onPointerEnter={() => prefetchMegaMenuCityListBrowse(href)}
+                      onFocus={() => prefetchMegaMenuCityListBrowse(href)}
                       className="mb-3 block text-center text-[15px] font-bold text-slate-800 transition hover:text-orange-500"
                     >
                       {g.countryLabel}
@@ -162,6 +169,8 @@ export default function CountryCityMegaPanel({ regionId, countryGroups, activePr
                           <Link
                             href={href}
                             prefetch={prefetchPropForHref(href)}
+                            onPointerEnter={() => prefetchMegaMenuCityListBrowse(href)}
+                            onFocus={() => prefetchMegaMenuCityListBrowse(href)}
                             className="mb-3 block text-center text-[15px] font-bold text-slate-800 transition hover:text-orange-500"
                           >
                             {g.countryLabel}
@@ -189,6 +198,8 @@ export default function CountryCityMegaPanel({ regionId, countryGroups, activePr
                           <Link
                             href={href}
                             prefetch={prefetchPropForHref(href)}
+                            onPointerEnter={() => prefetchMegaMenuCityListBrowse(href)}
+                            onFocus={() => prefetchMegaMenuCityListBrowse(href)}
                             className={`block text-center text-sm text-slate-600 transition hover:text-orange-500 ${
                               layout.compact ? 'leading-7' : 'leading-8'
                             }`}

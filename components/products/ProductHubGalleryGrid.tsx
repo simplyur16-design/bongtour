@@ -5,6 +5,10 @@ import {
   HUB_MOBILE_SMALL_CARD_CELL_WIDTH_CLASS,
   HUB_MOBILE_SMALL_CARD_ROW_CLASS,
 } from '@/lib/hub-main-menu-card-layout'
+import {
+  HUB_FEATURED_MOBILE_CARD_IMAGE_SIZES,
+  HUB_MOBILE_SMALL_CARD_IMAGE_SIZES,
+} from '@/lib/product-card-image-sizes'
 import { splitHeroPlusSmall } from '@/lib/hub-gallery-rotation'
 import HubProductCardScrollRow from '@/components/products/HubProductCardScrollRow'
 import EsimProductListNativeCard from '@/app/components/travel/EsimProductListNativeCard'
@@ -45,6 +49,7 @@ export default function ProductHubGalleryGrid({
             item={featured}
             formatWon={formatWon}
             seasonalPickBadge={Boolean(seasonalPickIds?.has(featured.id))}
+            imageSizes={HUB_FEATURED_MOBILE_CARD_IMAGE_SIZES}
           />
         </div>
       ) : null}
@@ -64,6 +69,7 @@ export default function ProductHubGalleryGrid({
                 item={item}
                 formatWon={formatWon}
                 seasonalPickBadge={Boolean(seasonalPickIds?.has(item.id))}
+                imageSizes={HUB_MOBILE_SMALL_CARD_IMAGE_SIZES}
               />
             </li>
           ))}

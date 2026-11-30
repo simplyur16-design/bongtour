@@ -2,7 +2,7 @@
  * 상품 목록 browse 전용 — 필터(출발확정·항공시간·요일·현지옵션 등)에 필요한 필드까지 포함.
  * 인당 가격 계산은 `adultPrice`·`departureDate`만 필수이며 나머지는 필터 전용.
  */
-import type { Prisma } from '@prisma/client'
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getPublicBookableMinDate, toSeoulYmd } from '@/lib/public-bookable-date'
 
@@ -111,7 +111,7 @@ export function buildProductBrowseFindManySelectWithoutDepartures() {
   }
 }
 
-const BROWSE_DEPARTURE_PER_PRODUCT_TAKE = 100
+export const BROWSE_DEPARTURE_PER_PRODUCT_TAKE = 100
 
 /** browse 출발 행 — 필터·인당가·긴급모객 카드 */
 export function buildProductBrowseDepartureSelect() {
@@ -166,30 +166,67 @@ export type ProductBrowseIncludedRow = ProductBrowseFindManyRowWithoutDepartures
   departures: ProductBrowseDepartureRow[]
 }
 
-export async function fetchBrowseDeparturesByProductIds(
-  productIds: string[],
-  baseDate: Date = new Date()
-): Promise<Map<string, ProductBrowseDepartureRow[]>> {
+export function groupBrowseDeparturesByProductId(
+  departures: ProductBrowseDepartureRow[],
+  perProductTake: number = BROWSE_DEPARTURE_PER_PRODUCT_TAKE,
+): Map<string, ProductBrowseDepartureRow[]> {
   const out = new Map<string, ProductBrowseDepartureRow[]>()
-  if (productIds.length === 0) return out
-
-  const minDeparture = getPublicBookableMinDate(baseDate)
-  const departures = await prisma.productDeparture.findMany({
-    where: {
-      productId: { in: productIds },
-      departureDate: { gte: minDeparture },
-    },
-    orderBy: [{ productId: 'asc' }, { departureDate: 'asc' }],
-    select: buildProductBrowseDepartureSelect(),
-  })
-
   for (const d of departures) {
     const list = out.get(d.productId) ?? []
-    if (list.length >= BROWSE_DEPARTURE_PER_PRODUCT_TAKE) continue
+    if (list.length >= perProductTake) continue
     list.push(d)
     out.set(d.productId, list)
   }
   return out
+}
+
+/**
+ * 상품당 가장 이른 출발 `BROWSE_DEPARTURE_PER_PRODUCT_TAKE`행만 조회.
+ * 선택 컬럼·정렬·상한은 기존 findMany+JS cap 과 동일. 스키마·인덱스 변경 없음.
+ */
+export async function fetchBrowseDeparturesByProductIds(
+  productIds: string[],
+  baseDate: Date = new Date()
+): Promise<Map<string, ProductBrowseDepartureRow[]>> {
+  if (productIds.length === 0) return new Map()
+
+  const minDeparture = getPublicBookableMinDate(baseDate)
+  const departures = await prisma.$queryRaw<ProductBrowseDepartureRow[]>`
+    SELECT
+      "productId",
+      "adultPrice",
+      "baselineAdultPrice",
+      "departureDate",
+      "minPax",
+      "outboundDepartureAt",
+      "carrierName",
+      "seatCount",
+      "seatsStatusRaw",
+      "statusRaw",
+      "isBookable"
+    FROM (
+      SELECT
+        "productId",
+        "adultPrice",
+        "baselineAdultPrice",
+        "departureDate",
+        "minPax",
+        "outboundDepartureAt",
+        "carrierName",
+        "seatCount",
+        "seatsStatusRaw",
+        "statusRaw",
+        "isBookable",
+        ROW_NUMBER() OVER (PARTITION BY "productId" ORDER BY "departureDate" ASC) AS "_rn"
+      FROM "ProductDeparture"
+      WHERE "productId" IN (${Prisma.join(productIds)})
+        AND "departureDate" >= ${minDeparture}
+    ) "browse_dep_capped"
+    WHERE "_rn" <= ${BROWSE_DEPARTURE_PER_PRODUCT_TAKE}
+    ORDER BY "productId" ASC, "departureDate" ASC
+  `
+
+  return groupBrowseDeparturesByProductId(departures)
 }
 
 export function attachBrowseDeparturesToProducts(

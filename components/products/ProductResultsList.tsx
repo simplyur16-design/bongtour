@@ -27,6 +27,7 @@ import SafeImage from '@/app/components/SafeImage'
 import UnsplashPhotoCredit from '@/app/components/ui/UnsplashPhotoCredit'
 import type { UnsplashCredit } from '@/lib/unsplash-credit'
 import { COVER_IMAGE_LIST_NEXT_QUALITY } from '@/lib/cover-image-quality'
+import { resolveProductCardImageSizes } from '@/lib/product-card-image-sizes'
 import { isSrcOptimizableByNextImage } from '@/lib/is-src-optimizable-by-next-image'
 import { PRODUCT_CARD_IMAGE_BLUR_DATA_URL } from '@/lib/product-card-image-blur'
 import { formatOriginSourceForDisplay } from '@/lib/supplier-origin'
@@ -707,6 +708,7 @@ export function ProductResultCard({
   featured = false,
   hero = false,
   hubSquareSmall = false,
+  imageSizes,
 }: {
   item: ResultItem
   formatWon: (n: number | null) => string
@@ -718,6 +720,8 @@ export function ProductResultCard({
   hero?: boolean
   /** PC 허브 — 워드 작은 사각형 타일 */
   hubSquareSmall?: boolean
+  /** 실제 칸 폭 `sizes`. 없으면 레이아웃 기본값 */
+  imageSizes?: string
 }) {
   const cardSrc = (item.coverImageUrl ?? item.bgImageUrl ?? '').trim()
   // REGRESSION-FREEZE[seo-home-image-alt]: 상품 사진 alt = 여행지 사진 설명(빈 alt 금지, 요청서 C11) — manifest
@@ -796,17 +800,13 @@ export function ProductResultCard({
               className="object-cover"
               // REGRESSION-FREEZE[product-card-image-object-position]: slug별 카드 자르는 위치 (lib/product-card-image-position.ts)
               style={productCardImageObjectPositionStyle(item.slug)}
-              sizes={
-                hubSquareSmall
-                  ? '(max-width:1280px) 22vw, 240px'
-                  : compact
-                  ? '(max-width:768px) 42vw, (max-width:1024px) 25vw, 20vw'
-                  : hero
-                    ? '(max-width:768px) 100vw, (max-width:1024px) 50vw, 50vw'
-                    : featured
-                      ? '(max-width:768px) 100vw, (max-width:1024px) 50vw, 40vw'
-                      : '(max-width:768px) 100vw, (max-width:1024px) 50vw, 25vw'
-              }
+              sizes={resolveProductCardImageSizes({
+                imageSizes,
+                hubSquareSmall,
+                compact,
+                hero,
+                featured,
+              })}
               quality={COVER_IMAGE_LIST_NEXT_QUALITY}
               {...(cardBlur
                 ? { placeholder: 'blur' as const, blurDataURL: PRODUCT_CARD_IMAGE_BLUR_DATA_URL }
