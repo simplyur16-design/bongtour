@@ -36281,6 +36281,28 @@
         "lib/inflight-promise-dedupe.test.ts",
         "lib/products-browse-cached.test.ts"
       ]
+    },
+    {
+      "id": "overseas-hub-country-leaf-exact",
+      "tier": [
+        "ci"
+      ],
+      "summary": "해외 허브 국가 리프(menuGroup+country, 도시 없음): 전량 카탈로그가 브라우저에 있어도(상위탭→국가 이동) 메뉴 그룹 전체가 아니라 URL 국가 countryTag 상품만 — 처음 진입(서버 geo)과 같은 카드. 태그 없는 서버 geo 응답은 그대로 통과(PR196 가드 의도) (1201)",
+      "checks": [
+        {
+          "file": "lib/overseas-hub-client-catalog-filter.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[overseas-hub-country-leaf-exact]",
+            "function narrowMenuGroupPoolToCountry",
+            "if (!poolHasCountryTags) return pool",
+            "if (country) return narrowMenuGroupPoolToCountry(byMenuGroup, region, country)"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/overseas-hub-country-leaf-exact.test.ts",
+        "lib/overseas-hub-client-catalog-filter.test.ts"
+      ]
     }
   ],
   "vitestSuites": [
