@@ -5,6 +5,11 @@ import type { Prisma } from '@prisma/client'
 import { resolveProductCityToKoreanDisplay, resolveProductCountryToKoreanDisplay } from '@/lib/browse-country-url-resolve'
 import { BROWSE_SLUG_PREFER_TREE_KR_LABEL, koreanCountryLabelFromBrowseSlug } from '@/lib/location-url-slugs'
 import { buildMultiCountryDetectionHaystack, termAppearsInHaystack } from '@/lib/geo-haystack-match'
+import {
+  blankTransitHubTerms,
+  sanitizeScheduleTextForCountryDetection,
+  stripNonVisitGeoPhrases,
+} from '@/lib/geo-country-evidence-sanitize'
 import { matchMegaMenuSsotCityKeysInHaystack } from '@/lib/mega-menu-ssot-city-keys'
 import {
   findGroupKeyForCountryKey,
@@ -144,6 +149,10 @@ export type MultiCountryAutoPlan =
       confidence: 'high' | 'medium' | 'low'
       countryKeys: string[]
       declaredN: number
+      /** 제목에 Country.koreanLabel 그대로 적힌 나라 (트리 토큰 제외) */
+      titleCountryKeys?: string[]
+      /** 국가 목록 전부가 제목에 국가명으로 적혀 있음 (low여도 태그 가능) */
+      fromTitle?: boolean
     }
 
 export function declaredCountryCountFromTitle(title: string): number | null {
@@ -261,10 +270,19 @@ export async function detectMultiCountryAutoPlan(
   },
   primaryMasterCountryKey: string | null,
 ): Promise<MultiCountryAutoPlan> {
-  const title = opts.title.trim()
-  const nDeclared = declaredCountryCountFromTitle(title)
+  const nDeclared = declaredCountryCountFromTitle(opts.title.trim())
+  // 제목·목적지의 비방문 고정 표현(「#하바나호텔」 등)도 국가 판정에서는 지운다.
+  const title = stripNonVisitGeoPhrases(opts.title).trim()
+  const primaryDestination = opts.primaryDestination ? stripNonVisitGeoPhrases(opts.primaryDestination) : null
+  const destinationRaw = opts.destinationRaw ? stripNonVisitGeoPhrases(opts.destinationRaw) : null
 
-  const hay = buildMultiCountryDetectionHaystack(opts)
+  // 일정 본문은 방문 근거가 아닌 토막(경유·공항·「스페인 계단」「로마 문명」 등)을 지운 뒤 국가 판정에 쓴다.
+  const hay = buildMultiCountryDetectionHaystack({
+    title,
+    primaryDestination,
+    destinationRaw,
+    scheduleHaystack: sanitizeScheduleTextForCountryDetection(opts.scheduleHaystack),
+  })
   if (!hay.trim()) {
     if (nDeclared) return { kind: 'multi', confidence: 'low', countryKeys: [], declaredN: nDeclared }
     return { kind: 'none' }
@@ -275,6 +293,15 @@ export async function detectMultiCountryAutoPlan(
     select: { countryKey: true, koreanLabel: true },
   })
   const sorted = [...countries].sort((a, b) => b.koreanLabel.length - a.koreanLabel.length)
+  // 제목에 국가명이 독립 표기로 적힌 나라만(「아일랜드투어」「프랑스풍」 같은 붙여쓰기는 제외)
+  const titleCountryKeys = sorted
+    .filter((c) => {
+      const label = c.koreanLabel.trim()
+      if (label.length < 2) return false
+      const esc = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      return new RegExp(`(^|[^\\uac00-\\ud7a3])${esc}(?:일주)?(?=$|[^\\uac00-\\ud7a3])`).test(title)
+    })
+    .map((c) => c.countryKey)
 
   const collectFromHay = (haystack: string): string[] => {
     const foundKeys: string[] = []
@@ -309,7 +336,7 @@ export async function detectMultiCountryAutoPlan(
   }
 
   // REGRESSION-FREEZE[mega-menu-product-alignment]: title/dest countries beat schedule transit hubs — manifest
-  const destHay = [title, opts.primaryDestination ?? '', opts.destinationRaw ?? '']
+  const destHay = [title, primaryDestination ?? '', destinationRaw ?? '']
     .filter((s) => String(s).trim())
     .join(' ')
   let foundKeys = collectFromHay(hay)
@@ -333,6 +360,20 @@ export async function detectMultiCountryAutoPlan(
     foundKeys = foundKeys.filter((k) => k !== 'united-states')
   }
 
+  // 경유 허브(이스탄불·두바이·도하 등)만 근거인 나라는 방문국에서 뺀다.
+  // 제목·목적지에 나라가 1개 이상 있거나, 제목 N국보다 많이 잡혔을 때만. 대표 국가는 빼지 않는다.
+  const transitOnly = new Set<string>()
+  if (destKeys.length >= 1 || (nDeclared && foundKeys.length > nDeclared)) {
+    const keysWithoutHubs = new Set(collectFromHay(blankTransitHubTerms(hay)))
+    const candidates = foundKeys.filter(
+      (k) => !destKeys.includes(k) && k !== primaryMasterCountryKey && !keysWithoutHubs.has(k),
+    )
+    const canDrop =
+      destKeys.length >= 1 ? candidates : candidates.slice(0, Math.max(0, foundKeys.length - (nDeclared ?? 0)))
+    for (const k of canDrop) transitOnly.add(k)
+    if (transitOnly.size > 0) foundKeys = foundKeys.filter((k) => !transitOnly.has(k))
+  }
+
   const used = new Set(foundKeys)
   const megaCityKeys = await matchMegaMenuSsotCityKeysInHaystack(db, hay)
   if (megaCityKeys.length > 0 && destKeys.length < 2) {
@@ -341,6 +382,7 @@ export async function detectMultiCountryAutoPlan(
       select: { countryKey: true },
     })
     for (const c of cities) {
+      if (transitOnly.has(c.countryKey)) continue
       if (!used.has(c.countryKey)) {
         foundKeys.push(c.countryKey)
         used.add(c.countryKey)
@@ -359,7 +401,7 @@ export async function detectMultiCountryAutoPlan(
 
   if (foundKeys.length < 2) {
     if (nDeclared && foundKeys.length > 0) {
-      return { kind: 'multi', confidence: 'low', countryKeys: foundKeys, declaredN: nDeclared }
+      return { kind: 'multi', confidence: 'low', countryKeys: foundKeys, declaredN: nDeclared, titleCountryKeys }
     }
     return { kind: 'none' }
   }
@@ -378,7 +420,7 @@ export async function detectMultiCountryAutoPlan(
   // REGRESSION-FREEZE[mega-menu-product-alignment]: null primary + N개국 일치 → high multi tags — manifest
   if (!primaryMasterCountryKey) {
     if (nDeclared && foundKeys.length === nDeclared) {
-      return { kind: 'multi', confidence: 'high', countryKeys: foundKeys, declaredN: nDeclared }
+      return { kind: 'multi', confidence: 'high', countryKeys: foundKeys, declaredN: nDeclared, titleCountryKeys }
     }
     if (nDeclared && foundKeys.length >= 2) {
       return {
@@ -386,6 +428,7 @@ export async function detectMultiCountryAutoPlan(
         confidence: foundKeys.length >= nDeclared ? 'medium' : 'low',
         countryKeys: foundKeys,
         declaredN: nDeclared,
+        titleCountryKeys,
       }
     }
     if (foundKeys.length >= 2) {
@@ -394,29 +437,39 @@ export async function detectMultiCountryAutoPlan(
         confidence: 'medium',
         countryKeys: foundKeys,
         declaredN: foundKeys.length,
+        titleCountryKeys,
       }
     }
     return { kind: 'none' }
   }
 
   if (!foundKeys.includes(primaryMasterCountryKey) && !primaryIsTreeClusterOnly) {
-    return { kind: 'multi', confidence: 'low', countryKeys: foundKeys, declaredN: declaredN }
+    const fromTitle = foundKeys.length >= 2 && foundKeys.every((k) => titleCountryKeys.includes(k))
+    return {
+      kind: 'multi',
+      confidence: 'low',
+      countryKeys: foundKeys,
+      declaredN: declaredN,
+      titleCountryKeys,
+      ...(fromTitle ? { fromTitle: true } : {}),
+    }
   }
 
   if (primaryIsTreeClusterOnly && foundKeys.length >= 2) {
     if (nDeclared && foundKeys.length === nDeclared) {
-      return { kind: 'multi', confidence: 'high', countryKeys: foundKeys, declaredN: nDeclared }
+      return { kind: 'multi', confidence: 'high', countryKeys: foundKeys, declaredN: nDeclared, titleCountryKeys }
     }
     return {
       kind: 'multi',
       confidence: 'medium',
       countryKeys: foundKeys,
       declaredN: nDeclared ?? foundKeys.length,
+      titleCountryKeys,
     }
   }
 
   if (nDeclared && foundKeys.length === nDeclared) {
-    return { kind: 'multi', confidence: 'high', countryKeys: foundKeys, declaredN: nDeclared }
+    return { kind: 'multi', confidence: 'high', countryKeys: foundKeys, declaredN: nDeclared, titleCountryKeys }
   }
 
   if (foundKeys.length >= 2) {
@@ -425,10 +478,11 @@ export async function detectMultiCountryAutoPlan(
       confidence: 'medium',
       countryKeys: foundKeys,
       declaredN: nDeclared ?? foundKeys.length,
+      titleCountryKeys,
     }
   }
 
-  return { kind: 'multi', confidence: 'low', countryKeys: foundKeys, declaredN: declaredN }
+  return { kind: 'multi', confidence: 'low', countryKeys: foundKeys, declaredN: declaredN, titleCountryKeys }
 }
 
 /** low만 운영자 검수(pending). medium은 태그 생성·등록 가능(마스터 bar 통과 시). */

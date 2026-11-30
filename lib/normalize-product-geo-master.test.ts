@@ -215,3 +215,122 @@ describe('detectMultiCountryAutoPlan', () => {
     }
   })
 })
+
+describe('detectMultiCountryAutoPlan — 비방문 지명·경유 허브 정리 (2026-11-30 오분류 점검)', () => {
+  beforeEach(() => {
+    resetMegaMenuSsotCityKeysCache()
+  })
+
+  const countries = [
+    { countryKey: 'switzerland', koreanLabel: '스위스' },
+    { countryKey: 'turkey', koreanLabel: '튀르키예' },
+    { countryKey: 'italy', koreanLabel: '이탈리아' },
+    { countryKey: 'france', koreanLabel: '프랑스' },
+    { countryKey: 'spain', koreanLabel: '스페인' },
+    { countryKey: 'egypt', koreanLabel: '이집트' },
+    { countryKey: 'jordan', koreanLabel: '요르단' },
+    { countryKey: 'united-arab-emirates', koreanLabel: '아랍에미리트' },
+    { countryKey: 'vietnam', koreanLabel: '베트남' },
+    { countryKey: 'cuba', koreanLabel: '쿠바' },
+  ]
+  const keysOf = (plan: Awaited<ReturnType<typeof detectMultiCountryAutoPlan>>) =>
+    plan.kind === 'multi' ? plan.countryKeys : []
+
+  it('스위스 일주 — 일정에만 있는 이스탄불(환승 허브)로 turkey를 넣지 않는다 (내일 2EZZ9873)', async () => {
+    const plan = await detectMultiCountryAutoPlan(
+      mockDb(countries) as never,
+      {
+        title: '스위스 일주',
+        primaryDestination: null,
+        destinationRaw: null,
+        scheduleHaystack: '인천 출발 이스탄불 도착 후 시내 관광\n취리히 루체른 인터라켄 융프라우',
+      },
+      'switzerland',
+    )
+    expect(keysOf(plan)).not.toContain('turkey')
+  })
+
+  it('튀르키예 일주 — 「로마 문명의 꽃, 에페소」로 italy를 넣지 않는다 (참좋은 EPP200)', async () => {
+    const plan = await detectMultiCountryAutoPlan(
+      mockDb(countries) as never,
+      {
+        title: '튀르키예 일주 9일',
+        primaryDestination: '튀르키예',
+        destinationRaw: null,
+        scheduleHaystack: '로마 문명의 꽃, 에페소 유적 관광\n카파도키아 파묵칼레',
+      },
+      'turkey',
+    )
+    expect(keysOf(plan)).not.toContain('italy')
+  })
+
+  it('서유럽 3개국 — 「로마의 휴일의 스페인 계단」으로 spain을 넣지 않는다 (노랑 EWP2347)', async () => {
+    const plan = await detectMultiCountryAutoPlan(
+      mockDb(countries) as never,
+      {
+        title: '서유럽 3개국 10일 프랑스 스위스 이탈리아',
+        primaryDestination: null,
+        destinationRaw: null,
+        scheduleHaystack: '파리 에펠탑\n융프라우\n로마 시내 · 로마의 휴일의 스페인 계단',
+      },
+      'italy',
+    )
+    expect(plan.kind).toBe('multi')
+    expect(keysOf(plan)).toEqual(expect.arrayContaining(['france', 'switzerland', 'italy']))
+    expect(keysOf(plan)).not.toContain('spain')
+  })
+
+  it('제목 「#하바나호텔」·일정 「Premier Havana Hotel」로 cuba를 넣지 않는다 (하나 AVB225270101ZEH)', async () => {
+    const db = mockDb(countries)
+    // DB 메가메뉴 카드 도시 havana(아바나) → City.countryKey cuba 로 이어지는 실제 경로를 재현
+    db.megaMenuGroupCardCity.findMany = vi.fn().mockResolvedValue([{ cityKey: 'havana' }])
+    db.city.findMany = vi.fn().mockImplementation(async (a?: { where?: { cityKey?: { in?: string[] } } }) =>
+      (a?.where?.cityKey?.in ?? [])
+        .filter((k) => k === 'havana')
+        .map(() => ({ cityKey: 'havana', koreanLabel: '아바나', countryKey: 'cuba' })),
+    )
+    const plan = await detectMultiCountryAutoPlan(
+      db as never,
+      {
+        title: '나트랑 자유여행 5일 #하바나호텔/디럭스오션뷰',
+        primaryDestination: '나트랑',
+        destinationRaw: null,
+        scheduleHaystack: '숙소는 Premier Havana Hotel입니다. 나트랑 시내 관광',
+      },
+      'vietnam',
+    )
+    expect(keysOf(plan)).not.toContain('cuba')
+  })
+
+  it('대표 국가가 제목 국가와 다르면 low지만 제목 국가만으로 이뤄졌다는 표시(fromTitle)를 붙인다 (참좋은 EPM012)', async () => {
+    const plan = await detectMultiCountryAutoPlan(
+      mockDb(countries) as never,
+      {
+        title: '[부산출발] 이집트/요르단 11일',
+        primaryDestination: null,
+        destinationRaw: null,
+        scheduleHaystack: '이집트 카이로 피라미드\n요르단 페트라',
+      },
+      'united-arab-emirates',
+    )
+    expect(plan.kind).toBe('multi')
+    if (plan.kind !== 'multi') return
+    expect(plan.confidence).toBe('low')
+    expect(plan.titleCountryKeys).toEqual(expect.arrayContaining(['egypt', 'jordan']))
+    expect(plan.fromTitle).toBe(true)
+  })
+
+  it('일정에서만 잡힌 나라가 섞이면 fromTitle을 붙이지 않는다', async () => {
+    const plan = await detectMultiCountryAutoPlan(
+      mockDb(countries) as never,
+      {
+        title: '이집트 일주 10일',
+        primaryDestination: null,
+        destinationRaw: null,
+        scheduleHaystack: '이집트 카이로\n프랑스 파리 자유시간',
+      },
+      'united-arab-emirates',
+    )
+    if (plan.kind === 'multi') expect(plan.fromTitle).not.toBe(true)
+  })
+})

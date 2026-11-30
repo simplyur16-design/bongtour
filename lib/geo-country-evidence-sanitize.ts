@@ -1,0 +1,90 @@
+/**
+ * 다국가 판정(detectMultiCountryAutoPlan) — 일정 본문에서 방문 근거가 아닌 지명 토막을 지운다.
+ * REGRESSION-FREEZE[geo-classify-evidence-1130]: 비방문 지명·경유 토막은 국가 근거 아님 — manifest
+ * 사장님 2026-11-30 18:03 '가져올때 나라 도시 분류하는것도 손와야할거야' 대응.
+ *
+ * 1) 지명이 들어가지만 방문지가 아닌 고정 표현(실제 오분류 상품에서 확인한 것만):
+ *    - 「로마의 휴일의 스페인 계단」(노랑 EWP2347·EWP2447·EWP2277 → spain 오태깅)
+ *    - 「로마 문명의 꽃, 에페소」(참좋은 EPP200·EPP299 튀르키예 → italy 오태깅)
+ *    - 「베트남 200년 전통의 밀라노 노천 카페」(노랑 AVP7185 나트랑 → italy 오태깅)
+ *    - 「프랑스 식민지 시대에 지어진 핑크 다낭 대성당」(노랑 AVP4474 등 다낭 → france 오태깅)
+ *    - 「프리미어 하바나 호텔」「Premier Havana Hotel」·제목 「#하바나호텔」(하나 AVB525270101TWH 등 나트랑 → cuba 오태깅)
+ *    - 「사랑의 절벽과 스페인 광장」(하나 PGP351261207BX0 괌 → spain 오태깅)
+ *    - 「몽골리안 BBQ」(롯데 C35A261012TW000 대만 → mongolia 오태깅)
+ *    - 「송파 바쿠테」(내일 2AZZ2720 싱가포르 → azerbaijan 오태깅)
+ *    - 「터키 항공은 이스탄불을 경유」(내일 2EZZ8359 프라하 → turkey 오태깅)
+ *    - 「수하물 찾은 후에」(한진 KW41339·KW41C10 프랑스 → vietnam 「후에」 오매칭)
+ * 2) 도시 태그와 같은 방문 근거 정리(`sanitizeCityVisitText`): 경유·환승·공항 토막, 안내문 줄, 비유 표현.
+ *
+ * 1)은 제목·목적지에도 적용, 2)는 일정 본문 전용(제목 해시태그는 건드리지 않음).
+ */
+import { sanitizeCityVisitText } from '@/lib/register-city-tag-guard'
+
+const NON_VISIT_GEO_PHRASES: readonly RegExp[] = [
+  /스페인\s*계단/g,
+  /로마의\s*휴일/g,
+  /고대\s*로마/g,
+  /로마\s*(?:문명|시대|제국|유적)/g,
+  /밀라노\s*노천/g,
+  /프랑스\s*식민(?:지|시대)?/g,
+  /(?:하바나|havana)\s*(?:호텔|hotel)/gi,
+  /스페인\s*광장/g,
+  /몽골리안/g,
+  /바쿠테/g,
+  /(?:터키|튀르키예)\s*항공/g,
+  // 「~한 후에」「도착 후에」의 「후에」(베트남 Hue 아님)
+  /(?<=[은는한된난온간본던]|도착|식사|체크인|관광|이동|투숙|휴식|조식|중식|석식|탑승|수속)\s*후에/g,
+]
+
+export function stripNonVisitGeoPhrases(text: string): string {
+  let out = text
+  for (const re of NON_VISIT_GEO_PHRASES) out = out.replace(re, ' ')
+  return out
+}
+
+/** 일정 본문(title·description·routeText 합본) → 국가 판정용 텍스트 */
+export function sanitizeScheduleTextForCountryDetection(
+  text: string | null | undefined,
+): string | null {
+  const raw = String(text ?? '')
+  if (!raw.trim()) return null
+  const out = sanitizeCityVisitText(stripNonVisitGeoPhrases(raw)).trim()
+  return out || null
+}
+
+/**
+ * 장거리 노선 환승 허브 도시 표기. 제목·목적지에 그 나라가 없고 근거가 이 표기뿐이면 경유지로 본다.
+ * (내일 2EZZ9873 스위스 일주·롯데 E01A260918TK000 시칠리아+몰타 → turkey, 노랑 EWP2447 → UAE)
+ */
+export const TRANSIT_HUB_TERMS: readonly string[] = [
+  '이스탄불',
+  '두바이',
+  '도하',
+  '아부다비',
+  '헬싱키',
+  'Istanbul',
+  'Dubai',
+  'Doha',
+  'Abu Dhabi',
+  'Helsinki',
+]
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/** 「인도하는」 같은 일반어 속 「도하」는 지우지 않는다 — 앞은 한글 경계, 2글자 표기는 뒤도 경계(조사 허용) */
+const HUB_SUFFIX_OK = '(?=$|[^\\uac00-\\ud7a3]|의|에|에서|으로|로|와|과|을|를|경유|공항|국제공항|출발|도착|환승|이동|시내|관광|투어)'
+
+export function blankTransitHubTerms(text: string): string {
+  let out = text
+  for (const t of TRANSIT_HUB_TERMS) {
+    if (/[\uac00-\ud7a3]/.test(t)) {
+      const suffix = [...t].length <= 2 ? HUB_SUFFIX_OK : ''
+      out = out.replace(new RegExp(`(^|[^\\uac00-\\ud7a3])${escapeRegExp(t)}${suffix}`, 'g'), '$1 ')
+    } else {
+      out = out.replace(new RegExp(`\\b${escapeRegExp(t)}\\b`, 'gi'), ' ')
+    }
+  }
+  return out
+}

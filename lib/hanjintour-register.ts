@@ -17,6 +17,14 @@ import { ensureBrandIdForKey } from '@/lib/ensure-product-brand'
 import { computeDepartureSlotKeyFromDate } from '@/lib/departure-slot-key'
 import { recomputeProductDepartureCacheSafe } from '@/lib/product-departure-cache'
 import {
+  buildRegisterCityVisitHaystackFromSchedule,
+  buildRegisterGeoHaystackFromSchedule,
+  type RegisterGeoScheduleRow,
+} from '@/lib/register-geo-schedule-haystack'
+import { registerGeoTagSyncOpts, resolveMegaMenuGeoForRegister } from '@/lib/register-resolve-mega-menu-geo'
+import { syncProductGeoTagsForRegister } from '@/lib/sync-product-geo-tags'
+import type { ProductLocationKeyPrismaFields } from '@/lib/product-location-key-match'
+import {
   classifyHanjintourCategory,
   isHanjintourDomesticListing,
   type HanjintourCategory,
@@ -147,6 +155,28 @@ export function planHanjintourPendingEnqueue(input: HanjintourRegisterInput): Ha
   }
 }
 
+/** 저장 일정(JSON: description·cities) → 다른 공급사와 같은 geo 일정 행(title·description·routeText) */
+export function hanjintourGeoScheduleRows(scheduleJsonText: string): RegisterGeoScheduleRow[] {
+  let rows: unknown
+  try {
+    rows = JSON.parse(scheduleJsonText)
+  } catch {
+    return []
+  }
+  if (!Array.isArray(rows)) return []
+  return rows.map((r) => {
+    const row = (r ?? {}) as { description?: unknown; cities?: unknown }
+    const cities = Array.isArray(row.cities)
+      ? row.cities.map((c) => String(c ?? '').trim()).filter(Boolean)
+      : []
+    return {
+      title: cities.join(' · ') || null,
+      description: typeof row.description === 'string' ? row.description : null,
+      routeText: cities.join(' - ') || null,
+    }
+  })
+}
+
 function departureDate(iso: string): Date {
   return new Date(`${iso}T00:00:00.000Z`)
 }
@@ -170,6 +200,27 @@ export async function applyHanjintourPendingPlan(
   if (existing?.registrationStatus === 'registered') return { ok: false, reason: 'already_public' }
 
   const brandId = await ensureBrandIdForKey(prisma, HANJINTOUR_SUPPLIER_KEY)
+
+  // 다른 7곳 등록 흐름과 같은 메가메뉴 geo SSOT(resolve → 저장 → syncProductGeoTagsForRegister).
+  // geo 판정 실패는 적재를 막지 않는다(이전과 같이 geo 없이 pending 저장).
+  const geoSchedule = hanjintourGeoScheduleRows(plan.scheduleJson)
+  const scheduleHaystack = buildRegisterGeoHaystackFromSchedule(geoSchedule)
+  const cityVisitHaystack = buildRegisterCityVisitHaystackFromSchedule(geoSchedule)
+  const geoInput = {
+    title: plan.title,
+    originSource: plan.originSource,
+    destination: null,
+    destinationRaw: null,
+    primaryDestination: null,
+    bodyText: scheduleHaystack,
+  }
+  let geo: ProductLocationKeyPrismaFields | null = null
+  try {
+    geo = (await resolveMegaMenuGeoForRegister(prisma, geoInput)).geo
+  } catch (e) {
+    console.warn('[hanjintour-register] geo resolve skipped', { originCode: plan.originCode, error: String(e) })
+  }
+
   const data = {
     originSource: plan.originSource,
     originCode: plan.originCode,
@@ -187,11 +238,26 @@ export async function applyHanjintourPendingPlan(
     themeTags: plan.category.themeTag,
     localDepartureTag: plan.category.localDepartureTag,
     ...(brandId ? { brandId } : {}),
+    ...(geo ?? {}),
   }
 
   const product = existing
     ? await prisma.product.update({ where: { id: existing.id }, data, select: { id: true } })
     : await prisma.product.create({ data, select: { id: true } })
+
+  if (geo) {
+    try {
+      // pending 상품만 여기 온다(registered는 위에서 already_public). 상태·가격·제목은 바꾸지 않는다.
+      await syncProductGeoTagsForRegister(
+        prisma,
+        product.id,
+        geo,
+        registerGeoTagSyncOpts(geoInput, scheduleHaystack, cityVisitHaystack),
+      )
+    } catch (e) {
+      console.warn('[hanjintour-register] geo tag sync skipped', { productId: product.id, error: String(e) })
+    }
+  }
 
   for (const row of plan.departures) {
     const departureDateValue = departureDate(row.date)
