@@ -17,6 +17,7 @@ import {
   subscribeOverseasHubUrl,
 } from '@/lib/overseas-hub-client-nav'
 import { shouldEnsureOverseasHubFullCatalog } from '@/lib/overseas-hub-city-list-load'
+import { resolveOverseasHubCatalogLoadPlan } from '@/lib/overseas-hub-catalog-load-plan'
 import { fetchProductsBrowseClientJson } from '@/lib/products-browse-client-fetch'
 import {
   buildOverseasHubBrowseQueryKey,
@@ -41,6 +42,8 @@ type Props = {
  * - 중·하: 워밍 카탈로그 있으면 즉시 클라이언트 필터 (메가메뉴 클릭 지연 제거)
  * - 중·하 cold(카탈로그 없음): 서버 geo WHERE fetch. 전량 카탈로그(limit=10000)는
  *   geo가 상한(500)에 닿아 잘렸을 때만 이어서 로드한다(첫 클릭 병행 제거).
+ * - 하이드레이션 첫 effect(서버 스냅샷 '')는 실제 URL과 다르면 건너뛴다 — 국가·도시 페이지 cold 진입에서
+ *   전량 카탈로그가 먼저 나가던 경로 제거 (`resolveOverseasHubCatalogLoadPlan`).
  * REGRESSION-FREEZE[overseas-hub-server-geo-fetch]: root wires server geo fetch — manifest
  * REGRESSION-FREEZE[overseas-hub-mega-warm-catalog-instant]: warm mid/leaf no server wait — manifest
  */
@@ -67,11 +70,23 @@ export default function OverseasHubCatalogRoot({
   useEffect(() => {
     let cancelled = false
     const sp = new URLSearchParams(searchParamsString)
-    const needsServerGeo = overseasHubUrlNeedsServerGeoFetch(sp)
 
     // REGRESSION-FREEZE[overseas-hub-mega-warm-catalog-instant]: peek 있으면 mid/leaf도 즉시 — manifest
     const peek = peekOverseasHubCatalogItems()
-    if (peek.length > 0) {
+    // REGRESSION-FREEZE[overseas-hub-no-hydration-full-catalog]: 하이드레이션 서버 스냅샷('')으로
+    // 국가·도시 페이지에서 전량 카탈로그(limit=10000)를 먼저 쏘지 않음 — manifest
+    const plan = resolveOverseasHubCatalogLoadPlan({
+      renderedSearchParams: searchParamsString,
+      liveSearchParams: typeof window === 'undefined' ? null : getOverseasHubSearchParamsString(),
+      warmCatalogCount: peek.length,
+    })
+    if (plan === 'await-live-url') {
+      return () => {
+        cancelled = true
+      }
+    }
+
+    if (plan === 'warm-catalog') {
       setCatalogItems(peek)
       setCatalogLoading(false)
       setError(null)
@@ -82,7 +97,7 @@ export default function OverseasHubCatalogRoot({
       }
     }
 
-    if (!needsServerGeo) {
+    if (plan === 'full-catalog') {
       setCatalogLoading(true)
       void ensureOverseasHubCatalog()
         .then((items) => {

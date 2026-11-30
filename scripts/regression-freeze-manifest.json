@@ -36218,6 +36218,69 @@
         "lib/sync-product-country-tags.test.ts",
         "lib/hanjintour-register-geo.test.ts"
       ]
+    },
+    {
+      "id": "overseas-hub-no-hydration-full-catalog",
+      "tier": [
+        "ci"
+      ],
+      "summary": "해외 허브 국가·도시 페이지 cold 진입: 하이드레이션 첫 effect(서버 스냅샷 '')가 실제 URL과 다르면 fetch하지 않음 — 전량 카탈로그(hubCatalog·limit=10000)를 국가 페이지에서 먼저 쏘지 않고 서버 geo(limit=500)만. 상위탭·허브 루트만 전량 1회 (browse 500 사고 1130)",
+      "checks": [
+        {
+          "file": "lib/overseas-hub-catalog-load-plan.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[overseas-hub-no-hydration-full-catalog]",
+            "export function resolveOverseasHubCatalogLoadPlan",
+            "'await-live-url'",
+            "overseasHubUrlNeedsServerGeoFetch(rendered)"
+          ]
+        },
+        {
+          "file": "app/components/travel/overseas/OverseasHubCatalogRoot.tsx",
+          "mustInclude": [
+            "REGRESSION-FREEZE[overseas-hub-no-hydration-full-catalog]",
+            "resolveOverseasHubCatalogLoadPlan(",
+            "getOverseasHubSearchParamsString()",
+            "plan === 'await-live-url'",
+            "plan === 'full-catalog'"
+          ],
+          "mustNotInclude": [
+            "if (!needsServerGeo) {"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/overseas-hub-catalog-load-plan.test.ts"
+      ]
+    },
+    {
+      "id": "browse-cache-miss-inflight-dedupe",
+      "tier": [
+        "ci"
+      ],
+      "summary": "browse 캐시 미스 동시 요청 합류: 같은 canonical queryKey는 진행 중 Promise 1개만(빌더 1회), 다른 키는 별개, 실패는 합류 호출자 모두에 전파하고 Map에서 삭제(다음 호출은 새로 빌드) — web Prisma 연결 포화 완화 (browse 500 사고 1130)",
+      "checks": [
+        {
+          "file": "lib/inflight-promise-dedupe.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[browse-cache-miss-inflight-dedupe]",
+            "export function createInflightPromiseDedupe",
+            "if (inflight.get(key) === work) inflight.delete(key)"
+          ]
+        },
+        {
+          "file": "lib/products-browse-cached.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[browse-cache-miss-inflight-dedupe]",
+            "createInflightPromiseDedupe<ProductsBrowseOkPayload>()",
+            "inflightBrowseByKey.run(key, () => loadBrowsePayloadCached(key))"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/inflight-promise-dedupe.test.ts",
+        "lib/products-browse-cached.test.ts"
+      ]
     }
   ],
   "vitestSuites": [
