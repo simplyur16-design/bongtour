@@ -7,6 +7,7 @@ import { BROWSE_SLUG_PREFER_TREE_KR_LABEL, koreanCountryLabelFromBrowseSlug } fr
 import { buildMultiCountryDetectionHaystack, termAppearsInHaystack } from '@/lib/geo-haystack-match'
 import {
   blankTransitHubTerms,
+  lineHasHubCityTour,
   sanitizeScheduleTextForCountryDetection,
   stripNonVisitGeoPhrases,
 } from '@/lib/geo-country-evidence-sanitize'
@@ -362,11 +363,22 @@ export async function detectMultiCountryAutoPlan(
 
   // 경유 허브(이스탄불·두바이·도하 등)만 근거인 나라는 방문국에서 뺀다.
   // 제목·목적지에 나라가 1개 이상 있거나, 제목 N국보다 많이 잡혔을 때만. 대표 국가는 빼지 않는다.
+  // 제목·목적지 나라이거나, 그 허브 도시의 시내관광 일차(같은 줄에 시내관광·명소 표현)가 있으면 유지한다.
   const transitOnly = new Set<string>()
   if (destKeys.length >= 1 || (nDeclared && foundKeys.length > nDeclared)) {
     const keysWithoutHubs = new Set(collectFromHay(blankTransitHubTerms(hay)))
+    const hubTourKeys = new Set<string>()
+    for (const line of hay.split('\n')) {
+      if (!lineHasHubCityTour(line)) continue
+      const without = new Set(collectFromHay(blankTransitHubTerms(line)))
+      for (const k of collectFromHay(line)) if (!without.has(k)) hubTourKeys.add(k)
+    }
     const candidates = foundKeys.filter(
-      (k) => !destKeys.includes(k) && k !== primaryMasterCountryKey && !keysWithoutHubs.has(k),
+      (k) =>
+        !destKeys.includes(k) &&
+        k !== primaryMasterCountryKey &&
+        !keysWithoutHubs.has(k) &&
+        !hubTourKeys.has(k),
     )
     const canDrop =
       destKeys.length >= 1 ? candidates : candidates.slice(0, Math.max(0, foundKeys.length - (nDeclared ?? 0)))

@@ -36187,7 +36187,7 @@
       "tier": [
         "ci"
       ],
-      "summary": "수집 시 나라 판정: 일정 본문의 비방문 지명 표현(스페인 계단·로마 문명·하바나 호텔 등)과 경유 토막을 지우고, 제목·목적지에 없는 나라가 환승 허브(이스탄불·두바이·도하·아부다비·헬싱키)뿐이면 국가 태그에서 뺀다. 제목 국가명끼리만 groupKey 역매핑 보강. 한진관광 등록대기도 다른 공급사와 같은 resolve→syncProductGeoTagsForRegister를 쓰되 상태·가격·제목은 그대로.",
+      "summary": "수집 시 나라 판정: 일정 본문의 비방문 지명 표현(스페인 계단·로마 문명·하바나 호텔 등)과 경유 토막을 지우고, 제목·목적지에 없는 나라가 환승 허브(이스탄불·두바이·도하·아부다비·헬싱키)뿐이면 국가 태그에서 뺀다. 제목 국가명끼리만 groupKey 역매핑 보강. 한진관광 등록대기도 다른 공급사와 같은 resolve→syncProductGeoTagsForRegister를 쓰되 제목에 나라·도시명이 그대로 있을 때만(일정 문자열 판정 제외), 상태·가격·제목은 그대로. 허브 도시 시내관광 일차가 있으면 경유로 빼지 않는다.",
       "checks": [
         {
           "file": "lib/geo-country-evidence-sanitize.ts",
@@ -36207,7 +36207,8 @@
         {
           "file": "lib/hanjintour-register.ts",
           "mustInclude": [
-            "resolveMegaMenuGeoForRegister(prisma, geoInput)",
+            "resolveHanjintourTitleGeo(prisma, plan.title)",
+            "registerGeoTagSyncOpts(geoInput, null, null)",
             "syncProductGeoTagsForRegister("
           ]
         }

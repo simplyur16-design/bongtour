@@ -243,11 +243,56 @@ describe('detectMultiCountryAutoPlan — 비방문 지명·경유 허브 정리 
         title: '스위스 일주',
         primaryDestination: null,
         destinationRaw: null,
-        scheduleHaystack: '인천 출발 이스탄불 도착 후 시내 관광\n취리히 루체른 인터라켄 융프라우',
+        scheduleHaystack:
+          '이스탄불 · 종교개혁의 요람 그로스뮌스터 이스탄불 - 취리히 - 베른\n루체른 인터라켄 융프라우\n취리히 · 이스탄불 취리히 - 이스탄불',
       },
       'switzerland',
     )
     expect(keysOf(plan)).not.toContain('turkey')
+  })
+
+  it('허브 도시 시내관광 일차(같은 줄에 시내관광·명소)가 있으면 경유로 빼지 않는다', async () => {
+    const db = mockDb([...countries, { countryKey: 'czech', koreanLabel: '체코' }])
+    const plan = await detectMultiCountryAutoPlan(
+      db as never,
+      {
+        title: '체코 일주 8일',
+        primaryDestination: null,
+        destinationRaw: null,
+        scheduleHaystack: '두바이 시내관광 · 부르즈 할리파 전망대\n프라하 구시가지',
+      },
+      'czech',
+    )
+    expect(keysOf(plan)).toContain('united-arab-emirates')
+  })
+
+  it('「아부다비와 리스본을 둘러봅니다」 같은 자동 문장은 시내관광 근거가 아니다 (노랑 EMP1282)', async () => {
+    const db = mockDb([...countries, { countryKey: 'portugal', koreanLabel: '포르투갈' }])
+    const plan = await detectMultiCountryAutoPlan(
+      db as never,
+      {
+        title: '포르투갈 9일 #리스본/포르토 자유시간',
+        primaryDestination: null,
+        destinationRaw: null,
+        scheduleHaystack: '아부다비 현장 - 아부다비\n아부다비와 리스본을 둘러봅니다. 코메르시우 광장\n리스본과 아부다비를 둘러봅니다.',
+      },
+      'portugal',
+    )
+    expect(keysOf(plan)).not.toContain('united-arab-emirates')
+  })
+
+  it('제목에 있는 나라는 허브 도시여도 그대로 둔다', async () => {
+    const plan = await detectMultiCountryAutoPlan(
+      mockDb(countries) as never,
+      {
+        title: '스위스/튀르키예 12일',
+        primaryDestination: null,
+        destinationRaw: null,
+        scheduleHaystack: '취리히 루체른\n이스탄불 - 인천',
+      },
+      'switzerland',
+    )
+    expect(keysOf(plan)).toEqual(expect.arrayContaining(['switzerland', 'turkey']))
   })
 
   it('튀르키예 일주 — 「로마 문명의 꽃, 에페소」로 italy를 넣지 않는다 (참좋은 EPP200)', async () => {
