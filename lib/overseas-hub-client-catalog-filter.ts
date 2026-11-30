@@ -158,6 +158,26 @@ function filterItemsByMenuGroupCountryKeys(
 }
 
 /**
+ * 국가 리프(`menuGroup` + `country`, 도시 없음) — 메뉴 그룹 풀을 URL 국가 countryTag로 좁힌다.
+ * 서버 geo(`buildOverseasBrowseGeoResolution`)도 region∩country countryTag + 그룹 include/exclude로
+ * 같은 국가만 돌려주므로, 전량 카탈로그(태그 포함)에서도 같은 카드만 남아야 한다.
+ * 태그가 하나도 없는 풀(서버 geo 응답 — 이미 서버에서 국가로 좁혀짐)은 그대로 통과(PR196 가드 의도).
+ * REGRESSION-FREEZE[overseas-hub-country-leaf-exact]: 국가 페이지는 그 국가 상품만(그룹 묶음 금지) — manifest
+ */
+function narrowMenuGroupPoolToCountry(pool: ResultItem[], region: string, country: string): ResultItem[] {
+  const poolHasCountryTags = pool.some((it) => (it.countryTags?.length ?? 0) > 0)
+  if (!poolHasCountryTags) return pool
+  const keys = new Set(resolveBrowseCountryParamToCountryKeySlugs(country).map((k) => k.trim().toLowerCase()))
+  const countryLower = country.trim().toLowerCase()
+  if (countryLower === 'japan' || countryLower === '일본' || region.trim().toLowerCase() === 'japan') keys.add('jp')
+  keys.delete('')
+  if (keys.size === 0) return pool
+  return pool.filter((it) =>
+    (it.countryTags ?? []).some((t) => keys.has((t.countryKey ?? '').trim().toLowerCase())),
+  )
+}
+
+/**
  * 메가메뉴 중분류 — cityTags ∩ group cityKeys 우선.
  * LC/국가 leaf·유럽 권역은 countryTags(서버 exclusive와 동일)로 좁힘. 전량 반환 금지.
  */
@@ -251,6 +271,8 @@ export function filterOverseasHubCatalogByUrl(
         if (!groupHasGeoTags) return byMenuGroup
         return filterItemsByCityNeedle(byMenuGroup, cityParam)
       }
+      // REGRESSION-FREEZE[overseas-hub-country-leaf-exact]: 국가 리프는 그룹 전체가 아니라 그 국가만 — manifest
+      if (country) return narrowMenuGroupPoolToCountry(byMenuGroup, region, country)
       return byMenuGroup
     }
   }
