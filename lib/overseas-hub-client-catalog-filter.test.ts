@@ -197,6 +197,46 @@ describe('filterOverseasHubCatalogByUrl menuGroup', () => {
     )
     expect(out.map((it) => it.id)).toEqual(['yoko'])
   })
+
+  it('keeps untagged server geo results on a europe country leaf (no 0-card list)', () => {
+    // 서버 geo(limit=500) 응답 항목에는 countryTags·cityTags가 없다 — 이미 서버가 국가·중분류로 좁힘
+    const items = [
+      { id: 'geo-it-1', title: '이탈리아 일주 9일', listingKind: 'travel', productType: 'travel' },
+      { id: 'geo-it-2', title: '로마 피렌체 7일', listingKind: 'travel', productType: 'travel' },
+    ] as ResultItem[]
+    const out = filterOverseasHubCatalogByUrl(
+      items,
+      new URLSearchParams('scope=overseas&region=europe-me&country=italy&menuGroup=western-europe'),
+    )
+    expect(out.map((it) => it.id)).toEqual(['geo-it-1', 'geo-it-2'])
+  })
+
+  it('still narrows by countryTags on a europe country leaf when the pool carries geo tags', () => {
+    const items = [
+      {
+        id: 'it',
+        title: '이탈리아 일주',
+        originSource: 'modetour',
+        countryTags: [{ countryKey: 'italy', nodeKey: 'italy' }],
+        cityTags: [],
+      },
+      {
+        id: 'th',
+        title: '방콕',
+        originSource: 'modetour',
+        countryTags: [{ countryKey: 'thailand', nodeKey: 'bangkok' }],
+        cityTags: [{ cityKey: 'bangkok' }],
+      },
+      { id: 'untagged', title: '태그 없음', originSource: 'modetour' },
+    ] as ResultItem[]
+    const out = filterOverseasHubCatalogByUrl(
+      items,
+      new URLSearchParams('scope=overseas&region=europe-me&country=italy&menuGroup=western-europe'),
+    )
+    expect(out.map((it) => it.id)).not.toContain('th')
+    expect(out.map((it) => it.id)).not.toContain('untagged')
+    expect(out.map((it) => it.id)).toContain('it')
+  })
 })
 
 describe('filterOverseasHubCatalogByUrl travel type', () => {
