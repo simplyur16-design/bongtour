@@ -4,6 +4,7 @@ import {
   HUB_PC_CARD_ROW_CLASS,
   MAIN_MENU_PC_CARD_CELL_WIDTH_CLASS,
 } from '@/lib/hub-main-menu-card-layout'
+import { HUB_PC_FOUR_COL_CARD_IMAGE_SIZES } from '@/lib/product-card-image-sizes'
 import HubProductCardScrollRow from '@/components/products/HubProductCardScrollRow'
 import EsimProductListNativeCard from '@/app/components/travel/EsimProductListNativeCard'
 import { ProductResultCard, type ResultItem } from '@/components/products/ProductResultsList'
@@ -40,6 +41,7 @@ export default function ProductHubPcDoubleScrollRows({
               item={item}
               formatWon={formatWon}
               seasonalPickBadge={Boolean(seasonalPickIds?.has(item.id))}
+              imageSizes={HUB_PC_FOUR_COL_CARD_IMAGE_SIZES}
             />
           </li>,
         ]

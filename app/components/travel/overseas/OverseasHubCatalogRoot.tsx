@@ -16,6 +16,7 @@ import {
   getOverseasHubSearchParamsString,
   subscribeOverseasHubUrl,
 } from '@/lib/overseas-hub-client-nav'
+import { shouldEnsureOverseasHubFullCatalog } from '@/lib/overseas-hub-city-list-load'
 import { fetchProductsBrowseClientJson } from '@/lib/products-browse-client-fetch'
 import {
   buildOverseasHubBrowseQueryKey,
@@ -38,7 +39,8 @@ type Props = {
  * 해외 허브 상품 목록 —
  * - 상위탭(region-only): 전량 카탈로그 1회 + 클라이언트 필터
  * - 중·하: 워밍 카탈로그 있으면 즉시 클라이언트 필터 (메가메뉴 클릭 지연 제거)
- * - 중·하 cold(카탈로그 없음): 서버 geo WHERE fetch
+ * - 중·하 cold(카탈로그 없음): 서버 geo WHERE fetch. 전량 카탈로그(limit=10000)는
+ *   geo가 상한(500)에 닿아 잘렸을 때만 이어서 로드한다(첫 클릭 병행 제거).
  * REGRESSION-FREEZE[overseas-hub-server-geo-fetch]: root wires server geo fetch — manifest
  * REGRESSION-FREEZE[overseas-hub-mega-warm-catalog-instant]: warm mid/leaf no server wait — manifest
  */
@@ -103,8 +105,7 @@ export default function OverseasHubCatalogRoot({
     const gen = ++geoFetchGenRef.current
     setCatalogLoading(true)
     const queryKey = buildOverseasHubBrowseQueryKey(sp)
-    // cold mid/leaf — 서버 geo + 전량 카탈로그 병행 (다음 클릭은 warm)
-    void ensureOverseasHubCatalog().catch(() => {})
+    // cold mid/leaf — 서버 geo만. 전량 카탈로그는 상한에 닿았을 때만.
     void fetchProductsBrowseClientJson(queryKey)
       .then((json) => {
         if (cancelled || gen !== geoFetchGenRef.current) return
@@ -120,6 +121,14 @@ export default function OverseasHubCatalogRoot({
         setCatalogItems(items)
         setCatalogLoading(false)
         setError(null)
+        if (shouldEnsureOverseasHubFullCatalog(sp, items.length)) {
+          void ensureOverseasHubCatalog()
+            .then((catalog) => {
+              if (cancelled || gen !== geoFetchGenRef.current) return
+              if (catalog.length > 0) setCatalogItems(catalog)
+            })
+            .catch(() => {})
+        }
       })
       .catch((e) => {
         if (cancelled || gen !== geoFetchGenRef.current) return

@@ -3,6 +3,7 @@
  * REGRESSION-FREEZE[seo-list-ssr-index]: 공개 상품만(registered + publicProductWhereClause), 국외연수 제외 — manifest
  */
 import type { Prisma } from '@prisma/client'
+import { unstable_cache } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 import { shouldSkipDbAtBuild } from '@/lib/build-time-db'
 import { publicProductWhereClause } from '@/lib/product-sales-policy'
@@ -71,11 +72,10 @@ export function toPublicProductSsrIndexItem(r: Row): PublicProductSsrIndexItem {
   return { id: r.id, href: publicProductPath(r), title: (title ?? '').trim() || '여행 상품', summary }
 }
 
-export async function listPublicProductsForSsrIndex(args: {
+async function listPublicProductsForSsrIndexUncached(args: {
   scope: PublicProductSsrIndexScope
-  limit?: number
+  limit: number
 }): Promise<PublicProductSsrIndexItem[]> {
-  if (shouldSkipDbAtBuild()) return []
   try {
     const rows = await prisma.product.findMany({
       where: publicProductSsrIndexWhere(args.scope),
@@ -90,11 +90,25 @@ export async function listPublicProductsForSsrIndex(args: {
         departureAirportLabel: true,
       },
       orderBy: { updatedAt: 'desc' },
-      take: Math.min(Math.max(args.limit ?? 48, 1), 120),
+      take: args.limit,
     })
     return rows.map(toPublicProductSsrIndexItem)
   } catch (e) {
     console.error('[public-product-ssr-index] DB unavailable — empty list', e)
     return []
   }
+}
+
+/** 문서 ISR(300초)과 같은 주기로 동일 쿼리 재사용. 항목·정렬·개수 공식은 그대로. */
+export async function listPublicProductsForSsrIndex(args: {
+  scope: PublicProductSsrIndexScope
+  limit?: number
+}): Promise<PublicProductSsrIndexItem[]> {
+  if (shouldSkipDbAtBuild()) return []
+  const limit = Math.min(Math.max(args.limit ?? 48, 1), 120)
+  return unstable_cache(
+    () => listPublicProductsForSsrIndexUncached({ scope: args.scope, limit }),
+    ['public-product-ssr-index-v1', args.scope, String(limit)],
+    { revalidate: 300, tags: ['products-browse'] },
+  )()
 }
