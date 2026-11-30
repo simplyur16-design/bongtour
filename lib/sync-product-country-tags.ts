@@ -3,13 +3,13 @@
  * 다국가 high confidence → 다건 태그. 그 외 countryKey 있으면 primary 1행 강제.
  */
 import type { Prisma } from '@prisma/client'
-import { findGroupKeyForCountryKey } from '@/lib/overseas-location-tree'
+import { findGroupKeyForCountryKey, OVERSEAS_LOCATION_TREE_CLEAN } from '@/lib/overseas-location-tree'
 import {
   detectMultiCountryAutoPlan,
   type MultiCountryAutoPlan,
 } from '@/lib/normalize-product-geo-master'
 import { defaultNodeKeyForMasterCountryTag } from '@/lib/default-node-key-for-country-tag'
-import { isMultiCityClusterNode } from '@/lib/product-master-mapping'
+import { isMultiCityClusterNode, mapTreeKeysToMasterKeys } from '@/lib/product-master-mapping'
 import type { ProductLocationKeyPrismaFields } from '@/lib/product-location-key-match'
 
 export type SyncProductCountryTagsOpts = {
@@ -17,6 +17,35 @@ export type SyncProductCountryTagsOpts = {
   primaryDestination: string | null
   destinationRaw: string | null
   scheduleHaystack?: string | null
+}
+
+let masterCountryTreeGroupIndex: Map<string, string | null> | null = null
+
+/**
+ * 트리 국가·leaf 노드가 매핑되는 마스터 countryKey → 그 트리 groupKey (그룹이 하나일 때만).
+ * 예: 트리 hongkong-macau leaf → master hong-kong·macau → china-circle, 트리 북유럽 leaf → norway·sweden → europe-me-africa.
+ * 그룹이 둘 이상으로 갈리면 null(추측하지 않음).
+ */
+export function treeGroupKeyForMasterCountry(countryKey: string): string | null {
+  if (!masterCountryTreeGroupIndex) {
+    const groups = new Map<string, Set<string>>()
+    for (const g of OVERSEAS_LOCATION_TREE_CLEAN) {
+      for (const c of g.countries) {
+        const add = (nodeKey: string) => {
+          const mk = mapTreeKeysToMasterKeys({ groupKey: g.groupKey, countryKey: c.countryKey, nodeKey })
+            .masterCountryKey?.trim()
+          if (!mk) return
+          if (!groups.has(mk)) groups.set(mk, new Set())
+          groups.get(mk)!.add(g.groupKey)
+        }
+        add(c.countryKey)
+        for (const leaf of c.children) add(leaf.nodeKey)
+      }
+    }
+    masterCountryTreeGroupIndex = new Map()
+    for (const [mk, set] of groups) masterCountryTreeGroupIndex.set(mk, set.size === 1 ? [...set][0]! : null)
+  }
+  return masterCountryTreeGroupIndex.get(countryKey.trim()) ?? null
 }
 
 /** 마스터 countryKey → 트리 groupKey (중남미는 트리 countryKey가 latin-caribbean 클러스터) */
@@ -62,6 +91,8 @@ function buildMultiCountryTagRows(
   productId: string,
   geo: ProductLocationKeyPrismaFields,
   countryKeys: string[],
+  /** 제목에 국가명이 그대로 적힌 나라 — 트리 groupKey가 없으면 트리 leaf 역매핑 그룹을 쓴다 */
+  titleCountryKeys: readonly string[] = [],
 ): Array<{
   productId: string
   countryKey: string
@@ -80,8 +111,24 @@ function buildMultiCountryTagRows(
       ? [primary, ...keys.filter((k) => k !== primary)]
       : keys
 
+  /**
+   * 트리 groupKey가 없는 마스터 국가 보강 — 제목에 국가명이 적힌 나라끼리만(대표 국가 포함).
+   * 대표 국가는 등록 geo의 groupKey, 제목 국가는 트리 leaf 역매핑 그룹. 일정에서만 잡힌 나라에는 쓰지 않는다.
+   * (홍콩/마카오 → macau만, 미동부·캐나다 → united-states만, 북유럽 4국 → 0행 누락 대응)
+   */
+  const titled = new Set(titleCountryKeys)
+  // 트리 groupKey가 있는데 제목에 없는 나라(일정에서만 잡힌 나라)가 섞이면 보강하지 않는다. groupKey 없는 나라는 원래대로 빠진다.
+  const titledOnly = ordered
+    .filter((k) => groupKeyForMasterCountryTag(k) != null)
+    .every((k) => titled.has(k) || k === primary)
+  const fallbackGroupKey = (countryKey: string): string | null => {
+    if (!titledOnly || !ordered.some((k) => k !== primary && titled.has(k))) return null
+    if (countryKey === primary) return geo.groupKey?.trim() || treeGroupKeyForMasterCountry(countryKey)
+    return titled.has(countryKey) ? treeGroupKeyForMasterCountry(countryKey) : null
+  }
+
   const mapped = ordered.map((countryKey, i) => {
-    const groupKey = groupKeyForMasterCountryTag(countryKey)
+    const groupKey = groupKeyForMasterCountryTag(countryKey) ?? fallbackGroupKey(countryKey)
     if (!groupKey) return null
     const defaultNk = defaultNodeKeyForMasterCountryTag(countryKey)
     const nodeKey =
@@ -180,9 +227,9 @@ export async function syncProductCountryTags(
   if (
     plan.kind === 'multi' &&
     plan.countryKeys.length >= 2 &&
-    (plan.confidence === 'high' || plan.confidence === 'medium')
+    (plan.confidence === 'high' || plan.confidence === 'medium' || plan.fromTitle === true)
   ) {
-    rows = buildMultiCountryTagRows(productId, geo, plan.countryKeys)
+    rows = buildMultiCountryTagRows(productId, geo, plan.countryKeys, plan.titleCountryKeys ?? [])
   }
   if (!rows?.length && countryKey) {
     rows = buildSinglePrimaryTagRow(productId, geo)
