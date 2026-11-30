@@ -1,13 +1,19 @@
 import { unstable_cache } from 'next/cache'
 import { productsBrowseBuildPayload } from '@/lib/products-browse-build-payload'
 import { canonicalBrowseQueryKey } from '@/lib/products-browse-hub-query'
+import { createInflightPromiseDedupe } from '@/lib/inflight-promise-dedupe'
 
 export type ProductsBrowseOkPayload = Awaited<ReturnType<typeof productsBrowseBuildPayload>>
 
 const BROWSE_CACHE_TAG = 'products-browse-v22'
 
-/** 동시 콜드 요청(허브 진입·cron·워밍)이 browse 빌드를 중복 실행하지 않도록 프로세스 내 합류 */
-const inflightBrowseByKey = new Map<string, Promise<ProductsBrowseOkPayload>>()
+/**
+ * 동시 콜드 요청(허브 진입·cron·워밍)이 browse 빌드를 중복 실행하지 않도록 프로세스 내 합류.
+ * 캐시 미스 빌드는 web Prisma 연결(소수)을 점유하므로, 같은 canonical 키는 진행 중 Promise 1개만.
+ * 실패는 합류한 호출자 모두에 전파하고 Map에서 지움(unstable_cache는 reject를 저장하지 않음).
+ * REGRESSION-FREEZE[browse-cache-miss-inflight-dedupe]: same key → builder 1회 — manifest
+ */
+const inflightBrowseByKey = createInflightPromiseDedupe<ProductsBrowseOkPayload>()
 
 function loadBrowsePayloadCached(queryKey: string): Promise<ProductsBrowseOkPayload> {
   return unstable_cache(
@@ -21,14 +27,10 @@ function loadBrowsePayloadCached(queryKey: string): Promise<ProductsBrowseOkPayl
 export function getCachedProductsBrowsePayload(queryKey: string): Promise<ProductsBrowseOkPayload> {
   // REGRESSION-FREEZE[browse-preview-db-take]: canonical cache key — manifest
   const key = canonicalBrowseQueryKey(new URLSearchParams(queryKey))
-  const inflight = inflightBrowseByKey.get(key)
-  if (inflight) return inflight
+  return inflightBrowseByKey.run(key, () => loadBrowsePayloadCached(key))
+}
 
-  const work = loadBrowsePayloadCached(key).finally(() => {
-    if (inflightBrowseByKey.get(key) === work) {
-      inflightBrowseByKey.delete(key)
-    }
-  })
-  inflightBrowseByKey.set(key, work)
-  return work
+/** 테스트·진단용 — 진행 중 browse 빌드 키 수 */
+export function productsBrowseInflightCount(): number {
+  return inflightBrowseByKey.size()
 }
