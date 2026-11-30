@@ -184,6 +184,13 @@ function filterOverseasHubCatalogByMenuGroup(
     return filterItemsByMenuGroupCityKeys(pool, regionId, mg)
   }
 
+  // REGRESSION-FREEZE[yokohama-menu-city-terms]와 같은 가드: 국가 분기도 countryTags·cityTags 없는
+  // 서버 geo 결과(이미 서버에서 국가·중분류로 좁혀짐)를 0으로 비우지 않음 (국가 리프 0카드 방지)
+  const poolHasCountryGeoTags = pool.some(
+    (it) => (it.cityTags?.length ?? 0) > 0 || (it.countryTags?.length ?? 0) > 0,
+  )
+  if (!poolHasCountryGeoTags) return pool
+
   const exclusive = resolveMegaMenuEuropeMenuGroupExclusiveFilter(regionId, mg)
   if (exclusive && exclusive.include.length > 0) {
     return filterItemsByMenuGroupCountryKeys(pool, exclusive.include, exclusive.exclude)
