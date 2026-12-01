@@ -18,6 +18,7 @@ import { computeMegaMenuLiveCounts } from '@/lib/mega-menu-live-counts'
 import { TOP_NAV_MEGA_REGIONS } from '@/lib/top-nav-resolve'
 import { parseSitemapLocs, pathOf } from '@/lib/site-health-seo-parse'
 import { remainingTimeoutMs, shouldSkipItemForOverallCap } from '@/lib/photo-run-order-cap-1129'
+import { createEventLoopYielder } from '@/lib/event-loop-yield-1201'
 
 export const SITE_HEALTH_PROBE_BUDGET = 40
 export const SITE_HEALTH_MONO_BUDGET = 6
@@ -130,9 +131,13 @@ export async function runSiteHealthHourly(opts: {
   let clears = 0
   const clearBudget = Math.max(0, opts.clearBudget ?? 10)
   const refillIds = new Set<string>()
+  // 사진 점검은 상품·일차마다 probe/isMonochrome 을 부른다. 예산이 끝나면 즉시 돌아와 루프가 쉬지 않으므로
+  // 호출 25번마다 이벤트 루프에 양보한다(결과·순서·예산 동일) — web 프로세스 HTTP 무응답 방지(2026-12-01)
+  const yieldPhotoLoop = createEventLoopYielder()
   const photo = await runHealthChecks(PHOTO_HEALTH_CHECKS, {
     products,
     async probe(url) {
+      await yieldPhotoLoop()
       const hit = probeCache.get(url)
       if (hit) return hit
       if (probes >= SITE_HEALTH_PROBE_BUDGET) return null
@@ -156,6 +161,7 @@ export async function runSiteHealthHourly(opts: {
       return r
     },
     async isMonochrome(url) {
+      await yieldPhotoLoop()
       if (monos >= SITE_HEALTH_MONO_BUDGET) return null
       if (past()) return null
       monos++
