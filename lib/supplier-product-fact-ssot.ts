@@ -695,12 +695,7 @@ function isFitProductForMealFact(p: {
   isFit?: boolean | null
 }): boolean {
   if (p.isFit === true) return true
-  if (String(p.slug || '')
-    .trim()
-    .toLowerCase()
-    .startsWith('fit-')) {
-    return true
-  }
+  // DB 유형 기준(2026-12-01) — slug 접두어 fit- 로 자유여행 판정하지 않음
   const lk = String(p.listingKind || '').trim()
   if (lk === 'air_hotel_free') return true
   const pt = String(p.productType || '')

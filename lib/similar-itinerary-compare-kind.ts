@@ -19,21 +19,17 @@ const AIR_HOTEL_PRODUCT_TYPE_WHERE = [
 ] as const
 
 /**
- * DB·메모리 공통 — FIT 판정 (listingKind/productType + fit- 슬러그).
- * 목록 칩·상세·비교가 동일 함수를 쓴다. `fim-*` 는 fit- 가 아니므로 패키지.
- * fit-nl-0007 / fit-ky-0002 정책 재분류는 하지 않음(슬러그만 SSOT).
+ * DB·메모리 공통 — FIT 판정은 DB 유형(listingKind/productType)만 본다.
+ * 목록 칩·상세·비교가 동일 함수를 쓴다.
+ * REGRESSION-FREEZE[similar-itinerary-compare-kind-split]: DB 유형 기준 — slug 접두어(fit-/fim-)로 자유여행 판정 금지 — manifest
+ * (2026-12-01 11:18 사장님 지시: fit- 표시 DB 유형 기준. 등록 당시 fit- 슬러그가 남은 패키지(travel)는 패키지로 표시)
+ * `slug` 는 호출부 호환용으로 받기만 하고 판정에 쓰지 않는다.
  */
 export function isSimilarItineraryCompareFitProduct(p: {
   listingKind?: string | null
   productType?: string | null
   slug?: string | null
 }): boolean {
-  if (String(p.slug || '')
-    .trim()
-    .toLowerCase()
-    .startsWith('fit-')) {
-    return true
-  }
   return isAirHotelProduct(p)
 }
 
@@ -61,7 +57,6 @@ export function prismaWhereForSimilarItineraryCompareKind(
   const fitOr: Prisma.ProductWhereInput[] = [
     { listingKind: AIR_HOTEL_LISTING_KIND },
     { productType: { in: [...AIR_HOTEL_PRODUCT_TYPE_WHERE] } },
-    { slug: { startsWith: 'fit-' } },
   ]
   if (kind === 'fit') {
     return { OR: fitOr }

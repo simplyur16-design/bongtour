@@ -47,13 +47,26 @@ describe('similar-itinerary-compare-href', () => {
     expect(qs.get('kind')).toBe('package')
   })
 
-  it('fit- slug alone yields kind=fit', () => {
+  it('fit- slug with DB travel type yields kind=package (DB 유형 기준)', () => {
     const qs = hrefParams(
       buildSimilarItineraryCompareHrefFromProduct({
         primaryDestination: '다낭',
         duration: '3박 5일',
         listingKind: 'travel',
         productType: 'travel',
+        slug: 'fit-danang-demo',
+      }),
+    )
+    expect(qs.get('kind')).toBe('package')
+  })
+
+  it('fit- slug with DB air_hotel type yields kind=fit (진짜 자유여행 회귀 금지)', () => {
+    const qs = hrefParams(
+      buildSimilarItineraryCompareHrefFromProduct({
+        primaryDestination: '다낭',
+        duration: '3박 5일',
+        listingKind: 'air_hotel_free',
+        productType: 'air-hotel',
         slug: 'fit-danang-demo',
       }),
     )
