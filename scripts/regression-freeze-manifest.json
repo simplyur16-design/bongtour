@@ -36385,7 +36385,7 @@
       "tier": [
         "ci"
       ],
-      "summary": "공개 화면 목적지 나라 ↔ 상품 국가 대조: DB 목적지가 상품 국가 태그·countryKey·제목 어디에도 없는 나라(pkg-lt-0076 코카서스 3개국인데 「프랑스」)면 상세 큰 제목·정보 줄·사진 위 문구·카드 제목·메타를 국가 데이터로 교정(단일 국가=국가, 다국가=좁은 권역, PR204 기준). 저장 payload 캐시에도 적용. DB 값·제목·가격·스키마 변경 없음, 모든 공급사 같은 SSOT (사장님 2026-12-01 18:21)",
+      "summary": "공개 화면 목적지 나라 ↔ 상품 국가 대조: DB 목적지가 상품 국가 태그·countryKey·제목 어디에도 없는 나라(pkg-lt-0076 코카서스 3개국인데 「프랑스」)면 상세 큰 제목·정보 줄·사진 위 문구·카드 제목·메타를 국가 데이터로 교정(단일 국가=국가, 다국가=좁은 권역, PR204 기준). 상세 목적지가 넓은 권역(유럽)이면 같은 PR204 규칙으로 정보 줄·큰 제목 교정, 큰 제목은 좁은 권역+박일(pkg-yb-0175 「동유럽 3국 9일 아시아나항공 유럽 9일」→「동유럽 9일」, 봉실장 12/01 18:41). 저장 payload 캐시에도 적용. DB 값·제목·가격·스키마 변경 없음, 모든 공급사 같은 SSOT (사장님 2026-12-01 18:21)",
       "checks": [
         {
           "file": "lib/public-region-place-label.ts",
@@ -36397,10 +36397,18 @@
           ]
         },
         {
+          "file": "lib/bongtour-product-display-title-ssot.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "const card = detailHeroMultiCountryRegionShort(input) ?? card0"
+          ]
+        },
+        {
           "file": "lib/product-public-detail/geo-consistent-place-render.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[public-place-label-geo-consistent]",
-            "export function applyGeoConsistentPlaceLabelsToDetailModel"
+            "export function applyGeoConsistentPlaceLabelsToDetailModel",
+            "resolveGeoContradictedPlaceLabel(v, g) || resolvePublicRegionPlaceLabel(v, g)"
           ]
         },
         {

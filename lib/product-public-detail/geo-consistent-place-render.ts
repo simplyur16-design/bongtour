@@ -5,6 +5,7 @@
  * 상세 큰 제목(히어로 짧은 제목)·정보 줄 목적지·사진 위 문구는 viewProduct.primaryDestination / destination /
  * heroImageSeoKeywordOverlay 에서 나온다. DB 목적지가 상품 국가(태그·countryKey)와 모순인 나라(프랑스)면
  * 화면 출력 직전에 국가 데이터로 교정한다(단일 국가=국가명, 다국가=좁은 권역 — PR204 기준).
+ * 목적지가 넓은 권역(유럽 등)뿐이면 같은 PR204 규칙으로 교정한다(pkg-yb-0175 정보 줄 「EEP1260 · 유럽 · 9일」, 봉실장 12/01 18:41 추가).
  *
  * - 저장 payload(publicDetailPayloadJson) 캐시에도 같은 교정이 걸리도록 get-or-build 반환 직전에 적용한다.
  * - DB 값·Product.title·가격·스키마는 바꾸지 않는다. 국가 데이터가 없으면 아무것도 바꾸지 않는다.
@@ -12,6 +13,7 @@
 import type { ProductPublicDetailRenderModel } from '@/lib/product-public-detail/types'
 import {
   resolveGeoContradictedPlaceLabel,
+  resolvePublicRegionPlaceLabel,
   type PublicRegionPlaceGeo,
 } from '@/lib/public-region-place-label'
 
@@ -64,8 +66,10 @@ export function applyGeoConsistentPlaceLabelsToDetailModel(
   for (const k of ['primaryDestination', 'destination'] as const) {
     const v = vp0[k]
     if (typeof v !== 'string' || !v.trim()) continue
-    const fixed = resolveGeoContradictedPlaceLabel(v, g)
-    if (fixed && fixed !== v) {
+    // (1) 나라 모순 교정 → (2) 권역 라벨(유럽 등)은 PR204 규칙(단일 국가=국가, 다국가=좁은 권역)
+    const fixed = resolveGeoContradictedPlaceLabel(v, g) || resolvePublicRegionPlaceLabel(v, g)
+    // 공백만 다른 결과(줄바꿈 정리 등)는 교정으로 보지 않는다 — 원값 유지
+    if (fixed && fixed.replace(/\s+/g, ' ').trim() !== v.replace(/\s+/g, ' ').trim()) {
       vp ??= { ...vp0 }
       vp[k] = fixed
       replaced.push([v.trim(), fixed])

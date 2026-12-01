@@ -5,6 +5,7 @@
  * REGRESSION-FREEZE[bongtour-ocean-warm-design-l0]: heroShortTitle 계약 — manifest
  */
 
+import { isBroadUmbrellaRegionPlaceLabel, isSupraNationalRegionPlaceLabel } from '@/lib/public-region-place-label'
 import { deriveTripNightsDays, durationHintFromTitleLocal } from '@/lib/derive-trip-nights-days'
 import { BONGTOUR_PRODUCT_TITLE_FORBIDDEN_TOKENS } from '@/lib/bongtour-product-title-tone-ssot'
 import {
@@ -903,6 +904,23 @@ export function isSeverePollutedStickyListingTitle(raw: string): boolean {
 }
 
 /**
+ * 상세 큰 제목 — 목적지가 다국가 좁은 권역(동유럽·코카서스 3국·발트3국 등, 넓은 유럽·아시아 제외)이면
+ * 「권역 N박 N일」. 상세 화면은 목적지를 화면 직전에 PR204 규칙으로 교정해 넘긴다
+ * (geo-consistent-place-render). 「동유럽 3국 9일 아시아나항공 유럽 9일」 같은 조합 깨짐 방지.
+ */
+function detailHeroMultiCountryRegionShort(input: PublicBrowseCardTitleInput): PublicBrowseCardTitleResult | null {
+  const region = String(input.primaryDestination || '').replace(/\s+/g, ' ').trim()
+  if (!region || !isSupraNationalRegionPlaceLabel(region) || isBroadUmbrellaRegionPlaceLabel(region)) return null
+  // 카드 place 금지 목록(동유럽 등 그룹명)은 목록 카드용 — 상세 큰 제목은 사장님 12/01 18:20 「동유럽으로 좋아」(PR204) 기준으로 좁은 권역 허용
+  const dayToken =
+    deriveTripNightsDays({ duration: input.duration, title: input.title }).label ||
+    durationHintFromTitle(input.title) ||
+    null
+  if (!dayToken) return null
+  return { cardTitle: normalizePlaceNameSpellingText(`${region} ${dayToken}`), heroSubtitle: null, usedHeroShort: true }
+}
+
+/**
  * 상품 상세 히어로 — 짧은 제목(오버레이) + 원 상품명(옆 정보 카드).
  * REGRESSION-FREEZE[public-detail-hero-short-listing]: 상세 short·원명 분리 — manifest
  */
@@ -913,7 +931,9 @@ export function resolvePublicDetailHeroTitles(
     String(input.title || '').trim() ||
     String(input.primaryDestination || '').trim() ||
     '여행'
-  const card = resolvePublicBrowseCardTitle(input, rawListing)
+  const card0 = resolvePublicBrowseCardTitle(input, rawListing)
+  // REGRESSION-FREEZE[public-place-label-geo-consistent]: 다국가 좁은 권역 목적지(동유럽·코카서스 3국)면 큰 제목 = 권역 + 박일 (PR204 기준) — manifest
+  const card = detailHeroMultiCountryRegionShort(input) ?? card0
   // REGRESSION-FREEZE[public-detail-hero-short-listing]: sticky 원명 ≠ short 폴백 — manifest
   // 권역헤더·The Rocks만 short. 그 외는 원 상품명(중복 붕괴만) — 나라 N박N일 치환 금지
   const listingTitle = isSeverePollutedStickyListingTitle(rawListing)

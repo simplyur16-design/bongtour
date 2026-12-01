@@ -295,3 +295,133 @@ describe('신규 등록 경로 — 모든 공급사 목적지 해석이 「비�
     })
   }
 })
+
+/**
+ * 봉실장 12/01 18:41 추가 범위 — 라이브 /products/pkg-yb-0175 상세 큰 제목 아래 줄 「유럽 9일」,
+ * 정보 줄 「EEP1260 · 유럽 · 9일」(넓은 권역 유럽). PR204 기준: 다국가 = 좁은 권역(동유럽).
+ * DB 실제 값(2026-12-01 SELECT) 그대로.
+ */
+const EAST_EU_TAGS = [
+  { countryKey: 'austria' },
+  { countryKey: 'czech' },
+  { countryKey: 'hungary' },
+]
+const YB_EAST_EU = [
+  {
+    slug: 'pkg-yb-0175',
+    title: '동유럽 3국 9일 OZ #특급호텔1박 #2대궁전+2대야경 #멜크수도원 #소도시',
+    duration: '9일',
+    country: '오스트리아',
+    countryKey: 'austria',
+    countryTags: EAST_EU_TAGS,
+    hero: '동유럽 9일',
+  },
+  {
+    slug: 'pkg-yb-0154',
+    title: '[부산출발] 동유럽 3국 9일 OZ #전일정1급호텔 #야경투어포함',
+    duration: '',
+    country: '오스트리아',
+    countryKey: 'austria',
+    countryTags: EAST_EU_TAGS,
+    hero: '동유럽 9일',
+  },
+  {
+    slug: 'pkg-yb-0237',
+    title: '동유럽 3국 8일 #짧고알차게 #쉔부른궁전 #2대야경투어 #인솔자동행',
+    duration: '8일',
+    country: '헝가리',
+    countryKey: 'hungary',
+    countryTags: [...EAST_EU_TAGS, { countryKey: 'united-arab-emirates' }],
+    hero: '동유럽 8일',
+  },
+] as const
+
+describe('상세 큰 제목·정보 줄 — 넓은 권역(유럽)은 PR204 좁은 권역으로 (pkg-yb-0175 등)', () => {
+  for (const p of YB_EAST_EU) {
+    it(`${p.slug}: 수정 전 큰 제목은 「… 유럽 N일」 조합 깨짐, 수정 후 「${p.hero}」·정보 줄 동유럽`, () => {
+      const before = resolvePublicDetailHeroTitles({
+        title: p.title,
+        duration: p.duration,
+        primaryDestination: '유럽',
+        destination: '유럽',
+        primaryRegion: null,
+      })
+      expect(before.heroTitle).not.toBe(p.hero)
+
+      const model = {
+        viewProduct: {
+          title: p.title,
+          duration: p.duration,
+          primaryDestination: '유럽',
+          destination: '유럽',
+          heroImageSeoKeywordOverlay: '동유럽 · 2대궁전+2대야경 · 멜크수도원 · 소도시',
+        },
+        seo: { productDescription: `${p.title} (유럽)의 일정·출발 정보` },
+      } as unknown as ProductPublicDetailRenderModel
+      const geo = detailPlaceGeoFromRow({
+        title: p.title,
+        country: p.country,
+        countryKey: p.countryKey,
+        countryTags: [...p.countryTags],
+      })
+      const out = applyGeoConsistentPlaceLabelsToDetailModel(model, geo) as unknown as {
+        viewProduct: Record<string, string>
+        seo: Record<string, string>
+      }
+      // 정보 줄(destination)·큰 제목 입력(primaryDestination)
+      expect(out.viewProduct.destination).toBe('동유럽')
+      expect(out.viewProduct.primaryDestination).toBe('동유럽')
+      // 사진 문구는 PR204 로 이미 동유럽 — 그대로
+      expect(out.viewProduct.heroImageSeoKeywordOverlay).toBe('동유럽 · 2대궁전+2대야경 · 멜크수도원 · 소도시')
+      expect(out.seo.productDescription).toContain('(동유럽)의 일정')
+
+      const after = resolvePublicDetailHeroTitles({
+        title: p.title,
+        duration: p.duration,
+        primaryDestination: out.viewProduct.primaryDestination,
+        destination: out.viewProduct.destination,
+        primaryRegion: null,
+      })
+      expect(after.heroTitle).toBe(p.hero)
+      expect(after.heroTitle).not.toMatch(/(^|\s)유럽\s/)
+      expect(after.listingTitle).toBe(p.title)
+    })
+  }
+
+  it('단일 국가 상품의 넓은 권역 목적지는 국가명으로 (PR204 단일 국가=국가)', () => {
+    const model = {
+      viewProduct: { title: '스위스 일주 8일', duration: '8일', primaryDestination: '유럽', destination: '유럽' },
+      seo: {},
+    } as unknown as ProductPublicDetailRenderModel
+    const geo = detailPlaceGeoFromRow({
+      title: '스위스 일주 8일',
+      country: '스위스',
+      countryKey: 'switzerland',
+      countryTags: [{ countryKey: 'switzerland' }],
+    })
+    const out = applyGeoConsistentPlaceLabelsToDetailModel(model, geo) as unknown as { viewProduct: Record<string, string> }
+    expect(out.viewProduct.destination).toBe('스위스')
+  })
+
+  it('공백·줄바꿈만 다른 목적지 문자열은 건드리지 않는다', () => {
+    const v = '일본 지방세\n\n항공\n출국'
+    const model = {
+      viewProduct: { title: '일본 3일', duration: '3일', primaryDestination: v, destination: v },
+      seo: {},
+    } as unknown as ProductPublicDetailRenderModel
+    const geo = detailPlaceGeoFromRow({ title: '일본 3일', country: '일본', countryKey: 'japan', countryTags: [{ countryKey: 'japan' }] })
+    const out = applyGeoConsistentPlaceLabelsToDetailModel(model, geo)
+    expect(out).toBe(model)
+  })
+
+  it('넓은 권역(유럽) 그대로면 상세 큰 제목 단축 규칙은 쓰지 않는다 (좁은 권역만)', () => {
+    const r = resolvePublicDetailHeroTitles({
+      title: '동유럽 3국 9일 OZ',
+      duration: '9일',
+      primaryDestination: '코카서스 3국',
+      destination: '코카서스 3국',
+      primaryRegion: null,
+    })
+    expect(r.heroTitle).toBe('코카서스 3국 9일')
+  })
+})
