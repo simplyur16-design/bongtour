@@ -111,15 +111,13 @@ export async function register() {
         const { isRegisterPrePhotoHealOnlyCronEnabled } = await import(
           '@/lib/register-listing-ingest-cron-gate'
         )
-        const {
-          startInstrumentationRegisterPrePhotoSelfHealCron,
-          startInstrumentationRegisterAutoPhotoWhenHealDisabled,
-        } = await import('@/lib/instrumentation-register-pre-photo-self-heal-cron')
+        const { startInstrumentationRegisterPrePhotoSelfHealCron } = await import(
+          '@/lib/instrumentation-register-pre-photo-self-heal-cron'
+        )
         if (isRegisterPrePhotoHealOnlyCronEnabled()) {
           startInstrumentationRegisterPrePhotoSelfHealCron()
         }
-        // REGRESSION-FREEZE[register-auto-photo-web-when-heal-disabled]: 웹은 셀프힐을 끄고 스위치는 켜 둔다. 사진 작업은 그 프로세스에 따로 등록 — manifest
-        startInstrumentationRegisterAutoPhotoWhenHealDisabled()
+        // REGRESSION-FREEZE[register-auto-photo-web-when-heal-disabled]: 매시 사진 회차는 web 에 등록하지 않는다(12/01 worker 이전) — 아래 background 블록에서만 — manifest
       }
     }
 
@@ -142,12 +140,15 @@ export async function register() {
       const { isRegisterPrePhotoHealOnlyCronEnabled } = await import(
         '@/lib/register-listing-ingest-cron-gate'
       )
+      const {
+        startInstrumentationRegisterPrePhotoSelfHealCron,
+        startInstrumentationRegisterAutoPhotoHourlyCron,
+      } = await import('@/lib/instrumentation-register-pre-photo-self-heal-cron')
       if (isRegisterPrePhotoHealOnlyCronEnabled()) {
-        const { startInstrumentationRegisterPrePhotoSelfHealCron } = await import(
-          '@/lib/instrumentation-register-pre-photo-self-heal-cron'
-        )
         startInstrumentationRegisterPrePhotoSelfHealCron()
       }
+      // REGRESSION-FREEZE[register-auto-photo-web-when-heal-disabled]: 매시 30분 사진 회차는 worker(background)에서만 등록 — manifest
+      startInstrumentationRegisterAutoPhotoHourlyCron()
       const { startInstrumentationMonthlyPublishCron } = await import(
         '@/lib/instrumentation-monthly-publish-cron'
       )

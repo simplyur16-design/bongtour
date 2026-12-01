@@ -47,6 +47,7 @@ import {
   shouldSkipStageForOverallCap,
   workDeadlineAtMs,
 } from '@/lib/photo-run-order-cap-1129'
+import { resolveInstrumentationProcessRole, type InstrumentationProcessRole } from '@/lib/instrumentation-process-role'
 import { createPhotoRunRecorder, liveRunStateStore, loadRunCursor, saveRunCursor, type RunStateStore } from '@/lib/photo-run-state-1129'
 import { isNightlyAuditWindowKst } from '@/lib/photo-nightly-audit'
 import { summarizePhotoExceptions, type PhotoException } from '@/lib/photo-exception-list'
@@ -121,6 +122,19 @@ function appOrigin(env: Env): string {
   return base.replace(/\/$/, '')
 }
 
+/**
+ * 사진 채움(process-images) 호출 주소. worker(background 역할)에서는 같은 컨테이너의 자기 Next 서버(127.0.0.1:PORT)를 불러
+ * 채움 작업(검색·내려받기·리사이즈·저장)도 worker 에서 돌게 한다 — 공개 주소로 부르면 web 이 채움을 떠안는다(2026-12-01 worker 이전).
+ * web·비운영(all)·PORT 없음은 기존 appOrigin 그대로. 사이트 점검(site-health)은 공개 페이지를 봐야 하므로 appOrigin 유지.
+ */
+export function photoFillOrigin(env: Env, role: InstrumentationProcessRole): string {
+  if (role === 'worker') {
+    const port = String(env.PORT ?? '').trim()
+    if (/^\d{2,5}$/.test(port)) return `http://127.0.0.1:${port}`
+  }
+  return appOrigin(env)
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export type AutoPhotoRegisterRunResult = {
@@ -166,7 +180,11 @@ export async function runAutoPhotoRegisterJob(opts?: {
   const nowMs = opts?.clock?.now ?? Date.now
   const runStateStore = opts?.runStateStore ?? liveRunStateStore()
   // REGRESSION-FREEZE[photo-run-budget-judge-1129]: 회차 ID·시작/종료·단계별 stopReason 을 ScraperSupplierState 행에 남긴다(SELECT 로 확인, 실패해도 계속) — manifest
-  const runRec = createPhotoRunRecorder(runStateStore, nowMs)
+  const processRole = resolveInstrumentationProcessRole()
+  // 운영 저장소(주입 없음)일 때만 회차를 돌린 프로세스 역할(worker/web)을 'photo-autofill:role:<역할>' 행에 남긴다(worker 이전 확인용, 12/01)
+  const runRec = createPhotoRunRecorder(runStateStore, nowMs, {
+    role: opts?.runStateStore ? null : processRole,
+  })
   await runRec.start()
   const runStartedAtMs = Number(runRec.runId)
   const runDeadlineAtMs = overallDeadlineAtMs(runStartedAtMs)
@@ -473,7 +491,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
         result.fillFailed++
       } else {
         try {
-          const res = await f(`${appOrigin(env)}/api/travel/process-images`, {
+          const res = await f(`${photoFillOrigin(env, processRole)}/api/travel/process-images`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
             body: JSON.stringify({ productId: id, ...autoPhotoFillRequest(hasMainPhoto) }),

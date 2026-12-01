@@ -30161,14 +30161,16 @@
         "prebuild",
         "ci"
       ],
-      "summary": "셀프힐 cron 이 꺼진 웹에 사진·등록 스위치가 있으면 KST 매시 30분에 사진 작업만 등록(배포 재시작에 끊겨도 다음 시간에 이어감). 셀프힐이 켜진 프로세스는 기존 틱만 사용",
+      "summary": "KST 매시 30분 사진 자동 회차(site-health·틀린 칸 교체·이어하기·채움)는 worker(background 역할)에서만 등록·실행(배포 재시작에 끊겨도 다음 시간에 이어감). 2026-12-01 사장님 13:29 '1번 사진 작업을 작업 서버로 이전': web 은 스위치가 켜져 있어도 등록하지 않고, 셀프힐 틱도 web 에서는 사진 작업을 부르지 않는다(web·worker 동시 실행 0). worker 에 매시 회차가 있으면 셀프힐 틱은 사진 작업을 건너뛴다. worker 채움은 자기 서버(127.0.0.1:PORT)의 process-images 로",
       "checks": [
         {
           "file": "lib/instrumentation-register-pre-photo-self-heal-cron.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[register-auto-photo-web-when-heal-disabled]",
-            "shouldScheduleStandaloneAutoPhotoCron",
-            "healCronEnabled === false",
+            "shouldScheduleHourlyAutoPhotoCron",
+            "if (!shouldRunBackgroundCrons(input.role)) return false",
+            "if (!shouldRunBackgroundCrons(input.role)) return 'not_worker'",
+            "if (input.hourlyCronRegistered) return 'hourly_cron_owns'",
             "REGISTER_AUTO_PHOTO_WHEN_HEAL_DISABLED_CRON = '30 * * * *'"
           ]
         },
@@ -30176,9 +30178,23 @@
           "file": "instrumentation.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[register-auto-photo-web-when-heal-disabled]",
+            "startInstrumentationRegisterAutoPhotoHourlyCron()"
+          ],
+          "mustNotInclude": [
             "startInstrumentationRegisterAutoPhotoWhenHealDisabled()"
           ]
+        },
+        {
+          "file": "lib/register-auto-photo-register-job.ts",
+          "mustInclude": [
+            "export function photoFillOrigin",
+            "${photoFillOrigin(env, processRole)}/api/travel/process-images"
+          ]
         }
+      ],
+      "vitestSuites": [
+        "lib/photo-job-worker-1201.test.ts",
+        "lib/register-auto-photo-register-schedule.test.ts"
       ]
     },
     {

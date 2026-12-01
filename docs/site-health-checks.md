@@ -3,7 +3,7 @@
 사장님 2026-11-22 00:12 지시: "작업마무리에 붙여서 다음작업을 미리 준비할수잇는 베이스를 만들어라. 그리고 AEO, SEO최적화도 이루어지게하면서 진행해야할것이다."
 
 ## 언제 도나
-- 웹 매시 30분 자동 사진 채움 틱(`lib/instrumentation-register-pre-photo-self-heal-cron.ts`)에서 `runAutoPhotoRegisterJob({ siteHealth: true })` → `lib/site-health-run.ts` `runSiteHealthHourly` 가 채움 앞에서 돈다.
+- worker(작업 서버) 매시 30분 자동 사진 채움 틱(`lib/instrumentation-register-pre-photo-self-heal-cron.ts`, 2026-12-01 web→worker 이전 — web 은 등록하지 않음)에서 `runAutoPhotoRegisterJob({ siteHealth: true })` → `lib/site-health-run.ts` `runSiteHealthHourly` 가 채움 앞에서 돈다.
 - AI 토큰을 쓰지 않는다. 사진 HEAD 40개·흑백 6개·페이지 13개 안팎을 간격·지터를 두고 읽는다.
 
 ## 무엇을 하나
