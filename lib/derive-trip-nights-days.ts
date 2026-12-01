@@ -147,6 +147,14 @@ export function deriveTripNightsDays(input: DeriveTripNightsDaysInput): DeriveTr
   ) {
     tripDays = fromTitle.days
     tripNights = fromTitle.nights
+    // REGRESSION-FREEZE[trip-duration-hashtag-leak]: 저장 duration이 해시태그 누수(근거 아님)이고 제목 머리 일수가
+    // 공급사 일정 행 일수와 다르면 일정 행 일수를 쓴다 — 박수는 지어내지 않음(null).
+    // (pkg-yb-0034 duration「2박 3일」=#후르가다 2박3일, 제목 머리「10일」, 원문 일정 9일·원문 상품명 9일 → 「9일」, 사장님 12/01 21:43 '카이로는 원문확인하라')
+    const schedLeak = toKnownTripCount(input.scheduleDayCount, 1)
+    if (schedLeak != null && fromTitle.days != null && schedLeak !== fromTitle.days) {
+      tripDays = schedLeak
+      tripNights = null
+    }
   }
 
   // REGRESSION-FREEZE[public-place-label-geo-consistent]: 저장 duration 일수가 제목 머리 일수·일정 일수와 다르고

@@ -6,7 +6,10 @@ import type { Prisma } from '@prisma/client'
 import { isRegisterPendingPhotosReady } from '@/lib/register-pending-photos-ready'
 import { productRowIsLiveRegisterPendingQueue } from '@/lib/register-pre-photo-pending-queue-query'
 import { REGISTER_PRE_PHOTO_BLOCKED_STATUS } from '@/lib/register-pre-photo-pending-queue'
-import { isRegisterIngestDomesticKoreaProduct } from '@/lib/register-ingest-reject-domestic-korea'
+import {
+  detectDomesticKoreaProduct,
+  isRegisterIngestDomesticKoreaProduct,
+} from '@/lib/register-ingest-reject-domestic-korea'
 
 export type RegisterPrePhotoQueueFlagSource = {
   listingKind?: string | null
@@ -31,6 +34,13 @@ export function computeRegisterPrePhotoQueueFlags(row: RegisterPrePhotoQueueFlag
   const queueReady =
     inPendingDb &&
     !isRegisterIngestDomesticKoreaProduct(row.title ?? null, row.destination ?? null, row.countryKey ?? null) &&
+    // REGRESSION-FREEZE[domestic-korea-ingest-block-1201]: 국가 태그 오류 국내도 일정 구간·공급사 코드로 제외 — manifest
+    !detectDomesticKoreaProduct({
+      title: row.title ?? null,
+      destination: row.destination ?? null,
+      countryKey: row.countryKey ?? null,
+      scheduleJson: row.schedule ?? null,
+    }).domestic &&
     productRowIsLiveRegisterPendingQueue({
       listingKind: row.listingKind ?? null,
       productType: row.productType ?? null,

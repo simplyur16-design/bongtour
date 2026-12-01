@@ -36,6 +36,7 @@ import { readRegisterPrePhotoStampFromRawMeta } from '@/lib/register-pre-photo-v
 import { findExistingProductBySameTitleForRegister } from '@/lib/register-product-duplicate-guard'
 import {
   isRegisterIngestDomesticKoreaProduct,
+  registerFactBundleRouteSegments,
   REGISTER_INGEST_DOMESTIC_KOREA_REJECT_REASON,
 } from '@/lib/register-ingest-reject-domestic-korea'
 import { prisma } from '@/lib/prisma'
@@ -115,7 +116,16 @@ export async function confirmRegisterPendingFromOriginUrl(args: {
     )
 
     // REGRESSION-FREEZE[register-ingest-reject-domestic-korea]: 국내여행 팩트 제목·본문으로 차단 — manifest
-    if (isRegisterIngestDomesticKoreaProduct([bundle?.title, text].filter(Boolean).join('\n'))) {
+    if (
+      isRegisterIngestDomesticKoreaProduct([bundle?.title, text].filter(Boolean).join('\n'), null, null, {
+        // REGRESSION-FREEZE[domestic-korea-ingest-block-1201]: 저장 전 공급사 코드·일정 구간·항공 구간으로 국내 차단 — manifest
+        originSource: args.supplier,
+        originCode: bundle?.originCode ?? null,
+        originUrl,
+        routeSegments: registerFactBundleRouteSegments(bundle),
+        flightLegs: bundle?.flights ?? [],
+      })
+    ) {
       console.error(
         '[register-pre-photo-ingest-confirm]',
         REGISTER_INGEST_DOMESTIC_KOREA_REJECT_REASON,
@@ -190,12 +200,16 @@ export async function confirmRegisterPendingFromOriginUrl(args: {
     productId = confirm.json.productId
     const created = await prisma.product.findUnique({
       where: { id: productId },
-      select: { title: true, originCode: true, destination: true, countryKey: true },
+      select: { title: true, originCode: true, destination: true, countryKey: true, schedule: true },
     })
     // REGRESSION-FREEZE[register-ingest-reject-domestic-korea]: confirm 후 제목·목적지·countryKey 재확인 — manifest
     if (
       created &&
-      isRegisterIngestDomesticKoreaProduct(created.title, created.destination, created.countryKey)
+      isRegisterIngestDomesticKoreaProduct(created.title, created.destination, created.countryKey, {
+        originSource: args.supplier,
+        originCode: created.originCode,
+        scheduleJson: created.schedule,
+      })
     ) {
       console.error(
         '[register-pre-photo-ingest-confirm]',

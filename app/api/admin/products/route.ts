@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { registerDomesticKoreaSaveGateResponse } from '@/lib/register-domestic-korea-save-gate'
 import { sanitizePrismaWriteData } from '@/lib/prisma-safe-string'
 import { updateLastPriceObservedAt } from '@/lib/product-price-freshness'
 import { priceSlotKeyFromDate } from '@/lib/departure-slot-key'
@@ -225,6 +226,11 @@ export async function POST(request: Request) {
       ...(await productToUpdateData(parsed, scopeForGeo)),
       ...(brandId != null && { brandId }),
     })
+    // REGRESSION-FREEZE[domestic-korea-ingest-block-1201]: 국내 상품 저장 금지 — manifest
+    const domesticSaveBlock = registerDomesticKoreaSaveGateResponse(updateData as Record<string, unknown>, {
+      originCode: parsed.originCode ?? null,
+    })
+    if (domesticSaveBlock) return domesticSaveBlock
     let productId: string
 
     if (existing) {

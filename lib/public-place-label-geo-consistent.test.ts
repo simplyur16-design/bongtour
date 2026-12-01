@@ -581,10 +581,13 @@ describe('B분류 — 짧은 제목 place ↔ 상품 국가 데이터 대조 (�
     const base = { title, duration: '6박 8일', primaryDestination: '이탈리아', destination: '이탈리아', countryRowLabel: '이탈리아', countryKey: 'italy', countryTagKeys: ['italy'] }
     expect(resolvePublicBrowseCardTitle(base, title).cardTitle).toBe('이탈리아 6박 8일')
     expect(resolvePublicBrowseCardTitle({ ...base, scheduleDayCount: 8 }, title).cardTitle).toBe('이탈리아 6박 8일')
-    // pkg-yb-0034: 제목 10일 · 일정 9일 · duration 2박 3일(해시태그) — 일정과 맞지 않아 바꾸지 않음
+    // pkg-yb-0034: 제목 10일 · 일정 9일 · duration 2박 3일(해시태그 누수) — 사장님 12/01 21:43 '카이로는 원문확인하라':
+    // 노랑풍선 원문 상품명「이집트 일주 9일 …」(12/01 21:56 KST 1회 요청)·원문 일정 9일 → 일정 일수 9일 (박수 미발명)
     expect(
       deriveTripNightsDays({ duration: '2박 3일', title: '이집트 일주 10일 EK #국내선1회 #후르가다 2박3일', scheduleDayCount: 9 }).label,
-    ).toBe('10일')
+    ).toBe('9일')
+    // 일정 일수 근거가 없으면 제목 머리 10일 그대로(해시태그 2박3일 누수 금지)
+    expect(deriveTripNightsDays({ duration: '2박 3일', title: '이집트 일주 10일 EK #국내선1회 #후르가다 2박3일' }).label).toBe('10일')
     expect(needsScheduleDayCountForTripLabel({ duration: '4박 6일', title: '하와이 6일' })).toBe(false)
   })
   it('pkg-vg-0057 「#동북지방」→ 대련(중국) 아님 → 센다이 6박 7일 (일본)', () => {

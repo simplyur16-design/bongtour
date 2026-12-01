@@ -1,5 +1,6 @@
 import { stripLockedTitleFieldsFromProductWrite } from '@/lib/product-title-restore-lock'
 import { prisma } from '@/lib/prisma'
+import { registerDomesticKoreaSaveGateResponse } from '@/lib/register-domestic-korea-save-gate'
 import { jsonWithLeakGuard } from '@/lib/public-response-guard'
 import { updateLastPriceObservedAt } from '@/lib/product-price-freshness'
 import { priceSlotKeyFromDate } from '@/lib/departure-slot-key'
@@ -252,6 +253,16 @@ ${textInput}
         if (base > 0) priceFrom = base
       }
     }
+    // REGRESSION-FREEZE[domestic-korea-ingest-block-1201]: 국내 상품 저장 금지 — manifest
+    const domesticSaveBlock = registerDomesticKoreaSaveGateResponse({
+      originSource: effectiveOriginSource,
+      originCode,
+      title,
+      destination,
+      primaryDestination: primaryDest || null,
+      schedule: scheduleJson,
+    })
+    if (domesticSaveBlock) return domesticSaveBlock
     // REGRESSION-FREEZE[product-title-restore-lock]: 제목 복구 잠금 상품은 update 에서 title 미덮어쓰기 — manifest
     const lockProbe = await prisma.product.findUnique({
       where: { originSource_originCode: { originSource: effectiveOriginSource, originCode } },

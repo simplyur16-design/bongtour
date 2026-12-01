@@ -2,6 +2,7 @@ import { applyTitleRestoreLockToProductUpdate } from '@/lib/product-title-restor
 import { coercePrefetchedRegisterFactBundle } from '@/lib/register-facts/resolve-prefetched-bundle'
 import { applyItineraryKindToTravelScope } from '@/lib/register-kind-from-itinerary'
 import { NextResponse } from 'next/server'
+import { registerDomesticKoreaSaveGateResponse } from '@/lib/register-domestic-korea-save-gate'
 import {
   assertRegisterRouteSupplierMatch,
   SupplierRouteMismatchError,
@@ -1978,6 +1979,12 @@ export async function runModetourRegisterFlow(request: Request, flowOptions: Mod
     ctx.stage = stage
     // REGRESSION-FREEZE[register-confirm-prisma-safe-surrogates]: sanitize before create/update — manifest
     const safeProductData = sanitizePrismaWriteData(productData)
+    // REGRESSION-FREEZE[domestic-korea-ingest-block-1201]: 국내 상품 저장 금지 — 국가 태그가 틀려도 일정 구간·항공·공급사 코드로 차단 — manifest
+    const domesticSaveBlock = registerDomesticKoreaSaveGateResponse(productData, {
+      originCode: parsed.originCode ?? null,
+      flightLegs: parseRegisterFactFlightsFromAdminBody(body),
+    })
+    if (domesticSaveBlock) return domesticSaveBlock
     if (existing) {
       await prisma.$transaction(async (tx) => {
         await tx.productPrice.deleteMany({ where: { productId: existing.id } })

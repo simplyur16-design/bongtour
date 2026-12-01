@@ -7,6 +7,7 @@ import { applyItineraryKindToTravelScope } from '@/lib/register-kind-from-itiner
  */
 import { createHash } from 'crypto'
 import { NextResponse } from 'next/server'
+import { registerDomesticKoreaSaveGateResponse } from '@/lib/register-domestic-korea-save-gate'
 import {
   assertRegisterRouteSupplierMatch,
   SupplierRouteMismatchError,
@@ -1676,6 +1677,12 @@ export async function runNaeiltourRegisterFlow(request: Request, flowOptions: Pa
     // REGRESSION-FREEZE[naeiltour-register-confirm-no-interactive-tx]: pooler 25P02 — sequential write — manifest
     // REGRESSION-FREEZE[register-pre-photo-ingest-naeiltour-fit-first]: update 시 slug 덮어쓰기 금지 — manifest
     const safeProductData = sanitizePrismaWriteData(productData)
+    // REGRESSION-FREEZE[domestic-korea-ingest-block-1201]: 국내 상품 저장 금지 — 국가 태그가 틀려도 일정 구간·항공·공급사 코드로 차단 — manifest
+    const domesticSaveBlock = registerDomesticKoreaSaveGateResponse(productData, {
+      originCode: parsed.originCode ?? null,
+      flightLegs: parseRegisterFactFlightsFromAdminBody(body),
+    })
+    if (domesticSaveBlock) return domesticSaveBlock
     if (existing) {
       productId = await withPrismaRetry('naeiltour-confirm-update', async () => {
         await prisma.productPrice.deleteMany({ where: { productId: existing.id } })
