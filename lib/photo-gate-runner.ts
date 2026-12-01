@@ -20,6 +20,7 @@ import { evaluateRegistrationPhotos, type RegistrationPhotoBlock, type Registrat
 import { isPriorityPublicWrong, prioritizePublicWrongIds } from '@/lib/photo-run-order-cap-1129'
 import type { PublicPhotoUsage } from '@/lib/photo-autofill-gate'
 import { mapDestination } from '@/lib/pexels-keyword'
+import { createEventLoopYielder } from '@/lib/event-loop-yield-1201'
 
 export type PhotoProbe = (url: string) => Promise<{ bytes: number | null; width: number | null }>
 
@@ -293,7 +294,10 @@ export async function runPublicWrongPhotoReplaceLive(
   const targetIds: string[] = []
   const priorityFlags = new Map<string, boolean>()
   // 전 상품 판정(사진 측정 없음, DB 글만) — 상한 없음. 틀린 칸이 있는 상품만 모은다.
+  // 상품 25개마다 이벤트 루프에 양보(결과·순서 동일) — web 프로세스 HTTP 무응답 방지(2026-12-01)
+  const yieldPublicJudge = createEventLoopYielder()
   for (const p of rotateForHour(rows, opts.now ?? new Date(), rows.length)) {
+    await yieldPublicJudge()
     if (only && !only.has(p.id)) continue
     out.scanned++
     const blocks = publicWrongPhotoBlocks(evaluateRegistrationPhotos(buildRegistrationPhotoInput(p, usage, {})).blocks)
@@ -428,7 +432,10 @@ export async function runPendingWrongPhotoReplaceLive(
   const usage = await loadPublicPhotoUsageCached(prisma)
   const only = opts.onlyProductIds ? new Set(opts.onlyProductIds) : null
   const targetIds: string[] = []
+  // 상품 25개마다 이벤트 루프에 양보(결과·순서 동일) — web 프로세스 HTTP 무응답 방지(2026-12-01)
+  const yieldPendingJudge = createEventLoopYielder()
   for (const p of rotateForHour(rows, opts.now ?? new Date(), rows.length)) {
+    await yieldPendingJudge()
     if (only && !only.has(p.id)) continue
     if (isRegisterIngestDomesticKoreaProduct(p.title, p.destination, p.countryKey)) continue
     out.scanned++
