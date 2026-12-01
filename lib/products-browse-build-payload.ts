@@ -1,6 +1,11 @@
 import { resolveUnsplashCredit } from '@/lib/unsplash-credit'
 import type { Prisma } from '@prisma/client'
-import { deriveTripNightsDays, resolvePublicTripDurationLabel } from '@/lib/derive-trip-nights-days'
+import {
+  deriveTripNightsDays,
+  needsScheduleDayCountForTripLabel,
+  resolvePublicTripDurationLabel,
+  scheduleDayCountFromRows,
+} from '@/lib/derive-trip-nights-days'
 import { prisma } from '@/lib/prisma'
 import {
   attachBrowseDeparturesToProducts,
@@ -44,6 +49,7 @@ import { buildCaptionLookupMapFromPublicUrls, lookupCaptionFromMap } from '@/lib
 import { resolvePublicImageSourceUserLabel } from '@/lib/public-image-overlay-ssot'
 import { resolvePublicProductHeroSeoKeywordOverlay } from '@/lib/public-product-hero-seo-keyword'
 import {
+  narrowMultiCountryRegionLabelOrNull,
   resolveGeoConsistentDestinationFields,
   resolvePublicProductPlaceLabel,
 } from '@/lib/public-region-place-label'
@@ -673,8 +679,19 @@ export async function productsBrowseBuildPayload(queryKey: string) {
     if (perf) perf.finalCount = slice.length // PERF-LOG: 측정 후 제거
 
     const sliceProductIds = slice.map(({ product }) => product.id)
+    // REGRESSION-FREEZE[public-place-label-geo-consistent]: duration·제목 머리 일수가 어긋난 상품만 일정 일수 근거로 schedule 추가 조회 — manifest
+    const sliceProductIdsNeedingDayEvidence = new Set(
+      slice
+        .filter(({ product }) =>
+          needsScheduleDayCountForTripLabel({ duration: product.duration, title: product.title }),
+        )
+        .map(({ product }) => product.id),
+    )
     const sliceProductIdsNeedingSchedule = slice
-      .filter(({ product }) => !String(product.bgImageUrl ?? '').trim())
+      .filter(
+        ({ product }) =>
+          !String(product.bgImageUrl ?? '').trim() || sliceProductIdsNeedingDayEvidence.has(product.id),
+      )
       .map(({ product }) => product.id)
 
     const scopeIsOverseas = (scope ?? '').trim().toLowerCase() === 'overseas'
@@ -731,7 +748,14 @@ export async function productsBrowseBuildPayload(queryKey: string) {
       const firstScheduleName = hasBgImage
         ? null
         : (scheduleRows.find((d) => d.imageDisplayName?.trim())?.imageDisplayName?.trim() ?? null)
-      return { p, effectivePricePerPerson, scheduleRows, coverUrl, firstScheduleName }
+      const scheduleDayCount = sliceProductIdsNeedingDayEvidence.has(p.id)
+        ? scheduleDayCountFromRows(
+            hasBgImage
+              ? getScheduleFromProduct({ ...p, schedule: scheduleByProductId.get(p.id) ?? null })
+              : scheduleRows,
+          )
+        : null
+      return { p, effectivePricePerPerson, scheduleRows, coverUrl, firstScheduleName, scheduleDayCount }
     })
 
     const urlsForCaptionBatch = isHubFullCatalog
@@ -779,7 +803,7 @@ export async function productsBrowseBuildPayload(queryKey: string) {
       ? new Map<string, number>()
       : await fetchProductPriceAdultMinByProductIds(needProductPriceFallbackIds)
 
-    const mappedItems = metaRows.map(({ p: pRaw, coverUrl, firstScheduleName }) => {
+    const mappedItems = metaRows.map(({ p: pRaw, coverUrl, firstScheduleName, scheduleDayCount }) => {
       const departures = sliceDepartureByProductId.get(pRaw.id) ?? []
       const p: ProductBrowseIncludedRow = {
         ...(pRaw as ProductBrowseIncludedRow),
@@ -852,6 +876,7 @@ export async function productsBrowseBuildPayload(queryKey: string) {
           country: p.country ?? null,
           countryKey: p.countryKey ?? null,
           countryTagKeys: (p.countryTags ?? []).map((t) => t.countryKey),
+          cityKey: p.cityKey ?? null,
         }
         // REGRESSION-FREEZE[public-place-label-geo-consistent]: 목적지 나라가 상품 국가와 모순이면 카드 제목·대표 목적지 교정 — manifest
         const geoDest = resolveGeoConsistentDestinationFields(
@@ -877,12 +902,16 @@ export async function productsBrowseBuildPayload(queryKey: string) {
             title: p.title,
             duration: p.duration,
             primaryDestination,
+            // REGRESSION-FREEZE[public-place-label-geo-consistent]: 다국가 좁은 권역(동유럽)이면 카드 제목도 상세와 같은 「권역 N일」 — manifest
+            multiCountryRegionPlace: narrowMultiCountryRegionLabelOrNull(geoDest.primaryDestination),
             destination: geoDest.destination,
             destinationRaw: geoDest.destinationRaw,
             primaryRegion: p.primaryRegion,
             countryRowLabel: p.country,
             cityKey: p.cityKey,
             countryKey: p.countryKey,
+            countryTagKeys: placeGeo.countryTagKeys,
+            scheduleDayCount,
           },
           planB,
         )
@@ -903,7 +932,7 @@ export async function productsBrowseBuildPayload(queryKey: string) {
       }),
       primaryRegion: p.primaryRegion,
       // REGRESSION-FREEZE[trip-duration-hashtag-leak]: 카드 박일 — 빈 duration은 제목 머리, 해시태그 누수 교정 (DB 미기록)
-      duration: resolvePublicTripDurationLabel({ duration: p.duration, title: p.title }),
+      duration: resolvePublicTripDurationLabel({ duration: p.duration, title: p.title, scheduleDayCount }),
       bgImageUrl: p.bgImageUrl,
       coverImageUrl: coverUrl,
       priceFrom: p.priceFrom,

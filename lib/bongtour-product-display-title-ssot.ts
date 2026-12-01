@@ -6,7 +6,16 @@
  */
 
 import { isBroadUmbrellaRegionPlaceLabel, isSupraNationalRegionPlaceLabel } from '@/lib/public-region-place-label'
-import { deriveTripNightsDays, durationHintFromTitleLocal } from '@/lib/derive-trip-nights-days'
+import {
+  deriveTripNightsDays,
+  durationHintFromTitleLocal,
+  needsScheduleDayCountForTripLabel,
+} from '@/lib/derive-trip-nights-days'
+import {
+  isPlaceContradictingProduct,
+  pickProductConsistentPlace,
+  type ProductPlaceEvidence,
+} from '@/lib/public-title-place-evidence'
 import { BONGTOUR_PRODUCT_TITLE_FORBIDDEN_TOKENS } from '@/lib/bongtour-product-title-tone-ssot'
 import {
   collapseAdjacentDuplicateTitlePhrases,
@@ -572,6 +581,20 @@ export type PublicBrowseCardTitleInput = {
   /** 메가메뉴 도시 leaf 정합용 (있으면 그룹 dest→도시) */
   cityKey?: string | null
   countryKey?: string | null
+  /** ProductCountryTag.countryKey — 짧은 제목 place ↔ 상품 국가 대조 근거 (public-title-place-evidence) */
+  countryTagKeys?: readonly (string | null | undefined)[] | null
+  /** 일정 일수 — duration·제목 머리 일수가 어긋날 때만 근거로 씀 (needsScheduleDayCountForTripLabel) */
+  scheduleDayCount?: number | null
+  /**
+   * 상세 히어로용 상품 국가 근거(get-or-build 후처리가 viewProduct.publicPlaceEvidence 로 채움).
+   * 짧은 제목 근거 대조에만 쓰고 기존 짧은 제목 조합(align·cityKey)에는 넣지 않는다.
+   */
+  placeEvidence?: ProductPlaceEvidence | null
+  /**
+   * 목록 카드: 공급사 목적지를 PR204 규칙으로 고친 값이 다국가 좁은 권역(동유럽 등)일 때만 — 카드 제목도 상세와 같은 「권역 N일」.
+   * (목록용 대표 목적지 라벨에서 새로 만든 권역은 넣지 않는다 — 상세와 어긋남 방지)
+   */
+  multiCountryRegionPlace?: string | null
 }
 
 export type PublicBrowseCardTitleResult = {
@@ -594,13 +617,95 @@ export function indiaSubregionCardPlaceFromTitle(title: string | null | undefine
  * REGRESSION-FREEZE[public-card-hero-short-title]: 카드는 heroShort · 원문은 폴백 — manifest
  */
 export function resolvePublicBrowseCardTitle(
-  input: PublicBrowseCardTitleInput,
+  input0: PublicBrowseCardTitleInput,
   fallbackTitle: string,
 ): PublicBrowseCardTitleResult {
-  const r = resolvePublicBrowseCardTitleBeforePlaceNameSpelling(input, fallbackTitle)
+  // REGRESSION-FREEZE[public-place-label-geo-consistent]: duration 일수가 제목 머리·일정 일수와 어긋나면 일정 근거 일수 — manifest
+  const input = withScheduleEvidencedDuration(input0)
+  // REGRESSION-FREEZE[public-place-label-geo-consistent]: 다국가 좁은 권역(동유럽) 목적지면 카드도 상세와 같은 「권역 N일」 (12/01 19:54) — manifest
+  const regionShort = input.multiCountryRegionPlace
+    ? detailHeroMultiCountryRegionShort({ ...input, primaryDestination: input.multiCountryRegionPlace })
+    : null
+  if (regionShort) return regionShort
+  // REGRESSION-FREEZE[public-place-label-geo-consistent]: 짧은 제목 place ↔ 상품 국가 데이터 대조, 원문 폴백 대신 근거 지명 — manifest
+  const r = enforceProductPlaceEvidence(
+    input,
+    resolvePublicBrowseCardTitleBeforePlaceNameSpelling(input, fallbackTitle),
+  )
   const cardTitle = normalizePlaceNameSpellingText(r.cardTitle)
   const heroSubtitle = normalizePlaceNameSpellingText(r.heroSubtitle)
   return cardTitle === r.cardTitle && heroSubtitle === r.heroSubtitle ? r : { ...r, cardTitle, heroSubtitle }
+}
+
+function withScheduleEvidencedDuration(input: PublicBrowseCardTitleInput): PublicBrowseCardTitleInput {
+  if (input.scheduleDayCount == null) return input
+  if (!needsScheduleDayCountForTripLabel({ duration: input.duration, title: input.title })) return input
+  const d = deriveTripNightsDays({
+    duration: input.duration,
+    title: input.title,
+    scheduleDayCount: input.scheduleDayCount,
+  })
+  // 일정 일수와 맞는 결과일 때만 (제목 머리·일정이 서로 다르면 근거 불충분 — 그대로)
+  if (d.tripDays !== input.scheduleDayCount) return input
+  return d.label && d.label !== String(input.duration || '').trim() ? { ...input, duration: d.label } : input
+}
+
+/**
+ * 짧은 제목 근거 대조 (public-title-place-evidence) — 판단 근거가 없으면 r 그대로.
+ * 1) short place 계보가 상품 국가 데이터와 전혀 겹치지 않으면(나라≠이탈리아, 대련≠센다이) 상품 쪽 지명으로
+ * 2) short 실패로 원문 상품명이 카드에 남으면, 상품명에 지명으로 나오는 상품 목적지 + 박일로
+ * 3) 박일 근거가 없어 「여행」만 남으면 상품 목적지 지명만
+ */
+function enforceProductPlaceEvidence(
+  input: PublicBrowseCardTitleInput,
+  r: PublicBrowseCardTitleResult,
+): PublicBrowseCardTitleResult {
+  const pe = input.placeEvidence
+  const ev = {
+    countryKey: input.countryKey ?? pe?.countryKey ?? null,
+    countryTagKeys: input.countryTagKeys ?? pe?.countryTagKeys ?? null,
+    countryRowLabel: input.countryRowLabel ?? pe?.countryRowLabel ?? null,
+    primaryDestination: input.primaryDestination,
+    destination: input.destination,
+    cityKey: input.cityKey ?? pe?.cityKey ?? null,
+  }
+  const allowed = (c: string) =>
+    !isBannedPublicCardPlaceLabel(c) &&
+    !isBrowseRegionSlugPlaceLabel(c) &&
+    !isUmbrellaMegaRegionPlaceLabel(c) &&
+    !isKrHomeDeparturePlaceLabel(c)
+  const dayToken =
+    deriveTripNightsDays({ duration: input.duration, title: input.title }).label ||
+    durationHintFromTitle(input.title) ||
+    null
+  const titleHay = stripKrDepartureMarkersFromTitle(input.title)
+  if (r.usedHeroShort) {
+    if (!dayToken || !r.cardTitle.endsWith(dayToken)) return r
+    const place = r.cardTitle.slice(0, -dayToken.length).trim()
+    if (!place || !isPlaceContradictingProduct(place, ev)) return r
+    // 공급사 목적지 값 자체가 그 지명이면(국가 데이터 쪽이 틀렸을 수 있음) 근거 충돌 — 바꾸지 않음
+    const supplierDest = [input.destination, input.destinationRaw]
+      .map((x) => String(x ?? '').replace(/\s+/g, ' ').trim())
+      .filter(Boolean)
+    if (
+      supplierDest.some(
+        (d) => d === place || d.split(/\s*[·,/|]\s*/).some((x) => x.trim() === place),
+      )
+    ) {
+      return r
+    }
+    const anchor = pickProductConsistentPlace(ev, allowed)
+    if (!anchor || anchor === place) return r
+    return { cardTitle: cleanToken(`${anchor} ${dayToken}`), heroSubtitle: null, usedHeroShort: true }
+  }
+  const anchor = pickProductConsistentPlace(ev, allowed)
+  if (!anchor) return r
+  if (dayToken) {
+    if (!megaMenuLeafMentionedInHaystack(anchor, titleHay) && !titleHay.includes(anchor)) return r
+    return { cardTitle: cleanToken(`${anchor} ${dayToken}`), heroSubtitle: null, usedHeroShort: true }
+  }
+  if (r.cardTitle === '여행') return { cardTitle: anchor, heroSubtitle: null, usedHeroShort: false }
+  return r
 }
 
 function resolvePublicBrowseCardTitleBeforePlaceNameSpelling(

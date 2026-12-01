@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  narrowMultiCountryRegionLabelOrNull,
   resolveGeoConsistentDestinationFields,
   resolveGeoContradictedPlaceLabel,
   resolvePublicProductPlaceLabel,
 } from '@/lib/public-region-place-label'
+import { isNonPlaceBenefitDestinationLabel, isPlaceContradictingProduct } from '@/lib/public-title-place-evidence'
 import {
   resolvePublicBrowseCardTitle,
   resolvePublicDetailHeroTitles,
@@ -14,7 +16,7 @@ import {
   detailPlaceGeoFromRow,
 } from '@/lib/product-public-detail/geo-consistent-place-render'
 import type { ProductPublicDetailRenderModel } from '@/lib/product-public-detail/types'
-import { deriveTripNightsDays } from '@/lib/derive-trip-nights-days'
+import { deriveTripNightsDays, needsScheduleDayCountForTripLabel } from '@/lib/derive-trip-nights-days'
 import { resolveYbtourRegisterDestination } from '@/lib/ybtour-register-destination-from-paste'
 import { resolveKyowontourRegisterDestination } from '@/lib/kyowontour-register-api-parse'
 import { resolveModetourRegisterDestination } from '@/lib/modetour-register-destination-from-paste'
@@ -515,5 +517,174 @@ describe('상세 meta·og description — 「(유럽)의 일정·출발 정보�
     const g = resolveGeoConsistentDestinationFields({ primaryDestination: '프랑스', destination: '프랑스' }, geo)
     const d = buildPublicProductDescription({ title: LT0076.title, primaryDestination: g.primaryDestination, destination: g.destination })
     expect(d).toContain('(코카서스 3국)의 일정')
+  })
+})
+
+/**
+ * 봉실장 12/01 19:54 (사장님 「당연히고쳐야지」): ① pkg-yb-0154·0175·0237 목록·메뉴 카드 제목도 상세와 같은 「동유럽 N일」
+ * ② affected.csv B분류 제목 오류 — 일정·상품 데이터 근거로만 교정, 근거 불충분이면 그대로. 픽스처 = 실 DB 값(SELECT).
+ */
+describe('카드 제목 = 상세 규칙 — 다국가 좁은 권역 「동유럽 N일」(yb-0154·0175·0237)', () => {
+  const ybCard = (title: string, countryKey: string, tags: string[]) => {
+    const geo = { title, country: '오스트리아', countryKey, countryTagKeys: tags }
+    const gd = resolveGeoConsistentDestinationFields({ primaryDestination: '유럽', destination: '유럽' }, geo)
+    return resolvePublicBrowseCardTitle(
+      {
+        title,
+        duration: '',
+        primaryDestination: '오스트리아',
+        destination: gd.destination,
+        countryRowLabel: '오스트리아',
+        countryKey,
+        countryTagKeys: tags,
+        multiCountryRegionPlace: narrowMultiCountryRegionLabelOrNull(gd.primaryDestination),
+      },
+      title,
+    ).cardTitle
+  }
+  it('pkg-yb-0175 카드 = 동유럽 9일 (오스트리아 9일 아님)', () => {
+    expect(ybCard('동유럽 3국 9일 OZ #특급호텔1박 #2대궁전+2대야경 #멜크수도원 #소도시', 'austria', ['austria', 'czech', 'hungary'])).toBe('동유럽 9일')
+  })
+  it('pkg-yb-0154 카드 = 동유럽 9일', () => {
+    expect(ybCard('[부산출발] 동유럽 3국 9일 OZ #전일정1급호텔 #야경투어포함', 'austria', ['austria', 'czech', 'hungary'])).toBe('동유럽 9일')
+  })
+  it('pkg-yb-0237 카드 = 동유럽 8일', () => {
+    expect(ybCard('동유럽 3국 8일 #짧고알차게 #쉔부른궁전 #2대야경투어 #인솔자동행', 'hungary', ['austria', 'czech', 'hungary', 'united-arab-emirates'])).toBe('동유럽 8일')
+  })
+  it('카드 제목 교정 배포 즉시 새 카탈로그 — 허브 카탈로그 버전 11 아님', () => {
+    expect(OVERSEAS_HUB_CATALOG_CLIENT_VERSION).not.toBe('11')
+    expect(buildOverseasHubCatalogFetchQueryKey()).toContain(`hubCatalog=${OVERSEAS_HUB_CATALOG_CLIENT_VERSION}`)
+  })
+  it('넓은 권역(유럽)·국가·도시는 카드 권역 제목으로 쓰지 않는다', () => {
+    expect(narrowMultiCountryRegionLabelOrNull('유럽')).toBeNull()
+    expect(narrowMultiCountryRegionLabelOrNull('오스트리아')).toBeNull()
+    expect(narrowMultiCountryRegionLabelOrNull('동유럽')).toBe('동유럽')
+  })
+})
+
+describe('B분류 — 짧은 제목 place ↔ 상품 국가 데이터 대조 (일정·상품 데이터 근거)', () => {
+  it('pkg-lt-0037 「예술의 나라」→ 나라(일본) 아님, 일정 9일 = 제목 9일 → 이탈리아 9일 (duration 6박 8일 무시)', () => {
+    const title = '『르네상스를 꽃피운 예술의 나라』이탈리아 9일'
+    const card = resolvePublicBrowseCardTitle(
+      { title, duration: '6박 8일', primaryDestination: '이탈리아', destination: '이탈리아', countryRowLabel: '이탈리아', countryKey: 'italy', cityKey: 'it', countryTagKeys: ['italy'], scheduleDayCount: 9 },
+      title,
+    )
+    expect(card.cardTitle).toBe('이탈리아 9일')
+    const hero = resolvePublicDetailHeroTitles({
+      title, duration: '9일', primaryDestination: '이탈리아', destination: '이탈리아',
+      placeEvidence: { countryKey: 'italy', countryTagKeys: ['italy'], countryRowLabel: '이탈리아', cityKey: 'it' },
+    })
+    expect(hero.heroTitle).toBe('이탈리아 9일')
+  })
+  it('일정 일수 근거 없으면 박일 그대로 (이탈리아 6박 8일), 제목·일정이 서로 다르면 그대로', () => {
+    const title = '『르네상스를 꽃피운 예술의 나라』이탈리아 9일'
+    const base = { title, duration: '6박 8일', primaryDestination: '이탈리아', destination: '이탈리아', countryRowLabel: '이탈리아', countryKey: 'italy', countryTagKeys: ['italy'] }
+    expect(resolvePublicBrowseCardTitle(base, title).cardTitle).toBe('이탈리아 6박 8일')
+    expect(resolvePublicBrowseCardTitle({ ...base, scheduleDayCount: 8 }, title).cardTitle).toBe('이탈리아 6박 8일')
+    // pkg-yb-0034: 제목 10일 · 일정 9일 · duration 2박 3일(해시태그) — 일정과 맞지 않아 바꾸지 않음
+    expect(
+      deriveTripNightsDays({ duration: '2박 3일', title: '이집트 일주 10일 EK #국내선1회 #후르가다 2박3일', scheduleDayCount: 9 }).label,
+    ).toBe('10일')
+    expect(needsScheduleDayCountForTripLabel({ duration: '4박 6일', title: '하와이 6일' })).toBe(false)
+  })
+  it('pkg-vg-0057 「#동북지방」→ 대련(중국) 아님 → 센다이 6박 7일 (일본)', () => {
+    const title = '#동북지방 #소도시 #대도시 #고급온천호텔2회'
+    const card = resolvePublicBrowseCardTitle(
+      { title, duration: '6박 7일', primaryDestination: '대련', destination: '센다이', destinationRaw: '센다이', countryRowLabel: '일본', countryKey: 'japan', cityKey: 'hakodate', countryTagKeys: ['japan'] },
+      title,
+    )
+    expect(card.cardTitle).toBe('센다이 6박 7일')
+  })
+  it('국가 데이터가 틀린 상품(나고야인데 united-states)은 공급사 목적지와 같은 place 를 바꾸지 않는다', () => {
+    const title = '나고야 자유여행 4일 #오후출발'
+    const card = resolvePublicBrowseCardTitle(
+      { title, duration: '3박 4일', primaryDestination: '나고야', destination: '나고야', countryRowLabel: '미국', countryKey: 'united-states', cityKey: 'dc', countryTagKeys: ['united-states'] },
+      title,
+    )
+    expect(card.cardTitle).toBe('나고야 3박 4일')
+  })
+  it('같은 메가메뉴 탭 안(짐바브웨 ↔ 프랑스 태그)은 데이터 누락일 수 있어 모순으로 보지 않는다', () => {
+    expect(isPlaceContradictingProduct('짐바브웨', { countryKey: 'africa', countryTagKeys: ['france'] })).toBe(false)
+    expect(isPlaceContradictingProduct('나라', { countryKey: 'italy', countryTagKeys: ['italy'] })).toBe(true)
+    expect(isPlaceContradictingProduct('나라', {})).toBe(false)
+  })
+  it('pkg-lt-0096·lt-0098·vg-0182 원문 상품명 폴백 대신 상품명 속 목적지 + 박일', () => {
+    const t1 = '【HIGH&】[비즈니스]【브루나이】7성급 황금빛 궁전, 엠파이어 호텔 3색골프 3박4일(54H) #NO쇼핑/NO팁/NO옵션 #세계 100대 골프클럽 #나이트투어'
+    expect(resolvePublicBrowseCardTitle({ title: t1, duration: '3박 4일', primaryDestination: '브루나이', destination: '브루나이', countryRowLabel: '브루나이', countryKey: 'brunei', cityKey: 'brunei', countryTagKeys: ['brunei'] }, t1).cardTitle).toBe('브루나이 3박 4일')
+    const t2 = '【HIGH&】[비즈니스]【괌】두짓타니 리조트 디럭스 오션프론트룸 2색골프 3박5일 레이트 체크아웃 CC'
+    expect(resolvePublicDetailHeroTitles({ title: t2, duration: '3박 5일', primaryDestination: '괌', destination: '괌' }).heroTitle).toBe('괌 3박 5일')
+  })
+  it('pkg-yb-0108 박일 근거 없음(duration 빈칸·schedule 1일 ≠ 일정표 4일) → 「여행」 대신 목적지만, 일수는 붙이지 않음', () => {
+    const title = '#아시아나항공 #비치리조트연박 #돌고래쇼 #1일자유'
+    const card = resolvePublicBrowseCardTitle(
+      { title, duration: '', primaryDestination: '오키나와', destination: '오키나와', countryRowLabel: '일본', countryKey: 'japan', cityKey: 'okinawa-main', countryTagKeys: ['japan'] },
+      title,
+    )
+    expect(card.cardTitle).toBe('오키나와')
+  })
+})
+
+describe('B분류 — 목적지 필드 근거 교정 (cityKey·상품명·일정)', () => {
+  const vgGeo = { title: '#5성 호텔 #42만원 상당 혜택 포함 #무제한 씨푸드 식사UP 5일', country: '베트남', countryKey: 'vietnam', countryTagKeys: ['vietnam'], cityKey: 'nhatrang' }
+  const vgDays = ['나트랑 청주에서 출발해 나트랑에 도착합니다.', '나트랑 · 쑤언흐엉 호수 나트랑과 달랏을 둘러봅니다.', '랑비앙 산 짚차 · 달랏 야시장', '달랏 · 야시장 달랏과 나트랑을 둘러봅니다.', '나트랑에서 출발해 귀국합니다.']
+  it('pkg-vg-0164 혜택 문구 목적지(5성 · 42만원 · 상당) → 일정 근거 나트랑 (상세·메타)', () => {
+    expect(isNonPlaceBenefitDestinationLabel('5성 · 42만원 · 상당')).toBe(true)
+    expect(isNonPlaceBenefitDestinationLabel('하롱베이')).toBe(false)
+    const out = resolveGeoConsistentDestinationFields({ primaryDestination: '5성 · 42만원 · 상당', destination: '5성 · 42만원 · 상당' }, vgGeo, { scheduleDayTexts: vgDays })
+    expect(out.primaryDestination).toBe('나트랑')
+    const desc = buildPublicProductDescription({ title: vgGeo.title, primaryDestination: out.primaryDestination, destination: out.destination })
+    expect(desc).toContain('(나트랑)의 일정')
+    expect(desc).not.toContain('5성 · 42만원')
+  })
+  it('일정 근거가 없으면(상품명에도 도시 없음) 혜택 문구 목적지도 바꾸지 않는다', () => {
+    const out = resolveGeoConsistentDestinationFields({ primaryDestination: '5성 · 42만원 · 상당' }, vgGeo)
+    expect(out.primaryDestination).toBe('5성 · 42만원 · 상당')
+  })
+  it('경유 도시만(이스탄불 경유 프로방스·토스카나 일정)이면 근거 불충분 — 그대로', () => {
+    const geo = { title: '향기로 물든 여름, 프로방스에서 토스카나까지 9일 #단2회한정 #발랑솔라벤더', country: '튀르키예', countryKey: 'turkey', countryTagKeys: ['turkey'], cityKey: 'istanbul' }
+    const days = ['이스탄불 도착', '이스탄불 · 엑상프로방스', '엑상프로방스 · 루시용', '엑상프로방스 · 무스티에', '그라스', '산레모 · 시에나', '시에나 · 피엔차', '시에나 · 이스탄불', '이스탄불 출발 · 귀국']
+    const out = resolveGeoConsistentDestinationFields({ primaryDestination: '단2회한정 · 발랑솔라벤더' }, geo, { scheduleDayTexts: days })
+    expect(out.primaryDestination).toBe('단2회한정 · 발랑솔라벤더')
+  })
+  it('pkg-yb-0219 목적지 청도가 상품명에 없고 대표 도시 황산이 상품명에 있음 → 황산 4일', () => {
+    const title = '프리미엄 황산 4일 #대한항공 #노팁노옵션노쇼핑 #산아래숙박 #황산동부코스 #동해+태평케이블카'
+    const geo = { title, country: '중국', countryKey: 'china', countryTagKeys: ['china'], cityKey: 'huangshan' }
+    const out = resolveGeoConsistentDestinationFields({ primaryDestination: '청도', destination: '청도' }, geo)
+    expect(out.primaryDestination).toBe('황산')
+    expect(resolvePublicDetailHeroTitles({ title, duration: '4일', primaryDestination: out.primaryDestination, destination: out.destination }).heroTitle).toBe('황산 4일')
+  })
+  it('상세 후처리: 혜택 문구 목적지 → 나트랑, 큰 제목 [청주출발] 앞머리는 상세 컴포넌트가 유지, 박일은 일정 근거', () => {
+    const model = {
+      viewProduct: {
+        title: vgGeo.title,
+        primaryDestination: '5성 · 42만원 · 상당',
+        destination: '5성 · 42만원 · 상당',
+        duration: '3박 5일',
+        schedule: vgDays.map((d, i) => ({ day: i + 1, description: d })),
+      },
+      seo: { productDescription: `${vgGeo.title} (5성 · 42만원 · 상당)의 일정·출발 정보와 여행 안내를 확인할 수 있습니다.` },
+    } as unknown as ProductPublicDetailRenderModel
+    const out = applyGeoConsistentPlaceLabelsToDetailModel(model, detailPlaceGeoFromRow({ ...vgGeo, countryTags: [{ countryKey: 'vietnam' }] }))
+    const vp = out.viewProduct as unknown as Record<string, unknown>
+    expect(vp.primaryDestination).toBe('나트랑')
+    expect((out.seo as { productDescription: string }).productDescription).toContain('(나트랑)의 일정')
+    const hero = resolvePublicDetailHeroTitles({ title: vgGeo.title, duration: String(vp.duration), primaryDestination: String(vp.primaryDestination), destination: String(vp.destination) })
+    expect(hero.heroTitle).toBe('나트랑 3박 5일')
+  })
+  it('상세 후처리: 근거를 넣으면 큰 제목이 달라지는 상품(lt-0037 나라)에만 publicPlaceEvidence 를 붙인다', () => {
+    const geo = detailPlaceGeoFromRow({ title: '『르네상스를 꽃피운 예술의 나라』이탈리아 9일', country: '이탈리아', countryKey: 'italy', cityKey: 'it', countryTags: [{ countryKey: 'italy' }] })
+    const mk = () =>
+      ({ viewProduct: { title: '『르네상스를 꽃피운 예술의 나라』이탈리아 9일', primaryDestination: '이탈리아', destination: '이탈리아', duration: '6박 8일', schedule: Array.from({ length: 9 }, (_, i) => ({ day: i + 1 })) }, seo: {} }) as unknown as ProductPublicDetailRenderModel
+    const vp = applyGeoConsistentPlaceLabelsToDetailModel(mk(), geo).viewProduct as unknown as Record<string, unknown>
+    expect(vp.publicPlaceEvidence).toEqual({ countryKey: 'italy', countryTagKeys: ['italy'], countryRowLabel: '이탈리아', cityKey: 'it' })
+    expect(vp.duration).toBe('9일')
+    const hero = resolvePublicDetailHeroTitles({ title: String(vp.title), duration: String(vp.duration), primaryDestination: '이탈리아', destination: '이탈리아', placeEvidence: vp.publicPlaceEvidence as never })
+    expect(hero.heroTitle).toBe('이탈리아 9일')
+  })
+  it('상세 후처리: pkg-lt-0037 박일 — 제목 9일 = 일정 9일이면 정보 줄 9일, 일정 수가 다르면 그대로', () => {
+    const mk = (n: number) =>
+      ({ viewProduct: { title: '『르네상스를 꽃피운 예술의 나라』이탈리아 9일', duration: '6박 8일', schedule: Array.from({ length: n }, (_, i) => ({ day: i + 1 })) }, seo: {} }) as unknown as ProductPublicDetailRenderModel
+    expect((applyGeoConsistentPlaceLabelsToDetailModel(mk(9), null).viewProduct as unknown as { duration: string }).duration).toBe('9일')
+    expect((applyGeoConsistentPlaceLabelsToDetailModel(mk(8), null).viewProduct as unknown as { duration: string }).duration).toBe('6박 8일')
   })
 })

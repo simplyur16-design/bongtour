@@ -28,6 +28,7 @@ const galleryProductDbSelect = {
   destination: true,
   country: true,
   countryKey: true,
+  cityKey: true,
   countryTags: { select: { countryKey: true } },
   primaryRegion: true,
   themeTags: true,

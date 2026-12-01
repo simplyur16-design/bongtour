@@ -17,6 +17,7 @@ import { isUmbrellaMegaRegionPlaceLabel } from '@/lib/bongtour-product-display-t
 import { classifyMegaMenuDestinationLabel, firstMegaMenuGroupInText } from '@/lib/align-destination-to-mega-menu-leaf'
 import { countrySlugFromLabel, koreanCountryLabelFromBrowseSlug } from '@/lib/location-url-slugs'
 import { MEGA_MENU_TAB_DEFINITIONS } from '@/lib/mega-menu-regions.data'
+import { resolveEvidencedDestinationPlace } from '@/lib/public-title-place-evidence'
 
 /** 국가 키 → 한글 국가명 (location-url-slugs 에 없는 키만 보충) */
 const COUNTRY_KEY_KO_SUPPLEMENT: Record<string, string> = {
@@ -86,6 +87,8 @@ export type PublicRegionPlaceGeo = {
   countryKey?: string | null
   /** ProductCountryTag.countryKey 목록(순서 무관, 중복 허용) */
   countryTagKeys?: readonly (string | null | undefined)[] | null
+  /** Product.cityKey — 목적지가 혜택 문구뿐이거나 상품명과 어긋날 때만 근거로 씀 (public-title-place-evidence) */
+  cityKey?: string | null
 }
 
 /** 상품의 서로 다른 나라 키 (태그 우선, 태그가 없으면 countryKey) */
@@ -166,7 +169,7 @@ export function resolvePublicRegionPlaceLabel(label: string | null | undefined, 
  */
 
 /** 한글 나라 이름 → 그 이름 자체가 browse 국가 라벨인지(국가 키로 왕복되는지) */
-function isKnownCountryLabel(label: string): boolean {
+export function isKnownCountryLabel(label: string): boolean {
   const t = clean(label)
   if (!t) return false
   const slug = countrySlugFromLabel(t)
@@ -283,17 +286,55 @@ export type PublicDestinationFields = {
 export function resolveGeoConsistentDestinationFields<T extends PublicDestinationFields>(
   fields: T,
   geo: PublicRegionPlaceGeo | null | undefined,
+  opts?: { scheduleDayTexts?: readonly string[] | null },
 ): T {
   if (!geo) return fields
   let out: T | null = null
   for (const k of ['primaryDestination', 'destination', 'destinationRaw'] as const) {
     const v = fields[k]
     if (typeof v !== 'string' || !v.trim()) continue
-    const fixed = resolvePublicProductPlaceLabel(v, geo)
+    // REGRESSION-FREEZE[public-place-label-geo-consistent]: 혜택 문구 목적지·상품명과 어긋난 도시 → 대표 도시(cityKey) — manifest
+    const fixed = resolveEvidencedDestinationPlaceForGeo(v, geo, opts?.scheduleDayTexts) || resolvePublicProductPlaceLabel(v, geo)
     if (fixed && fixed.replace(/\s+/g, ' ').trim() !== v.replace(/\s+/g, ' ').trim()) {
       out ??= { ...fields }
       ;(out as PublicDestinationFields)[k] = fixed
     }
   }
   return out ?? fields
+}
+
+/** 목적지 필드 근거 교정 — cityKey 가 있을 때만 (public-title-place-evidence) */
+export function resolveEvidencedDestinationPlaceForGeo(
+  value: string | null | undefined,
+  geo: PublicRegionPlaceGeo,
+  scheduleDayTexts?: readonly string[] | null,
+): string | null {
+  if (!geo.cityKey) return null
+  return resolveEvidencedDestinationPlace(value, {
+    scheduleDayTexts: scheduleDayTexts ?? null,
+    title: geo.title,
+    countryKey: geo.countryKey,
+    countryTagKeys: geo.countryTagKeys,
+    countryRowLabel: geo.country,
+    cityKey: geo.cityKey,
+  })
+}
+
+/** 다국가 좁은 권역(동유럽·코카서스 3국 등)이면 그 라벨, 넓은 권역(유럽)·국가·도시면 null */
+export function narrowMultiCountryRegionLabelOrNull(label: string | null | undefined): string | null {
+  const t = String(label ?? '').replace(/\s+/g, ' ').trim()
+  if (!t || !isSupraNationalRegionPlaceLabel(t) || isBroadUmbrellaRegionPlaceLabel(t)) return null
+  return t
+}
+
+/** 일정 행 → 일차별 본문(제목·설명·동선) — 목적지 근거 대조용 */
+export function scheduleDayTextsForPlaceEvidence(
+  rows: readonly Record<string, unknown>[] | null | undefined,
+): string[] {
+  if (!rows) return []
+  return rows.map((r) =>
+    ['title', 'description', 'routeText', 'imageDisplayName']
+      .map((k) => (typeof r?.[k] === 'string' ? (r[k] as string) : ''))
+      .join(' '),
+  )
 }

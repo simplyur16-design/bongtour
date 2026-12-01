@@ -69,6 +69,8 @@ export type ScheduleDay = {
 }
 
 export type TravelProduct = {
+  /** 상품 국가 근거 — 상세 짧은 제목 place 대조 (geo-consistent-place-render 후처리, DB 불변) */
+  publicPlaceEvidence?: import('@/lib/public-title-place-evidence').ProductPlaceEvidence | null
   id: number | string
   originSource: string
   originCode: string

@@ -662,6 +662,7 @@ export default function MobileProductDetail({
         heroImageIsGenerated={product.bgImageIsGenerated ?? null}
         heroImageSeoKeywordOverlay={product.heroImageSeoKeywordOverlay ?? null}
         primaryDestination={product.primaryDestination ?? null}
+        placeEvidence={product.publicPlaceEvidence ?? null}
         destination={product.destination ?? null}
         primaryRegion={product.primaryRegion ?? null}
         infoPanel={{

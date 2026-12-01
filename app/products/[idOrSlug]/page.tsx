@@ -1,5 +1,5 @@
 import { resolvePublicProductDisplayFullTitle } from '@/lib/supplier-product-title-display'
-import { resolveGeoConsistentDestinationFields } from '@/lib/public-region-place-label'
+import { resolveGeoConsistentDestinationFields, scheduleDayTextsForPlaceEvidence } from '@/lib/public-region-place-label'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { headers } from 'next/headers'
@@ -83,7 +83,9 @@ async function generateMetadataInner(idOrSlug: string): Promise<Metadata> {
       country: p.country ?? null,
       countryKey: p.countryKey ?? null,
       countryTagKeys: (p.countryTags ?? []).map((t) => t.countryKey),
+      cityKey: p.cityKey ?? null,
     },
+    { scheduleDayTexts: scheduleDayTextsForPlaceEvidence(scheduleRows as unknown as Record<string, unknown>[]) },
   )
   const desc = buildPublicProductDescription({
     title: displayTitle,

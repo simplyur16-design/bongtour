@@ -149,6 +149,25 @@ export function deriveTripNightsDays(input: DeriveTripNightsDaysInput): DeriveTr
     tripNights = fromTitle.nights
   }
 
+  // REGRESSION-FREEZE[public-place-label-geo-consistent]: 저장 duration 일수가 제목 머리 일수·일정 일수와 다르고
+  // 제목 머리 일수 = 일정 일수(두 근거 일치)면 그 일수를 쓴다. 박수는 제목 머리 N박M일이 같은 일수일 때만 — 지어내지 않음.
+  // (pkg-lt-0037 duration「6박 8일」, 제목「이탈리아 9일」, 일정 9일 → 「9일」)
+  {
+    const sched0 = toKnownTripCount(input.scheduleDayCount, 1)
+    const head = parseNightsDaysFromLabel(durationHintFromText(titleHeadBeforeHashtag(titleStr)))
+    if (
+      sched0 != null &&
+      fromDuration.days != null &&
+      head.days != null &&
+      head.days !== fromDuration.days &&
+      head.days === sched0 &&
+      tripDays !== sched0
+    ) {
+      tripDays = sched0
+      tripNights = head.nights
+    }
+  }
+
   // REGRESSION-FREEZE[trip-nights-null-not-zero] — DB null은 미확정 유지 (Number(null)=0 금지)
   const dbN = toKnownTripCount(input.tripNights, 0)
   const dbD = toKnownTripCount(input.tripDays, 1)
@@ -169,6 +188,31 @@ export function deriveTripNightsDays(input: DeriveTripNightsDaysInput): DeriveTr
     tripDays,
     label: formatTripNightsDaysLabel(tripNights, tripDays),
   }
+}
+
+/**
+ * 저장 duration 일수와 제목 머리 일수가 서로 다를 때만 true — 이때만 일정 일수(schedule)를 근거로 읽는다
+ * (목록 경로가 schedule JSON 을 전부 읽지 않도록). duration·제목 중 하나라도 일수가 없으면 false.
+ */
+export function needsScheduleDayCountForTripLabel(input: {
+  duration?: string | null
+  title?: string | null
+}): boolean {
+  const d = parseNightsDaysFromLabel(String(input.duration || '').trim() || null)
+  const h = parseNightsDaysFromLabel(durationHintFromText(titleHeadBeforeHashtag(input.title)))
+  return d.days != null && h.days != null && d.days !== h.days
+}
+
+/** 일정 행(day 번호) → 일수. day 번호 최댓값과 행 수가 같을 때만(빠진 날·중복 없음), 아니면 null */
+export function scheduleDayCountFromRows(rows: readonly { day?: unknown }[] | null | undefined): number | null {
+  if (!rows || rows.length === 0) return null
+  let max = 0
+  for (const r of rows) {
+    const n = toKnownTripCount(r?.day, 1)
+    if (n == null) return null
+    if (n > max) max = n
+  }
+  return max === rows.length ? max : null
 }
 
 /**
@@ -195,8 +239,16 @@ export function compareTripLengthMatch(
 export function resolvePublicTripDurationLabel(input: {
   duration?: string | null
   title?: string | null
+  /** 일정 일수 — duration·제목 머리 일수가 어긋날 때만 근거로 씀 */
+  scheduleDayCount?: number | null
 }): string | null {
   const stored = String(input.duration || '').trim()
-  const derived = deriveTripNightsDays({ duration: stored || null, title: input.title ?? null })
+  const derived = deriveTripNightsDays({
+    duration: stored || null,
+    title: input.title ?? null,
+    scheduleDayCount: needsScheduleDayCountForTripLabel({ duration: stored, title: input.title })
+      ? input.scheduleDayCount ?? null
+      : null,
+  })
   return derived.label ?? (stored || null)
 }

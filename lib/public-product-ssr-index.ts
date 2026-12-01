@@ -59,6 +59,7 @@ type Row = {
   departureAirportLabel: string | null
   country?: string | null
   countryKey?: string | null
+  cityKey?: string | null
   countryTags?: { countryKey: string }[]
 }
 
@@ -100,6 +101,7 @@ async function listPublicProductsForSsrIndexUncached(args: {
         departureAirportLabel: true,
         country: true,
         countryKey: true,
+        cityKey: true,
         countryTags: { select: { countryKey: true } },
       },
       orderBy: { updatedAt: 'desc' },
