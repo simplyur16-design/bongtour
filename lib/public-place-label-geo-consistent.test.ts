@@ -1,0 +1,297 @@
+import { describe, expect, it } from 'vitest'
+import {
+  resolveGeoConsistentDestinationFields,
+  resolveGeoContradictedPlaceLabel,
+  resolvePublicProductPlaceLabel,
+} from '@/lib/public-region-place-label'
+import {
+  resolvePublicBrowseCardTitle,
+  resolvePublicDetailHeroTitles,
+} from '@/lib/bongtour-product-display-title-ssot'
+import { resolvePublicProductHeroSeoKeywordOverlay } from '@/lib/public-product-hero-seo-keyword'
+import {
+  applyGeoConsistentPlaceLabelsToDetailModel,
+  detailPlaceGeoFromRow,
+} from '@/lib/product-public-detail/geo-consistent-place-render'
+import type { ProductPublicDetailRenderModel } from '@/lib/product-public-detail/types'
+import { deriveTripNightsDays } from '@/lib/derive-trip-nights-days'
+import { resolveYbtourRegisterDestination } from '@/lib/ybtour-register-destination-from-paste'
+import { resolveKyowontourRegisterDestination } from '@/lib/kyowontour-register-api-parse'
+import { resolveModetourRegisterDestination } from '@/lib/modetour-register-destination-from-paste'
+import { resolveLottetourRegisterDestination } from '@/lib/lottetour-register-destination-from-paste'
+import { resolveHanatourRegisterDestination } from '@/lib/hanatour-register-destination-from-paste'
+import { resolveVerygoodtourRegisterDestination } from '@/lib/verygoodtour-register-destination-from-paste'
+import { alignDestinationToMegaMenuLeaf } from '@/lib/align-destination-to-mega-menu-leaf'
+
+/**
+ * 사장님 2026-12-01 18:21 「https://bongtour.com/products/pkg-lt-0076 왜 이게 프랑스 7박 10일일까?」
+ * 롯데관광 pkg-lt-0076 = 코카서스 3개국 10일(아제르바이잔 바쿠·셰키 → 조지아 트빌리시·카즈베기 → 아르메니아 예레반).
+ * DB primaryDestination·destination·destinationRaw 가 「프랑스」(제목 「비즈니스」 속 「니스」를 니스(프랑스)로 읽은 옛 값).
+ * 기준: 상세 큰 제목 = 도시(다국가는 좁은 권역)+N박N일, 실제 일정과 맞을 것. DB·title 은 바꾸지 않는다.
+ */
+
+/** DB 실제 값(2026-12-01 18:3x KST SELECT) 그대로 — pkg-lt-0076 */
+const LT0076 = {
+  title: '[비즈니스/클래스] [EK] 『신과 인간의 경계, 카즈베기를 마주하다!』코카서스 3개국 10일',
+  duration: '7박 10일',
+  primaryDestination: '프랑스',
+  destination: '프랑스',
+  destinationRaw: '프랑스',
+  primaryRegion: null,
+  country: 'caucasus',
+  countryKey: 'caucasus',
+  cityKey: null,
+  countryTags: [{ countryKey: 'georgia' }, { countryKey: 'azerbaijan' }, { countryKey: 'armenia' }],
+  publicImageHeroSeoLine: '비즈니스 · 클래스 · 7박10일',
+  publicImageHeroSeoKeywordsJson: '["비즈니스","클래스","7박10일"]',
+  /** ItineraryDay 1~10 (hotelText) — 1일 인천 23:55 출발 기내, 9일 예레반→두바이·10일 03:40 두바이 출발 */
+  itineraryHotels: [
+    null,
+    '[바쿠] 윈드햄 바쿠(Wyndham Baku)',
+    '[셰키] 팰리스 호텔(Sheki Palace Hotel)',
+    '[트빌리시] 쉐라톤 트빌리시(Sheraton Grand Tbilisi Metechi Palace)',
+    null, // 5일 카즈베기 — rawMeta dayHotelPlans 「상세보기」(숙박 있음, 이름 미기재)
+    '[트빌리시] 쉐라톤 트빌리시(Sheraton Grand Tbilisi Metechi Palace)',
+    '[예레반] 그랜드 호텔(Grand Hotel Yerevan - Small Luxury Hotels of the World)',
+    '[예레반] 그랜드 호텔(Grand Hotel Yerevan - Small Luxury Hotels of the World)',
+    null,
+    '숙박 없음(귀국)',
+  ],
+}
+const geo0076 = {
+  title: LT0076.title,
+  country: LT0076.country,
+  countryKey: LT0076.countryKey,
+  countryTagKeys: LT0076.countryTags.map((t) => t.countryKey),
+}
+
+describe('pkg-lt-0076 프랑스 7박 10일 — 목적지 나라가 상품 국가와 모순', () => {
+  it('수정 전 동작 기록: DB 값 그대로면 상세 큰 제목이 「프랑스 7박 10일」', () => {
+    const h = resolvePublicDetailHeroTitles({
+      title: LT0076.title,
+      duration: LT0076.duration,
+      primaryDestination: LT0076.primaryDestination,
+      destination: LT0076.destination,
+      primaryRegion: null,
+    })
+    expect(h.heroTitle).toBe('프랑스 7박 10일')
+  })
+
+  it('프랑스는 태그(조지아·아제르바이잔·아르메니아)·countryKey(caucasus)·제목 어디에도 없다 → 코카서스 3국', () => {
+    expect(resolveGeoContradictedPlaceLabel('프랑스', geo0076)).toBe('코카서스 3국')
+    expect(resolvePublicProductPlaceLabel('프랑스', geo0076)).toBe('코카서스 3국')
+    // 상세 화면처럼 태그 없이 countryKey만 있어도 같은 결과
+    // 국가 태그 없이 countryKey만이면 판단하지 않는다(다국가 오판 방지)
+    expect(resolveGeoContradictedPlaceLabel("프랑스", { title: LT0076.title, countryKey: "caucasus" })).toBeNull()
+  })
+
+  it('교정 값으로 상세 큰 제목 = 「코카서스 3국 7박 10일」 (박일은 그대로 — 일정 10일·호텔 7박)', () => {
+    const fixed = resolveGeoConsistentDestinationFields(
+      { primaryDestination: LT0076.primaryDestination, destination: LT0076.destination, destinationRaw: LT0076.destinationRaw },
+      geo0076,
+    )
+    expect(fixed).toEqual({ primaryDestination: '코카서스 3국', destination: '코카서스 3국', destinationRaw: '코카서스 3국' })
+    const h = resolvePublicDetailHeroTitles({
+      title: LT0076.title,
+      duration: LT0076.duration,
+      primaryDestination: fixed.primaryDestination,
+      destination: fixed.destination,
+      primaryRegion: null,
+    })
+    expect(h.heroTitle).toBe('코카서스 3국 7박 10일')
+    expect(h.heroTitle).not.toContain('프랑스')
+    // 옆 정보 카드의 원 상품명은 Product.title 그대로
+    expect(h.listingTitle).toContain('코카서스 3개국 10일')
+  })
+
+  it('박일 근거: 일정 10일 = 제목 10일, 숙박 있는 날 7일(2~8일), 1·9일 기내 → 7박 10일 유지', () => {
+    expect(LT0076.itineraryHotels.length).toBe(10)
+    const nightsWithStay = LT0076.itineraryHotels
+      .slice(0, 9)
+      .filter((h, i) => (h != null && !/숙박\s*없음|기내/.test(h)) || i === 4).length
+    expect(nightsWithStay).toBe(7)
+    expect(deriveTripNightsDays({ duration: LT0076.duration, title: LT0076.title }).label).toBe('7박 10일')
+  })
+
+  it('목록 카드 제목도 같은 교정 값으로 「코카서스 3국 7박 10일」', () => {
+    const fixed = resolveGeoConsistentDestinationFields(
+      { primaryDestination: LT0076.primaryDestination, destination: LT0076.destination, destinationRaw: LT0076.destinationRaw },
+      geo0076,
+    )
+    const card = resolvePublicBrowseCardTitle(
+      {
+        title: LT0076.title,
+        duration: LT0076.duration,
+        primaryDestination: resolvePublicProductPlaceLabel(fixed.primaryDestination, geo0076),
+        destination: fixed.destination,
+        destinationRaw: fixed.destinationRaw,
+        primaryRegion: null,
+        countryRowLabel: LT0076.country,
+        cityKey: null,
+        countryKey: LT0076.countryKey,
+      },
+      LT0076.title,
+    )
+    expect(card.cardTitle).toBe('코카서스 3국 7박 10일')
+  })
+
+  it('사진 위 문구 첫 토큰도 프랑스가 아니다 (상세 build·목록 입력: country·countryKey·국가 태그)', () => {
+    const o = resolvePublicProductHeroSeoKeywordOverlay({
+      storedRegisterSeoKeywordsJson: LT0076.publicImageHeroSeoKeywordsJson,
+      storedRegisterSeoLine: LT0076.publicImageHeroSeoLine,
+      seoCaptionFromAsset: null,
+      title: LT0076.title,
+      primaryDestination: LT0076.primaryDestination,
+      destination: LT0076.destination,
+      duration: LT0076.duration,
+      originSource: 'lottetour',
+      country: LT0076.country,
+      countryKey: LT0076.countryKey,
+      countryTagKeys: geo0076.countryTagKeys,
+    })
+    expect(String(o ?? '')).toBe('코카서스 3국 · 비즈니스 · 클래스 · 7박10일')
+  })
+})
+
+describe('상세 render model 후처리 — 저장 payload 캐시에도 적용', () => {
+  const slimRow = {
+    id: 'cmtd7xqv004tpea0fk278ipit',
+    title: LT0076.title,
+    country: LT0076.country,
+    countryKey: LT0076.countryKey,
+    countryTags: LT0076.countryTags,
+  }
+  const model = {
+    variant: 'package',
+    viewProduct: {
+      title: LT0076.title,
+      primaryDestination: '프랑스',
+      destination: '프랑스',
+      duration: '7박 10일',
+      heroImageSeoKeywordOverlay: '프랑스 · 비즈니스 · 클래스 · 7박10일',
+    },
+    seo: {
+      productDescription: `${LT0076.title} (프랑스)의 일정·출발 정보와 여행 안내를 확인할 수 있습니다.`,
+    },
+  } as unknown as ProductPublicDetailRenderModel
+
+  it('slim 행에서 국가 값을 읽는다', () => {
+    expect(detailPlaceGeoFromRow(slimRow)).toEqual({
+      title: LT0076.title,
+      country: 'caucasus',
+      countryKey: 'caucasus',
+      countryTagKeys: ['georgia', 'azerbaijan', 'armenia'],
+    })
+    expect(detailPlaceGeoFromRow({ id: 'x' })).toBeNull()
+  })
+
+  it('목적지·정보 줄·사진 위 문구·JSON-LD 설명의 프랑스 → 코카서스 3국', () => {
+    const out = applyGeoConsistentPlaceLabelsToDetailModel(model, detailPlaceGeoFromRow(slimRow))
+    const vp = out.viewProduct as unknown as Record<string, string>
+    expect(vp.primaryDestination).toBe('코카서스 3국')
+    expect(vp.destination).toBe('코카서스 3국')
+    expect(vp.heroImageSeoKeywordOverlay).toBe('코카서스 3국 · 비즈니스 · 클래스 · 7박10일')
+    expect((out.seo as unknown as Record<string, string>).productDescription).toContain('(코카서스 3국)의 일정')
+    // 원 상품명·박일은 그대로
+    expect(vp.title).toBe(LT0076.title)
+    expect(vp.duration).toBe('7박 10일')
+    const hero = resolvePublicDetailHeroTitles({
+      title: vp.title,
+      duration: vp.duration,
+      primaryDestination: vp.primaryDestination,
+      destination: vp.destination,
+      primaryRegion: null,
+    })
+    expect(hero.heroTitle).toBe('코카서스 3국 7박 10일')
+  })
+
+  it('국가 값이 없으면 아무것도 바꾸지 않는다', () => {
+    expect(applyGeoConsistentPlaceLabelsToDetailModel(model, null)).toBe(model)
+  })
+})
+
+describe('모순이 아니면 그대로 (실 DB 값)', () => {
+  it('fim-yb-0001 동유럽 4국 — 오스트리아는 태그에 있음', () => {
+    const geo = {
+      title: '동유럽 4국 9일 (폴란드, 체코, 오스트리아, 헝가리)',
+      country: '오스트리아',
+      countryKey: 'austria',
+      countryTagKeys: ['austria', 'czech', 'hungary', 'poland'],
+    }
+    expect(resolveGeoContradictedPlaceLabel('오스트리아', geo)).toBeNull()
+  })
+
+  it('fit-ky-0004 파리+스위스+이탈리아 — 프랑스는 태그에 있음', () => {
+    const geo = {
+      title: '[파리+스위스+이탈리아 12일][반자유] 공항픽업/가이드투어/세느강유람선',
+      countryKey: 'italy',
+      countryTagKeys: ['france', 'italy', 'switzerland'],
+    }
+    expect(resolveGeoContradictedPlaceLabel('프랑스', geo)).toBeNull()
+  })
+
+  it('태그가 빠져 있어도 제목에 그 나라 지명(프라하)이 나오면 공급사 원문 근거 — 그대로 (pkg-nl-0021)', () => {
+    const geo = { title: '부다페스트 | 비엔나 | 프라하', country: '헝가리', countryKey: 'hungary', countryTagKeys: ['hungary'] }
+    expect(resolveGeoContradictedPlaceLabel('체코', geo)).toBeNull()
+  })
+
+  it('상품 국가가 권역 키(서유럽)면 그 열의 나라는 모순 아님', () => {
+    expect(
+      resolveGeoContradictedPlaceLabel('프랑스', { title: '서유럽 3국 9일', countryKey: 'western-europe', countryTagKeys: ['western-europe'] }),
+    ).toBeNull()
+  })
+
+  it('국가 데이터가 없거나 도시·권역 라벨이면 판단하지 않는다', () => {
+    expect(resolveGeoContradictedPlaceLabel('프랑스', { title: '여행' })).toBeNull()
+    expect(resolveGeoContradictedPlaceLabel('오사카', { title: 'x', countryKey: 'italy', countryTagKeys: ['italy'] })).toBeNull()
+    expect(resolveGeoContradictedPlaceLabel('동유럽', { title: 'x', countryKey: 'italy', countryTagKeys: ['italy'] })).toBeNull()
+  })
+
+  it('pkg-yb-0108 오키나와(일본 지방 라벨)는 국가 대조 대상이 아니다', () => {
+    expect(
+      resolveGeoContradictedPlaceLabel('오키나와', {
+        title: '#아시아나항공 #비치리조트연박 #돌고래쇼 #1일자유',
+        country: '일본',
+        countryKey: 'japan',
+        countryTagKeys: ['japan'],
+      }),
+    ).toBeNull()
+  })
+
+  it('pkg-yb-0145 서유럽 3개국 — 이탈리아는 태그에 있음 (countryKey=switzerland 여도 그대로)', () => {
+    expect(
+      resolveGeoContradictedPlaceLabel('이탈리아', {
+        title: '[부산출발] [옐로팡딜] 서유럽 3개국 10일 EK #밤출발 #A380탑승 #루체른 #리기산 #LOK7 #나/폼/소 #바티칸',
+        country: '스위스',
+        countryKey: 'switzerland',
+        countryTagKeys: ['france', 'italy', 'spain', 'switzerland', 'united-arab-emirates'],
+      }),
+    ).toBeNull()
+  })
+
+  it('「비즈니스」 속 「니스」는 제목 언급이 아니다 (지명 경계)', () => {
+    expect(resolveGeoContradictedPlaceLabel('프랑스', { title: '[비즈니스] 이집트 일주 10일', countryKey: 'egypt', countryTagKeys: ['egypt'] })).toBe('이집트')
+  })
+})
+
+describe('신규 등록 경로 — 모든 공급사 목적지 해석이 「비즈니스」를 프랑스로 읽지 않는다', () => {
+  const titles = [
+    LT0076.title,
+    '[비즈니스] 코카서스 3국 10일',
+    '비즈니스클래스 이집트 일주 10일',
+  ]
+  for (const t of titles) {
+    it(t, () => {
+      const got = [
+        resolveYbtourRegisterDestination({ title: t }).primaryDestination,
+        resolveKyowontourRegisterDestination(t).primaryDestination,
+        resolveModetourRegisterDestination({ title: t }).primaryDestination,
+        resolveLottetourRegisterDestination({ title: t }).primaryDestination,
+        resolveHanatourRegisterDestination({ title: t }).primaryDestination,
+        resolveVerygoodtourRegisterDestination({ title: t }).primaryDestination,
+        alignDestinationToMegaMenuLeaf({ current: '', title: t }).destination,
+      ]
+      for (const g of got) expect(String(g ?? '')).not.toContain('프랑스')
+    })
+  }
+})

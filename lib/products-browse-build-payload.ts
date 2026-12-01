@@ -43,7 +43,10 @@ import { airportTransferTypeForListingKind } from '@/lib/airport-transfer-infer'
 import { buildCaptionLookupMapFromPublicUrls, lookupCaptionFromMap } from '@/lib/image-asset-public-caption'
 import { resolvePublicImageSourceUserLabel } from '@/lib/public-image-overlay-ssot'
 import { resolvePublicProductHeroSeoKeywordOverlay } from '@/lib/public-product-hero-seo-keyword'
-import { resolvePublicRegionPlaceLabel } from '@/lib/public-region-place-label'
+import {
+  resolveGeoConsistentDestinationFields,
+  resolvePublicProductPlaceLabel,
+} from '@/lib/public-region-place-label'
 import { toSeoulYmd } from '@/lib/public-bookable-date'
 import { kstTodayYmd } from '@/lib/calendar-ymd'
 import { departureDateToYmd } from '@/lib/modetour-urgent-deal'
@@ -844,32 +847,38 @@ export async function productsBrowseBuildPayload(queryKey: string) {
       // REGRESSION-FREEZE[public-card-hero-short-title]: browse 카드 heroShort — manifest
       ...(() => {
         const planB = normalizeSupplierRegisterListingTitle(p.title) || p.title
+        const placeGeo = {
+          title: p.title,
+          country: p.country ?? null,
+          countryKey: p.countryKey ?? null,
+          countryTagKeys: (p.countryTags ?? []).map((t) => t.countryKey),
+        }
+        // REGRESSION-FREEZE[public-place-label-geo-consistent]: 목적지 나라가 상품 국가와 모순이면 카드 제목·대표 목적지 교정 — manifest
+        const geoDest = resolveGeoConsistentDestinationFields(
+          { primaryDestination: p.primaryDestination, destination: p.destination, destinationRaw: p.destinationRaw },
+          placeGeo,
+        )
         const destLabel = resolveProductListDestinationLabel({
-          primaryDestination: p.primaryDestination,
-          destination: p.destination,
-          destinationRaw: p.destinationRaw,
+          primaryDestination: geoDest.primaryDestination,
+          destination: geoDest.destination,
+          destinationRaw: geoDest.destinationRaw,
           primaryRegion: p.primaryRegion,
           title: p.title,
           countryKey: p.countryKey,
           cityKey: p.cityKey,
         })
         // REGRESSION-FREEZE[public-region-label-single-country]: 카드 대표 목적지도 권역(유럽 등)이면 국가/좁은 권역 — manifest
-        const primaryDestination = resolvePublicRegionPlaceLabel(
-          destLabel !== '—' ? destLabel : p.primaryDestination,
-          {
-            title: p.title,
-            country: p.country ?? null,
-            countryKey: p.countryKey ?? null,
-            countryTagKeys: (p.countryTags ?? []).map((t) => t.countryKey),
-          },
-        ) || p.primaryDestination
+        const primaryDestination = resolvePublicProductPlaceLabel(
+          destLabel !== '—' ? destLabel : geoDest.primaryDestination,
+          placeGeo,
+        ) || geoDest.primaryDestination || p.primaryDestination
         const card = resolvePublicBrowseCardTitle(
           {
             title: p.title,
             duration: p.duration,
             primaryDestination,
-            destination: p.destination,
-            destinationRaw: p.destinationRaw,
+            destination: geoDest.destination,
+            destinationRaw: geoDest.destinationRaw,
             primaryRegion: p.primaryRegion,
             countryRowLabel: p.country,
             cityKey: p.cityKey,

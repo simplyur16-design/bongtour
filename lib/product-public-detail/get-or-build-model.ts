@@ -21,6 +21,11 @@ import { prisma } from '@/lib/prisma'
 import { withCheapestBookableDateDepartures } from '@/lib/product-detail-cheapest-date-departures'
 // REGRESSION-FREEZE[place-name-spelling-n1]: 화면 출력 시점에만 지명 표준 표기 — 저장 payload·원문 불변
 import { normalizeProductPublicDetailModelPlaceNames } from '@/lib/place-name-spelling-render'
+// REGRESSION-FREEZE[public-place-label-geo-consistent]: 목적지 나라 ↔ 상품 국가 모순 교정(캐시 payload 포함) — manifest
+import {
+  applyGeoConsistentPlaceLabelsToDetailModel,
+  detailPlaceGeoFromRow,
+} from '@/lib/product-public-detail/geo-consistent-place-render'
 
 export type ProductDetailBuildSource = 'payload' | 'computed'
 
@@ -62,6 +67,7 @@ export async function getOrBuildProductPublicDetailModel(
   fitMaster: FitMasterWithDays | null,
 ): Promise<ProductDetailModelResult> {
   const json = travelProduct.publicDetailPayloadJson ?? null
+  const placeGeo = detailPlaceGeoFromRow(travelProduct)
   if (isProductDetailPerfLogEnabled()) {
     patchProductDetailPerf({ payloadBytes: productDetailPayloadByteLength(json) })
   }
@@ -76,7 +82,7 @@ export async function getOrBuildProductPublicDetailModel(
     if (isProductDetailPerfLogEnabled()) {
       patchProductDetailPerf({ payloadSource: 'payload' })
     }
-    return { model: normalizeProductPublicDetailModelPlaceNames(cached), source: 'payload' }
+    return { model: applyGeoConsistentPlaceLabelsToDetailModel(normalizeProductPublicDetailModelPlaceNames(cached), placeGeo), source: 'payload' }
   }
 
   const { row: buildRow, canPersistPayload } = await resolveProductDetailRowForLiveBuild(travelProduct)
@@ -92,7 +98,7 @@ export async function getOrBuildProductPublicDetailModel(
   ) {
     const json = finalizeProductPublicDetailPayloadJson(model, bookableYmd)
     if (!json) {
-      return { model: normalizeProductPublicDetailModelPlaceNames(model), source: 'computed' }
+      return { model: applyGeoConsistentPlaceLabelsToDetailModel(normalizeProductPublicDetailModelPlaceNames(model), placeGeo), source: 'computed' }
     }
     const productId = travelProduct.id
     /** RSC render 중 revalidateTag 금지(Next 15) — payload는 DB에만 저장, 태그 무효화는 admin·야간 cron */
@@ -111,5 +117,5 @@ export async function getOrBuildProductPublicDetailModel(
     })
   }
 
-  return { model: normalizeProductPublicDetailModelPlaceNames(model), source: 'computed' }
+  return { model: applyGeoConsistentPlaceLabelsToDetailModel(normalizeProductPublicDetailModelPlaceNames(model), placeGeo), source: 'computed' }
 }

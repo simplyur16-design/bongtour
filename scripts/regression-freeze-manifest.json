@@ -36379,6 +36379,81 @@
       "vitestSuites": [
         "lib/public-region-place-label.test.ts"
       ]
+    },
+    {
+      "id": "public-place-label-geo-consistent",
+      "tier": [
+        "ci"
+      ],
+      "summary": "공개 화면 목적지 나라 ↔ 상품 국가 대조: DB 목적지가 상품 국가 태그·countryKey·제목 어디에도 없는 나라(pkg-lt-0076 코카서스 3개국인데 「프랑스」)면 상세 큰 제목·정보 줄·사진 위 문구·카드 제목·메타를 국가 데이터로 교정(단일 국가=국가, 다국가=좁은 권역, PR204 기준). 저장 payload 캐시에도 적용. DB 값·제목·가격·스키마 변경 없음, 모든 공급사 같은 SSOT (사장님 2026-12-01 18:21)",
+      "checks": [
+        {
+          "file": "lib/public-region-place-label.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "export function resolveGeoContradictedPlaceLabel",
+            "export function resolveGeoConsistentDestinationFields",
+            "export function resolvePublicProductPlaceLabel"
+          ]
+        },
+        {
+          "file": "lib/product-public-detail/geo-consistent-place-render.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "export function applyGeoConsistentPlaceLabelsToDetailModel"
+          ]
+        },
+        {
+          "file": "lib/product-public-detail/get-or-build-model.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "applyGeoConsistentPlaceLabelsToDetailModel(normalizeProductPublicDetailModelPlaceNames(cached), placeGeo)"
+          ]
+        },
+        {
+          "file": "lib/product-detail-page-include.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "countryTags: { select: { countryKey: true } },"
+          ]
+        },
+        {
+          "file": "lib/products-browse-build-payload.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "resolveGeoConsistentDestinationFields("
+          ]
+        },
+        {
+          "file": "lib/public-product-hero-seo-keyword.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "resolveGeoConsistentDestinationFields(rawInput0, regionGeo)"
+          ]
+        },
+        {
+          "file": "lib/season-product-grid-data.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]"
+          ]
+        },
+        {
+          "file": "lib/product-detail-page-cache.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]"
+          ]
+        },
+        {
+          "file": "app/products/[idOrSlug]/page.tsx",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "resolveGeoConsistentDestinationFields("
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/public-place-label-geo-consistent.test.ts"
+      ]
     }
   ],
   "vitestSuites": [

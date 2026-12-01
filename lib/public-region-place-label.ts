@@ -15,7 +15,7 @@
  */
 import { isUmbrellaMegaRegionPlaceLabel } from '@/lib/bongtour-product-display-title-ssot'
 import { classifyMegaMenuDestinationLabel, firstMegaMenuGroupInText } from '@/lib/align-destination-to-mega-menu-leaf'
-import { koreanCountryLabelFromBrowseSlug } from '@/lib/location-url-slugs'
+import { countrySlugFromLabel, koreanCountryLabelFromBrowseSlug } from '@/lib/location-url-slugs'
 import { MEGA_MENU_TAB_DEFINITIONS } from '@/lib/mega-menu-regions.data'
 
 /** 국가 키 → 한글 국가명 (location-url-slugs 에 없는 키만 보충) */
@@ -146,4 +146,151 @@ export function resolvePublicRegionPlaceLabel(label: string | null | undefined, 
   if (single) return single
   if (!isBroadUmbrellaLabel(t)) return t
   return resolveMultiCountryRegionLabel(geo) ?? t
+}
+
+// ---------------------------------------------------------------------------
+// REGRESSION-FREEZE[public-place-label-geo-consistent]: 목적지 나라가 상품 국가(태그·countryKey)와 다르면 표시 교정 — manifest
+/**
+ * 사장님 2026-12-01 18:21 「https://bongtour.com/products/pkg-lt-0076 왜 이게 프랑스 7박 10일일까?」
+ *
+ * 롯데관광 pkg-lt-0076(코카서스 3개국 10일, 국가 태그 조지아·아제르바이잔·아르메니아, countryKey=caucasus)의
+ * DB primaryDestination·destination·destinationRaw 가 「프랑스」였다(제목 「[비즈니스/클래스]」의 「비즈니스」 속
+ * 「니스」를 프랑스 니스로 읽은 옛 목적지 정리 값 — 그 부분일치는 2026-11-22 이후 코드에서 막혔지만 DB 값은 남음).
+ * 상세 큰 제목·카드 제목·사진 위 문구가 이 값을 그대로 써서 「프랑스 7박 10일」로 나왔다.
+ *
+ * 규칙(표시 단계에서만 — DB 값은 바꾸지 않는다, 일정·국가 데이터 기반, 추정 없음):
+ * - 목적지 라벨이 나라 이름(또는 「프랑스, 스위스」처럼 나라 이름 목록)이고,
+ * - 그 나라가 상품의 국가 태그·countryKey 어디에도 없고, 상품 제목에도 지명으로 나오지 않으면
+ *   → 상품 국가 데이터로 다시 정한다: 단일 국가 = 그 나라, 다국가 = 좁은 권역(PR204 기준과 동일).
+ * - 국가 데이터가 없거나 한글 이름으로 풀 수 없는 키가 섞여 있으면 그대로 둔다(판단 근거 부족).
+ */
+
+/** 한글 나라 이름 → 그 이름 자체가 browse 국가 라벨인지(국가 키로 왕복되는지) */
+function isKnownCountryLabel(label: string): boolean {
+  const t = clean(label)
+  if (!t) return false
+  const slug = countrySlugFromLabel(t)
+  if (koreanCountryLabelFromBrowseSlug(slug) === t) return true
+  return Object.values(COUNTRY_KEY_KO_SUPPLEMENT).includes(t)
+}
+
+/** 짧은 한글 지명이 더 긴 단어(비즈니스⊃니스) 안에 끼지 않고 나오는지 */
+function placeTokenMentionedInTitle(title: string, token: string): boolean {
+  const h = clean(title)
+  const t = clean(token)
+  if (!h || !t || !h.includes(t)) return false
+  if (t.length >= 3) return true
+  const esc = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(?<![가-힣])${esc}(?![가-힣])`, 'u').test(h)
+}
+
+let countryTermsIndex: Map<string, string[]> | null = null
+/** 메가메뉴 국가 열의 한글 지명 term (프랑스 → 파리·니스·보르도 …). 2글자 이상 한글만 */
+function countryMegaMenuTerms(countryLabel: string): string[] {
+  if (!countryTermsIndex) {
+    const m = new Map<string, string[]>()
+    for (const tab of MEGA_MENU_TAB_DEFINITIONS) {
+      if (tab.localDeparture) continue
+      for (const g of tab.groups) {
+        for (const leaf of g.cities) {
+          if (leaf.kind !== 'country') continue
+          const terms = (leaf.terms ?? []).map((x) => clean(x)).filter((x) => /^[가-힣]{2,}$/u.test(x))
+          m.set(leaf.label, [...new Set([...(m.get(leaf.label) ?? []), ...terms])])
+        }
+      }
+    }
+    countryTermsIndex = m
+  }
+  return countryTermsIndex.get(clean(countryLabel)) ?? []
+}
+
+/** 상품 국가 데이터(태그 + countryKey)의 한글 라벨. 풀 수 없는 키가 있으면 null(판단 보류) */
+export function productCountryLabelsFromGeo(geo: PublicRegionPlaceGeo): Set<string> | null {
+  const keys = new Set<string>(distinctProductCountryKeys(geo))
+  const ck = clean(geo.countryKey).toLowerCase()
+  if (ck) keys.add(ck)
+  if (keys.size === 0) return null
+  const out = new Set<string>()
+  for (const k of keys) {
+    const ko = koreanCountryLabelForCountryKey(k)
+    if (!ko) return null
+    out.add(ko)
+  }
+  return out
+}
+
+/**
+ * 목적지 라벨의 나라가 상품 국가 데이터와 모순인지.
+ * 모순이면 교정 라벨(단일 국가명/좁은 권역), 아니면 null.
+ */
+export function resolveGeoContradictedPlaceLabel(
+  label: string | null | undefined,
+  geo: PublicRegionPlaceGeo,
+): string | null {
+  const t = clean(label)
+  if (!t) return null
+  const tokens = splitRegionParts(t)
+  // 메가메뉴 국가 열(LC)이면서 browse 국가 라벨인 것만 — 오키나와·간사이·하와이 같은 지방·도시 라벨은 판단하지 않음
+  if (
+    tokens.length === 0 ||
+    !tokens.every((x) => isKnownCountryLabel(x) && classifyMegaMenuDestinationLabel(x) === 'country')
+  ) {
+    return null
+  }
+  // 국가 태그(공급사 일정 기반 동기화 목록)가 있어야 판단 — countryKey 하나만으로는 다국가 상품을 오판할 수 있음
+  if (!(geo.countryTagKeys ?? []).some((k) => clean(k))) return null
+  if (tokens.some((x) => isSupraNationalRegionPlaceLabel(x))) return null
+  const productLabels = productCountryLabelsFromGeo(geo)
+  if (!productLabels || productLabels.size === 0) return null
+  if (tokens.some((x) => productLabels.has(x))) return null
+  // 상품 국가 데이터가 권역(서유럽·코카서스 3국 등)이면 그 메가메뉴 열에 속한 나라는 모순 아님
+  const groups = megaMenuGroupCountrySets().filter((g) => productLabels.has(g.label))
+  if (groups.some((g) => tokens.some((x) => g.countries.has(x)))) return null
+  const title = clean(geo.title)
+  if (tokens.some((x) => placeTokenMentionedInTitle(title, x))) return null
+  // 제목에 그 나라의 메가메뉴 지명(파리·프라하 등)이 지명으로 나오면 공급사 원문 근거 — 그대로
+  if (tokens.some((x) => countryMegaMenuTerms(x).some((term) => placeTokenMentionedInTitle(title, term)))) return null
+  const single = resolveSingleCountryLabelForProduct(geo)
+  if (single) return single
+  const region = resolveMultiCountryRegionLabel(geo)
+  if (region) return region
+  const fromKey = koreanCountryLabelForCountryKey(geo.countryKey)
+  return fromKey && fromKey !== t ? fromKey : null
+}
+
+/**
+ * 공개 화면 목적지 라벨 SSOT — (1) 나라가 상품 국가와 모순이면 국가 데이터로 교정,
+ * (2) 권역 라벨이면 PR204 규칙(단일 국가=국가, 다국가=좁은 권역).
+ */
+export function resolvePublicProductPlaceLabel(label: string | null | undefined, geo: PublicRegionPlaceGeo): string {
+  const fixed = resolveGeoContradictedPlaceLabel(label, geo)
+  if (fixed) return fixed
+  return resolvePublicRegionPlaceLabel(label, geo)
+}
+
+export type PublicDestinationFields = {
+  primaryDestination?: string | null
+  destination?: string | null
+  destinationRaw?: string | null
+}
+
+/**
+ * 공개 화면에 넘기는 목적지 3필드를 한 번에 교정 — 나라가 상품 국가와 모순인 값만 바꾼다.
+ * (권역 라벨 교정은 각 호출부의 기존 PR204 경로가 맡는다 — 여기서는 모순 교정만)
+ */
+export function resolveGeoConsistentDestinationFields<T extends PublicDestinationFields>(
+  fields: T,
+  geo: PublicRegionPlaceGeo,
+): T {
+  let out: T | null = null
+  for (const k of ['primaryDestination', 'destination', 'destinationRaw'] as const) {
+    const v = fields[k]
+    if (typeof v !== 'string' || !v.trim()) continue
+    const fixed = resolveGeoContradictedPlaceLabel(v, geo)
+    if (fixed && fixed !== v) {
+      out ??= { ...fields }
+      ;(out as PublicDestinationFields)[k] = fixed
+    }
+  }
+  return out ?? fields
 }

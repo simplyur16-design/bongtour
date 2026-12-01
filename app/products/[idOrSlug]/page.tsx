@@ -1,4 +1,5 @@
 import { resolvePublicProductDisplayFullTitle } from '@/lib/supplier-product-title-display'
+import { resolveGeoConsistentDestinationFields } from '@/lib/public-region-place-label'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { headers } from 'next/headers'
@@ -74,17 +75,27 @@ async function generateMetadataInner(idOrSlug: string): Promise<Metadata> {
     resolvePublicProductDisplayFullTitle(p.title),
     resolveDisplayLocalDepartureTags(p),
   )
+  // REGRESSION-FREEZE[public-place-label-geo-consistent]: 목적지 나라가 상품 국가와 모순이면 메타도 교정 — manifest
+  const geoDest = resolveGeoConsistentDestinationFields(
+    { primaryDestination: p.primaryDestination, destination: p.destination },
+    {
+      title: p.title,
+      country: p.country ?? null,
+      countryKey: p.countryKey ?? null,
+      countryTagKeys: (p.countryTags ?? []).map((t) => t.countryKey),
+    },
+  )
   const desc = buildPublicProductDescription({
     title: displayTitle,
-    primaryDestination: p.primaryDestination,
-    destination: p.destination,
+    primaryDestination: geoDest.primaryDestination,
+    destination: geoDest.destination,
   })
   const path = publicProductPath(p)
   const seoTitleInput = {
     displayTitle,
     originalTitle: p.originalTitle ? resolvePublicProductDisplayFullTitle(p.originalTitle) : p.originalTitle,
-    primaryDestination: p.primaryDestination,
-    destination: p.destination,
+    primaryDestination: geoDest.primaryDestination,
+    destination: geoDest.destination,
     duration: p.duration,
   }
   const documentTitle = buildProductPublicSeoDocumentTitle(seoTitleInput)
