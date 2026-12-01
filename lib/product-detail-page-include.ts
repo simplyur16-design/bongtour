@@ -94,6 +94,9 @@ export function buildProductDetailScalarsSelect() {
     destination: true,
     primaryDestination: true,
     primaryRegion: true,
+    // REGRESSION-FREEZE[public-region-label-single-country]: 상세 사진 위 문구 권역 교정용 국가 값 — manifest
+    country: true,
+    countryKey: true,
     duration: true,
     airline: true,
     productType: true,

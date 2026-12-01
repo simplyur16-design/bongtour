@@ -15,6 +15,7 @@ import {
   isEligibleScheduleImageKeywordForLastResortSeo,
   mergeScheduleImageKeywordSources,
 } from '@/lib/register-hero-seo-schedule-auxiliary'
+import { isBroadUmbrellaRegionPlaceLabel } from '@/lib/public-region-place-label'
 
 /** 공개 오버레이와 동일 상한(자 근접 시 …) */
 const LINE_MAX = 24
@@ -365,6 +366,8 @@ export function buildRegisterPublicImageHeroSeoKeywords(
 
   // 3순위: 목적지·권역·기간
   for (const tok of cleanShortDestinationTokens(input.primaryDestination, input.destination)) {
+    // REGRESSION-FREEZE[public-region-label-single-country]: 「유럽」「동남아」 같은 넓은 권역은 키워드로 저장하지 않음(표시 SSOT가 국가/좁은 권역으로 붙임) — manifest
+    if (isBroadUmbrellaRegionPlaceLabel(tok)) continue
     push(tok)
   }
 
@@ -410,7 +413,7 @@ export function buildRegisterPublicImageHeroSeoKeywords(
   }
 
   const head = (input.primaryDestination ?? input.destination?.split(/[,，、]/)[0] ?? '').trim()
-  if (head && head.length <= 10 && !head.includes(',')) push(head)
+  if (head && head.length <= 10 && !head.includes(',') && !isBroadUmbrellaRegionPlaceLabel(head)) push(head)
 
   // 마지막 보조: 일정 `imageKeyword` — 본문·테마로 2칸을 채우지 못했고, 전체 2개 미만일 때만
   if (out.length < 2 && slotsAfterBodyAndTheme < 2) {

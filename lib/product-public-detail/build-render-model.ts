@@ -381,6 +381,8 @@ export async function buildProductPublicDetailRenderModel(
     destination: travelProduct.destination,
     duration: travelProduct.duration ?? null,
     originSource: travelProduct.originSource ?? '',
+    country: travelProduct.country ?? null,
+    countryKey: travelProduct.countryKey ?? null,
   })
   const seoProductDescription = buildPublicProductDescription({
     title: travelProduct.title ?? '',

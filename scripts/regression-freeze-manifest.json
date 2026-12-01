@@ -36330,6 +36330,55 @@
         "lib/overseas-hub-country-leaf-exact.test.ts",
         "lib/overseas-hub-client-catalog-filter.test.ts"
       ]
+    },
+    {
+      "id": "public-region-label-single-country",
+      "tier": [
+        "ci"
+      ],
+      "summary": "공개 화면 지역 라벨: 목적지가 권역 이름(유럽·동남아 등)뿐인 상품 — 단일 국가면 국가명, 다국가면 좁은 권역(동유럽 등 메뉴 열)으로 목록 구역(countryRowLabel)·사진 위 문구·카드 대표 목적지 표시. DB 값·제목·가격 변경 없음, 모든 공급사 같은 SSOT. 등록 키워드에 넓은 권역 저장 안 함 (사장님 2026-12-01 17:30)",
+      "checks": [
+        {
+          "file": "lib/public-region-place-label.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-region-label-single-country]",
+            "export function resolvePublicRegionPlaceLabel",
+            "export function resolveSingleCountryLabelForProduct",
+            "export function resolveMultiCountryRegionLabel"
+          ]
+        },
+        {
+          "file": "lib/overseas-display-buckets.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-region-label-single-country]",
+            "resolvePublicRegionPlaceLabel(dest, {"
+          ]
+        },
+        {
+          "file": "lib/public-product-hero-seo-keyword.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-region-label-single-country]",
+            "resolvePublicRegionPlaceLabel(v, regionGeo)"
+          ]
+        },
+        {
+          "file": "lib/products-browse-build-payload.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-region-label-single-country]",
+            "countryTagKeys: (p.countryTags ?? []).map((t) => t.countryKey),"
+          ]
+        },
+        {
+          "file": "lib/register-public-image-hero-seo-line-candidate.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-region-label-single-country]",
+            "if (isBroadUmbrellaRegionPlaceLabel(tok)) continue"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/public-region-place-label.test.ts"
+      ]
     }
   ],
   "vitestSuites": [
