@@ -130,8 +130,15 @@ function europeMenuGroupExcludeCountryKeys(regionId: string, ...excludeSlugs: st
 }
 
 /**
+ * 동유럽 열 소속이지만 서유럽 배제 키로는 쓰지 않는 나라.
+ * 오스트리아(2026-12-01 서유럽→동유럽 이동): 독일·스위스·오스트리아 알프스 상품이 서유럽 독일·스위스에서 빠지지 않게 한다.
+ * (이동 전에도 오스트리아는 서유럽 배제 키가 아니었다 — 서유럽 결과 동일 유지)
+ */
+const EUROPE_WESTERN_EXCLUDE_EXEMPT_COUNTRY_KEYS = new Set(['austria'])
+
+/**
  * 유럽 서유럽·동유럽·북유럽 중분류 browse 필터.
- * 동유럽: 체코·헝가리 등 eastern countryTag만 있으면 노출(오스트리아 동반 3국 패키지 포함).
+ * 동유럽: 체코·헝가리·오스트리아 등 eastern countryTag만 있으면 노출(오스트리아 동반 3국 패키지 포함).
  * 서유럽·북유럽: 해당 권역 태그는 있되 타 권역 태그가 섞이면 제외.
  */
 export function resolveMegaMenuEuropeMenuGroupExclusiveFilter(
@@ -153,7 +160,7 @@ export function resolveMegaMenuEuropeMenuGroupExclusiveFilter(
         regionId,
         EUROPE_EASTERN_MENU_GROUP_SLUG,
         EUROPE_NORTHERN_MENU_GROUP_SLUG,
-      ),
+      ).filter((k) => !EUROPE_WESTERN_EXCLUDE_EXEMPT_COUNTRY_KEYS.has(k)),
     }
   }
   if (mg === EUROPE_NORTHERN_MENU_GROUP_SLUG) {

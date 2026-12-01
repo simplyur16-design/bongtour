@@ -80,7 +80,7 @@ function GCn(countryLabel: string, cities: MegaMenuLeafDef[]): MegaMenuCountryGr
   return G(countryLabel, cities, undefined, '중국')
 }
 
-/** 유럽·중동·아프리카 — 서유럽 행은 국가 단위 링크 */
+/** 유럽·중동·아프리카 — 서유럽 행은 국가 단위 링크. 오스트리아는 동유럽 열(체코·오스트리아·헝가리 3국 패키지 기준). */
 const EU: MegaMenuCountryGroupDef[] = [
   G(
     '서유럽',
@@ -95,7 +95,6 @@ const EU: MegaMenuCountryGroupDef[] = [
       LC('독일', ['독일', 'germany', '베를린', '뮌헨']),
       LC('네덜란드', ['네덜란드', 'netherlands', '암스테르담']),
       LC('벨기에', ['벨기에', 'belgium', '브뤼셀']),
-      LC('오스트리아', ['오스트리아', 'austria', '비엔나', '잘츠부르크', '할슈타트', 'hallstatt']),
     ],
     true,
   ),
@@ -104,6 +103,8 @@ const EU: MegaMenuCountryGroupDef[] = [
     [
       LC('체코', ['체코', 'czech', '프라하', 'prague', '브르노', 'brno']),
       LC('헝가리', ['헝가리', 'hungary', '부다페스트']),
+      // REGRESSION-FREEZE[europe-western-eastern-exclusive]: 오스트리아=동유럽 LC (사장님 2026-12-01 12:30 A안) — manifest
+      LC('오스트리아', ['오스트리아', 'austria', '비엔나', '잘츠부르크', '할슈타트', 'hallstatt']),
       LC('폴란드', ['폴란드', 'poland', '바르샤바', 'warsaw']),
       LC('크로아티아', ['크로아티아', 'croatia', '두브로브니크', '발칸']),
       LC('슬로베니아', ['슬로베니아', 'slovenia', '류블랴나']),
