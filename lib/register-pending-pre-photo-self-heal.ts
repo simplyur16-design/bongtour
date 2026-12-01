@@ -900,7 +900,12 @@ export async function healPendingRegisterPrePhoto(
         const nextQueueReady =
           verify.ok &&
           (data.registrationStatus ?? nextStatus) === 'pending' &&
-          !isRegisterIngestDomesticKoreaProduct(product.title ?? null, product.destination ?? null, product.countryKey ?? null)
+          !isRegisterIngestDomesticKoreaProduct(product.title ?? null, product.destination ?? null, product.countryKey ?? null, {
+            // REGRESSION-FREEZE[domestic-korea-ingest-block-1201]: 국가 태그 오류 국내도 일정 구간·공급사 코드로 제외 — manifest
+            originSource: product.originSource ?? null,
+            originUrl: product.originUrl ?? null,
+            scheduleJson: typeof product.schedule === 'string' ? product.schedule : null,
+          })
         consider(
           'registerPrePhotoQueueReady',
           product.registerPrePhotoQueueReady,

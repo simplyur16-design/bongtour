@@ -227,13 +227,22 @@ export async function runAutoPhotoRegisterJob(opts?: {
         { registrationStatus: 'pre_photo_blocked' },
       ],
     },
-    select: { id: true, bgImageUrl: true, schedule: true, destination: true, title: true, countryKey: true },
+    select: { id: true, bgImageUrl: true, schedule: true, destination: true, title: true, countryKey: true, originSource: true, originCode: true },
     orderBy: { updatedAt: 'asc' },
     take: limit,
   })
   // REGRESSION-FREEZE[domestic-pending-exclude-1127]: 국내여행 대기 상품은 사진 채움·자동 등록 대상이 아니다(사장님 11/27 21:31 '국내 6개는 등록대기에서 빼라') — manifest
   const domesticPendingIds = new Set(
-    idRows.filter((r) => isRegisterIngestDomesticKoreaProduct(r.title, r.destination, r.countryKey)).map((r) => r.id),
+    // REGRESSION-FREEZE[domestic-korea-ingest-block-1201]: 국가 태그 오류 국내도 일정 구간·공급사 코드로 제외 — manifest
+    idRows
+      .filter((r) =>
+        isRegisterIngestDomesticKoreaProduct(r.title, r.destination, r.countryKey, {
+          originSource: r.originSource,
+          originCode: r.originCode,
+          scheduleJson: r.schedule,
+        }),
+      )
+      .map((r) => r.id),
   )
   const ids = idRows.map((r) => ({ id: r.id, bgImageUrl: r.bgImageUrl, schedule: r.schedule, destination: r.destination }))
   const publicLimit = Math.max(0, Math.min(50, opts?.publicLimit ?? 10))

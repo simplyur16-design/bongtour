@@ -437,7 +437,8 @@ export async function runPendingWrongPhotoReplaceLive(
   for (const p of rotateForHour(rows, opts.now ?? new Date(), rows.length)) {
     await yieldPendingJudge()
     if (only && !only.has(p.id)) continue
-    if (isRegisterIngestDomesticKoreaProduct(p.title, p.destination, p.countryKey)) continue
+    // REGRESSION-FREEZE[domestic-korea-ingest-block-1201]: 국가 태그 오류 국내도 일정 구간·공급사 코드로 제외 — manifest
+    if (isRegisterIngestDomesticKoreaProduct(p.title, p.destination, p.countryKey, { scheduleJson: p.schedule ?? null })) continue
     out.scanned++
     const blocks = pendingWrongPhotoBlocks(evaluateRegistrationPhotos(buildRegistrationPhotoInput(p, usage, {})).blocks)
     if (blocks.length === 0) continue

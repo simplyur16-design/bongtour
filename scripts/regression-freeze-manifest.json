@@ -25265,6 +25265,164 @@
       ]
     },
     {
+      "id": "domestic-korea-ingest-block-1201",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "사장님 12/01 21:42·21:43 '국내상품은 취급하지 않는다' / '국내상품은 아예 가져오지 못하게하라': 모든 공급사 등록 흐름·한진·파싱 API가 Product 저장 직전 공통 판정(detectDomesticKoreaProduct)으로 국내 상품 저장 금지 — 국가 태그가 틀려도 일정 구간(출발·도착 모두 국내)·국내선만 항공·공급사 국내 코드(하나투어 AK·참좋은 KP)로 차단, 출발지만 국내인 해외 상품은 유지",
+      "checks": [
+        {
+          "file": "lib/register-ingest-reject-domestic-korea.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[domestic-korea-ingest-block-1201]",
+            "export function detectDomesticKoreaProduct",
+            "export function isDomesticKoreaRouteSegments",
+            "export function isDomesticKoreaFlightLegs",
+            "export function isDomesticKoreaSupplierCode",
+            "route_all_korea",
+            "supplier_code_korea",
+            "백두대간(수목원)≠백두산"
+          ]
+        },
+        {
+          "file": "lib/register-domestic-korea-save-gate.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[domestic-korea-ingest-block-1201]",
+            "export function registerDomesticKoreaSaveGateResponse",
+            "REGISTER_INGEST_DOMESTIC_KOREA_REJECT_REASON"
+          ]
+        },
+        {
+          "file": "lib/hanatour-register-flow.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[domestic-korea-ingest-block-1201]",
+            "registerDomesticKoreaSaveGateResponse(productData",
+            "if (domesticSaveBlock) return domesticSaveBlock"
+          ]
+        },
+        {
+          "file": "lib/modetour-register-flow.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[domestic-korea-ingest-block-1201]",
+            "registerDomesticKoreaSaveGateResponse(productData",
+            "if (domesticSaveBlock) return domesticSaveBlock"
+          ]
+        },
+        {
+          "file": "lib/ybtour-register-flow.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[domestic-korea-ingest-block-1201]",
+            "registerDomesticKoreaSaveGateResponse(productData",
+            "if (domesticSaveBlock) return domesticSaveBlock"
+          ]
+        },
+        {
+          "file": "lib/verygoodtour-register-flow.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[domestic-korea-ingest-block-1201]",
+            "registerDomesticKoreaSaveGateResponse(productData",
+            "if (domesticSaveBlock) return domesticSaveBlock"
+          ]
+        },
+        {
+          "file": "lib/lottetour-register-flow.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[domestic-korea-ingest-block-1201]",
+            "registerDomesticKoreaSaveGateResponse(productData",
+            "if (domesticSaveBlock) return domesticSaveBlock"
+          ]
+        },
+        {
+          "file": "lib/kyowontour-register-flow.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[domestic-korea-ingest-block-1201]",
+            "registerDomesticKoreaSaveGateResponse(productData",
+            "if (domesticSaveBlock) return domesticSaveBlock"
+          ]
+        },
+        {
+          "file": "lib/naeiltour-register-flow.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[domestic-korea-ingest-block-1201]",
+            "registerDomesticKoreaSaveGateResponse(productData",
+            "if (domesticSaveBlock) return domesticSaveBlock"
+          ]
+        },
+        {
+          "file": "lib/hanjintour-register.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[domestic-korea-ingest-block-1201]",
+            "detectDomesticKoreaProductWriteData(data"
+          ]
+        },
+        {
+          "file": "app/api/travel/parse/route.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[domestic-korea-ingest-block-1201]",
+            "registerDomesticKoreaSaveGateResponse("
+          ]
+        },
+        {
+          "file": "app/api/travel/parse-and-upsert/route.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[domestic-korea-ingest-block-1201]",
+            "registerDomesticKoreaSaveGateResponse("
+          ]
+        },
+        {
+          "file": "app/api/admin/products/route.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[domestic-korea-ingest-block-1201]",
+            "registerDomesticKoreaSaveGateResponse("
+          ]
+        },
+        {
+          "file": "lib/register-pre-photo-ingest-confirm.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[domestic-korea-ingest-block-1201]",
+            "registerFactBundleRouteSegments(bundle)"
+          ]
+        },
+        {
+          "file": "lib/register-pre-photo-queue-flags.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[domestic-korea-ingest-block-1201]",
+            "detectDomesticKoreaProduct({"
+          ]
+        },
+        {
+          "file": "lib/register-pending-pre-photo-self-heal.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[domestic-korea-ingest-block-1201]"
+          ]
+        },
+        {
+          "file": "lib/register-auto-photo-register-job.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[domestic-korea-ingest-block-1201]"
+          ]
+        },
+        {
+          "file": "lib/photo-gate-runner.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[domestic-korea-ingest-block-1201]"
+          ]
+        },
+        {
+          "file": "lib/domestic-korea-ingest-block-1201.test.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[domestic-korea-ingest-block-1201]",
+            "국가 태그 오류 국내 상품",
+            "해외 오판 0"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/domestic-korea-ingest-block-1201.test.ts"
+      ]
+    },
+    {
       "id": "register-ingest-same-title-dedupe",
       "tier": [
         "prebuild",
@@ -29242,7 +29400,8 @@
       ],
       "vitestSuites": [
         "lib/trip-duration-hashtag-leak.test.ts",
-        "lib/derive-trip-nights-days.test.ts"
+        "lib/derive-trip-nights-days.test.ts",
+        "lib/trip-duration-hashtag-leak-schedule-1201.test.ts"
       ]
     },
     {

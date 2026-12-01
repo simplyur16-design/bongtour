@@ -19,6 +19,7 @@ import { recomputeProductDepartureCacheSafe } from '@/lib/product-departure-cach
 import { registerGeoTagSyncOpts, resolveMegaMenuGeoForRegister } from '@/lib/register-resolve-mega-menu-geo'
 import { syncProductGeoTagsForRegister } from '@/lib/sync-product-geo-tags'
 import type { ProductLocationKeyPrismaFields } from '@/lib/product-location-key-match'
+import { detectDomesticKoreaProductWriteData } from '@/lib/register-ingest-reject-domestic-korea'
 import { stripNonVisitGeoPhrases } from '@/lib/geo-country-evidence-sanitize'
 import {
   classifyHanjintourCategory,
@@ -277,6 +278,12 @@ export async function applyHanjintourPendingPlan(
     localDepartureTag: plan.category.localDepartureTag,
     ...(brandId ? { brandId } : {}),
     ...(geo ?? {}),
+  }
+
+  // REGRESSION-FREEZE[domestic-korea-ingest-block-1201]: 국내 상품 저장 금지(일정 구간·제목·국가) — manifest
+  if (detectDomesticKoreaProductWriteData(data as Record<string, unknown>).domestic) {
+    console.info('[hanjintour-register] domestic save blocked', { originCode: plan.originCode })
+    return { ok: false, reason: 'domestic' }
   }
 
   const product = existing
