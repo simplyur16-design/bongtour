@@ -654,7 +654,7 @@ const EUROPE_ME_CAUCASUS_CITY_KEYS = new Set([
   'yerevan',
 ])
 
-/** 동유럽 countryTag·도시 키 — primary 오스트리아여도 중분류는 동유럽 */
+/** 동유럽 countryTag·도시 키 — primary 오스트리아여도 중분류는 동유럽 (오스트리아 단독은 아래 AUSTRIA 신호로 동유럽) */
 const EUROPE_ME_EASTERN_COUNTRY_KEYS = new Set([
   'czech',
   'hungary',
@@ -699,14 +699,30 @@ const EUROPE_ME_WESTERN_COUNTRY_KEYS = new Set([
   'germany',
   'netherlands',
   'belgium',
-  'austria',
   'greece',
   'rome',
   'paris',
   'london',
   'munich',
-  'vienna',
 ])
+
+/**
+ * 오스트리아 — 메가메뉴 동유럽 열(2026-12-01 서유럽→동유럽 이동).
+ * 동유럽 핵심 신호(체코·헝가리 등)·서유럽 신호가 모두 없을 때만 동유럽 섹션으로 보낸다
+ * (독일·스위스·오스트리아 알프스 상품은 서유럽 유지).
+ */
+const EUROPE_ME_AUSTRIA_COUNTRY_KEYS = new Set(['austria', 'vienna', 'salzburg', 'hallstatt'])
+
+const EUROPE_ME_AUSTRIA_TEXT = [
+  '오스트리아',
+  'austria',
+  '비엔나',
+  'vienna',
+  '잘츠부르크',
+  'salzburg',
+  '할슈타트',
+  'hallstatt',
+]
 
 const EUROPE_ME_SPAIN_PORTUGAL_COUNTRY_KEYS = new Set([
   'spain',
@@ -809,12 +825,6 @@ const EUROPE_ME_WESTERN_TEXT = [
   'belgium',
   '브뤼셀',
   'brussels',
-  '오스트리아',
-  'austria',
-  '비엔나',
-  'vienna',
-  '잘츠부르크',
-  'salzburg',
   '그리스',
   'greece',
   '아테네',
@@ -991,6 +1001,38 @@ function resolveEuropeMeWesternHint(
   return null
 }
 
+function productHasEuropeAustriaSignal(
+  product: OverseasProductMatchInput,
+  haystack: string,
+  cityKeys: readonly string[],
+  match: MatchProductToOverseasNodeResult | null,
+): boolean {
+  const tagKeys = (product.countryTags ?? [])
+    .map((t) => (t.countryKey ?? '').trim().toLowerCase())
+    .filter(Boolean)
+  if (tagKeys.some((k) => EUROPE_ME_AUSTRIA_COUNTRY_KEYS.has(k))) return true
+
+  const keys = [
+    ...cityKeys.map((k) => k.trim().toLowerCase()),
+    (match?.countryKey ?? '').trim().toLowerCase(),
+    (match?.leafKey ?? '').trim().toLowerCase(),
+  ].filter(Boolean)
+  if (keys.some((k) => EUROPE_ME_AUSTRIA_COUNTRY_KEYS.has(k))) return true
+
+  return EUROPE_ME_AUSTRIA_TEXT.some((t) => termAppearsInHaystack(t, haystack))
+}
+
+/** 오스트리아 단독 등 — 서유럽 신호 뒤에 동유럽 섹션 */
+function resolveEuropeMeAustriaHint(
+  product: OverseasProductMatchInput,
+  haystack: string,
+  cityKeys: readonly string[],
+  match: MatchProductToOverseasNodeResult | null,
+): '동유럽' | null {
+  if (productHasEuropeAustriaSignal(product, haystack, cityKeys, match)) return '동유럽'
+  return null
+}
+
 function resolveEuropeMeAfricaHint(haystack: string, labels: string[]): '아프리카' | null {
   for (const term of EUROPE_ME_AFRICA_EXTRA_TEXT) {
     if (termAppearsInHaystack(term, haystack)) return '아프리카'
@@ -1154,6 +1196,8 @@ export function resolveOverseasMegaMenuSubgroupLabelForBrowse(
     if (northernHint) return northernHint
     const westernHint = resolveEuropeMeWesternHint(product, haystack, cityKeys, match)
     if (westernHint) return westernHint
+    const austriaHint = resolveEuropeMeAustriaHint(product, haystack, cityKeys, match)
+    if (austriaHint) return austriaHint
     const africaHint = resolveEuropeMeAfricaHint(haystack, labelCandidates)
     if (africaHint) return africaHint
   }

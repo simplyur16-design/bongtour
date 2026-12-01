@@ -101,7 +101,27 @@ describe('overseas mega subgroup browse', () => {
         countryKey: 'austria',
         countryTags: [{ countryKey: 'austria', isPrimary: true }],
       }),
+    ).toBe('동유럽')
+  })
+
+  it('europe-me — 오스트리아는 동유럽 열(2026-12-01 A안), 독일·스위스·오스트리아 알프스는 서유럽 유지', () => {
+    expect(
+      resolveSubgroup('europe-me', '비엔나·잘츠부르크 6일', '비엔나', {
+        countryKey: 'austria',
+        countryTags: [{ countryKey: 'austria', isPrimary: true }],
+      }),
+    ).toBe('동유럽')
+    expect(
+      resolveSubgroup('europe-me', '독일/스위스/오스트리아 3국 9일 #힐링알프스여행', '독일', {
+        countryKey: 'germany',
+        countryTags: [
+          { countryKey: 'germany', isPrimary: true },
+          { countryKey: 'switzerland' },
+          { countryKey: 'austria' },
+        ],
+      }),
     ).toBe('서유럽')
+    expect(megaMenuSubgroupLabelsInOrder('europe-me').slice(0, 2)).toEqual(['서유럽', '동유럽'])
   })
 
   it('europe-me — 코카서스 3국(두바이 연계 포함)', () => {
@@ -146,7 +166,7 @@ describe('overseas mega subgroup browse', () => {
         countryKey: 'austria',
         countryTags: [{ countryKey: 'austria', isPrimary: true }],
       }),
-    ).toBe('서유럽')
+    ).toBe('동유럽')
   })
 
   it('southeast-asia — 아유타야는 태국', () => {

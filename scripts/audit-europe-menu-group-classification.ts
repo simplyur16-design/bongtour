@@ -103,7 +103,7 @@ async function main() {
 
   console.log('\n=== 레거시 BROWSE 슬러그 → DB 한글 라벨 (유럽·불일치 후보) ===\n')
   const legacyChecks: Array<{ slug: string; expectMenuGroup: string; note?: string }> = [
-    { slug: 'austria', expectMenuGroup: 'western-europe', note: '메가메뉴 서유럽 LC' },
+    { slug: 'austria', expectMenuGroup: 'eastern-europe', note: '메가메뉴 동유럽 LC (2026-12-01 A안)' },
     { slug: 'germany', expectMenuGroup: 'western-europe' },
     { slug: 'netherlands', expectMenuGroup: 'western-europe' },
     { slug: 'belgium', expectMenuGroup: 'western-europe' },
