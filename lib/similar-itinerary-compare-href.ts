@@ -35,7 +35,7 @@ export function similarItineraryCompareKindFromProduct(input: {
   productType?: string | null
   slug?: string | null
 }): SimilarItineraryCompareKind {
-  // REGRESSION-FREEZE[similar-itinerary-compare-kind-split]: fit- 슬러그·air_hotel 판정 — manifest
+  // REGRESSION-FREEZE[similar-itinerary-compare-kind-split]: DB 유형(listingKind/productType) 판정, slug 무시 — manifest
   return isSimilarItineraryCompareFitProduct(input) ? 'fit' : 'package'
 }
 

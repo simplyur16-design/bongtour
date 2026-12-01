@@ -217,6 +217,14 @@ describe('hotel heading scrub + FIT meal', () => {
     expect(hm.mealLabel).toBe('상담 시 안내')
   })
 
+  it('fit- 슬러그지만 DB 유형 travel(패키지)이면 FIT 식사칸 규칙을 쓰지 않음', () => {
+    const days = [{ breakfastText: '호텔식', lunchText: '현지식', dinnerText: '특식' }]
+    const pkg = deriveHotelMealFact({ listingKind: 'travel', productType: 'travel', slug: 'fit-hn-0059', itineraryDays: days })
+    const plain = deriveHotelMealFact({ listingKind: 'travel', productType: 'travel', slug: 'pkg-hn-0001', itineraryDays: days })
+    expect(pkg.mealLabel).toBe(plain.mealLabel)
+    expect(pkg.mealLabel).not.toBe('상담 시 안내')
+  })
+
   it('FIT meal: 조식 포함 명시 → 호텔 조식', () => {
     const hm = deriveHotelMealFact({
       listingKind: 'air_hotel_free',

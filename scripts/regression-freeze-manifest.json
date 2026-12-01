@@ -24068,7 +24068,11 @@
             "prismaWhereForSimilarItineraryCompareKind",
             "productMatchesSimilarItineraryCompareKind",
             "DB where kind push-down",
-            "startsWith: 'fit-'"
+            "DB 유형 기준 — slug 접두어(fit-/fim-)로 자유여행 판정 금지"
+          ],
+          "mustNotInclude": [
+            "startsWith: 'fit-'",
+            "startsWith('fit-')"
           ]
         },
         {

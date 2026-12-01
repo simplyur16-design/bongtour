@@ -735,7 +735,7 @@ export function ProductResultCard({
     ? '자유여행'
     : '패키지'
   // REGRESSION-FREEZE[overseas-hub-package-fit-split]: 카드 패키지/자유여행 뱃지 — manifest
-  // kind SSOT = resolvePublicListingIsFit (= isSimilarItineraryCompareFitProduct)
+  // kind SSOT = resolvePublicListingIsFit (= isSimilarItineraryCompareFitProduct, DB 유형 기준·slug 무시)
 
   const preview = productDetailCardPreviewFromResultItem(item, formatWon)
 
