@@ -13,6 +13,8 @@ import type { ResultItem } from '@/components/products/ProductResultsList'
 import { applyLocalDepartureDisplayPrefix, resolveDisplayLocalDepartureTags } from '@/lib/local-departure-display-prefix'
 import { classifyMobileDepartureGroup, type MobileDepartureGroup } from '@/lib/mobile-departure-group'
 import { fetchEarliestOutboundDepartureAirportByProductIds } from '@/lib/product-browse-full-include'
+import { resolveGeoConsistentDestinationFields } from '@/lib/public-region-place-label'
+import { detailPlaceGeoFromRow } from '@/lib/product-public-detail/geo-consistent-place-render'
 
 function startOfTodayKst(): Date {
   const seoul = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }))
@@ -43,6 +45,9 @@ function toResultItem(p: {
   airportTransferType: string | null
   primaryDestination: string | null
   primaryRegion: string | null
+  country?: string | null
+  countryKey?: string | null
+  countryTags?: { countryKey: string }[]
   duration: string | null
   bgImageUrl: string | null
   schedule: string | null
@@ -65,7 +70,8 @@ function toResultItem(p: {
     productType: p.productType,
     listingKind: p.listingKind ?? null,
     airportTransferType: p.airportTransferType,
-    primaryDestination: p.primaryDestination,
+    // REGRESSION-FREEZE[public-place-label-geo-consistent]: 목적지 모순 나라·넓은 권역(유럽) → 국가 데이터·PR204 규칙 — manifest
+    primaryDestination: resolveGeoConsistentDestinationFields({ primaryDestination: p.primaryDestination }, detailPlaceGeoFromRow(p)).primaryDestination ?? null,
     primaryRegion: p.primaryRegion,
     duration: p.duration,
     bgImageUrl: p.bgImageUrl,
@@ -87,6 +93,9 @@ const productSelect = {
   airportTransferType: true,
   primaryDestination: true,
   primaryRegion: true,
+  country: true,
+  countryKey: true,
+  countryTags: { select: { countryKey: true } },
   duration: true,
   bgImageUrl: true,
   priceFrom: true,

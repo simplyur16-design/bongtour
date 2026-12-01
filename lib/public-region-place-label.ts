@@ -275,19 +275,22 @@ export type PublicDestinationFields = {
 }
 
 /**
- * 공개 화면에 넘기는 목적지 3필드를 한 번에 교정 — 나라가 상품 국가와 모순인 값만 바꾼다.
- * (권역 라벨 교정은 각 호출부의 기존 PR204 경로가 맡는다 — 여기서는 모순 교정만)
+ * 공개 화면에 넘기는 목적지 3필드를 한 번에 교정 — (1) 나라가 상품 국가와 모순인 값(pkg-lt-0076 프랑스),
+ * (2) 넓은 권역 라벨(유럽·동남아 등)은 PR204 규칙(단일 국가=국가, 다국가=좁은 권역).
+ * 공백·줄바꿈만 다른 결과는 교정으로 보지 않고 원값 유지. 모든 공개 표시 경로(상세·메타·카드·갤러리·시즌·SSR 목록)의 SSOT.
+ * (봉실장 12/01 19:06 — pkg-yb-0175 meta/og description 「(유럽)의 일정·출발 정보」 포함)
  */
 export function resolveGeoConsistentDestinationFields<T extends PublicDestinationFields>(
   fields: T,
-  geo: PublicRegionPlaceGeo,
+  geo: PublicRegionPlaceGeo | null | undefined,
 ): T {
+  if (!geo) return fields
   let out: T | null = null
   for (const k of ['primaryDestination', 'destination', 'destinationRaw'] as const) {
     const v = fields[k]
     if (typeof v !== 'string' || !v.trim()) continue
-    const fixed = resolveGeoContradictedPlaceLabel(v, geo)
-    if (fixed && fixed !== v) {
+    const fixed = resolvePublicProductPlaceLabel(v, geo)
+    if (fixed && fixed.replace(/\s+/g, ' ').trim() !== v.replace(/\s+/g, ' ').trim()) {
       out ??= { ...fields }
       ;(out as PublicDestinationFields)[k] = fixed
     }

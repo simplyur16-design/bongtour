@@ -5,7 +5,8 @@ import { createInflightPromiseDedupe } from '@/lib/inflight-promise-dedupe'
 
 export type ProductsBrowseOkPayload = Awaited<ReturnType<typeof productsBrowseBuildPayload>>
 
-const BROWSE_CACHE_TAG = 'products-browse-v22'
+// REGRESSION-FREEZE[public-place-label-geo-consistent]: 목적지·권역 표시 교정(12/01) 배포 즉시 새 payload — v22→v23 — manifest
+const BROWSE_CACHE_TAG = 'products-browse-v23'
 
 /**
  * 동시 콜드 요청(허브 진입·cron·워밍)이 browse 빌드를 중복 실행하지 않도록 프로세스 내 합류.

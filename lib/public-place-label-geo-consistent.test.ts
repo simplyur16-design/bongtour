@@ -22,6 +22,16 @@ import { resolveLottetourRegisterDestination } from '@/lib/lottetour-register-de
 import { resolveHanatourRegisterDestination } from '@/lib/hanatour-register-destination-from-paste'
 import { resolveVerygoodtourRegisterDestination } from '@/lib/verygoodtour-register-destination-from-paste'
 import { alignDestinationToMegaMenuLeaf } from '@/lib/align-destination-to-mega-menu-leaf'
+import { matchProductToOverseasNode } from '@/lib/match-overseas-product'
+import { resolveOverseasCountryRowLabelForBrowse } from '@/lib/overseas-display-buckets'
+import {
+  resolveOverseasHubMegaSubgroupDisplayLabel,
+  resolveOverseasMegaMenuSubgroupLabelForBrowse,
+  resolveOverseasMegaMenuSubgroupLabelFromCountryRow,
+} from '@/lib/overseas-mega-region-city-group'
+import { buildOverseasHubCatalogFetchQueryKey } from '@/lib/products-browse-hub-query'
+import { OVERSEAS_HUB_CATALOG_CLIENT_VERSION } from '@/lib/overseas-hub-catalog-version'
+import { buildPublicProductDescription } from '@/lib/site-metadata'
 
 /**
  * 사장님 2026-12-01 18:21 「https://bongtour.com/products/pkg-lt-0076 왜 이게 프랑스 7박 10일일까?」
@@ -423,5 +433,87 @@ describe('상세 큰 제목·정보 줄 — 넓은 권역(유럽)은 PR204 좁�
       primaryRegion: null,
     })
     expect(r.heroTitle).toBe('코카서스 3국 9일')
+  })
+})
+
+/**
+ * 사장님 12/01 19:06 「메가메뉴로 유럽들어가면 그래」 — 메가메뉴 유럽(europe-me) 목록 화면 섹션 제목 「유럽」·사진 위 「유럽 · …」.
+ * 원인: PR204 이전 코드로 만든 허브 전량 카탈로그(같은 URL hubCatalog=10, 서버 캐시 키 products-browse-v22)가 배포 뒤에도
+ * 재사용됨(옛 payload countryRowLabel=「유럽」 → 섹션 「유럽」). 현재 코드 그룹핑은 동유럽 — 여기서 고정하고, 캐시 버전을 올려 옛 카탈로그를 끊는다.
+ */
+
+describe('메가메뉴 유럽(europe-me) 권역 목록 그룹핑 — 섹션 제목·사진 문구에 넓은 권역 「유럽」 없음', () => {
+  for (const p of YB_EAST_EU) {
+    it(`${p.slug}: 섹션 = 동유럽 (서버 첫 계산·캐시 재사용·클라이언트 폴백 세 경로 모두)`, () => {
+      const mi = {
+        title: p.title,
+        originSource: 'ybtour',
+        primaryDestination: '유럽',
+        destinationRaw: '유럽',
+        destination: '유럽',
+        primaryRegion: null,
+        country: p.country,
+        city: p.country,
+        countryKey: p.countryKey,
+        continentKey: 'europe',
+        cityKey: p.countryKey === 'austria' ? 'at' : 'hu',
+        nodeKey: p.countryKey === 'austria' ? 'at' : 'hu',
+        countryTags: p.countryTags.map((t) => ({ countryKey: t.countryKey, isPrimary: t.countryKey === p.countryKey })),
+        cityTags: [{ cityKey: 'at' }, { cityKey: 'cz' }, { cityKey: 'hu' }],
+      }
+      const match = matchProductToOverseasNode(mi as never)
+      const row = resolveOverseasCountryRowLabelForBrowse(mi as never, match)
+      expect(row).toBe('동유럽')
+      const uncached = resolveOverseasMegaMenuSubgroupLabelForBrowse(mi as never, match, 'europe-me', row)
+      const cached = resolveOverseasMegaMenuSubgroupLabelFromCountryRow('europe-me', row)
+      for (const preset of [uncached, cached, null]) {
+        const section = resolveOverseasHubMegaSubgroupDisplayLabel(
+          { browseMegaSubgroupLabel: preset, countryRowLabel: row },
+          'europe-me',
+        )
+        expect(section).toBe('동유럽')
+        expect(section).not.toBe('유럽')
+      }
+      // 카드 사진 위 문구(목록) 첫 토큰도 넓은 권역 아님
+      const overlay = resolvePublicProductHeroSeoKeywordOverlay({
+        storedRegisterSeoKeywordsJson: null,
+        storedRegisterSeoLine: '2대궁전+2대야경 · 멜크수도원 · 소도시',
+        seoCaptionFromAsset: null,
+        title: p.title,
+        primaryDestination: '유럽',
+        destination: '유럽',
+        duration: p.duration,
+        originSource: 'ybtour',
+        country: p.country,
+        countryKey: p.countryKey,
+        countryTagKeys: p.countryTags.map((t) => t.countryKey),
+      } as never)
+      expect(String(overlay ?? '').split(' · ')[0]).not.toBe('유럽')
+    })
+  }
+
+  it('옛 「유럽」 카탈로그를 끊도록 허브 카탈로그 버전이 올라가 있다 (hubCatalog=10 아님)', () => {
+    expect(OVERSEAS_HUB_CATALOG_CLIENT_VERSION).not.toBe('10')
+    expect(buildOverseasHubCatalogFetchQueryKey()).toContain(`hubCatalog=${OVERSEAS_HUB_CATALOG_CLIENT_VERSION}`)
+  })
+})
+
+describe('상세 meta·og description — 「(유럽)의 일정·출발 정보」 없음 (pkg-yb-0175, 봉실장 19:06)', () => {
+  it('메타 설명은 PR204 교정 목적지(동유럽)를 쓴다', () => {
+    const p = YB_EAST_EU[0]
+    const geo = { title: p.title, country: p.country, countryKey: p.countryKey, countryTagKeys: p.countryTags.map((t) => t.countryKey) }
+    const before = buildPublicProductDescription({ title: p.title, primaryDestination: '유럽', destination: '유럽' })
+    expect(before).toContain('(유럽)의 일정')
+    const g = resolveGeoConsistentDestinationFields({ primaryDestination: '유럽', destination: '유럽' }, geo)
+    const after = buildPublicProductDescription({ title: p.title, primaryDestination: g.primaryDestination, destination: g.destination })
+    expect(after).toContain('(동유럽)의 일정·출발 정보')
+    expect(after).not.toContain('(유럽)')
+  })
+
+  it('pkg-lt-0076 메타 설명도 프랑스 아님', () => {
+    const geo = detailPlaceGeoFromRow(LT0076)
+    const g = resolveGeoConsistentDestinationFields({ primaryDestination: '프랑스', destination: '프랑스' }, geo)
+    const d = buildPublicProductDescription({ title: LT0076.title, primaryDestination: g.primaryDestination, destination: g.destination })
+    expect(d).toContain('(코카서스 3국)의 일정')
   })
 })
