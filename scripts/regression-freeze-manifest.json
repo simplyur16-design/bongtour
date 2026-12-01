@@ -36379,6 +36379,174 @@
       "vitestSuites": [
         "lib/public-region-place-label.test.ts"
       ]
+    },
+    {
+      "id": "public-place-label-geo-consistent",
+      "tier": [
+        "ci"
+      ],
+      "summary": "공개 화면 목적지 나라 ↔ 상품 국가 대조: DB 목적지가 상품 국가 태그·countryKey·제목 어디에도 없는 나라(pkg-lt-0076 코카서스 3개국인데 「프랑스」)면 상세 큰 제목·정보 줄·사진 위 문구·카드 제목·메타를 국가 데이터로 교정(단일 국가=국가, 다국가=좁은 권역, PR204 기준). 상세 목적지가 넓은 권역(유럽)이면 같은 PR204 규칙으로 정보 줄·큰 제목 교정, 큰 제목은 좁은 권역+박일(pkg-yb-0175 「동유럽 3국 9일 아시아나항공 유럽 9일」→「동유럽 9일」, 봉실장 12/01 18:41). 저장 payload 캐시에도 적용. DB 값·제목·가격·스키마 변경 없음, 모든 공급사 같은 SSOT (사장님 2026-12-01 18:21) 추가(봉실장 19:06·19:11): 공개 목적지 3필드 SSOT resolveGeoConsistentDestinationFields 가 넓은 권역도 PR204 규칙으로 교정 → 상세 meta·og description 「(유럽)의 일정」 제거, 갤러리 카드·시즌 연결(모바일)·SSR 목록 요약·찜 표시 적용. 메가메뉴 유럽 목록 섹션 「유럽」은 PR204 이전 카탈로그 캐시 재사용이 원인 → 허브 카탈로그 버전 10→11·browse 캐시 키 v22→v23. browse API 응답에 max-age=0, must-revalidate 추가(브라우저 SWR 로 옛 목록 먼저 표시 방지). 추가(봉실장 12/01 19:54, 사장님 「당연히고쳐야지」): 카드 제목도 상세와 같은 다국가 좁은 권역 「동유럽 N일」(yb-0154·0175·0237, 공급사 목적지 PR204 교정값이 좁은 권역일 때만). B분류 — 짧은 제목 place 가 상품 국가 데이터와 다른 메가메뉴 탭이면(예술의 나라→나라, #동북지방→대련) 상품 쪽 지명, 공급사 목적지와 같은 place 는 유지; 원문 상품명 폴백 대신 상품명 속 목적지+박일; 혜택 문구 목적지(5성 · 42만원)는 상품명 또는 일정(첫날·마지막 날 제외 절반 이상) 근거가 있을 때만 대표 도시; 목적지 도시가 상품명에 없고 대표 도시가 상품명에 있으면 대표 도시(청도→황산); duration 일수가 제목 머리·일정 일수와 어긋나고 둘이 같으면 그 일수(lt-0037 6박 8일→9일). 근거 불충분이면 그대로.",
+      "checks": [
+        {
+          "file": "lib/public-region-place-label.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "export function resolveGeoContradictedPlaceLabel",
+            "export function resolveGeoConsistentDestinationFields",
+            "export function resolvePublicProductPlaceLabel",
+            "const fixed = resolveEvidencedDestinationPlaceForGeo(v, geo, opts?.scheduleDayTexts) || resolvePublicProductPlaceLabel(v, geo)",
+            "export function narrowMultiCountryRegionLabelOrNull",
+            "export function scheduleDayTextsForPlaceEvidence"
+          ]
+        },
+        {
+          "file": "lib/bongtour-product-display-title-ssot.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "const card = detailHeroMultiCountryRegionShort(input) ?? card0",
+            "enforceProductPlaceEvidence(",
+            "const input = withScheduleEvidencedDuration(input0)",
+            "input.multiCountryRegionPlace"
+          ]
+        },
+        {
+          "file": "lib/product-public-detail/geo-consistent-place-render.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "export function applyGeoConsistentPlaceLabelsToDetailModel",
+            "resolveEvidencedDestinationPlaceForGeo(v, g, dayTexts) ||",
+            "resolveGeoContradictedPlaceLabel(v, g) ||",
+            "applyScheduleEvidencedDurationToDetailModel(model0)",
+            "publicPlaceEvidence: evidence"
+          ]
+        },
+        {
+          "file": "lib/product-public-detail/get-or-build-model.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "applyGeoConsistentPlaceLabelsToDetailModel(normalizeProductPublicDetailModelPlaceNames(cached), placeGeo)"
+          ]
+        },
+        {
+          "file": "lib/product-detail-page-include.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "countryTags: { select: { countryKey: true } },"
+          ]
+        },
+        {
+          "file": "lib/products-browse-build-payload.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "resolveGeoConsistentDestinationFields(",
+            "multiCountryRegionPlace: narrowMultiCountryRegionLabelOrNull(geoDest.primaryDestination),",
+            "scheduleDayCount,"
+          ]
+        },
+        {
+          "file": "lib/public-product-hero-seo-keyword.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "resolveGeoConsistentDestinationFields(rawInput0, regionGeo)"
+          ]
+        },
+        {
+          "file": "lib/season-product-grid-data.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "multiCountryRegionPlace: narrowMultiCountryRegionLabelOrNull(geoDest.primaryDestination),"
+          ]
+        },
+        {
+          "file": "lib/product-detail-page-cache.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]"
+          ]
+        },
+        {
+          "file": "app/products/[idOrSlug]/page.tsx",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "resolveGeoConsistentDestinationFields(",
+            "scheduleDayTexts: scheduleDayTextsForPlaceEvidence("
+          ]
+        },
+        {
+          "file": "app/api/gallery/route.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "detailPlaceGeoFromRow(p),"
+          ]
+        },
+        {
+          "file": "lib/season-linked-products-mobile-data.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "resolveGeoConsistentDestinationFields({ primaryDestination: p.primaryDestination }, detailPlaceGeoFromRow(p))"
+          ]
+        },
+        {
+          "file": "lib/public-product-ssr-index.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "detailPlaceGeoFromRow(r),"
+          ]
+        },
+        {
+          "file": "components/mypage/MyWishlistClient.tsx",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "!isBroadUmbrellaRegionPlaceLabel(item.destination)"
+          ]
+        },
+        {
+          "file": "lib/overseas-hub-catalog-version.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]"
+          ]
+        },
+        {
+          "file": "lib/products-browse-cached.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]"
+          ]
+        },
+        {
+          "file": "app/api/products/browse/route.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "'public, max-age=0, must-revalidate, s-maxage=3600, stale-while-revalidate=86400'"
+          ]
+        },
+        {
+          "file": "lib/public-title-place-evidence.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "export function isPlaceContradictingProduct",
+            "export function resolveEvidencedDestinationPlace",
+            "export function pickProductConsistentPlace",
+            "days.filter((d) => d.includes(city)).length * 2 >= days.length"
+          ]
+        },
+        {
+          "file": "lib/derive-trip-nights-days.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-place-label-geo-consistent]",
+            "export function needsScheduleDayCountForTripLabel",
+            "export function scheduleDayCountFromRows",
+            "head.days === sched0"
+          ]
+        },
+        {
+          "file": "app/components/detail/PackageProductHeroSection.tsx",
+          "mustInclude": [
+            "placeEvidence: placeEvidence ?? null,"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/public-place-label-geo-consistent.test.ts"
+      ]
     }
   ],
   "vitestSuites": [

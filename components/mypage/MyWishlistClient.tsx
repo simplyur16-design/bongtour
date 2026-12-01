@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import MypagePageHeading from '@/components/mypage/MypagePageHeading'
+import { isBroadUmbrellaRegionPlaceLabel } from '@/lib/public-region-place-label'
 import {
   productHref,
   readMypageWishlist,
@@ -58,7 +59,8 @@ export default function MyWishlistClient() {
             >
               <div className="min-w-0">
                 <p className="font-semibold text-[#1F1B2D]">{item.title}</p>
-                {item.destination ? (
+                {/* REGRESSION-FREEZE[public-place-label-geo-consistent]: 찜 스냅샷(localStorage)의 옛 넓은 권역(유럽 등)은 표시 안 함 — manifest */}
+                {item.destination && !isBroadUmbrellaRegionPlaceLabel(item.destination) ? (
                   <p className="mt-1 text-sm text-[#534AB7]">{item.destination}</p>
                 ) : null}
                 <p className="mt-1 text-xs text-[#534AB7]/70">

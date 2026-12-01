@@ -8,6 +8,8 @@ import { isOnOrAfterPublicBookableMinDate } from '@/lib/public-bookable-date'
 import { LUXURY_FALLBACK_IMAGE_URL } from '@/lib/image-fallback'
 import { publicProductWhereClause } from '@/lib/product-sales-policy'
 import { applyLocalDepartureDisplayPrefix, resolveDisplayLocalDepartureTags } from '@/lib/local-departure-display-prefix'
+import { resolveGeoConsistentDestinationFields } from '@/lib/public-region-place-label'
+import { detailPlaceGeoFromRow } from '@/lib/product-public-detail/geo-consistent-place-render'
 
 /** 갤러리 한 요청당 Pexels 검색 상한 — 초과 분은 로컬 럭셔리 폴백 URL과 동일 처리(getPexelsImage 실패 경로와 정합) */
 const GALLERY_PEXELS_MAX_FETCHES = 12
@@ -24,6 +26,10 @@ const galleryProductDbSelect = {
   primaryDestination: true,
   destinationRaw: true,
   destination: true,
+  country: true,
+  countryKey: true,
+  cityKey: true,
+  countryTags: { select: { countryKey: true } },
   primaryRegion: true,
   themeTags: true,
   displayCategory: true,
@@ -164,6 +170,11 @@ export async function GET(request: Request) {
               ? scheduleImages
               : [coverImageUrl]
 
+      // REGRESSION-FREEZE[public-place-label-geo-consistent]: 목적지 모순 나라·넓은 권역(유럽) → 국가 데이터·PR204 규칙 — manifest
+      const geoDest = resolveGeoConsistentDestinationFields(
+        { primaryDestination: p.primaryDestination, destination: p.destination, destinationRaw: p.destinationRaw },
+        detailPlaceGeoFromRow(p),
+      )
       return {
         id: p.id,
         slug: p.slug ?? null,
@@ -172,9 +183,9 @@ export async function GET(request: Request) {
         originSource: p.originSource,
         bgImageSource: p.bgImageSource ?? null,
         bgImageIsGenerated: p.bgImageIsGenerated ?? false,
-        primaryDestination: p.primaryDestination ?? null,
-        destinationRaw: p.destinationRaw ?? null,
-        destination: p.destination ?? null,
+        primaryDestination: geoDest.primaryDestination ?? null,
+        destinationRaw: geoDest.destinationRaw ?? null,
+        destination: geoDest.destination ?? null,
         primaryRegion: p.primaryRegion ?? null,
         themeTags: p.themeTags ?? null,
         displayCategory: p.displayCategory ?? null,

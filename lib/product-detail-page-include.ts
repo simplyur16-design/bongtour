@@ -97,6 +97,8 @@ export function buildProductDetailScalarsSelect() {
     // REGRESSION-FREEZE[public-region-label-single-country]: 상세 사진 위 문구 권역 교정용 국가 값 — manifest
     country: true,
     countryKey: true,
+    // REGRESSION-FREEZE[public-place-label-geo-consistent]: 혜택 문구 목적지 → 대표 도시 근거 — manifest
+    cityKey: true,
     duration: true,
     airline: true,
     productType: true,
@@ -187,6 +189,8 @@ export function buildProductDetailPageSelect(baseDate: Date = new Date()) {
       select: buildProductDetailOptionalTourSelect(),
     },
     brand: { select: { brandKey: true } },
+    // REGRESSION-FREEZE[public-place-label-geo-consistent]: 상세 목적지 나라 ↔ 상품 국가 태그 대조용 — manifest
+    countryTags: { select: { countryKey: true } },
   } satisfies Prisma.ProductSelect
 }
 
@@ -203,6 +207,12 @@ export function buildProductDetailSlimSelect() {
     slug: true,
     publicDetailPayloadJson: true,
     publicDetailPayloadBuiltAt: true,
+    // REGRESSION-FREEZE[public-place-label-geo-consistent]: 캐시 payload에도 목적지 나라 교정(제목·국가 값만, 큰 TEXT 없음) — manifest
+    title: true,
+    country: true,
+    countryKey: true,
+    cityKey: true,
+    countryTags: { select: { countryKey: true } },
   } satisfies Prisma.ProductSelect
 }
 

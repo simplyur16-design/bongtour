@@ -4,6 +4,8 @@
  */
 import type { Prisma } from '@prisma/client'
 import { unstable_cache } from 'next/cache'
+import { resolveGeoConsistentDestinationFields } from '@/lib/public-region-place-label'
+import { detailPlaceGeoFromRow } from '@/lib/product-public-detail/geo-consistent-place-render'
 import { prisma } from '@/lib/prisma'
 import { shouldSkipDbAtBuild } from '@/lib/build-time-db'
 import { publicProductWhereClause } from '@/lib/product-sales-policy'
@@ -55,6 +57,10 @@ type Row = {
   duration: string | null
   localDepartureTag: string[]
   departureAirportLabel: string | null
+  country?: string | null
+  countryKey?: string | null
+  cityKey?: string | null
+  countryTags?: { countryKey: string }[]
 }
 
 export function toPublicProductSsrIndexItem(r: Row): PublicProductSsrIndexItem {
@@ -63,7 +69,12 @@ export function toPublicProductSsrIndexItem(r: Row): PublicProductSsrIndexItem {
     resolvePublicProductDisplayFullTitle(r.title),
     resolveDisplayLocalDepartureTags(r),
   )
-  const dest = (r.primaryDestination ?? r.destination ?? '').trim()
+  // REGRESSION-FREEZE[public-place-label-geo-consistent]: 목적지 모순 나라·넓은 권역(유럽) → 국가 데이터·PR204 규칙 — manifest
+  const g = resolveGeoConsistentDestinationFields(
+    { primaryDestination: r.primaryDestination, destination: r.destination },
+    detailPlaceGeoFromRow(r),
+  )
+  const dest = (g.primaryDestination ?? g.destination ?? '').trim()
   const dur = (r.duration ?? '').trim()
   const parts = [dest, dur].filter(Boolean)
   const summary = parts.length
@@ -88,6 +99,10 @@ async function listPublicProductsForSsrIndexUncached(args: {
         duration: true,
         localDepartureTag: true,
         departureAirportLabel: true,
+        country: true,
+        countryKey: true,
+        cityKey: true,
+        countryTags: { select: { countryKey: true } },
       },
       orderBy: { updatedAt: 'desc' },
       take: args.limit,

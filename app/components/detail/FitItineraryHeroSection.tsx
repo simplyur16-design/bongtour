@@ -1,5 +1,6 @@
 'use client'
 
+import type { ProductPlaceEvidence } from '@/lib/public-title-place-evidence'
 import ProductHeroCarousel from '@/app/components/detail/ProductHeroCarousel'
 import FitItineraryHeroInfoPanel, {
   type FitItineraryHeroInfoPanelProps,
@@ -23,6 +24,8 @@ type CarouselProps = {
   heroImageSeoKeywordOverlay?: string | null
   primaryDestination?: string | null
   destination?: string | null
+  /** 상품 국가 근거 — 짧은 제목 place 대조용 (viewProduct.publicPlaceEvidence) */
+  placeEvidence?: ProductPlaceEvidence | null
 }
 
 type Props = CarouselProps & {
@@ -46,6 +49,7 @@ export default function FitItineraryHeroSection({
   heroImageSeoKeywordOverlay,
   primaryDestination,
   destination,
+  placeEvidence,
   localDepartureTags,
   infoPanel,
   supplierLabel,
@@ -59,6 +63,7 @@ export default function FitItineraryHeroSection({
     duration: infoPanel.duration || infoPanel.durationLabel,
     primaryDestination: primaryDestination ?? null,
     destination: destination ?? null,
+    placeEvidence: placeEvidence ?? null,
   }), localDepartureTags)
   const panelProps: FitItineraryHeroInfoPanelProps = {
     ...infoPanel,

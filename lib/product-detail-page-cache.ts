@@ -27,6 +27,12 @@ const PRODUCT_METADATA_SELECT = {
   registrationStatus: true,
   localDepartureTag: true,
   departureAirportLabel: true,
+  // REGRESSION-FREEZE[public-place-label-geo-consistent]: 메타 설명·탭 제목 목적지 나라 ↔ 상품 국가 대조 — manifest
+  country: true,
+  countryKey: true,
+  // REGRESSION-FREEZE[public-place-label-geo-consistent]: 혜택 문구 목적지 → 대표 도시 근거 — manifest
+  cityKey: true,
+  countryTags: { select: { countryKey: true } },
   itineraries: { orderBy: { day: 'asc' as const }, select: { day: true, description: true } },
 } as const
 

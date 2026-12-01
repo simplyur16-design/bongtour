@@ -53,7 +53,10 @@ export async function GET(request: Request) {
     const payload = await getCachedProductsBrowsePayload(queryKey)
     const cacheHit = browsePerfLastPhases === perfPhasesBefore // PERF-LOG: 측정 후 제거
     const res = jsonWithLeakGuard(payload, 'api.products.browse.ok') // PERF-LOG: 측정 후 제거
-    res.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400')
+    // REGRESSION-FREEZE[public-place-label-geo-consistent]: 브라우저는 옛 목록을 들고 있지 않게 max-age=0, must-revalidate (봉실장 12/01 19:15) — manifest
+    // 사장님 19:06 메가메뉴 유럽 섹션 「유럽」: max-age 없이 SWR 86400 → 배포 뒤 첫 진입에 브라우저가 옛 전량 목록을 먼저 보여 줌.
+    // 서버 unstable_cache(1h)·sessionStorage(10분)·모듈 카탈로그는 그대로라 속도 영향 작음. Railway edge 는 응답을 캐시하지 않음(age·x-cache 헤더 없음).
+    res.headers.set('Cache-Control', 'public, max-age=0, must-revalidate, s-maxage=3600, stale-while-revalidate=86400')
     if (perfGet) {
       const totalMs = Math.round(performance.now() - tGet0) // PERF-LOG: 측정 후 제거
       if (cacheHit) {

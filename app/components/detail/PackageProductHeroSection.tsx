@@ -1,5 +1,6 @@
 'use client'
 
+import type { ProductPlaceEvidence } from '@/lib/public-title-place-evidence'
 import ProductHeroCarousel from '@/app/components/detail/ProductHeroCarousel'
 import PackageProductHeroInfoPanel, {
   type PackageProductHeroInfoPanelProps,
@@ -27,6 +28,8 @@ type CarouselProps = {
   heroImageSeoKeywordOverlay?: string | null
   primaryDestination?: string | null
   destination?: string | null
+  /** 상품 국가 근거 — 짧은 제목 place 대조용 (viewProduct.publicPlaceEvidence) */
+  placeEvidence?: ProductPlaceEvidence | null
   primaryRegion?: string | null
 }
 
@@ -48,6 +51,7 @@ export default function PackageProductHeroSection({
   heroImageSeoKeywordOverlay,
   primaryDestination,
   destination,
+  placeEvidence,
   primaryRegion,
   localDepartureTags,
   infoPanel,
@@ -59,6 +63,7 @@ export default function PackageProductHeroSection({
     duration: infoPanel.duration || infoPanel.durationLabel,
     primaryDestination: primaryDestination ?? null,
     destination: destination ?? null,
+    placeEvidence: placeEvidence ?? null,
     primaryRegion: primaryRegion ?? null,
   }), localDepartureTags)
   // REGRESSION-FREEZE[public-card-no-kr-departure-place]: SEO 칩·dest 출발허브 제거 — manifest

@@ -1,5 +1,9 @@
 import { isProductHeroListingSeoContaminated } from '@/lib/product-hero-listing-seo-contamination'
-import { isSupraNationalRegionPlaceLabel, resolvePublicRegionPlaceLabel } from '@/lib/public-region-place-label'
+import {
+  isSupraNationalRegionPlaceLabel,
+  resolveGeoConsistentDestinationFields,
+  resolvePublicRegionPlaceLabel,
+} from '@/lib/public-region-place-label'
 // REGRESSION-FREEZE[product-image-ops-seo-contamination]: stored hero 키워드에서 상품코드·단체번호 제거 — manifest
 // REGRESSION-FREEZE[product-image-seo-review-contamination]: stored hero 키워드에서 리뷰·후기 제거 — manifest
 // REGRESSION-FREEZE[product-image-seo-coreinfo-airline-contamination]: stored hero 키워드에서 여행핵심정보·항공사명 제거 — manifest
@@ -345,13 +349,15 @@ function dedupeDotTokens(line: string): string {
     .join(' · ')
 }
 
-export function resolvePublicProductHeroSeoKeywordOverlay(rawInput: PublicProductSeoKeywordResolveInput): string | null {
+export function resolvePublicProductHeroSeoKeywordOverlay(rawInput0: PublicProductSeoKeywordResolveInput): string | null {
   const regionGeo = {
-    title: rawInput.title,
-    country: rawInput.country,
-    countryKey: rawInput.countryKey,
-    countryTagKeys: rawInput.countryTagKeys,
+    title: rawInput0.title,
+    country: rawInput0.country,
+    countryKey: rawInput0.countryKey,
+    countryTagKeys: rawInput0.countryTagKeys,
   }
+  // REGRESSION-FREEZE[public-place-label-geo-consistent]: 목적지 나라가 상품 국가와 모순(pkg-lt-0076 프랑스)이면 사진 위 문구도 교정 — manifest
+  const rawInput: PublicProductSeoKeywordResolveInput = resolveGeoConsistentDestinationFields(rawInput0, regionGeo)
   const fixRegion = (v: string | null | undefined): string | null | undefined =>
     v && isSupraNationalRegionPlaceLabel(v) ? resolvePublicRegionPlaceLabel(v, regionGeo) : v
   /** ` · ` 로 이어진 문구의 토큰마다 권역 교정 + 같은 토큰 중복 제거 */

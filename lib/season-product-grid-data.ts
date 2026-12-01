@@ -9,11 +9,13 @@ import { getCachedSeasonLinkedProductIds } from '@/lib/season-curation-content'
 import { computeEffectivePricePerPersonKrwFromRow, PRODUCT_PRICE_FOR_BROWSE_INCLUDE } from '@/lib/product-price-per-person'
 import { fetchCardFutureMinAdultPriceByProductIds } from '@/lib/card-future-min-adult-price'
 import { getScheduleFromProduct } from '@/lib/schedule-from-product'
+import { scheduleDayCountFromRows } from '@/lib/derive-trip-nights-days'
 import { getFinalCoverImageUrl } from '@/lib/final-image-selection'
 import { readCachedArrayOrBypassEmpty } from '@/lib/unstable-cache-empty-bypass'
 import { resolvePublicBrowseCardTitle } from '@/lib/bongtour-product-display-title-ssot'
 import { applyLocalDepartureDisplayPrefix, resolveDisplayLocalDepartureTags } from '@/lib/local-departure-display-prefix'
 import { normalizeSupplierRegisterListingTitle } from '@/lib/supplier-product-title-display'
+import { narrowMultiCountryRegionLabelOrNull, resolveGeoConsistentDestinationFields } from '@/lib/public-region-place-label'
 import type { ResultItem } from '@/components/products/ProductResultsList'
 
 function startOfTodayKst(): Date {
@@ -47,6 +49,7 @@ function toResultItem(p: {
   bgImageUrl: string | null
   schedule: string | null
   cityKey: string | null
+  countryTags?: { countryKey: string }[] | null
   countryKey: string | null
   departures: { adultPrice: number | null; departureDate: Date }[]
   prices: { adult: number }[]
@@ -63,14 +66,24 @@ function toResultItem(p: {
   // REGRESSION-FREEZE[public-card-hero-short-title]: 시즌 홈 카드 — 짧은 제목 — manifest
   // REGRESSION-FREEZE[public-card-no-kr-departure-place]: 시즌 카드 출발허브≠place — manifest
   const planB = normalizeSupplierRegisterListingTitle(p.title) || p.title
+  // REGRESSION-FREEZE[public-place-label-geo-consistent]: 시즌 카드도 목적지 나라가 상품 국가와 모순이면 교정 — manifest
+  const geoDest = resolveGeoConsistentDestinationFields(
+    { primaryDestination: p.primaryDestination },
+    { title: p.title, countryKey: p.countryKey ?? null, countryTagKeys: (p.countryTags ?? []).map((t) => t.countryKey), cityKey: p.cityKey ?? null },
+  )
   const card = resolvePublicBrowseCardTitle(
     {
       title: p.title,
       duration: p.duration,
-      primaryDestination: p.primaryDestination,
+      primaryDestination: geoDest.primaryDestination,
+      // REGRESSION-FREEZE[public-place-label-geo-consistent]: 다국가 좁은 권역(동유럽)이면 시즌 카드도 상세와 같은 「권역 N일」 — manifest
+      multiCountryRegionPlace: narrowMultiCountryRegionLabelOrNull(geoDest.primaryDestination),
       primaryRegion: p.primaryRegion,
       cityKey: p.cityKey,
       countryKey: p.countryKey,
+      countryTagKeys: (p.countryTags ?? []).map((t) => t.countryKey),
+      // REGRESSION-FREEZE[public-place-label-geo-consistent]: duration·제목 머리 일수 어긋남 → 일정 일수 근거 — manifest
+      scheduleDayCount: scheduleDayCountFromRows(scheduleRows),
     },
     planB,
   )
@@ -84,7 +97,7 @@ function toResultItem(p: {
     productType: p.productType,
     listingKind: p.listingKind ?? null,
     airportTransferType: p.airportTransferType,
-    primaryDestination: p.primaryDestination,
+    primaryDestination: geoDest.primaryDestination ?? p.primaryDestination,
     primaryRegion: p.primaryRegion,
     duration: p.duration,
     bgImageUrl: p.bgImageUrl,
@@ -108,6 +121,7 @@ const productSelect = {
   priceFrom: true,
   cityKey: true,
   countryKey: true,
+  countryTags: { select: { countryKey: true } },
   localDepartureTag: true,
   departureAirportLabel: true,
   // REGRESSION-FREEZE[home-season-grid-no-itinerary-join]: schedule JSON만 — itineraries N+1 금지 — manifest
