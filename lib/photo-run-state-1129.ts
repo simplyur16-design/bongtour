@@ -15,6 +15,17 @@
  */
 export const PHOTO_RUN_STATE_KEY = 'photo-autofill:run'
 export const PHOTO_RUN_STAGE_KEY_PREFIX = 'photo-autofill:stage:'
+/**
+ * 회차를 돌린 프로세스 역할 행(2026-12-01 worker 이전). 'photo-autofill:role:worker' 등.
+ * lastStartedAt = 그 역할에서 마지막 회차 시작(= 'photo-autofill:run' 의 lastStartedAt 과 같으면 그 회차를 그 역할이 돌림),
+ * lastFinishedAt = 종료(진행 중이면 NULL). 역할 이름만 저장(키·URL·개인정보 없음).
+ */
+export const PHOTO_RUN_ROLE_KEY_PREFIX = 'photo-autofill:role:'
+
+export function photoRunRoleKey(role: string): string {
+  const r = String(role || 'unknown').replace(/[^a-z0-9_-]/gi, '_').slice(0, 20)
+  return `${PHOTO_RUN_ROLE_KEY_PREFIX}${r}`
+}
 const STORE_TIMEOUT_MS = 3000
 
 export type PhotoRunStage =
@@ -128,8 +139,13 @@ export type PhotoRunRecorder = {
 }
 
 /** 저장 실패는 모두 삼킨다(기록 때문에 사진 작업이 멈추면 안 된다). */
-export function createPhotoRunRecorder(store: RunStateStore, now: () => number = Date.now): PhotoRunRecorder {
+export function createPhotoRunRecorder(
+  store: RunStateStore,
+  now: () => number = Date.now,
+  opts?: { role?: string | null },
+): PhotoRunRecorder {
   const startedAtMs = now()
+  const roleKey = opts?.role ? photoRunRoleKey(opts.role) : null
   const safe = async (key: string, s: number, f: number | null) => {
     try {
       await store.save(key, new Date(s), f == null ? null : new Date(f))
@@ -139,9 +155,16 @@ export function createPhotoRunRecorder(store: RunStateStore, now: () => number =
   }
   return {
     runId: String(startedAtMs),
-    start: () => safe(PHOTO_RUN_STATE_KEY, startedAtMs, null),
+    start: async () => {
+      await safe(PHOTO_RUN_STATE_KEY, startedAtMs, null)
+      if (roleKey) await safe(roleKey, startedAtMs, null)
+    },
     stage: (stage, stopReason, stageStartedAtMs) => safe(photoRunStageKey(stage, stopReason), stageStartedAtMs, now()),
-    finish: () => safe(PHOTO_RUN_STATE_KEY, startedAtMs, now()),
+    finish: async () => {
+      const f = now()
+      await safe(PHOTO_RUN_STATE_KEY, startedAtMs, f)
+      if (roleKey) await safe(roleKey, startedAtMs, f)
+    },
   }
 }
 

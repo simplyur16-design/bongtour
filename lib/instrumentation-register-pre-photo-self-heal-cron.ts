@@ -14,6 +14,11 @@
  * production + DATABASE_URL. 비활성: DISABLE_REGISTER_PRE_PHOTO_SELF_HEAL_CRON=1
  */
 import {
+  resolveInstrumentationProcessRole,
+  shouldRunBackgroundCrons,
+  type InstrumentationProcessRole,
+} from '@/lib/instrumentation-process-role'
+import {
   isRegisterListingIngestCronEnabled,
   isRegisterPrePhotoHealOnlyCronEnabled,
   registerIngestNightMaxTotal,
@@ -33,53 +38,86 @@ import {
 /** KST — 수집 없이도 대기열 힐 (06/14/22시) */
 export const REGISTER_PRE_PHOTO_HEAL_ONLY_CRON = '15 6,14,22 * * *'
 /**
- * KST — 셀프힐 cron 이 꺼진 프로세스(웹)에 사진·등록 스위치가 켜져 있을 때만.
- * 매시 30분. 하루 3번이면 배포 재시작에 실행이 끊겨 다음 8시간을 놓친다(11/21 22:30 실행이 22:45 배포로 중단).
- * 겹침은 autoPhotoTickRunning 으로 막는다.
+ * KST — 매시 30분 사진 자동 회차(site-health·공개/등록대기 틀린 칸·이어하기·빈칸 채움).
+ * 하루 3번이면 배포 재시작에 실행이 끊겨 다음 8시간을 놓친다(11/21 22:30 실행이 22:45 배포로 중단).
+ * 2026-12-01: web(HTTP) 프로세스에서 돌면 회차 단계 시작마다 홈·robots 가 수 분 무응답 → worker 에서만 등록
+ * (사장님 12/01 13:29 '1번 사진 작업을 작업 서버로 이전').
+ * 겹침은 역할 판별(web 은 등록 안 함)과 같은 프로세스의 autoPhotoTickRunning 으로 막는다.
  */
 export const REGISTER_AUTO_PHOTO_WHEN_HEAL_DISABLED_CRON = '30 * * * *'
+/** 같은 값의 새 이름(매시 사진 회차) */
+export const REGISTER_AUTO_PHOTO_HOURLY_CRON = REGISTER_AUTO_PHOTO_WHEN_HEAL_DISABLED_CRON
 /** KST — 야간 창(22–10) 종료 직후 수집·힐 다이제스트 1통 */
 export const REGISTER_PRE_PHOTO_INGEST_DIGEST_CRON = '5 10 * * *'
 
 let healOnlyTickRunning = false
 let autoPhotoTickRunning = false
 let ingestNightTickRunning = false
+/** 이 프로세스에 매시 사진 회차 cron 이 등록됐으면 셀프힐 틱은 사진 작업을 부르지 않는다(하루 3번 겹쳐 돌지 않게). */
+let hourlyAutoPhotoCronRegistered = false
 
 /**
- * 셀프힐 틱이 이미 사진 작업을 부르는 프로세스에서는 두 번째 cron 을 만들지 않는다.
- * 셀프힐이 꺼져 있고 스위치가 하나라도 켜진 프로세스만 따로 등록한다.
+ * 매시 사진 회차 cron 을 이 프로세스에 등록할지.
+ * - background 역할(worker, 비운영 all)만. web·fulfill 은 등록하지 않는다(web·worker 동시 실행 0).
+ * - 사진·등록 스위치(BONGTOUR_AUTO_PHOTO_FILL / BONGTOUR_AUTO_REGISTER_FLIP / BONGTOUR_AUTO_REGISTER_RECORD)가 하나라도 켜져 있어야 한다.
+ * - 셀프힐 cron 이 켜져 있어도 등록한다(worker 는 셀프힐을 돌린다). 그때 셀프힐 틱은 사진 작업을 건너뛴다.
+ * REGRESSION-FREEZE[register-auto-photo-web-when-heal-disabled]: 사진 회차는 worker 에서만 — web 은 false — manifest
  */
-export function shouldScheduleStandaloneAutoPhotoCron(input: {
-  healCronEnabled: boolean
+export function shouldScheduleHourlyAutoPhotoCron(input: {
+  role: InstrumentationProcessRole
   anySwitchOn: boolean
 }): boolean {
-  return input.healCronEnabled === false && input.anySwitchOn
+  if (!shouldRunBackgroundCrons(input.role)) return false
+  return input.anySwitchOn
+}
+
+/** 셀프힐 틱 안의 사진 작업을 부를지. 매시 회차가 이 프로세스에 있으면 그쪽이 맡는다. */
+export function shouldHealTickRunAutoPhoto(input: {
+  role: InstrumentationProcessRole
+  hourlyCronRegistered: boolean
+  anySwitchOn: boolean
+  autoPhotoRunning: boolean
+}): 'run' | 'switches_off' | 'not_worker' | 'hourly_cron_owns' | 'already_running' {
+  if (!input.anySwitchOn) return 'switches_off'
+  // web 에서 셀프힐이 켜져도(DISABLE_REGISTER_PRE_PHOTO_SELF_HEAL_CRON 해제) 사진 작업은 부르지 않는다
+  if (!shouldRunBackgroundCrons(input.role)) return 'not_worker'
+  if (input.hourlyCronRegistered) return 'hourly_cron_owns'
+  if (input.autoPhotoRunning) return 'already_running'
+  return 'run'
 }
 const ingestNightLastAttemptAtMs: Record<string, number> = {}
 
 /**
- * 웹은 DISABLE_REGISTER_PRE_PHOTO_SELF_HEAL_CRON=1 로 셀프힐을 끄고,
- * 사진·등록 스위치는 웹에만 있다. 워커 힐 틱은 그때 switches_off 로 사진 작업을 건너뛴다.
- * REGRESSION-FREEZE[register-auto-photo-web-when-heal-disabled]: 셀프힐이 꺼진 프로세스에 스위치가 있으면 사진 작업만 등록 — manifest
+ * 매시 30분 사진 회차를 worker 에만 등록한다.
+ * 이전(11/21 PR148~): 웹은 DISABLE_REGISTER_PRE_PHOTO_SELF_HEAL_CRON=1 + 스위치 켬, 워커는 스위치 없음(switches_off)이라
+ * 웹 프로세스에 등록돼 HTTP 와 같은 이벤트 루프에서 돌았다. 이제 역할이 background 가 아니면 등록하지 않는다.
+ * worker 에 스위치 env 가 없으면 등록되지 않고 이유를 로그로 남긴다(설정 이름만, 값 없음).
+ * REGRESSION-FREEZE[register-auto-photo-web-when-heal-disabled]: web 은 등록 안 함, worker 에서만 — manifest
  */
-export function startInstrumentationRegisterAutoPhotoWhenHealDisabled(): void {
-  const healCronEnabled = isRegisterPrePhotoHealOnlyCronEnabled()
+export function startInstrumentationRegisterAutoPhotoHourlyCron(): void {
+  const role = resolveInstrumentationProcessRole()
   void import('@/lib/register-auto-photo-register-job')
     .then(({ autoRegisterSwitches }) => {
       const switches = autoRegisterSwitches()
       const anySwitchOn = switches.fill || switches.flip || switches.record
-      if (!shouldScheduleStandaloneAutoPhotoCron({ healCronEnabled, anySwitchOn })) return
+      if (!shouldScheduleHourlyAutoPhotoCron({ role, anySwitchOn })) {
+        console.log(
+          `[register-auto-photo-cron] not registered: role=${role} anySwitchOn=${anySwitchOn} (worker only; switches BONGTOUR_AUTO_PHOTO_FILL/BONGTOUR_AUTO_REGISTER_FLIP/BONGTOUR_AUTO_REGISTER_RECORD)`,
+        )
+        return
+      }
       return import('node-cron').then((m) => {
         const cron = m.default
         cron.schedule(
-          REGISTER_AUTO_PHOTO_WHEN_HEAL_DISABLED_CRON,
+          REGISTER_AUTO_PHOTO_HOURLY_CRON,
           () => {
-            void tickRegisterAutoPhotoWhenHealDisabled()
+            void tickRegisterAutoPhotoHourly(role)
           },
           { timezone: 'Asia/Seoul' },
         )
+        hourlyAutoPhotoCronRegistered = true
         console.log(
-          `[register-auto-photo-cron] registered: ${REGISTER_AUTO_PHOTO_WHEN_HEAL_DISABLED_CRON} (Asia/Seoul, heal cron disabled in this process)`,
+          `[register-auto-photo-cron] registered: ${REGISTER_AUTO_PHOTO_HOURLY_CRON} (Asia/Seoul, role=${role})`,
         )
       })
     })
@@ -88,11 +126,12 @@ export function startInstrumentationRegisterAutoPhotoWhenHealDisabled(): void {
     })
 }
 
-async function tickRegisterAutoPhotoWhenHealDisabled(): Promise<void> {
+async function tickRegisterAutoPhotoHourly(role: InstrumentationProcessRole): Promise<void> {
   if (!(process.env.DATABASE_URL ?? '').trim()) {
     console.warn('[register-auto-photo-cron] skip: DATABASE_URL')
     return
   }
+  // 같은 프로세스(worker)의 셀프힐 틱(06·14·22시 15분)이 아직 돌거나 다른 사진 작업이 돌면 이번 시각은 건너뛴다(겹침 0)
   if (healOnlyTickRunning || autoPhotoTickRunning) return
   autoPhotoTickRunning = true
   try {
@@ -214,10 +253,21 @@ async function tickRegisterPrePhotoHealOnlyCron(): Promise<void> {
       '@/lib/register-auto-photo-register-job'
     )
     const switches = autoRegisterSwitches()
+    const healPhoto = shouldHealTickRunAutoPhoto({
+      role: resolveInstrumentationProcessRole(),
+      hourlyCronRegistered: hourlyAutoPhotoCronRegistered,
+      anySwitchOn: switches.fill || switches.flip || switches.record,
+      autoPhotoRunning: autoPhotoTickRunning,
+    })
     if (!switches.fill && !switches.flip && !switches.record) {
       console.log('[register-pre-photo-heal-only-cron] auto-photo skip: switches_off')
+    } else if (healPhoto !== 'run') {
+      console.log(`[register-pre-photo-heal-only-cron] auto-photo skip: ${healPhoto}`)
     } else {
-      const photo = await runAutoPhotoRegisterJob({ limit: 50 })
+      autoPhotoTickRunning = true
+      const photo = await runAutoPhotoRegisterJob({ limit: 50 }).finally(() => {
+        autoPhotoTickRunning = false
+      })
       console.log(
         '[register-pre-photo-heal-only-cron] auto-photo-done',
         JSON.stringify({
