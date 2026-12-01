@@ -43,6 +43,7 @@ import { airportTransferTypeForListingKind } from '@/lib/airport-transfer-infer'
 import { buildCaptionLookupMapFromPublicUrls, lookupCaptionFromMap } from '@/lib/image-asset-public-caption'
 import { resolvePublicImageSourceUserLabel } from '@/lib/public-image-overlay-ssot'
 import { resolvePublicProductHeroSeoKeywordOverlay } from '@/lib/public-product-hero-seo-keyword'
+import { resolvePublicRegionPlaceLabel } from '@/lib/public-region-place-label'
 import { toSeoulYmd } from '@/lib/public-bookable-date'
 import { kstTodayYmd } from '@/lib/calendar-ymd'
 import { departureDateToYmd } from '@/lib/modetour-urgent-deal'
@@ -796,6 +797,9 @@ export async function productsBrowseBuildPayload(queryKey: string) {
         destination: p.destination,
         duration: p.duration,
         originSource: p.originSource ?? '',
+        country: p.country ?? null,
+        countryKey: p.countryKey ?? null,
+        countryTagKeys: (p.countryTags ?? []).map((t) => t.countryKey),
       })
       const coverImageSourceUserLabel = resolvePublicImageSourceUserLabel({
         dbSource: p.bgImageSource,
@@ -849,7 +853,16 @@ export async function productsBrowseBuildPayload(queryKey: string) {
           countryKey: p.countryKey,
           cityKey: p.cityKey,
         })
-        const primaryDestination = destLabel !== '—' ? destLabel : p.primaryDestination
+        // REGRESSION-FREEZE[public-region-label-single-country]: 카드 대표 목적지도 권역(유럽 등)이면 국가/좁은 권역 — manifest
+        const primaryDestination = resolvePublicRegionPlaceLabel(
+          destLabel !== '—' ? destLabel : p.primaryDestination,
+          {
+            title: p.title,
+            country: p.country ?? null,
+            countryKey: p.countryKey ?? null,
+            countryTagKeys: (p.countryTags ?? []).map((t) => t.countryKey),
+          },
+        ) || p.primaryDestination
         const card = resolvePublicBrowseCardTitle(
           {
             title: p.title,

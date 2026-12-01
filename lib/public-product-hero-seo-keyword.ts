@@ -1,4 +1,5 @@
 import { isProductHeroListingSeoContaminated } from '@/lib/product-hero-listing-seo-contamination'
+import { isSupraNationalRegionPlaceLabel, resolvePublicRegionPlaceLabel } from '@/lib/public-region-place-label'
 // REGRESSION-FREEZE[product-image-ops-seo-contamination]: stored hero 키워드에서 상품코드·단체번호 제거 — manifest
 // REGRESSION-FREEZE[product-image-seo-review-contamination]: stored hero 키워드에서 리뷰·후기 제거 — manifest
 // REGRESSION-FREEZE[product-image-seo-coreinfo-airline-contamination]: stored hero 키워드에서 여행핵심정보·항공사명 제거 — manifest
@@ -251,6 +252,13 @@ export type PublicProductSeoKeywordResolveInput = PublicProductSeoKeywordInput &
   storedRegisterSeoKeywordsJson?: string | null
   /** 등록 확정 시 저장한 이미지 좌측 SEO 한 줄(키워드 없을 때) */
   storedRegisterSeoLine?: string | null
+  /**
+   * 권역 라벨(유럽·동남아 등) 교정용 — 단일 국가면 국가명, 다국가면 좁은 권역.
+   * REGRESSION-FREEZE[public-region-label-single-country]: 사진 위 문구 첫 토큰 — manifest
+   */
+  country?: string | null
+  countryKey?: string | null
+  countryTagKeys?: readonly (string | null | undefined)[] | null
 }
 
 /** 키워드 2~3개를 한 줄로 합칠 때 상한(단일 OVERLAY_MAX보다 넉넉히) */
@@ -328,7 +336,44 @@ function parseStoredRegisterHeroKeywordsJson(raw: string | null | undefined): st
 /**
  * 공개 화면 공통 — 우선순위는 파일 상단 블록 주석과 동일.
  */
-export function resolvePublicProductHeroSeoKeywordOverlay(input: PublicProductSeoKeywordResolveInput): string | null {
+function dedupeDotTokens(line: string): string {
+  const seen = new Set<string>()
+  return line
+    .split(' · ')
+    .map((t) => t.trim())
+    .filter((t) => t && !seen.has(t) && (seen.add(t), true))
+    .join(' · ')
+}
+
+export function resolvePublicProductHeroSeoKeywordOverlay(rawInput: PublicProductSeoKeywordResolveInput): string | null {
+  const regionGeo = {
+    title: rawInput.title,
+    country: rawInput.country,
+    countryKey: rawInput.countryKey,
+    countryTagKeys: rawInput.countryTagKeys,
+  }
+  const fixRegion = (v: string | null | undefined): string | null | undefined =>
+    v && isSupraNationalRegionPlaceLabel(v) ? resolvePublicRegionPlaceLabel(v, regionGeo) : v
+  /** ` · ` 로 이어진 문구의 토큰마다 권역 교정 + 같은 토큰 중복 제거 */
+  let regionTouched = false
+  const fixRegionTokens = (line: string): string => {
+    if (!line.split(' · ').some((t) => isSupraNationalRegionPlaceLabel(t.trim()))) return line
+    regionTouched = true
+    const seen = new Set<string>()
+    const out: string[] = []
+    for (const part of line.split(' · ')) {
+      const fixed = (fixRegion(part.trim()) ?? '').trim()
+      if (!fixed || seen.has(fixed)) continue
+      seen.add(fixed)
+      out.push(fixed)
+    }
+    return out.join(' · ')
+  }
+  const input: PublicProductSeoKeywordResolveInput = {
+    ...rawInput,
+    primaryDestination: fixRegion(rawInput.primaryDestination),
+    destination: fixRegion(rawInput.destination),
+  }
   const rawKws = parseStoredRegisterHeroKeywordsJson(input.storedRegisterSeoKeywordsJson)
   const validKws = filterValidKeywords(rawKws ?? undefined)
 
@@ -339,29 +384,36 @@ export function resolvePublicProductHeroSeoKeywordOverlay(input: PublicProductSe
     if (dest) {
       tokens.push(dest)
       for (const kw of validKws) {
-        const kwTrim = kw.trim()
+        const kwTrim = fixRegionTokens(kw.trim())
         if (!kwTrim) continue
         if (kwTrim === dest) continue
+        if (tokens.includes(kwTrim)) continue
         if (dest.includes(kwTrim) || kwTrim.includes(dest)) continue
         tokens.push(kwTrim)
         if (tokens.length >= 4) break
       }
     } else {
       for (const kw of validKws) {
-        const kwTrim = kw.trim()
+        const kwTrim = fixRegionTokens(kw.trim())
         if (!kwTrim) continue
+        if (tokens.includes(kwTrim)) continue
         tokens.push(kwTrim)
         if (tokens.length >= 3) break
       }
     }
 
     if (tokens.length > 0) {
-      return truncateOneLine(tokens.join(' · '), HERO_KEYWORDS_JOINED_MAX)
+      const joined = tokens.join(' · ')
+      return truncateOneLine(regionTouched ? fixRegionTokens(dedupeDotTokens(joined)) || joined : joined, HERO_KEYWORDS_JOINED_MAX)
     }
   }
 
-  const stored = (input.storedRegisterSeoLine ?? '').trim()
-  if (stored.length > 0 && !isProductHeroListingSeoContaminated(stored)) {
+  const storedRaw = (input.storedRegisterSeoLine ?? '').trim()
+  if (storedRaw.length > 0 && !isProductHeroListingSeoContaminated(storedRaw)) {
+    // 저장 한 줄의 토큰이 권역(유럽 등)이면 같은 SSOT로 교정
+    const stored = storedRaw.split(' · ').some((t) => isSupraNationalRegionPlaceLabel(t))
+      ? fixRegionTokens(storedRaw) || storedRaw
+      : storedRaw
     return truncateOneLine(stored, OVERLAY_MAX)
   }
   const asset = (input.seoCaptionFromAsset ?? '').trim()

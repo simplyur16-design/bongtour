@@ -4,6 +4,7 @@ import {
   type OverseasProductMatchInput,
 } from '@/lib/match-overseas-product'
 import { megaMenuPlacementForCityKey } from '@/lib/mega-menu-city-group-coherence'
+import { isSupraNationalRegionPlaceLabel, resolvePublicRegionPlaceLabel } from '@/lib/public-region-place-label'
 
 /** 여행상품 해외 허브 UI 권역 키 (상품 1건당 정확히 1개) */
 export type OverseasDisplayBucketId =
@@ -377,5 +378,18 @@ export function resolveOverseasCountryRowLabelForBrowse(
   if (RE_INDIA_SEA_TRAVEL.test(h)) return '인도'
   if (match?.leafLabel?.trim()) return match.leafLabel.trim()
   if (match?.countryLabel?.trim()) return match.countryLabel.trim()
-  return product.primaryDestination?.trim() || '기타'
+  const dest = product.primaryDestination?.trim() || ''
+  if (!dest) return '기타'
+  // REGRESSION-FREEZE[public-region-label-single-country]: 목적지가 권역(유럽 등)뿐이면 단일 국가=국가, 다국가=좁은 권역 — manifest
+  if (isSupraNationalRegionPlaceLabel(dest)) {
+    return (
+      resolvePublicRegionPlaceLabel(dest, {
+        title: product.title,
+        country: product.country,
+        countryKey: product.countryKey,
+        countryTagKeys: (product.countryTags ?? []).map((t) => t.countryKey),
+      }) || '기타'
+    )
+  }
+  return dest
 }
