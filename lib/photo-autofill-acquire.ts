@@ -22,7 +22,7 @@ import {
   deriveDaySights,
   sightCoreQuery,
   sightProfile,
-  sightSearchQueries,
+  sightSearchQueriesWithNative,
   sightsOverlap,
   type DaySightInput,
 } from '@/lib/photo-autofill-sight'
@@ -294,7 +294,7 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
       if (pooled) return pooled
     }
     // REGRESSION-FREEZE[photo-source-order-1127]: 사장님 2026-11-28 20:13·20:16(R03-25·R03-26)으로 순서 갱신 — 풀 → Pexels → Pixabay → Openverse(cc0·pdm). AI 생성 없음 — manifest
-    const queries = sightSearchQueries(sight)
+    const queries = sightSearchQueriesWithNative(sight)
     const stockRound = async (tier: StockTier): Promise<AcquireOk | 'cap' | null> => {
       const off = deps.stockOffReason?.(tier) ?? null
       if (off) {

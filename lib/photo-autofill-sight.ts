@@ -946,20 +946,19 @@ function withVerifiedNativeQueries(english: string[], sight: string): string[] {
 
 export function sightSearchQueries(sight: string): string[] {
   // REGRESSION-FREEZE[place-dict-1128] no-city-in-query: 도시명 단독·명소명에 도시를 덧붙인 검색어 금지(사전 표기 'West Lake Hangzhou' 도 'West Lake' 로). 공식명 허용 목록만 예외 — manifest
-  // 영문 공식 검색어 뒤에, 확인된 자료의 현지어 고유명만 덧붙인다(01:46). 추측 번역·도시명 단독은 넣지 않는다.
   const preferred = officialSearchName(String(sight ?? ''))
   if (preferred) {
     const officialCity = officialNameWithCityWord(preferred)
-    if (officialCity) return withVerifiedNativeQueries([officialCity], officialCity)
+    if (officialCity) return [officialCity]
     const base = stripCityWordsFromQuery(preferred.replace(/\s+/g, ' '))
     if (!base) return []
     const prof = sightProfile(base)
     if (prof.kind === 'city' || prof.kind === 'empty') return []
     if (prof.kind === 'generic' && base.split(' ').length < 2) return []
-    return withVerifiedNativeQueries([base], base)
+    return [base]
   }
   const official = officialNameWithCityWord(String(sight ?? ''))
-  if (official) return withVerifiedNativeQueries([official], official)
+  if (official) return [official]
   const base = stripCityWordsFromQuery(String(sight ?? '').replace(/\s+/g, ' '))
   if (!base) return []
   const prof = sightProfile(base)
@@ -971,6 +970,12 @@ export function sightSearchQueries(sight: string): string[] {
   const core = sightCoreQuery(base)
   if (core && !out.includes(core)) out.push(core)
   // REGRESSION-FREEZE[place-dict-1128] no-city-in-query: 축약 검색어도 도시 낱말 없이 — manifest
-  return withVerifiedNativeQueries(out.slice(0, 2), base)
+  return out.slice(0, 2)
 }
+
+/** 영문 공식 검색어 뒤에, 확인된 자료의 현지어 고유명만 덧붙인다(01:46). 추측 번역·도시명 단독은 넣지 않는다. */
+export function sightSearchQueriesWithNative(sight: string): string[] {
+  return withVerifiedNativeQueries(sightSearchQueries(sight), sight)
+}
+
 

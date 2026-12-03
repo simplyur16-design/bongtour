@@ -7,7 +7,7 @@ import path from 'node:path'
 import { isRegisterPendingPhotosReady, scheduleDayPhotoNotRequired } from '@/lib/register-pending-photos-ready'
 import { isRegisterScheduleNoPlacePhotoDay } from '@/lib/register-schedule-day-summary-finalize'
 import { getFinalScheduleDayImageUrl } from '@/lib/final-image-selection'
-import { deriveDaySights, sightSearchQueries, verifiedNativeSightAliases } from '@/lib/photo-autofill-sight'
+import { deriveDaySights, sightSearchQueriesWithNative, verifiedNativeSightAliases } from '@/lib/photo-autofill-sight'
 
 const PRODUCTS = '/tmp/gate-dryrun/products.json'
 const OUT_DIR = '/workspace/bongtour/2026-12-03/pending-heal/gate-v2'
@@ -123,7 +123,7 @@ async function main() {
               day: row.day,
               attraction: sight,
               nativeAliases: natives,
-              searchQueries: sightSearchQueries(sight),
+              searchQueries: sightSearchQueriesWithNative(sight),
               photo: filled ? row.imageUrl : null,
               plannedReplaceExisting: false,
               note: filled ? '기존 사진 유지(교체 안 함)' : '빈 칸 — 확인된 현지어 검색어만 계획, Pixabay 미호출',
