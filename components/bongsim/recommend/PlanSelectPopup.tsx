@@ -883,7 +883,9 @@ export function PlanSelectPopup({
           />
         )}
         {isRegionPackCode(countryCode) ? (
-          <PlanCoverageCountriesPanel destinationCode={countryCode} className="mt-3" />
+          <div className="mt-3 hidden lg:block">
+            <PlanCoverageCountriesPanel destinationCode={countryCode} />
+          </div>
         ) : null}
         {dockCheckout ? null : (
           <p className="mt-2 text-[11px] leading-relaxed text-[#767676]">

@@ -1,12 +1,17 @@
 "use client";
 
+import { useState } from "react";
 import SafeImage from "@/app/components/SafeImage";
 import { CountryPurchaseNoticeList } from "@/components/bongsim/recommend/CountryPurchaseNotice";
 import { DayChipPicker } from "@/components/bongsim/recommend/DayChipPicker";
 import { pickDefaultTripDaysForDestination } from "@/lib/bongsim/recommend/default-trip-days";
 import { PlanSelectPopup } from "@/components/bongsim/recommend/PlanSelectPopup";
 import { TravelerVerificationProductBadge } from "@/components/bongsim/esim/TravelerVerificationProductBadge";
-import { UsimsaRegionPackMetaRows } from "@/components/bongsim/recommend/UsimsaRegionPackMetaRows";
+import {
+  RegionPackMobileCoveragePanel,
+  RegionPackMobileCoverageToggle,
+  UsimsaRegionPackMetaRows,
+} from "@/components/bongsim/recommend/UsimsaRegionPackMetaRows";
 import { EsimFreeDataBenefitLine } from "@/components/bongsim/recommend/EsimFreeDataBenefitLine";
 import {
   getKycLabelDistribution,
@@ -64,6 +69,7 @@ export function SingleCountryPurchasePanel({
   priceHint = null,
 }: Props) {
   const isRegion = isRegionPackCode(code);
+  const [mobileCoverageOpen, setMobileCoverageOpen] = useState(false);
   const countryName = isRegion
     ? (planNameForRegionPackCode(code) ?? country?.nameKr ?? code.toUpperCase())
     : (country?.nameKr ?? code.toUpperCase());
@@ -73,7 +79,7 @@ export function SingleCountryPurchasePanel({
   return (
     <div className="pb-[9.5rem] lg:pb-32">
       <div className="border-b border-[#f0f0f6] px-4 pb-4 pt-2">
-        <div className="flex items-center gap-3">
+        <div className={`flex gap-3 ${isRegion ? "items-center max-lg:items-start" : "items-center"}`}>
           <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full ring-2 ring-[#f0f0f6]">
             {isRegion ? (
               <RegionPackBadgeIcon code={code} emoji={country?.flag} size={48} />
@@ -90,11 +96,23 @@ export function SingleCountryPurchasePanel({
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <h1 className="text-[26px] font-bold leading-[1.35] tracking-[-0.5px] text-[#111]">
-              {countryName}
-            </h1>
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <h1 className="text-[26px] font-bold leading-[1.35] tracking-[-0.5px] text-[#111]">
+                {countryName}
+              </h1>
+              {isRegion ? (
+                <RegionPackMobileCoverageToggle
+                  regionCode={code}
+                  open={mobileCoverageOpen}
+                  onToggle={() => setMobileCoverageOpen((v) => !v)}
+                />
+              ) : null}
+            </div>
           </div>
         </div>
+        {isRegion ? (
+          <RegionPackMobileCoveragePanel regionCode={code} open={mobileCoverageOpen} />
+        ) : null}
 
         {isRegion ? <UsimsaRegionPackMetaRows regionCode={code} /> : null}
 
