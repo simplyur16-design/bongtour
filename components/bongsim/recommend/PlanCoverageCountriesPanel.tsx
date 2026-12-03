@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type MouseEvent } from "react";
 import {
+  coverageCountriesHeading,
   coveragePreviewLabel,
   EU_COVERAGE_FOOTNOTES,
   isEuropeRegionDestination,
@@ -48,7 +49,9 @@ export function PlanCoverageCountriesPanel({
       onKeyDown={stopPropagation ? (e) => e.stopPropagation() : undefined}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12px] font-semibold text-slate-700">포함 국가 {countries.length}개</p>
+        <p className="text-[12px] font-semibold text-slate-700">
+          {coverageCountriesHeading({ destinationCode, planName, listedCount: countries.length })}
+        </p>
         <button
           type="button"
           onClick={onToggle}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coveragePreviewLabel, listCoverageCountries } from "@/lib/bongsim/plan-coverage-display";
+import { coverageCountriesHeading, coveragePreviewLabel, listCoverageCountries } from "@/lib/bongsim/plan-coverage-display";
 
 describe("listCoverageCountries", () => {
   it("rg-eu-33 → 33개 한글 국가명", () => {
@@ -29,5 +29,25 @@ describe("coveragePreviewLabel", () => {
     const rows = listCoverageCountries({ destinationCode: "rg-eu-33" });
     const label = coveragePreviewLabel(rows, 3);
     expect(label).toMatch(/외 \d+개국$/);
+  });
+});
+
+describe("coverageCountriesHeading", () => {
+  it("omits the count when the plan name number and list length differ", () => {
+    expect(
+      coverageCountriesHeading({ destinationCode: "rg-eu-42", listedCount: 33 }),
+    ).toBe("포함 국가");
+    expect(
+      coverageCountriesHeading({ planName: "유럽 42개국", listedCount: 33 }),
+    ).toBe("포함 국가");
+  });
+
+  it("keeps the count when they match", () => {
+    expect(
+      coverageCountriesHeading({ planName: "동남아 3개국", listedCount: 3 }),
+    ).toBe("포함 국가 3개");
+    expect(
+      coverageCountriesHeading({ destinationCode: "rg-eu-33", listedCount: 33 }),
+    ).toBe("포함 국가 33개");
   });
 });

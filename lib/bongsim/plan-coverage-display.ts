@@ -58,3 +58,25 @@ export function coveragePreviewLabel(countries: CoverageCountryRow[], previewCou
   if (rest <= 0) return head.join(", ");
   return `${head.join(", ")} 외 ${rest}개국`;
 }
+
+/**
+ * 포함국가 패널 제목. 상품명 「N개국」과 안내 목록 개수가 다르면 숫자를 생략한다.
+ * (유럽 42개국 상품에 33개 안내 목록을 쓸 때 「포함 국가 33개」가 제목과 충돌하지 않게.)
+ */
+export function coverageCountriesHeading(opts: {
+  destinationCode?: string | null;
+  planName?: string | null;
+  listedCount: number;
+}): string {
+  const fromCode =
+    opts.destinationCode && isRegionPackCode(opts.destinationCode)
+      ? planNameForRegionPackCode(opts.destinationCode)
+      : undefined;
+  const pack = (fromCode ?? opts.planName ?? "").trim();
+  const m = pack.match(/(\d+)\s*개국/);
+  const named = m ? Number(m[1]) : null;
+  if (named != null && Number.isFinite(named) && named !== opts.listedCount) {
+    return "포함 국가";
+  }
+  return `포함 국가 ${opts.listedCount}개`;
+}

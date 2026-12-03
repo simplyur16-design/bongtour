@@ -21,10 +21,13 @@ describe("regionPackIncludedCountriesToggleLabel", () => {
   it("builds the mobile toggle copy", () => {
     expect(
       regionPackIncludedCountriesToggleLabel({ planName: "유럽 42개국", listedCount: 33, open: false }),
-    ).toBe("포함 42개국 보기");
+    ).toBe("포함 국가 보기");
     expect(
       regionPackIncludedCountriesToggleLabel({ planName: "유럽 42개국", listedCount: 33, open: true }),
-    ).toBe("포함 42개국 접기");
+    ).toBe("포함 국가 접기");
+    expect(
+      regionPackIncludedCountriesToggleLabel({ planName: "동남아 3개국", listedCount: 3, open: false }),
+    ).toBe("포함 3개국 보기");
     expect(
       regionPackIncludedCountriesToggleLabel({ planName: "미국/캐나다", open: false }),
     ).toBe("포함 국가 보기");
