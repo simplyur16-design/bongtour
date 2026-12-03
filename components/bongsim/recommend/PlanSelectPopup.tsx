@@ -997,7 +997,7 @@ export function PlanSelectPopup({
       <div
         className={
           inline && dockCheckout
-            ? "px-4 py-4 pb-[9.5rem] lg:px-5 lg:pb-32"
+            ? "px-4 py-4 lg:px-5"
             : inline
               ? "max-h-[min(55vh,520px)] overflow-y-auto px-5 py-4 lg:max-h-[min(70vh,640px)]"
               : "flex-1 overflow-y-auto px-5 py-4"
