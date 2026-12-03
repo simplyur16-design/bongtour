@@ -34,6 +34,13 @@ const LOGO_SHRINK_GTI = 'max-h-full w-auto origin-center scale-[0.8] sm:scale-[0
 const LOGO_BOOST_SUBTLE = 'max-h-full w-auto origin-center scale-[1.1] sm:scale-[1.1] md:scale-[1.1]'
 
 const partnerOrganizations: PartnerOrg[] = [
+  {
+    name: '한국철도기술연구원',
+    src: '/images/org-logos/krri.webp',
+    wrapperClassName: LOGO_RAIL_WRAPPER_BOOSTED,
+    logoClassName: LOGO_BOOST_SUBTLE,
+  },
+  { name: '인제군청', src: '/images/org-logos/inje.webp', logoClassName: LOGO_BOOST_CITY },
   { name: '경기관광공사', src: '/images/org-logos/gyeonggi-tourism-org.webp', wrapperClassName: LOGO_RAIL_WRAPPER_BOOSTED },
   { name: '안양시', src: '/images/org-logos/anyang.webp', logoClassName: LOGO_BOOST_CITY },
   { name: '김포시', src: '/images/org-logos/gimpo.webp' },
@@ -74,6 +81,7 @@ const partnerOrganizations: PartnerOrg[] = [
   },
   { name: '광명시', src: '/images/org-logos/gwangmyung.webp' },
 ]
+
 
 const LOGO_RAIL_WRAPPER = 'h-[2.35rem] w-full min-h-0 sm:h-[2.75rem] md:h-[3.15rem]'
 
