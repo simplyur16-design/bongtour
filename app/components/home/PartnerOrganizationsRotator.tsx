@@ -40,7 +40,7 @@ const partnerOrganizations: PartnerOrg[] = [
     wrapperClassName: LOGO_RAIL_WRAPPER_BOOSTED,
     logoClassName: LOGO_BOOST_SUBTLE,
   },
-  { name: '인제군청', src: '/images/org-logos/inje.webp', logoClassName: LOGO_BOOST_CITY },
+  { name: '인제군청', src: '/images/org-logos/inje.webp', wrapperClassName: LOGO_RAIL_WRAPPER_PROVINCE_OFFICE },
   { name: '경기관광공사', src: '/images/org-logos/gyeonggi-tourism-org.webp', wrapperClassName: LOGO_RAIL_WRAPPER_BOOSTED },
   { name: '안양시', src: '/images/org-logos/anyang.webp', logoClassName: LOGO_BOOST_CITY },
   { name: '김포시', src: '/images/org-logos/gimpo.webp' },

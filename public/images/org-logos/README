@@ -18,11 +18,11 @@
 
 ## 인제군청 — inje.webp
 
-- 인제군청 자체 심벌·CI 페이지(https://www.inje.go.kr/ 계열)는 이 환경에서 TLS 실패·HTTP 500/404로 파일을 받지 못했다. 시도 URL은 보고서와 /workspace/bongtour/2026-12-03/home-refs/logos/inje-tries/TRY-LOG.txt 에 적었다.
-- 대신 강원특별자치도청 공식 「시·군주소」 페이지에 게시된 인제군 마크(alt="인제군")를 썼다.
-  - 페이지: https://state.gwd.go.kr/portal/introduce/situation/address
-  - 이미지: https://state.gwd.go.kr/page/gwprovin/images/contents/silogo_16.gif
-  - 원본: GIF 89a, 48×26, 흰 배경. 흰 배경만 투명 처리하고 6배(288×156)로 키운 뒤 WEBP로 저장했다. 문양 자체는 바꾸지 않았다.
-- 행정안전부 시군 심벌 모음(https://www.mois.go.kr/frt/sub/a04/localGovernment/screen.do)은 이 환경에서 TLS EOF로 받지 못했다.
+- 공식 심벌 페이지: https://www.inje.go.kr/portal/inje-news/inje/symbol
+- 공식 다운로드(군 마크 모음): https://www.inje.go.kr/file/know/inje_mark.zip
+- 사용한 원본: 압축 안 `mark/AS27.ai` (Adobe Illustrator CS3, PDF 1.5 한 장, CI 가이드 AS.27 「군기 | Flag」). 같은 묶음의 `mark/inje_flag_mark.jpg`(634×420)는 같은 세로 조합(청록 심벌 + 「인제군」 워드마크)의 래스터 참고본이다.
+- 이 환경에서 페이지·zip을 직접 받지 못해, 브라우저로 받은 공식 zip을 기준으로 작업했다.
+- 변환: `AS27.ai`를 Ghostscript `pngalpha` 600dpi로 렌더한 뒤, 정기(왼쪽 군기) 안의 세로 조합만 잘라 흰 배경을 투명 처리하고 여백을 다듬어 WEBP로 저장했다. 문양·글자는 그리지 않았다. 결과 `inje.webp`는 575×660 RGBA.
+- 강원특별자치도청 「시·군주소」의 `silogo_16.gif`(그림 심벌만, 글자 없음)는 더 이상 사이트 로고 줄에 쓰지 않는다. 그 파일은 `inje-gwd-fallback.webp.bak` 및 `/workspace/bongtour/2026-12-03/home-refs/backups/inje-gwd-fallback.webp.bak`에 보관했고, 삭제하지 않았다.
 
 기존 로고 파일의 출처는 이 README에 새로 적지 않았다.
