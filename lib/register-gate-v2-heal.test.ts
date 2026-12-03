@@ -287,4 +287,22 @@ describe('register-gate-v2-heal revise 22:35', () => {
     expect(r.wouldRegister).toBe(false)
     expect(r.log.some((l) => /day 2 caption vs photo mismatch/.test(l))).toBe(true)
   })
+
+  it('parses Postgres text[] tag literals like {busan} so departure-city vs ICN is still caught', () => {
+    const p = fx['pkg-hn-0303']
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-hn-0303',
+      title: p.title.replace(/\[부산출발\]\s*/g, ''),
+      destination: p.destination,
+      primaryDestination: p.primaryDestination,
+      localDepartureTag: '{busan}',
+      departureAirportLabel: null,
+      schedule: p.days,
+      flightStructured: p.flightStructured,
+      fixesApplied: false,
+    })
+    expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(true)
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.heal_fix_unapplied)).toBe(true)
+    expect(r.wouldRegister).toBe(false)
+  })
 })

@@ -195,6 +195,16 @@ function tagList(v: GateV2Input['localDepartureTag']): string[] {
     } catch {
       /* raw */
     }
+    // Postgres text[] literal from SQL dumps: {busan} / {busan,daegu} / {}
+    const pg = v.trim().match(/^\{(.*)\}$/)
+    if (pg) {
+      const inner = pg[1].trim()
+      if (!inner) return []
+      return inner
+        .split(',')
+        .map((t) => t.trim().replace(/^"|"$/g, '').toLowerCase())
+        .filter(Boolean)
+    }
     return v.split(/[,|]/).map((t) => t.trim().toLowerCase()).filter(Boolean)
   }
   return []
