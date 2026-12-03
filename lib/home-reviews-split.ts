@@ -26,7 +26,7 @@ export function classifyHomeReview(row: {
   if (isHomeGroupMeetingCustomerType(row.customer_type)) return 'group'
   if (isHomePackageCustomerType(row.customer_type)) return 'package'
   const order = row.display_order
-  if (order >= 51 && order <= 150) return 'package'
+  if (order >= 51 && order <= 180) return 'package'
   if (order >= 1 && order <= 50) return 'group'
   return null
 }

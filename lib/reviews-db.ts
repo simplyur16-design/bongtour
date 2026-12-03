@@ -196,7 +196,7 @@ export async function listOverseasHomeReviewSections(): Promise<{
   packageReviews: ReviewCardModel[]
   groupReviews: ReviewCardModel[]
 }> {
-  // 홈은 패키지 12장만 쓰므로 풀 80→36 — cold Supabase 부하 완화
+  // 홈 패키지 상한 18: 기존 12(150–139) + 신규 6(160–155). 138 이하 기존 행은 그대로 숨김.
   const pool = await listOverseasPublishedReviewCardsWithOrder(36)
   const packages: ReviewCardWithOrder[] = []
   const groups: ReviewCardWithOrder[] = []
@@ -208,7 +208,7 @@ export async function listOverseasHomeReviewSections(): Promise<{
   packages.sort((a, b) => b.display_order - a.display_order)
   groups.sort((a, b) => a.display_order - b.display_order)
   return {
-    packageReviews: packages.slice(0, 12).map(stripDisplayOrder),
+    packageReviews: packages.slice(0, 18).map(stripDisplayOrder),
     groupReviews: groups.map(stripDisplayOrder),
   }
 }
