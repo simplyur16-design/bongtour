@@ -35,7 +35,7 @@ export function ProductDetailV1View({
       <div className="md:hidden" data-esim-buy-mobile>
         <ProductDetailStickyBarV1 sticky={detail.sticky} />
       </div>
-      <div className="md:hidden">
+      <div className="pb-32 pr-20 md:hidden md:pb-0 md:pr-0">
         <MobileDetailsFold title="요금·망 정보" openLabel="더보기" alwaysFolded>
           <ProductDetailSpecsV1 specs={detail.specs} />
         </MobileDetailsFold>

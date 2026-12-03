@@ -74,7 +74,7 @@ export default async function ProductDetailV1Page({ params }: Props) {
         type="application/json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify({ showTravelerAuth: true }) }}
       />
-      <div className="min-h-full bg-slate-50 pb-8">
+      <div className="min-h-full bg-slate-50 pb-8 max-md:pb-32">
       <main className="mx-auto max-w-lg px-4 pt-3 sm:max-w-2xl sm:px-6 sm:pt-4 lg:max-w-3xl lg:px-8 lg:pt-6">
         <nav className="text-[12px] text-slate-500 lg:text-[13px]">
           <Link href={bongsimPath()} className="hover:text-teal-800">
