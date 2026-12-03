@@ -15,7 +15,6 @@ import { parseFlightSectionModetour } from '@/lib/flight-parser-modetour'
 import { parseFlightSectionVerygoodtour } from '@/lib/flight-parser-verygoodtour'
 import { parseFlightSectionYbtour } from '@/lib/flight-parser-ybtour'
 import { isRegisterPendingPhotosReady, scheduleDayPhotoNotRequired } from '@/lib/register-pending-photos-ready'
-import { registerScheduleDayIsCityOnlyPhotoSkip } from '@/lib/register-schedule-city-only-day'
 
 export const GATE_V2_REASON = {
   departure_city_flight_mismatch: 'departure_city_flight_mismatch',
@@ -1184,11 +1183,17 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
       return flightKeys.size > 0 && ![...want].some((k) => flightKeys.has(k))
     })
     if (mismatch.length > 0 && flightKeys.size > 0) {
-      // 사장님 23:56 전달: 제목 출발지를 실제 항공 출발 공항에 맞춰 고친다(이전 HOLD 규칙을 대체). 고치기 전 스냅샷을 남긴다.
+      // 봉실장 00:21·00:25: 지역 출발 태그 삭제는 실제 항공이 ICN/GMP 일 때만.
+      // 실제 지방공항 출발은 태그를 유지한다. 고속열차·KTX·SRT 연계는 태그를 지우지 않고 HOLD.
       const fixTo = departureFixFromFlightKeys(flightKeys)
-      // 고속열차·KTX 왕복 상품은 지방 출발 후 인천 항공이 정상이다. 태그를 지우지 않고 사람이 보게 대기.
       const trainLeg = /고속열차|KTX|SRT/i.test(String(title ?? ''))
-      if (fixTo && !trainLeg) {
+      const declaredMatchesRegionalFlight =
+        !seoul &&
+        declared.some((tag) => {
+          const want = airportKeys(LOCAL_DEP[tag]?.ko[0] ?? tag, LOCAL_DEP[tag]?.codes[0] ?? null)
+          return [...want].some((k) => flightKeys.has(k))
+        })
+      if (seoul && fixTo && !trainLeg) {
         const from = {
           title,
           localDepartureTag: [...localDepartureTag],
@@ -1206,13 +1211,15 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
           note: `제목·태그 출발지를 실제 항공 출발지(${fixTo.ko})에 맞춘다. 고치기 전 값은 rawMeta.healSnapshots.departureTitle 에 남긴다.`,
         })
         log.push(`fix(1): declared ${mismatch.join(',')} → flight ${[...flightKeys].join(',')} (${fixTo.ko})`)
+      } else if (declaredMatchesRegionalFlight) {
+        log.push(`keep(1): regional flight ${[...flightKeys].join(',')} — leaving departure tags ${declared.join(',')} unchanged`)
       } else {
         holds.push({
           reason: 'departure_city_flight_mismatch',
-          detail: `제목·태그의 출발 도시(${mismatch.join(',')})가 항공 출발지(${outbound.departureAirport ?? outbound.departureAirportCode ?? '?'})와 다른데 제목으로 쓸 출발 공항 이름을 정할 수 없음`,
+          detail: `제목·태그의 출발 도시(${mismatch.join(',')})가 항공 출발지(${outbound.departureAirport ?? outbound.departureAirportCode ?? '?'})와 다름`,
           autoFixed: false,
         })
-        log.push(`hold(1): declared ${mismatch.join(',')} vs flight ${[...flightKeys].join(',')} (no label)`)
+        log.push(`hold(1): declared ${mismatch.join(',')} vs flight ${[...flightKeys].join(',')}`)
       }
     }
   }
@@ -1631,9 +1638,9 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
         routeText: d.routeText ?? null,
         hotelText: typeof (d as { hotelText?: unknown }).hotelText === 'string' ? String((d as { hotelText: string }).hotelText) : null,
       }
-      // 공식 SSOT: 출발·귀국·공항 이동일(관광 장소 없음)과 도시만 있는 날은 사진 필수가 아님. 자유일정(장소 있음)은 계속 필요.
-      if (scheduleDayPhotoNotRequired(dayForSkip, maxDay) || registerScheduleDayIsCityOnlyPhotoSkip(dayForSkip)) {
-        log.push(`skip(5): day ${d.day ?? i + 1} empty photo not required (no-place/transfer/city-only)`)
+      // 출발·귀국·공항 이동일(관광 장소 없음)만 사진 면제. 도시명만 있는 일차는 커버만으로 등록하지 않는다(봉실장 00:21·00:25).
+      if (scheduleDayPhotoNotRequired(dayForSkip, maxDay)) {
+        log.push(`skip(5): day ${d.day ?? i + 1} empty photo not required (transfer/return, no sightseeing place)`)
         continue
       }
       const slotText = `${d.title ?? ''} ${d.routeText ?? ''} ${d.city ?? ''} ${place} ${destination ?? ''}`
@@ -1911,16 +1918,18 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
   }
   const scheduleJsonForReady = JSON.stringify(days)
   let photosReady: boolean | null = input.photosReady ?? null
-  if (isRegisterPendingPhotosReady(bgImageUrl, scheduleJsonForReady)) {
+  const photoPlaceHeld = holds.some((h) => h.reason === 'day_photo_place_mismatch')
+  // 봉실장 00:21·00:25: photos_ready 자동 true 는 사진 장소 검사를 통과한 상품만.
+  if (isRegisterPendingPhotosReady(bgImageUrl, scheduleJsonForReady) && !photoPlaceHeld) {
     if (photosReady !== true) {
       fixes.push({
         field: 'registerPhotosReady',
         from: photosReady,
         to: true,
         reason: 'photos_not_ready',
-        note: '커버와 사진이 필요한 일차가 채워져 photos_ready 를 true 로 표시한다.',
+        note: '커버와 필수 일차 사진이 있고 장소 검사를 통과해 photos_ready 를 true 로 표시한다.',
       })
-      log.push('fix: registerPhotosReady → true (cover + required day photos present)')
+      log.push('fix: registerPhotosReady → true (cover + required day photos present, place checks passed)')
     }
     photosReady = true
   } else if (photosReady !== true) {

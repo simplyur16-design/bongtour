@@ -64,6 +64,7 @@ import {
 } from '@/lib/register-auto-register-gate'
 import { generateProductSlug } from '@/lib/product-slug'
 import { HealPhotoFillRun, healPhotoProductCap, isPixabayRateLimitStatus } from '@/lib/heal-photo-fill-budget'
+import { resolvePersistentHealRollbackDir } from '@/lib/heal-rollback-dir'
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -83,7 +84,11 @@ async function writeHealProductWithRollback(opts: {
   const { mkdir, writeFile } = await import('node:fs/promises')
   const { join } = await import('node:path')
   const { buildHealRollbackRecord, healPersistColumnsForPrisma } = await import('@/lib/register-gate-v2-heal')
-  const rollbackDir = (process.env.HEAL_ROLLBACK_DIR ?? '').trim() || join(process.cwd(), 'var', 'heal-rollbacks')
+  const rollbackDir = resolvePersistentHealRollbackDir()
+  if (!rollbackDir) {
+    console.log('[register-gate-v2] refuse write: HEAL_ROLLBACK_DIR unset or not persistent', { id: opts.id })
+    return 0
+  }
   await mkdir(rollbackDir, { recursive: true })
   const rec = buildHealRollbackRecord(opts.id, opts.write)
   const stamp = rec.atKst.replace(/[:T+]/g, '')
@@ -959,11 +964,13 @@ export async function runAutoPhotoRegisterJob(opts?: {
         {
         const { mkdir, writeFile } = await import('node:fs/promises')
         const { join } = await import('node:path')
-        const rollbackDir = (process.env.HEAL_ROLLBACK_DIR ?? '').trim() || join(process.cwd(), 'var', 'heal-rollbacks')
+        const rollbackDir = resolvePersistentHealRollbackDir()
+        if (!rollbackDir) {
+          console.log('[register-gate-v2] refuse register write: HEAL_ROLLBACK_DIR unset or not persistent', { id })
+        } else {
         await mkdir(rollbackDir, { recursive: true })
         const atKst = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date()).replace(' ', 'T') + '+09:00'
         await writeFile(join(rollbackDir, `${id}.register.${atKst.replace(/[:T+]/g, '')}.json`), JSON.stringify({ productId: id, atKst, table: 'Product', from: { registrationStatus: p.registrationStatus }, columns: { registrationStatus: 'registered' }, reasons: ['auto_register'], fields: ['registrationStatus'] }, null, 2), 'utf8')
-        }
         const upd = await prisma.product.updateMany({
           // 문과장 1106: 검수 판단에 쓴 일정·rawMeta 그대로일 때만 전환 (판단 후 remat 커밋되면 count0)
           where: {
@@ -1009,6 +1016,8 @@ export async function runAutoPhotoRegisterJob(opts?: {
             /* SKIP */
           }
         }
+        }
+        }
       }
       continue
     }
@@ -1017,25 +1026,27 @@ export async function runAutoPhotoRegisterJob(opts?: {
     for (const r of gate.reasons) result.heldByReason[r] = (result.heldByReason[r] ?? 0) + 1
     if (sw.record) {
       const photoReason = gate.reasons.some((r) => r.startsWith('photo') || r.startsWith('cover') || r.startsWith('day_'))
-      {
+      const rollbackDir = resolvePersistentHealRollbackDir()
+      if (!rollbackDir) {
+        console.log('[register-gate-v2] refuse record write: HEAL_ROLLBACK_DIR unset or not persistent', { id })
+      } else {
         const { mkdir, writeFile } = await import('node:fs/promises')
         const { join } = await import('node:path')
-        const rollbackDir = (process.env.HEAL_ROLLBACK_DIR ?? '').trim() || join(process.cwd(), 'var', 'heal-rollbacks')
         await mkdir(rollbackDir, { recursive: true })
         const atKst = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date()).replace(' ', 'T') + '+09:00'
         await writeFile(join(rollbackDir, `${id}.record.${atKst.replace(/[:T+]/g, '')}.json`), JSON.stringify({ productId: id, atKst, table: 'Product', from: { autoRegisterBlockReason: (p as { autoRegisterBlockReason?: string | null }).autoRegisterBlockReason ?? null, autoRegisterCheckedAt: (p as { autoRegisterCheckedAt?: Date | null }).autoRegisterCheckedAt ?? null, needsImageReview: (p as { needsImageReview?: boolean | null }).needsImageReview ?? null }, columns: { autoRegisterBlockReason: 'set', autoRegisterCheckedAt: 'now' }, reasons: gate.reasons, fields: ['autoRegisterBlockReason', 'autoRegisterCheckedAt'] }, null, 2), 'utf8')
+        await prisma.product.updateMany({
+          where: { id, registrationStatus: p.registrationStatus ?? undefined },
+          data: {
+            autoRegisterBlockReason: [formatAutoRegisterBlockReasons(gate.reasons), summarizePhotoExceptions(healExceptions, 200)]
+              .filter(Boolean)
+              .join(' | ')
+              .slice(0, 500),
+            autoRegisterCheckedAt: new Date(),
+            ...(photoReason ? { needsImageReview: true } : {}),
+          },
+        })
       }
-      await prisma.product.updateMany({
-        where: { id, registrationStatus: p.registrationStatus ?? undefined },
-        data: {
-          autoRegisterBlockReason: [formatAutoRegisterBlockReasons(gate.reasons), summarizePhotoExceptions(healExceptions, 200)]
-            .filter(Boolean)
-            .join(' | ')
-            .slice(0, 500),
-          autoRegisterCheckedAt: new Date(),
-          ...(photoReason ? { needsImageReview: true } : {}),
-        },
-      })
     }
   }
 

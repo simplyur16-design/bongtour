@@ -1081,4 +1081,77 @@ describe('register-gate-v2-heal 00:30 문과장 hardening', () => {
     expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(false)
     expect(r.patched.localDepartureTag).toContain('cheongju')
   })
+
+  it('keeps regional departure tags when the actual flight leaves a regional airport', () => {
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-hn-dual-gimhae',
+      title: '[출발확정] 홍콩 4일',
+      destination: '홍콩',
+      primaryDestination: '홍콩',
+      localDepartureTag: ['busan', 'daegu'],
+      departureAirportLabel: 'busan',
+      country: '홍콩',
+      photosReady: true,
+      flightStructured: {
+        outbound: { departureAirport: '김해국제공항', departureAirportCode: 'PUS', arrivalAirport: '홍콩', departureDate: '2026-11-01', departureTime: '09:00', arrivalDate: '2026-11-01', arrivalTime: '12:00' },
+        inbound: { departureAirport: '홍콩', arrivalAirport: '김해국제공항', arrivalAirportCode: 'PUS', departureDate: '2026-11-04', departureTime: '13:00', arrivalDate: '2026-11-04', arrivalTime: '17:00' },
+      },
+      schedule: [
+        { day: 1, title: '홍콩', routeText: '홍콩', imageKeyword: 'Hong Kong', imageUrl: 'https://example.com/Hong_Kong_Victoria_Harbour.webp', imageSource: { sight: 'Victoria Harbour' } },
+        { day: 2, title: '홍콩 출발 · 귀국', routeText: '홍콩', imageKeyword: 'Hong Kong', imageUrl: 'https://example.com/Hong_Kong_Victoria_Harbour.webp', imageSource: { sight: 'Victoria Harbour' } },
+      ],
+      bgImageUrl: 'https://example.com/photo-pool/홍콩_Hong_Kong_Victoria_Harbour.webp',
+    })
+    expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(false)
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(false)
+    expect(r.patched.localDepartureTag).toEqual(['busan', 'daegu'])
+  })
+
+  it('HOLDs a city-only itinerary with a cover but no day photos (mt-0478 style)', () => {
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-mt-0478',
+      title: '[수영장/키즈클럽] 파타야 자유여행 5일 [제이파티야-디럭스]',
+      destination: '파타야',
+      primaryDestination: '파타야',
+      country: '태국',
+      photosReady: true,
+      flightStructured: {
+        outbound: { departureAirport: '인천', arrivalAirport: '방콕', departureDate: '2026-12-14', departureTime: '19:30', arrivalDate: '2026-12-14', arrivalTime: '23:50', flightNo: '7C2503' },
+        inbound: { departureAirport: '방콕', arrivalAirport: '인천', departureDate: '2026-12-18', departureTime: '01:00', arrivalDate: '2026-12-18', arrivalTime: '08:25', flightNo: '7C2504' },
+      },
+      bgImageUrl: 'https://example.com/photo-pool/파타야_파타야_1_Pexels.webp',
+      schedule: [
+        { day: 1, title: '방콕 · 파타야', routeText: '방콕 - 파타야', imageKeyword: 'Jodd Fairs Night Market' },
+        { day: 2, title: '파타야', routeText: '파타야', imageKeyword: 'Pattaya' },
+        { day: 3, title: '파타야', routeText: '파타야', imageKeyword: 'Pattaya Beach' },
+        { day: 4, title: '파타야', routeText: '파타야' },
+        { day: 5, title: '파타야 출발 · 귀국', routeText: '파타야', imageKeyword: 'Pattaya' },
+      ],
+    })
+    expect(r.wouldRegister).toBe(false)
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.day_photo_place_mismatch && /비어/.test(h.detail))).toBe(true)
+    expect(r.fixes.some((f) => f.field === 'registerPhotosReady')).toBe(false)
+  })
+
+  it('does not auto-set photos_ready when a day photo still fails the place check', () => {
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-photo-mismatch',
+      title: '다낭 3일',
+      destination: '다낭',
+      country: '베트남',
+      photosReady: false,
+      bgImageUrl: 'https://example.com/photo-pool/다낭_Da_Nang_Dragon_Bridge.webp',
+      flightStructured: {
+        outbound: { departureAirport: '인천', arrivalAirport: '다낭', departureDate: '2026-11-01', departureTime: '09:00', arrivalDate: '2026-11-01', arrivalTime: '12:00' },
+        inbound: { departureAirport: '다낭', arrivalAirport: '인천', departureDate: '2026-11-03', departureTime: '13:00', arrivalDate: '2026-11-03', arrivalTime: '18:00' },
+      },
+      schedule: [
+        { day: 1, title: '호이안', routeText: '호이안', imageKeyword: 'Eiffel Tower Paris', imageDisplayName: 'Eiffel Tower Paris', imageUrl: 'https://example.com/Paris_Eiffel_Tower.webp', imageSource: { sight: 'Eiffel Tower', originalLink: 'https://pixabay.com/photos/eiffel-tower-paris-1/' } },
+        { day: 2, title: '다낭 출발 · 귀국', routeText: '숙박 없음(귀국)', imageKeyword: 'Dragon Bridge', imageUrl: 'https://example.com/Da_Nang_Dragon_Bridge.webp', imageSource: { sight: 'Dragon Bridge' } },
+      ],
+    })
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.day_photo_place_mismatch)).toBe(true)
+    expect(r.fixes.some((f) => f.field === 'registerPhotosReady')).toBe(false)
+    expect(r.patched.photosReady).not.toBe(true)
+  })
 })
