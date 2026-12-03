@@ -6,7 +6,7 @@ import { faqMemberships, selectDraftFaq } from '@/lib/talktalk-draft/faq'
 import { inferTalktalkFaqCategory } from '@/lib/talktalk-draft/parse-inquiry'
 
 export const ESIM_AGENT_CHAT_URL = 'https://usimsa.channel.io/home'
-export const ESIM_AGENT_CHAT_LABEL = '고객센터 연결링크'
+export const ESIM_AGENT_CHAT_LABEL = '고객센터'
 
 const AGENT_HANDOFF = /상담원|상담|연결|해결\s*안\s*됨/
 

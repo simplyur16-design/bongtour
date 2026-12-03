@@ -13,7 +13,7 @@ import {
 import { talktalkFaqAdminGroups } from '@/lib/talktalk-draft/faq'
 
 describe('esim help chat', () => {
-  it('답은 저장해 둔 FAQ·인증 문장이고, 버튼 이름은 고객센터 연결링크다', () => {
+  it('답은 저장해 둔 FAQ·인증 문장이고, 버튼 이름은 고객센터다', () => {
     const refund = esimHelpTopic('refund')
     const stored = ADMIN_DRAFT_FAQ.find((item) => item.id === 'esim-refund')?.answer
     expect(refund?.lines[0]).toBe(stored)
@@ -30,10 +30,10 @@ describe('esim help chat', () => {
       '사용량',
       '환불·취소',
     ])
-    expect(ESIM_AGENT_CHAT_LABEL).toBe('고객센터 연결링크')
+    expect(ESIM_AGENT_CHAT_LABEL).toBe('고객센터')
     const widget = readFileSync('components/bongsim/esim/EsimHelpChat.tsx', 'utf8')
     expect(widget).not.toMatch(/유심사|카카오톡|kakao/i)
-    expect(esimHelpTranscript(['QR'])).toContain('고객센터 연결링크')
+    expect(esimHelpTranscript(['QR'])).toContain('고객센터')
   })
 
   it('처음엔 중분류 6개, 분류마다 질문 3~5개, 답은 짧게 + 더 보기', () => {

@@ -19,8 +19,8 @@ const base = {
 describe('esim agent chat link', () => {
   it('주소는 상수 하나다', () => {
     expect(ESIM_AGENT_CHAT_URL).toBe('https://usimsa.channel.io/home')
-    expect(ESIM_AGENT_CHAT_LABEL).toBe('고객센터 연결링크')
-    expect(esimAgentChatLine()).toBe('고객센터 연결링크: https://usimsa.channel.io/home')
+    expect(ESIM_AGENT_CHAT_LABEL).toBe('고객센터')
+    expect(esimAgentChatLine()).toBe('고객센터: https://usimsa.channel.io/home')
     expect(ESIM_AGENT_CHAT_LABEL).not.toMatch(/유심사|USIMSA/)
   })
 

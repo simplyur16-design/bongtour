@@ -1,6 +1,6 @@
 /**
  * eSIM 상담 챗봇이 읽는 문장. 설치 안내·FAQ·여행자 인증에 있는 문장만 고른다.
- * REGRESSION-FREEZE[esim-help-chat-1121]: 저장 문장만·고객센터 연결링크 — manifest
+ * REGRESSION-FREEZE[esim-help-chat-1121]: 저장 문장만·고객센터 — manifest
  */
 import { ANDROID_STEPS, IOS_STEPS, type GuideStep } from '@/lib/bongsim/esim-guide-content'
 import { ESIM_TRAVELER_AUTH_BULLETS } from '@/lib/bongsim/esim-install-guide'
@@ -101,7 +101,7 @@ export const ESIM_HELP_CATEGORIES: readonly HelpCategory[] = [
   ]),
 ]
 
-/** 상담 연결 분류(주문 조회·고객센터 연결링크)는 화면에서 따로 그린다. */
+/** 상담 연결 분류(주문 조회·고객센터)는 화면에서 따로 그린다. */
 export const ESIM_HELP_CONTACT_CATEGORY = { id: 'contact', label: '상담 연결' } as const
 
 export function esimHelpCategory(id: string): HelpCategory | null {

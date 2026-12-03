@@ -7071,7 +7071,7 @@
         "prebuild",
         "ci"
       ],
-      "summary": "eSIM 상담은 설치 안내·FAQ·여행자 인증 문장만 읽고, 화면의 연결 버튼은 고객센터 연결링크다.",
+      "summary": "eSIM 상담은 설치 안내·FAQ·여행자 인증 문장만 읽고, 화면의 연결 버튼은 고객센터다.",
       "checks": [
         {
           "file": "lib/esim-help-chat.ts",
@@ -22460,7 +22460,7 @@
           "file": "lib/talktalk-draft/esim-agent-chat.ts",
           "mustInclude": [
             "https://usimsa.channel.io/home",
-            "고객센터 연결링크"
+            "ESIM_AGENT_CHAT_LABEL = '고객센터'"
           ],
           "mustNotInclude": [
             "유심사",
