@@ -9,7 +9,9 @@
  * - 가격은 읽지도 쓰지도 않음(예약 가능 가격이 '있는지'만 hasBookableDepartures/minBookableAdultPrice IS NOT NULL 로 확인).
  * - 쓰는 칸: registrationStatus·autoUnpublished*·autoRegisterBlockReason·autoRegisterCheckedAt·needsImageReview.
  *   게이트 v2 (FLIP=1 일 때만 DB 쓰기): 검사 → 틀린 항목만 auto-fix → 상품별 적용 전 스냅샷(롤백 기록) → 패치 저장 → 재검사 → 통과 시 등록.
- *   맞은 문구·사진은 쓰지 않는다. 빈/불일치 일차 사진은 Pixabay(캐시 우선, 일괄 호출 없음)로 채우고 풀에 저장. 키는 env에서만 읽고 값·요청 URL은 로그하지 않는다.
+ *   맞은 문구·사진은 쓰지 않는다. 빈/불일치 일차 사진은 Pixabay(캐시 우선, 일괄 호출 없음)로 채우고 풀에 저장.
+   Pixabay 후보는 장소·별칭·크기·인물 여부를 확인한 뒤에만 쓰고, rows[0] 을 그대로 쓰지 않는다. 상품 쓰기(사진만 포함)는 적용 전 스냅샷 뒤에만 한다.
+   키는 env에서만 읽고 값·요청 URL은 로그하지 않는다. 사진 채움은 회차당 상품 수 상한(기본 100, BONGTOUR_HEAL_PHOTO_PRODUCT_CAP)과 분당 80회 이하.
  *   FLIP=0 이면 패치·스냅샷·등록을 계획만 하고 DB에 쓰지 않는다.
  * REGRESSION-FREEZE[register-auto-register-gate]: 기본 꺼짐, 통과만 registered, 실패는 사유만 — manifest
  */
@@ -60,6 +62,8 @@ import {
   formatAutoRegisterBlockReasons,
   type ProbedImage,
 } from '@/lib/register-auto-register-gate'
+import { generateProductSlug } from '@/lib/product-slug'
+import { HealPhotoFillRun, healPhotoProductCap, isPixabayRateLimitStatus } from '@/lib/heal-photo-fill-budget'
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -70,6 +74,32 @@ const NO_REAL_PHOTO_NOTE = 'no_real_photo'
 export const AUTO_PHOTO_FILL_ENV = 'BONGTOUR_AUTO_PHOTO_FILL'
 export const AUTO_REGISTER_FLIP_ENV = 'BONGTOUR_AUTO_REGISTER_FLIP'
 export const AUTO_REGISTER_RECORD_ENV = 'BONGTOUR_AUTO_REGISTER_RECORD'
+
+async function writeHealProductWithRollback(opts: {
+  id: string
+  current: { title?: string | null; schedule?: string | null; rawMeta?: string | null; bgImageUrl?: string | null }
+  write: import('@/lib/register-gate-v2-heal').HealPersistWrite
+}): Promise<number> {
+  const { mkdir, writeFile } = await import('node:fs/promises')
+  const { join } = await import('node:path')
+  const { buildHealRollbackRecord, healPersistColumnsForPrisma } = await import('@/lib/register-gate-v2-heal')
+  const rollbackDir = (process.env.HEAL_ROLLBACK_DIR ?? '').trim() || join(process.cwd(), 'var', 'heal-rollbacks')
+  await mkdir(rollbackDir, { recursive: true })
+  const rec = buildHealRollbackRecord(opts.id, opts.write)
+  const stamp = rec.atKst.replace(/[:T+]/g, '')
+  await writeFile(join(rollbackDir, `${opts.id}.${stamp}.json`), JSON.stringify(rec, null, 2), 'utf8')
+  const wrote = await prisma.product.updateMany({
+    where: {
+      id: opts.id,
+      title: opts.current.title ?? undefined,
+      schedule: opts.current.schedule ?? undefined,
+      rawMeta: opts.current.rawMeta ?? undefined,
+      bgImageUrl: opts.current.bgImageUrl ?? undefined,
+    },
+    data: healPersistColumnsForPrisma(opts.write.columns),
+  })
+  return wrote.count
+}
 
 type Env = Record<string, string | undefined>
 const on = (env: Env, k: string) => (env[k] ?? '').trim() === '1'
@@ -448,6 +478,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
     const rest = queue.filter((r) => !head.has(r.id))
     queue.splice(0, queue.length, ...front, ...rest)
   }
+  const pixabayFillRun = new HealPhotoFillRun(undefined, healPhotoProductCap())
   for (const row of queue) {
     if (shouldSkipStageForOverallCap(nowMs(), fillDeadlineAtMs)) {
       fillStop = 'time_budget'
@@ -681,6 +712,9 @@ export async function runAutoPhotoRegisterJob(opts?: {
       bgImagePlaceName: p.bgImagePlaceName,
       country: (p as { country?: string | null }).country ?? (p as { countryKey?: string | null }).countryKey ?? null,
       countryKey: (p as { countryKey?: string | null }).countryKey ?? null,
+      originSource: (p as { originSource?: string | null }).originSource ?? null,
+      listingKind: p.listingKind,
+      productType: p.productType,
     }
     let heal = autoHealRegisterProduct(healInput)
     let fixesApplied = false
@@ -712,22 +746,20 @@ export async function runAutoPhotoRegisterJob(opts?: {
         console.log('[register-gate-v2] heal-plan', { id, fields: planned.fields, reasons: planned.reasons, rollbackAt: rollback?.atKst })
       }
       if (planned && sw.flip) {
-        const { mkdir, writeFile } = await import('node:fs/promises')
-        const { join } = await import('node:path')
-        const rollbackDir = (process.env.HEAL_ROLLBACK_DIR ?? '').trim() || join(process.cwd(), 'tmp-heal-rollbacks')
-        await mkdir(rollbackDir, { recursive: true })
-        await writeFile(join(rollbackDir, `${id}.json`), JSON.stringify(rollback, null, 2), 'utf8')
-        const wrote = await prisma.product.updateMany({
-          where: {
-            id,
-            title: p.title ?? null,
-            schedule: p.schedule ?? null,
-            rawMeta: p.rawMeta ?? null,
-            bgImageUrl: p.bgImageUrl ?? null,
-          },
-          data: healPersistColumnsForPrisma(planned.columns),
+        const persistWrite = { ...planned, columns: { ...planned.columns } }
+        if (persistWrite.columns.slug && !String(p.slug ?? '').trim()) {
+          persistWrite.columns.slug = await generateProductSlug({
+            originSource: (p as { originSource?: string | null }).originSource ?? null,
+            listingKind: p.listingKind,
+            productType: p.productType,
+          })
+        }
+        const wroteCount = await writeHealProductWithRollback({
+          id,
+          current: { title: p.title, schedule: p.schedule, rawMeta: p.rawMeta, bgImageUrl: p.bgImageUrl },
+          write: persistWrite,
         })
-        if (wrote.count === 1) {
+        if (wroteCount === 1) {
           const appliedInput = applyHealPatchToInput(healInput, heal)
           heal = autoHealRegisterProduct(appliedInput)
           fixesApplied = true
@@ -759,8 +791,14 @@ export async function runAutoPhotoRegisterJob(opts?: {
       // Pixabay fill for empty/mismatch slots: cache first, one query per slot, no bulk. Live save only when FLIP=1.
       const stillOpen = collectOpenPhotoSlots(heal)
       if (stillOpen.length > 0 && sw.flip) {
+        if (!pixabayFillRun.canStartProduct()) {
+          if (!pixabayFillRun.deferred) pixabayFillRun.noteDeferred('product_cap')
+          console.log('[register-gate-v2] pixabay-defer', { id, reason: pixabayFillRun.deferred, slots: stillOpen.length })
+        } else {
+        pixabayFillRun.noteProductStarted()
         try {
-          const { searchPixabayCandidates, loadPixabayQueryCacheFromFile, defaultPixabayQueryCachePath } = await import('@/lib/pixabay-service')
+          const { searchPixabayCandidates, loadPixabayQueryCacheFromFile, defaultPixabayQueryCachePath, isPixabayStopped } = await import('@/lib/pixabay-service')
+          const { pixabayCandidateMatchesDayPlace, buildHealPersistWrite: planPhotoWrite } = await import('@/lib/register-gate-v2-heal')
           const { savePhotoToPool } = await import('@/lib/photo-pool')
           loadPixabayQueryCacheFromFile(defaultPixabayQueryCachePath())
           let days = Array.isArray(gateProduct.schedule)
@@ -776,11 +814,25 @@ export async function runAutoPhotoRegisterJob(opts?: {
           let filled = 0
           for (const slot of stillOpen) {
             if (!slot.query) continue
+            if (!(await pixabayFillRun.waitForNextCall())) break
             const rows = await searchPixabayCandidates(slot.query, 10)
-            const pick = rows[0]
+            if (isPixabayStopped() === 'pixabay_limit') {
+              pixabayFillRun.noteStopped()
+              console.log('[register-gate-v2] pixabay-defer', { id, reason: 'rate_limited', remainingSlots: stillOpen.length - filled })
+              break
+            }
+            const dayRow = days.find((d) => d.day === slot.day)
+            const placeText = slot.query || [dayRow?.title, dayRow?.routeText, dayRow?.city].filter(Boolean).join(' ')
+            const pick = rows.find((c) => pixabayCandidateMatchesDayPlace(c, placeText))
             if (!pick?.url) continue
             const img = await f(pick.url, { signal: AbortSignal.timeout(20000) })
-            if (!img.ok) continue
+            if (!img.ok) {
+              if (isPixabayRateLimitStatus(img.status)) {
+                pixabayFillRun.noteHttpStatus(img.status)
+                break
+              }
+              continue
+            }
             const buf = Buffer.from(await img.arrayBuffer())
             const city = String(p.primaryDestination ?? p.destination ?? 'unknown')
             const saved = await savePhotoToPool(prisma, buf, city, slot.query.slice(0, 80), 'pixabay', {
@@ -788,14 +840,32 @@ export async function runAutoPhotoRegisterJob(opts?: {
             })
             days = days.map((d) =>
               d.day === slot.day
-                ? { ...d, imageUrl: saved.filePath, imageDisplayName: saved.attractionName, imageKeyword: saved.attractionName, imagePhotographer: saved.photographer }
+                ? { ...d, imageUrl: saved.filePath, imageDisplayName: saved.attractionName, imageKeyword: saved.attractionName, imagePhotographer: saved.photographer, imageSourcePageUrl: pick.originalLink ?? pick.pageUrl, imageSource: { sight: saved.attractionName, source: 'Pixabay', originalLink: pick.originalLink ?? pick.pageUrl, externalId: pick.id } }
                 : d,
             )
             filled++
           }
           if (filled > 0) {
             const sched = JSON.stringify(days)
-            await prisma.product.updateMany({ where: { id }, data: { schedule: sched } })
+            const photoWrite = {
+              table: 'Product' as const,
+              columns: { schedule: sched },
+              from: { schedule: typeof gateProduct.schedule === 'string' ? gateProduct.schedule : gateProduct.schedule ? JSON.stringify(gateProduct.schedule) : p.schedule },
+              reasons: ['day_photo_place_mismatch'],
+              fixCount: filled,
+              fields: ['schedule'],
+            }
+            const wrotePhotos = await writeHealProductWithRollback({
+              id,
+              current: {
+                title: gateProduct.title ?? p.title,
+                schedule: typeof gateProduct.schedule === 'string' ? gateProduct.schedule : p.schedule,
+                rawMeta: gateProduct.rawMeta ?? p.rawMeta,
+                bgImageUrl: gateProduct.bgImageUrl ?? p.bgImageUrl,
+              },
+              write: photoWrite,
+            })
+            if (wrotePhotos === 1) {
             const appliedInput = {
               ...healInput,
               schedule: days,
@@ -805,22 +875,46 @@ export async function runAutoPhotoRegisterJob(opts?: {
               rawMeta: gateProduct.rawMeta,
               bgImageUrl: gateProduct.bgImageUrl,
               localDepartureTag: gateProduct.localDepartureTag,
+              departureAirportLabel: 'departureAirportLabel' in gateProduct ? (gateProduct as { departureAirportLabel?: string | null }).departureAirportLabel : p.departureAirportLabel,
               flightStructured: gateProduct.flightStructured,
+              slug: gateProduct.slug,
+              photosReady: gateProduct.registerPhotosReady ?? p.registerPhotosReady,
               fixesApplied: true,
             }
             heal = autoHealRegisterProduct(appliedInput)
             fixesApplied = true
-            gateProduct = { ...gateProduct, schedule: sched }
+            gateProduct = { ...gateProduct, schedule: sched, registerPhotosReady: heal.patched.photosReady === true ? true : gateProduct.registerPhotosReady }
+            if (heal.patched.photosReady === true && p.registerPhotosReady !== true) {
+              await writeHealProductWithRollback({
+                id,
+                current: {
+                  title: gateProduct.title ?? p.title,
+                  schedule: sched,
+                  rawMeta: gateProduct.rawMeta ?? p.rawMeta,
+                  bgImageUrl: gateProduct.bgImageUrl ?? p.bgImageUrl,
+                },
+                write: {
+                  table: 'Product',
+                  columns: { registerPhotosReady: true },
+                  from: { registerPhotosReady: false },
+                  reasons: ['photos_not_ready'],
+                  fixCount: 1,
+                  fields: ['registerPhotosReady'],
+                },
+              })
+            }
+            }
           }
         } catch (err) {
           console.log('[register-gate-v2] pixabay-fill', { id, error: err instanceof Error ? err.name : 'Error' })
+        }
         }
       }
     }
     const gate = evaluateAutoRegisterGate({
       ...gateProduct,
       slug: gateProduct.slug,
-      photosReady: p.registerPhotosReady,
+      photosReady: (gateProduct as { registerPhotosReady?: boolean | null }).registerPhotosReady ?? heal.patched.photosReady ?? p.registerPhotosReady,
       registrationStatus: p.registrationStatus === 'pre_photo_blocked' ? 'pending' : p.registrationStatus,
       sportsThemeTag: p.sportsThemeTag ?? null,
       departureCount: p._count.departures,
@@ -855,6 +949,14 @@ export async function runAutoPhotoRegisterJob(opts?: {
     // REGRESSION-FREEZE[auto-register-review-pass]: 2026-11-21 16:02 사장님 승인 — 기존 검사(제목·가격·출발·일정)를 통과하고 대표·일차 사진이 있으면 검수 목록 없이 공개. 사진 없음·불일치·중복·사진 전 차단은 gate.ok 가 아니므로 대기 — manifest
     if (gate.ok) {
       if (sw.flip) {
+        {
+        const { mkdir, writeFile } = await import('node:fs/promises')
+        const { join } = await import('node:path')
+        const rollbackDir = (process.env.HEAL_ROLLBACK_DIR ?? '').trim() || join(process.cwd(), 'var', 'heal-rollbacks')
+        await mkdir(rollbackDir, { recursive: true })
+        const atKst = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date()).replace(' ', 'T') + '+09:00'
+        await writeFile(join(rollbackDir, `${id}.register.${atKst.replace(/[:T+]/g, '')}.json`), JSON.stringify({ productId: id, atKst, table: 'Product', from: { registrationStatus: p.registrationStatus }, columns: { registrationStatus: 'registered' }, reasons: ['auto_register'], fields: ['registrationStatus'] }, null, 2), 'utf8')
+        }
         const upd = await prisma.product.updateMany({
           // 문과장 1106: 검수 판단에 쓴 일정·rawMeta 그대로일 때만 전환 (판단 후 remat 커밋되면 count0)
           where: {
@@ -908,8 +1010,16 @@ export async function runAutoPhotoRegisterJob(opts?: {
     for (const r of gate.reasons) result.heldByReason[r] = (result.heldByReason[r] ?? 0) + 1
     if (sw.record) {
       const photoReason = gate.reasons.some((r) => r.startsWith('photo') || r.startsWith('cover') || r.startsWith('day_'))
-      await prisma.product.update({
-        where: { id },
+      {
+        const { mkdir, writeFile } = await import('node:fs/promises')
+        const { join } = await import('node:path')
+        const rollbackDir = (process.env.HEAL_ROLLBACK_DIR ?? '').trim() || join(process.cwd(), 'var', 'heal-rollbacks')
+        await mkdir(rollbackDir, { recursive: true })
+        const atKst = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date()).replace(' ', 'T') + '+09:00'
+        await writeFile(join(rollbackDir, `${id}.record.${atKst.replace(/[:T+]/g, '')}.json`), JSON.stringify({ productId: id, atKst, table: 'Product', from: { autoRegisterBlockReason: (p as { autoRegisterBlockReason?: string | null }).autoRegisterBlockReason ?? null, autoRegisterCheckedAt: (p as { autoRegisterCheckedAt?: Date | null }).autoRegisterCheckedAt ?? null, needsImageReview: (p as { needsImageReview?: boolean | null }).needsImageReview ?? null }, columns: { autoRegisterBlockReason: 'set', autoRegisterCheckedAt: 'now' }, reasons: gate.reasons, fields: ['autoRegisterBlockReason', 'autoRegisterCheckedAt'] }, null, 2), 'utf8')
+      }
+      await prisma.product.updateMany({
+        where: { id, registrationStatus: p.registrationStatus ?? undefined },
         data: {
           autoRegisterBlockReason: [formatAutoRegisterBlockReasons(gate.reasons), summarizePhotoExceptions(healExceptions, 200)]
             .filter(Boolean)

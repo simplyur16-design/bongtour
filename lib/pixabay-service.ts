@@ -1,13 +1,13 @@
 /**
  * Pixabay 사진 검색 (사장님 11/28 08:08 'pexels 못쓰니 unsplash·pixabay·openverse 등 출처 안넣어도 되는 사진으로 준비해봐라').
  * 공식 문서 https://pixabay.com/api/docs/ (11/28 확인):
- * - 한도: 키당 60초에 100번(X-RateLimit-Limit/Remaining/Reset 헤더). 여유를 두고 60초에 60번까지만 부른다.
+ * - 한도: 키당 60초에 100번(X-RateLimit-Limit/Remaining/Reset 헤더). 여유를 두고 60초에 80번까지만 부른다.
  * - 같은 요청은 24시간 보관해야 한다 → 24시간 결과 보관 + 동시 같은 검색 1번.
  * - 영구 핫링크 금지 → 고른 사진은 우리 저장소(사진 풀)에 받아 올려 쓴다(photo-autofill-live-deps commit).
  * - Pixabay Content License: 출처 표기 의무 없음. 사진(photo)만, 일러스트·벡터 제외.
  * 키: 환경변수 PIXABAY_API_KEY. 없으면 네트워크 없이 건너뛰고 'pixabay-call' skipped=no_key 한 줄만(프로세스당 1번) 남긴다.
  * 키·응답 본문은 기록하지 않는다.
- * REGRESSION-FREEZE[free-src-1128]: Pixabay 단일 관문(키 없으면 건너뜀·60초 60번·헤더 0 이면 reset 까지 정지·24시간 보관·저장소 업로드) — manifest
+ * REGRESSION-FREEZE[free-src-1128]: Pixabay 단일 관문(키 없으면 건너뜀·60초 80번·헤더 0 이면 reset 까지 정지·24시간 보관·저장소 업로드) — manifest
  */
 import type { AutofillCandidate } from '@/lib/photo-autofill-gate'
 import { photoSubjectIsPerson } from '@/lib/photo-autofill-gate'
@@ -20,10 +20,10 @@ export const PIXABAY_API = 'https://pixabay.com/api/'
 export const PIXABAY_RESULT_CACHE_TTL_MS = 24 * 60 * 60 * 1000
 const CACHE_MAX = 2000
 
-/** Durable query cache so repeated worker/dry-run passes do not re-call Pixabay. Not under .cache (may be wiped). */
+/** Durable query cache under var/ (not /tmp, not .cache — those may be wiped). Override with PIXABAY_QUERY_CACHE_PATH. */
 export function defaultPixabayQueryCachePath(env: Record<string, string | undefined> = process.env): string {
   const p = (env.PIXABAY_QUERY_CACHE_PATH ?? '').trim()
-  return p || join(process.cwd(), 'tmp-pixabay-query-cache.json')
+  return p || join(process.cwd(), 'var', 'pixabay-query-cache.json')
 }
 
 /** License is Pixabay Content License (already required by pixabayHitsToCandidates). Drop person-as-main-subject hits. */

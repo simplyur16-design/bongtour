@@ -4,6 +4,9 @@
  * Pexels 멈춤 동안 풀 → Pixabay → Openverse(cc0·pdm, wikimedia 제외). 사장님 20:13·20:16(R03-25·R03-26)으로 Unsplash·Wikimedia 는 자동 채움에서 제외.
  * 표기 의무 없는 라이선스만, 각 출처 한도 가드.
  */
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { acquireVerifiedPhoto, type AcquireDeps, type AcquireInput } from '@/lib/photo-autofill-acquire'
 import { buildPublicPhotoUsage, type AutofillCandidate } from '@/lib/photo-autofill-gate'
@@ -131,7 +134,7 @@ describe('free-src-1128 licenses (출처 표기 의무 없는 사진만)', () =>
 })
 
 describe('free-src-1128 guards', () => {
-  it('Pixabay: 키 없으면 네트워크 0 + no_key 로그 1줄, 60초 60번, 헤더 0 이면 reset 까지 정지, 24시간 보관', async () => {
+  it('Pixabay: 키 없으면 네트워크 0 + no_key 로그 1줄, 60초 80번, 헤더 0 이면 reset 까지 정지, 24시간 보관', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     const none = vi.fn() as unknown as typeof fetch
     expect(await searchPixabayCandidates('Blue Mosque', 20, { env: {}, fetchImpl: none })).toEqual([])
@@ -143,20 +146,21 @@ describe('free-src-1128 guards', () => {
     const clock = fakeClock()
     const guard = new PixabayCallGuard(clock)
     const env = { PIXABAY_API_KEY: 'test-only' }
+    const cachePath = join(mkdtempSync(join(tmpdir(), 'pb-1128-')), 'cache.json')
     const ok = vi.fn(async () => res({ hits: [] }, 200, { 'x-ratelimit-remaining': '50', 'x-ratelimit-reset': '30' })) as unknown as typeof fetch
-    await searchPixabayCandidates('Blue Mosque', 20, { env, fetchImpl: ok, guard, now: clock.now })
-    await searchPixabayCandidates('Blue Mosque', 20, { env, fetchImpl: ok, guard, now: clock.now })
+    await searchPixabayCandidates('Blue Mosque', 20, { env, fetchImpl: ok, guard, now: clock.now, cachePath })
+    await searchPixabayCandidates('Blue Mosque', 20, { env, fetchImpl: ok, guard, now: clock.now, cachePath })
     expect((ok as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(1)
     const url = String((ok as unknown as { mock: { calls: unknown[][] } }).mock.calls[0]![0])
     expect(url).toContain('image_type=photo')
     expect(log.mock.calls.map((c) => String(c[0])).join('\n')).not.toContain('test-only')
 
-    for (let i = 0; i < 70; i++) await searchPixabayCandidates(`q${i}`, 20, { env, fetchImpl: ok, guard, now: clock.now })
-    expect((ok as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(60)
+    for (let i = 0; i < 90; i++) await searchPixabayCandidates(`q${i}`, 20, { env, fetchImpl: ok, guard, now: clock.now, cachePath })
+    expect((ok as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(80)
 
     const g2 = new PixabayCallGuard(clock)
     const zero = vi.fn(async () => res({ hits: [] }, 200, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '40' })) as unknown as typeof fetch
-    await searchPixabayCandidates('Hagia Sophia', 20, { env, fetchImpl: zero, guard: g2, now: clock.now })
+    await searchPixabayCandidates('Hagia Sophia', 20, { env, fetchImpl: zero, guard: g2, now: clock.now, cachePath })
     expect(g2.isStopped()).toBe(true)
     clock.t += 41_000
     expect(g2.isStopped()).toBe(false)

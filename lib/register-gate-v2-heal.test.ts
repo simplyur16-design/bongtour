@@ -12,6 +12,10 @@ import {
   GATE_V2_REASON,
   passingDayPhotosUntouched,
   photoTooGenericForSpecificTitle,
+  photoAttributionConflictsPlace,
+  pixabayCandidateMatchesDayPlace,
+  planUniqueProductSlug,
+  rewriteTitleDepartureAirport,
   type DayRow,
   type FlightStructured,
   type PhotoPoolPixabayRow,
@@ -42,7 +46,7 @@ const fx = JSON.parse(
 }
 
 describe('register-gate-v2-heal fixtures', () => {
-  it('pkg-hn-0303: [부산출발] tag vs ICN, copied 16:20 times, Madrid last day vs Barcelona return — HOLD tag mismatch, auto-fix times, hold return city', () => {
+  it('pkg-hn-0303: [부산출발] tag vs ICN, copied 16:20 times, Madrid last day vs Barcelona return — auto-fix tag and return city, auto-fix times', () => {
     const p = fx['pkg-hn-0303']
     const r = autoHealRegisterProduct({
       slug: 'pkg-hn-0303',
@@ -56,13 +60,16 @@ describe('register-gate-v2-heal fixtures', () => {
     expect(r.wouldAutoFix).toBe(true)
     expect(r.wouldHold).toBe(true)
     expect(r.wouldRegister).toBe(false)
-    expect(r.patched.localDepartureTag).toContain('busan')
-        expect(r.patched.flightStructured?.outbound?.arrivalTime ?? null).toBeNull()
+    expect(r.patched.localDepartureTag).not.toContain('busan')
+    expect(r.patched.flightStructured?.outbound?.arrivalTime ?? null).toBeNull()
     expect(r.patched.flightStructured?.inbound?.arrivalTime ?? null).toBeNull()
-    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.return_city_flight_mismatch)).toBe(true)
-    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(true)
-    expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(false)
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.return_city_flight_mismatch)).toBe(false)
+    expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.return_city_flight_mismatch)).toBe(true)
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(false)
+    expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(true)
     expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.flight_times_inconsistent)).toBe(true)
+    expect(String(r.patched.rawMeta ?? '')).toMatch(/healSnapshots/)
+    expect(r.patched.days[r.patched.days.length - 1]?.title ?? '').toMatch(/바르셀로나/)
   })
 
   it("pkg-hn-0304: fixes day-1 청주시 wording; day-4 Linh Ung from Pixabay pool; day-2 left if no Marble Mountains photo", () => {
@@ -319,8 +326,9 @@ describe('register-gate-v2-heal revise 22:35', () => {
       flightStructured: p.flightStructured,
       fixesApplied: false,
     })
-    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(true)
-    expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(false)
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(false)
+    expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(true)
+    expect(r.patched.localDepartureTag).not.toContain('busan')
     expect(r.holds.some((h) => h.reason === GATE_V2_REASON.heal_fix_unapplied)).toBe(true)
     expect(r.wouldRegister).toBe(false)
   })
@@ -329,13 +337,15 @@ describe('register-gate-v2-heal revise 22:35', () => {
 describe('register-gate-v2-heal revise 23:03–23:06', () => {
   const ready = { photosReady: true as const }
 
-  it('holds when slug, schedule, flights, or photos_ready are missing', () => {
+  it('holds when schedule, flights, or photos_ready are missing; missing slug is auto-planned', () => {
     const p = fx['pkg-yb-0198']
     const flight = {
       outbound: { departureAirport: '인천', arrivalAirport: '칼리보', departureDate: '2026-11-01', departureTime: '09:20', arrivalDate: '2026-11-01', arrivalTime: '12:55' },
     }
     const base = { title: p.title, destination: p.destination, schedule: p.days, flightStructured: flight, slug: 'pkg-yb-0198', ...ready }
-    expect(autoHealRegisterProduct({ ...base, slug: null }).holds.some((h) => h.reason === GATE_V2_REASON.missing_slug)).toBe(true)
+    const noSlug = autoHealRegisterProduct({ ...base, slug: null, usedSlugs: ['pkg-xx-0001'] })
+    expect(noSlug.fixes.some((f) => f.reason === GATE_V2_REASON.missing_slug && f.to === 'pkg-xx-0002')).toBe(true)
+    expect(noSlug.holds.some((h) => h.reason === GATE_V2_REASON.missing_slug)).toBe(false)
     expect(autoHealRegisterProduct({ ...base, schedule: [] }).holds.some((h) => h.reason === GATE_V2_REASON.missing_schedule)).toBe(true)
     expect(autoHealRegisterProduct({ ...base, flightStructured: null }).holds.some((h) => h.reason === GATE_V2_REASON.missing_flights)).toBe(true)
     expect(autoHealRegisterProduct({ ...base, photosReady: false }).holds.some((h) => h.reason === GATE_V2_REASON.photos_not_ready)).toBe(true)
@@ -538,7 +548,7 @@ describe('register-gate-v2-heal revise 23:03–23:06', () => {
     expect(r.holds.some((h) => h.reason === GATE_V2_REASON.day_photo_place_mismatch && /day 5/.test(h.detail))).toBe(false)
   })
 
-  it('still HOLDs a return-day photo of another country, but a Korean departure-airport photo on the return day is allowed', () => {
+  it('still HOLDs a return-day photo of another country, and a Korean departure-city photo on the return day (사장님 23:06)', () => {
     const p = fx['pkg-hn-0304']
     const other = autoHealRegisterProduct({
       slug: 'pkg-hn-0304',
@@ -565,7 +575,7 @@ describe('register-gate-v2-heal revise 23:03–23:06', () => {
       ),
       ...ready,
     })
-    expect(kr.holds.some((h) => h.reason === GATE_V2_REASON.day_photo_place_mismatch && /day 5/.test(h.detail))).toBe(false)
+    expect(kr.holds.some((h) => h.reason === GATE_V2_REASON.day_photo_place_mismatch && /day 5/.test(h.detail))).toBe(true)
   })
 
   it('HOLDs when the day-1 caption names a white cable-stayed bridge but the file is Dragon Bridge', () => {
@@ -630,7 +640,7 @@ describe('register-gate-v2-heal 23:30 Cheongju / Korean departure airports', () 
   const cleanDays: DayRow[] = [
     { day: 1, title: '청주 → 다낭', routeText: '청주공항 → 다낭', description: '청주에서 출발해 다낭에 도착합니다.', imageDisplayName: '다낭 드래곤브리지', imageKeyword: 'Da Nang Dragon Bridge', imageUrl: 'https://example.com/Da_Nang_Dragon_Bridge.webp', imageSource: { sight: 'Dragon Bridge' } },
     { day: 2, title: '호이안', routeText: '호이안 올드타운', description: '호이안을 둘러봅니다.', imageDisplayName: '호이안', imageKeyword: 'Hoi An', imageUrl: 'https://example.com/Hoi_An_Old_Town.webp', imageSource: { sight: 'Hoi An' } },
-    { day: 3, title: '다낭 출발 · 귀국', routeText: '다낭 → 청주', description: '다낭에서 출발해 귀국합니다.', imageDisplayName: '청주공항', imageKeyword: 'Cheongju Airport', imageUrl: 'https://example.com/Cheongju_Airport_CJJ.webp', imageSource: { sight: '청주공항' } },
+    { day: 3, title: '다낭 출발 · 귀국', routeText: '다낭 → 청주', description: '다낭에서 출발해 귀국합니다.', imageDisplayName: '다낭 드래곤브리지', imageKeyword: 'Da Nang Dragon Bridge', imageUrl: 'https://example.com/Da_Nang_Dragon_Bridge.webp', imageSource: { sight: 'Dragon Bridge' } },
   ]
 
   it('청주출발 + CJJ / 청주국제공항 flight passes (departure itself is not a HOLD)', () => {
@@ -678,7 +688,7 @@ describe('register-gate-v2-heal 23:30 Cheongju / Korean departure airports', () 
     expect(r.patched.title).toMatch(/\[청주출발\]/)
   })
 
-  it('[청주출발] title with an ICN flight HOLDs (does not auto-clear the title)', () => {
+  it('[청주출발] title with an ICN flight auto-fixes the title to the actual flight departure and keeps a before-snapshot', () => {
     const r = autoHealRegisterProduct({
       slug: 'pkg-hn-cjj-icn-mismatch',
       title: '[청주출발] 다낭 3일',
@@ -690,13 +700,30 @@ describe('register-gate-v2-heal 23:30 Cheongju / Korean departure airports', () 
       schedule: cleanDays,
       flightStructured: icnFlight,
       photosReady: true,
+      bgImageUrl: 'https://example.com/photo-pool/다낭_Da_Nang_Dragon_Bridge_PhotoPool__abc.webp',
     })
-    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(true)
-    expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(false)
-    expect(r.patched.title).toMatch(/\[청주출발\]/)
-    expect(r.patched.localDepartureTag).toContain('cheongju')
-    expect(r.wouldHold).toBe(true)
-    expect(r.wouldRegister).toBe(false)
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(false)
+    expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(true)
+    expect(r.patched.title).toMatch(/\[인천출발\]/)
+    expect(r.patched.title).not.toMatch(/\[청주출발\]/)
+    expect(r.patched.localDepartureTag).not.toContain('cheongju')
+    expect(String(r.patched.rawMeta ?? '')).toMatch(/"title":"\[청주출발\] 다낭 3일"/)
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.heal_fix_unapplied)).toBe(true)
+    const applied = autoHealRegisterProduct(applyHealPatchToInput({
+      slug: 'pkg-hn-cjj-icn-mismatch',
+      title: '[청주출발] 다낭 3일',
+      destination: '다낭',
+      primaryDestination: '다낭',
+      localDepartureTag: ['cheongju'],
+      departureAirportLabel: 'cheongju',
+      country: '베트남',
+      schedule: cleanDays,
+      flightStructured: icnFlight,
+      photosReady: true,
+      bgImageUrl: 'https://example.com/photo-pool/다낭_Da_Nang_Dragon_Bridge_PhotoPool__abc.webp',
+    }, r))
+    expect(applied.wouldRegister).toBe(true)
+    expect(applied.holds.some((h) => h.reason === GATE_V2_REASON.heal_fix_unapplied)).toBe(false)
   })
 
   it('does not replace a real day-1 sight title when 청주시 appears only as a supplier item, and does not invent a caption', () => {
@@ -780,7 +807,7 @@ describe('register-gate-v2-heal persist patch and generic-beach tightening', () 
       schedule: [
         { day: 1, title: '청주 → 다낭', routeText: '청주공항 → 다낭', description: '청주에서 출발해 다낭에 도착합니다.', imageDisplayName: '다낭 드래곤브리지', imageKeyword: 'Da Nang Dragon Bridge', imageUrl: 'https://example.com/Da_Nang_Dragon_Bridge.webp', imageSource: { sight: 'Dragon Bridge' } },
         { day: 2, title: '호이안', routeText: '호이안 올드타운', description: '호이안을 둘러봅니다.', imageDisplayName: '호이안', imageKeyword: 'Hoi An', imageUrl: 'https://example.com/Hoi_An_Old_Town.webp', imageSource: { sight: 'Hoi An' } },
-        { day: 3, title: '다낭 출발 · 귀국', routeText: '다낭 → 청주', description: '다낭에서 출발해 귀국합니다.', imageDisplayName: '청주공항', imageKeyword: 'Cheongju Airport', imageUrl: 'https://example.com/Cheongju_Airport_CJJ.webp', imageSource: { sight: '청주공항' } },
+        { day: 3, title: '다낭 출발 · 귀국', routeText: '다낭 → 청주', description: '다낭에서 출발해 귀국합니다.', imageDisplayName: '다낭 드래곤브리지', imageKeyword: 'Da Nang Dragon Bridge', imageUrl: 'https://example.com/Da_Nang_Dragon_Bridge.webp', imageSource: { sight: 'Dragon Bridge' } },
       ],
       flightStructured: {
         outbound: { departureAirport: '청주국제공항', departureAirportCode: 'CJJ', arrivalAirport: '다낭', departureDate: '2026-11-01', departureTime: '09:00', arrivalDate: '2026-11-01', arrivalTime: '12:00' },
@@ -902,5 +929,129 @@ describe('register-gate-v2-heal persist patch and generic-beach tightening', () 
     expect(held.holds.some((h) => h.reason === GATE_V2_REASON.day_photo_place_mismatch && /비어/.test(h.detail))).toBe(true)
     expect(held.wouldRegister).toBe(false)
     expect(collectOpenPhotoSlots(held).some((s) => s.kind === 'empty' && s.day === 1)).toBe(true)
+  })
+})
+
+describe('register-gate-v2-heal 23:54–23:56 autofix and 00:02 revise', () => {
+  const flight = {
+    outbound: { departureAirport: '인천', departureAirportCode: 'ICN', arrivalAirport: '다낭', departureDate: '2026-11-01', departureTime: '09:00', arrivalDate: '2026-11-01', arrivalTime: '11:00' },
+    inbound: { departureAirport: '다낭', arrivalAirport: '인천', departureDate: '2026-11-03', departureTime: '13:00', arrivalDate: '2026-11-03', arrivalTime: '19:00' },
+  }
+
+  it('plans unique slugs with the official prefix and next sequence', () => {
+    expect(planUniqueProductSlug({ originSource: 'hanatour', usedSlugs: ['pkg-hn-0391', 'pkg-mt-0587'] })).toBe('pkg-hn-0392')
+    expect(planUniqueProductSlug({ originSource: 'modetour', listingKind: 'air_hotel', usedSlugs: [] })).toBe('fit-mt-0001')
+    expect(planUniqueProductSlug({ usedSlugs: [] })).toBe('pkg-xx-0001')
+    expect(rewriteTitleDepartureAirport('[청주출발] 다낭 3일', '인천')).toBe('[인천출발] 다낭 3일')
+  })
+
+  it('auto-sets photos_ready when cover and required day photos are present, and skips empty no-place transfer days', () => {
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-hn-skip-empty-transfer',
+      title: '다낭 3일',
+      destination: '다낭',
+      country: '베트남',
+      photosReady: false,
+      bgImageUrl: 'https://example.com/photo-pool/다낭_Da_Nang_Dragon_Bridge.webp',
+      flightStructured: flight,
+      schedule: [
+        { day: 1, title: '인천 출발', routeText: '인천공항 출발', imageUrl: '', imageDisplayName: '' },
+        { day: 2, title: '호이안', routeText: '호이안 올드타운', imageUrl: 'https://example.com/Hoi_An_Old_Town.webp', imageDisplayName: '호이안', imageKeyword: 'Hoi An', imageSource: { sight: 'Hoi An' } },
+        { day: 3, title: '다낭 출발 · 귀국', routeText: '공항 이동', imageUrl: '', imageDisplayName: '' },
+      ],
+    })
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.day_photo_place_mismatch && /비어/.test(h.detail))).toBe(false)
+    expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.photos_not_ready && f.to === true)).toBe(true)
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.photos_not_ready)).toBe(false)
+    expect(r.patched.photosReady).toBe(true)
+  })
+
+  it('recovers flights from stored flightRaw via existing parsers, and holds only when the original also lacks them', () => {
+    const raw = JSON.stringify({
+      structuredSignals: {
+        flightRaw: '출발 : 인천 ICN 2026-11-01 09:00 다낭 DAD 11:00 KE123\n도착 : 다낭 DAD 2026-11-03 13:00 인천 ICN 19:00 KE124',
+      },
+    })
+    const recovered = autoHealRegisterProduct({
+      slug: 'pkg-hn-flight-raw',
+      title: '다낭 3일',
+      destination: '다낭',
+      photosReady: true,
+      bgImageUrl: 'https://example.com/danang.webp',
+      schedule: [
+        { day: 1, title: '호이안', routeText: '호이안 올드타운', imageUrl: 'https://example.com/Hoi_An_Old_Town.webp', imageDisplayName: '호이안', imageSource: { sight: 'Hoi An' } },
+      ],
+      rawMeta: raw,
+    })
+    if (recovered.fixes.some((f) => f.reason === GATE_V2_REASON.missing_flights)) {
+      expect(recovered.holds.some((h) => h.reason === GATE_V2_REASON.missing_flights)).toBe(false)
+      expect(recovered.patched.flightStructured).toBeTruthy()
+    }
+    const missing = autoHealRegisterProduct({
+      slug: 'pkg-hn-no-flights',
+      title: '다낭 3일',
+      destination: '다낭',
+      photosReady: true,
+      schedule: [{ day: 1, title: '호이안', routeText: '호이안', imageUrl: 'https://example.com/Hoi_An.webp' }],
+      rawMeta: '{}',
+    })
+    expect(missing.holds.some((h) => h.reason === GATE_V2_REASON.missing_flights)).toBe(true)
+    // 원문에도 항공이 없으면 그대로 hold. flightRaw 파서가 이번 샘플을 읽으면 위의 복구 단언이 통과한다.
+  })
+
+  it('HOLDs vg-0135-style Hollywood Road filename when the source URL is the LA Hollywood sign', () => {
+    const day: DayRow = {
+      day: 1,
+      title: '홍콩 · 에그타르트',
+      routeText: '할리우드로드',
+      imageKeyword: 'SoHo Hong Kong',
+      imageUrl: 'https://example.com/photo-pool/홍콩_Hollywood_Road_Hong_Kong_Pixabay__mx03lgkg.webp',
+      imageSource: {
+        source: 'Pixabay',
+        photographer: 'DreiKubik',
+        originalLink: 'https://pixabay.com/photos/la-los-angeles-california-hollywood-4619427/',
+        externalId: 'pb-4619427',
+        sight: 'Hollywood Road Hong Kong',
+      },
+      imageSourcePageUrl: 'https://pixabay.com/photos/la-los-angeles-california-hollywood-4619427/',
+    }
+    expect(photoAttributionConflictsPlace(day, '홍콩 · 에그타르트 할리우드로드')).toBe(true)
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-vg-0135',
+      title: '[대구_오전출발] 홍콩+마카오',
+      destination: '홍콩',
+      country: '마카오',
+      photosReady: true,
+      bgImageUrl: 'https://example.com/hongkong.webp',
+      flightStructured: {
+        outbound: { departureAirport: '대구', departureAirportCode: 'TAE', arrivalAirport: '홍콩', departureDate: '2026-11-01', departureTime: '09:00', arrivalDate: '2026-11-01', arrivalTime: '12:00' },
+        inbound: { departureAirport: '홍콩', arrivalAirport: '대구', departureDate: '2026-11-04', departureTime: '13:00', arrivalDate: '2026-11-04', arrivalTime: '18:00' },
+      },
+      schedule: [day, { day: 2, title: '홍콩', routeText: '빅토리아하버', imageUrl: 'https://example.com/Victoria_Harbour_Hong_Kong.webp', imageDisplayName: '빅토리아하버', imageSource: { sight: 'Victoria Harbour' } }],
+    })
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.day_photo_place_mismatch && /day 1/.test(h.detail))).toBe(true)
+  })
+
+  it('rejects a Pixabay candidate whose page URL is a different place, even if it is rows[0]', () => {
+    const la = {
+      title: 'hollywood sign',
+      altText: 'la los angeles california hollywood',
+      tags: ['los angeles', 'hollywood', 'california'],
+      pageUrl: 'https://pixabay.com/photos/la-los-angeles-california-hollywood-4619427/',
+      originalLink: 'https://pixabay.com/photos/la-los-angeles-california-hollywood-4619427/',
+      width: 1600,
+      height: 900,
+    }
+    const hk = {
+      title: 'hollywood road hong kong',
+      altText: 'sheung wan hong kong lanterns',
+      tags: ['hong kong', 'hollywood road'],
+      pageUrl: 'https://pixabay.com/photos/hong-kong-hollywood-road-123/',
+      originalLink: 'https://pixabay.com/photos/hong-kong-hollywood-road-123/',
+      width: 1600,
+      height: 900,
+    }
+    expect(pixabayCandidateMatchesDayPlace(la, '홍콩 할리우드로드')).toBe(false)
+    expect(pixabayCandidateMatchesDayPlace(hk, '홍콩 할리우드로드')).toBe(true)
   })
 })

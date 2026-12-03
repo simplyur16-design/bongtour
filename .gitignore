@@ -190,3 +190,6 @@ scripts/data/resync-mega-menu-geo-*.json
 
 tmp-ota-voucher-test/
 scripts/tmp-*.ts
+
+# Pixabay query cache and heal rollback scratch (durable, not .cache)
+/var/

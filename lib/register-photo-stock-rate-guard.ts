@@ -79,11 +79,11 @@ export const PEXELS_QUOTA_STOP_MAX_MS = 35 * 24 * 60 * 60 * 1000
  */
 
 /**
- * Pixabay 공식 한도 60초 100번(https://pixabay.com/api/docs/) — 여유를 두고 60초 60번.
- * 헤더 X-RateLimit-Remaining 0 이면 X-RateLimit-Reset 초 뒤까지 멈춤. 403·429 는 1시간 멈춤(재시도 없음).
- * REGRESSION-FREEZE[free-src-1128]: Pixabay 60초 60번·헤더 0 이면 reset 까지 — manifest
+ * Pixabay 공식 한도 60초 100번(https://pixabay.com/api/docs/) — 여유를 두고 60초 80번(사장님 23:54~23:56 속도, 한도 아래).
+ * 헤더 X-RateLimit-Remaining 0 이면 X-RateLimit-Reset 초 뒤까지 멈춤. 403·429 는 1시간 멈춤(재시도 없음). 워커는 429 시 이번 회차 나머지를 다음으로 미룬다.
+ * REGRESSION-FREEZE[free-src-1128]: Pixabay 60초 한도 아래(80번)·헤더 0 이면 reset 까지 — manifest
  */
-export const PIXABAY_MAX_CALLS_PER_MINUTE = 60
+export const PIXABAY_MAX_CALLS_PER_MINUTE = 80
 const MINUTE_MS = 60 * 1000
 export class PixabayCallGuard {
   private calls: number[] = []
