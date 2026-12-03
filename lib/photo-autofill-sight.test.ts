@@ -127,3 +127,49 @@ describe('확인된 현지어 고유명 검색·장소 일치(01:46)', () => {
     expect(aliases.every((a) => !/[฀-๿]/.test(a.alias))).toBe(true)
   })
 })
+
+
+describe('짧고 흔한 현지어는 별칭에서 뺀다(문과장 06:50)', () => {
+  it('竹林·富士·六合·丽江은 검색·일치에 쓰이지 않는다', () => {
+    const has = (name: string, alias: string) => verifiedNativeSightAliases(name).some((a) => a.alias === alias)
+    expect(has('Arashiyama bamboo grove Kyoto', '竹林')).toBe(false)
+    expect(has('Mount Fuji Japan', '富士')).toBe(false)
+    expect(has('Liuhe Night Market Kaohsiung', '六合')).toBe(false)
+    expect(has('Lijiang Old Town Yunnan', '丽江')).toBe(false)
+    expect(sightMatchInText(sightProfile('Arashiyama bamboo grove Kyoto'), 'bamboo forest, 竹林, sichuan china')).toBeNull()
+    expect(sightMatchInText(sightProfile('Mount Fuji Japan'), '富士フイルム camera lens')).toBeNull()
+  })
+  it('구체적 고유명(象鼻山·清水寺·天門山)은 그대로 쓴다', () => {
+    expect(sightMatchInText(sightProfile('Tianmen Mountain'), '天門山 hunan')).toBeTruthy()
+    expect(sightMatchInText(sightProfile('Kiyomizu-dera'), '清水寺 kyoto')).toBeTruthy()
+  })
+})
+
+describe('사전 정정: 天门山 간체·뤼순 규칙의 星海广场(고대리 06:5x)', () => {
+  const aliasesOf = (name: string) => verifiedNativeSightAliases(name).map((a) => a.alias)
+  it('天门山(간체)은 天門山과 같은 항목으로 검색·일치한다', () => {
+    for (const n of ['Tianmen Mountain', '천문산', '天門山', '天门山']) {
+      const a = aliasesOf(n)
+      expect(a).toContain('天門山')
+      expect(a).toContain('天门山')
+    }
+    expect(sightMatchInText(sightProfile('Tianmen Mountain'), '天门山 hunan zhangjiajie')).toBeTruthy()
+  })
+  it('뤼순(Lushun) 명소 별칭에 다롄의 다른 장소 星海广场 가 섞이지 않는다', () => {
+    expect(aliasesOf('Lushun Port Dalian')).not.toContain('星海广场')
+    expect(aliasesOf('Lushun Dalian')).not.toContain('星海广场')
+    expect(aliasesOf('Lushun Prison Museum Dalian')).not.toContain('星海广场')
+    expect(aliasesOf('Lushun Prison Museum Dalian')).toContain('旅顺监狱')
+    expect(sightMatchInText(sightProfile('Lushun Port Dalian'), 'xinghai square 星海广场 dalian')).toBeNull()
+  })
+  it('성해광장 자체는 星海广场 별칭을 그대로 가진다', () => {
+    expect(aliasesOf('성해광장')).toContain('星海广场')
+    expect(aliasesOf('Xinghai Square Dalian')).toContain('星海广场')
+  })
+  it('도시명 台南·高雄·張家界 는 명소 별칭으로 쓰지 않는다', () => {
+    const all = [...aliasesOf('Tainan Confucius Temple Taiwan'), ...aliasesOf('Kaohsiung Harbor Taiwan'), ...aliasesOf('Zhangjiajie National Forest Park')]
+    expect(all).not.toContain('台南')
+    expect(all).not.toContain('高雄')
+    expect(all).not.toContain('張家界')
+  })
+})

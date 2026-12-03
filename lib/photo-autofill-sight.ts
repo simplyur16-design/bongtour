@@ -281,6 +281,31 @@ function isDistinctiveSightFold(folded: string): boolean {
   return !toks.every((w) => GENERIC_NOUNS.has(w) || STOP_TOKENS.has(w))
 }
 
+/**
+ * firstMatchingScheduleSpotEn 과 같지만, 여러 규칙에 동시에 맞으면 가장 구체적인 규칙을 고른다.
+ * 1) 영문 공식명이 입력과 같은 규칙, 2) 가장 긴 글자에 맞은 규칙, 3) 사전 순서.
+ * 'Lushun Port Dalian' 이 '다롄' 도시 규칙(en=Xinghai Square)에 먼저 걸려 星海广场 가 뤼순 별칭으로 섞이던 문제.
+ */
+function firstSpecificScheduleSpotEn(sight: string): string | null {
+  const h = String(sight ?? '').trim()
+  if (!h) return null
+  const hFold = foldPhotoText(h)
+  // 입력이 도시 규칙의 영문 도시 표기 그대로면(예: 'Lushun Dalian') 특정 명소 규칙을 끌어오지 않는다.
+  const cityEn = firstMatchingScheduleCityEn(h)
+  if (cityEn && hFold && foldPhotoText(cityEn) === hFold && !SCHEDULE_SPOT_KO_REGEX_RULES.some((r) => foldPhotoText(r.en) === hFold)) return null
+  let best: { en: string; len: number } | null = null
+  for (const { re, en } of SCHEDULE_SPOT_KO_REGEX_RULES) {
+    re.lastIndex = 0
+    const m = re.exec(h)
+    re.lastIndex = 0
+    if (!m) continue
+    if (hFold && foldPhotoText(en) === hFold) return en
+    const len = String(m[0] ?? '').length
+    if (!best || len > best.len) best = { en, len }
+  }
+  return best ? best.en : null
+}
+
 function aliasLookupFolds(sight: string): string[] {
   const keys: string[] = []
   const add = (k: string) => {
@@ -292,7 +317,7 @@ function aliasLookupFolds(sight: string): string[] {
     add(foldPhotoText(official))
     add(foldPhotoText(stripCityWordsFromQuery(official) || official))
   }
-  const en = firstMatchingScheduleSpotEn(sight)
+  const en = firstSpecificScheduleSpotEn(sight)
   if (en) {
     add(foldPhotoText(en))
     add(foldPhotoText(stripCityWordsFromQuery(en) || en))
@@ -312,6 +337,9 @@ function aliasLookupFolds(sight: string): string[] {
  * 확인된 자료에만 있는 현지어 고유명(한자·가나·태국 문자). 추측한 번역은 넣지 않는다.
  * 출처: SIGHT_ALIAS_GROUPS, schedule-poi-regex-ssot 리터럴. 도시명만인 표기는 제외.
  */
+/** 부분 문자열 일치에 쓰면 다른 장소와 섞이는 짧은 현지어·도시명. 확인된 별칭 목록에서도 뺀다(문과장 06:50). 台南·高雄·張家界 는 도시명(도시 대체 규칙의 표기)이라 같은 기준으로 함께 뺀다. */
+const AMBIGUOUS_NATIVE_ALIASES: ReadonlySet<string> = new Set(['竹林', '六合', '富士', '石寨', '黄石', '城隍', '监狱', '丽江', '台南', '高雄', '張家界'])
+
 export function verifiedNativeSightAliases(sight: string): VerifiedNativeAlias[] {
   const lookup = aliasLookupFolds(sight)
   const compact = compactKo(sight)
@@ -326,6 +354,8 @@ export function verifiedNativeSightAliases(sight: string): VerifiedNativeAlias[]
     if (!a || !NATIVE_SIGHT_SCRIPT_RE.test(a)) return
     NATIVE_SIGHT_SCRIPT_RE.lastIndex = 0
     if (cityNative.has(a)) return
+    // 두 글자짜리 흔한 낱말·도시명은 부분 문자열로 다른 장소·상품에 맞는다(竹林=쓰촨 대나무숲, 富士=후지필름, 六合=난징 구, 丽江=도시). 검색·일치 모두에서 뺀다.
+    if (AMBIGUOUS_NATIVE_ALIASES.has(a)) return
     const key = foldPhotoText(a) || compactKo(a)
     if (!key || seen.has(key)) return
     if (isCityToken(key) || key.split(' ').every((tok) => !tok || isCityToken(tok))) return

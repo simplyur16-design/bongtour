@@ -58,7 +58,7 @@ export const SCHEDULE_SPOT_KO_REGEX_RULES: ReadonlyArray<{ re: RegExp; en: strin
   { re: /(?:칭다오|청도|Qingdao).{0,16}(?:바다\s*)?일출|(?:바다\s*)?일출.{0,16}(?:칭다오|청도|Qingdao)/i, en: "Qingdao coastal sunrise" },
   // REGRESSION-FREEZE[schedule-poi-regex-ssot]: 백장협≠Bailong · 백룡=Elevator · cable car 보조어 금지 — manifest
   { re: /천자산|Tianzi\s*Mountain/i, en: 'Tianzi Mountain' },
-  { re: /천문산|Tianmen\s*Mountain|天門山/u, en: 'Tianmen Mountain' },
+  { re: /천문산|Tianmen\s*Mountain|天門山|天门山/u, en: 'Tianmen Mountain' },
   { re: /백장협|Baizhang(?:xia)?|Baizhang\s*Gorge/i, en: 'Baizhang Gorge' },
   { re: /백룡\s*(?:엘리베이터|엘리베|승강기)?|Bailong\s*Elevator|百龍/i, en: 'Bailong Elevator' },
   // REGRESSION-FREEZE[register-pre-photo-bare-city-middle-repeat]: 유리대교(대+교)도 Glass Bridge — manifest
