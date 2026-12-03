@@ -360,7 +360,7 @@ export const ANDROID_STEPS: GuideStep[] = [
 export const COMMON_FAQ: GuideFaq[] = [
   {
     q: ESIM_INSTALL_FAQ_QUESTION,
-    a: "출국 전 준비, 아이폰, 갤럭시 단계는 설치 안내를 따라 하세요. 인증이 필요한 상품은 여행자 인증 안내를 먼저 보세요.",
+    a: "출국 전 준비, 아이폰, 갤럭시 단계는 설치 안내를 따라 하세요. 대만·홍콩에서 쓸 때 바우처 ICCID가 8985234로 시작하면 여행자 인증 안내를 먼저 보세요.",
     links: [
       { href: ESIM_INSTALL_GUIDE_PATH, label: "eSIM 설치 안내" },
       { href: ESIM_TRAVELER_AUTH_PATH, label: "여행자 인증" },

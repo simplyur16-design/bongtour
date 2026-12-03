@@ -9,7 +9,6 @@ import {
   isRegionPackCode,
   planNamesForRegionPackCode,
 } from "@/lib/bongsim/recommend/region-pack-plan";
-import { getKycLabelDistribution, type KycLabelDistribution } from "@/lib/bongsim/esim/kyc-required";
 import { countryCatalogAllowsTravelerVerificationPolicy } from "@/lib/bongsim/esim/traveler-verification-policy";
 import { isTrueUnlimited, type ProductOption } from "@/lib/bongsim/recommend/product-option";
 
@@ -43,20 +42,15 @@ function isSingleCountryForCode(p: Pick<CountryCatalogMetaRow, "plan_name">, cod
   return Boolean(nameKr && p.plan_name.trim() === nameKr);
 }
 
-function kycDistributionToPolicy(dist: KycLabelDistribution): TravelerVerificationCountryPolicy {
-  if (dist === "required_only") return "required";
-  if (dist === "binary") return "mixed";
-  return "none";
-}
-
 function metaFromProducts(
   products: CountryCatalogMetaRow[],
   catalogCode?: string,
 ): CountryCatalogMeta {
   const roaming = products.filter((p) => (p.network_family || "").toLowerCase() === "roaming");
   const isUnlimited = roaming.some((p) => isTrueUnlimited(p));
-  let travelerVerification = kycDistributionToPolicy(getKycLabelDistribution(products));
-  // REGRESSION-FREEZE[bongsim-traveler-verification-hk-mo-tw]: 중국 등 비대상 코드는 카탈로그 none — manifest
+  // 사장님 12/3 16:29: 구매 전 카탈로그는 국가·상품 단위 인증 필요/불필요를 노출하지 않음.
+  // REGRESSION-FREEZE[bongsim-traveler-verification-hk-mo-tw]: 카탈로그 travelerVerification은 항상 none. 안내는 ICCID 8985234 — manifest
+  let travelerVerification: TravelerVerificationCountryPolicy = "none";
   if (catalogCode && !countryCatalogAllowsTravelerVerificationPolicy(catalogCode)) {
     travelerVerification = "none";
   }
@@ -90,8 +84,7 @@ export function catalogMetaFromSlimRows(
 
 /**
  * 단독 국가·권역 패키지별 카탈로그 메타 (무제한·여행자 인증).
- * flags.kyc=O/X 분포로 나라별 정책을 SSOT 계산.
- * 여행자 인증 목적지 SSOT: 홍콩·마카오·대만 (중국 본토 단독 제외).
+ * 사장님 12/3 16:29 이후 travelerVerification은 항상 none (상품 단위 단정 금지).
  * price_block 미조회 — 목록 API 타임아웃·DB 포화 방지.
  */
 export async function listCountryCatalogMetaByCode(

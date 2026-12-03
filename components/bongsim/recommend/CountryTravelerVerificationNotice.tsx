@@ -17,6 +17,9 @@ type Props = {
 
 /** 선택 국가 중 여행자 인증 대상만 — flags.kyc SSOT 기반 */
 export function CountryTravelerVerificationNotice({ countries }: Props) {
+  // 사장님 12/3 16:29: 상품·국가 단위 인증 필요/불필요 안내 비노출.
+  void countries;
+  return null;
   const relevant = countries.filter((c) => c.policy === "required" || c.policy === "mixed");
   if (relevant.length === 0) return null;
 

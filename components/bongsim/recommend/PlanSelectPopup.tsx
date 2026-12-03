@@ -666,7 +666,8 @@ export function PlanSelectPopup({
     [rawGroups],
   );
 
-  const showAuthToggle = hasBinaryAuthDistribution(allCatalogProducts);
+  // 사장님 12/3 16:29: 상품별 인증 필요/불필요 필터·배지 비노출.
+  const showAuthToggle = false && hasBinaryAuthDistribution(allCatalogProducts);
 
   const windowFilteredGroups = useMemo(
     () => filterPlanGroupsByTripDaysWindow(rawGroups, tripDaysFloored, undefined, matchedDays),

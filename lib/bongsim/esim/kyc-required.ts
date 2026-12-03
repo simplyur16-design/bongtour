@@ -60,22 +60,13 @@ export function hasBinaryAuthDistribution(products: KycProductFlags[]): boolean 
 
 export type KycBadgeState = "required" | "not_required" | null;
 
+/**
+ * 사장님 12/3 16:29: 상품별 여행자 인증 필요/불필요 배지 비노출.
+ * flags.kyc 판별 함수는 인제스트·데이터용으로 유지하고, UI 배지는 항상 숨긴다.
+ */
 export function shouldShowBadge(
-  product: KycProductFlags,
-  distribution: KycLabelDistribution,
+  _product: KycProductFlags,
+  _distribution: KycLabelDistribution,
 ): KycBadgeState {
-  const state = getEffectiveKycLabelState(product);
-  switch (distribution) {
-    case "binary":
-      if (state === "required") return "required";
-      if (state === "not_required") return "not_required";
-      return null;
-    case "required_only":
-      if (state === "required") return "required";
-      return null;
-    case "not_required_only":
-    case "none":
-    default:
-      return null;
-  }
+  return null;
 }

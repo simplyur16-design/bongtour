@@ -100,7 +100,7 @@ describe("esim guide site data", () => {
 
   it("links the install page from FAQ and the auth page when the answer names it", () => {
     const item = COMMON_FAQ.find((faq) => faq.q === ESIM_INSTALL_FAQ_QUESTION);
-    expect(item?.a).toMatch(/인증이 필요한 상품/);
+    expect(item?.a).toMatch(/8985234/);
     expect(item?.links?.map((link) => link.href)).toEqual([ESIM_INSTALL_GUIDE_PATH, ESIM_TRAVELER_AUTH_PATH]);
   });
 });

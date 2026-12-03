@@ -23,7 +23,8 @@ export function TravelerVerificationProductBadge({
 }: Props) {
   const [guideOpen, setGuideOpen] = useState(false);
 
-  if (state == null) return null;
+  // 사장님 12/3 16:29: 상품별 '여행자 인증 필요'·'인증 필요없음' 배지 비노출. 파일은 유지.
+  if (state == null || true) return null;
 
   const sizeClass =
     size === "md" ? "text-xs py-1 px-2" : "text-[10px] py-0.5 px-1.5";

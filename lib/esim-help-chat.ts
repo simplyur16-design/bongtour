@@ -111,11 +111,9 @@ export type EsimHelpChatContext = {
   showTravelerAuth?: boolean
 }
 
-export function esimHelpCategoriesForContext(ctx?: EsimHelpChatContext | null): HelpCategory[] {
-  if (ctx?.showTravelerAuth !== false) return ESIM_HELP_CATEGORIES.map((c) => c)
-  return ESIM_HELP_CATEGORIES.map((c) =>
-    c.id === 'install' ? { ...c, questions: c.questions.filter((q) => q.id !== 'auth') } : c,
-  )
+export function esimHelpCategoriesForContext(_ctx?: EsimHelpChatContext | null): HelpCategory[] {
+  // 사장님 12/3 16:29: 여행자 인증 FAQ는 상품과 무관하게 항상 보인다.
+  return ESIM_HELP_CATEGORIES.map((c) => c)
 }
 
 export function esimHelpCategory(id: string, ctx?: EsimHelpChatContext | null): HelpCategory | null {

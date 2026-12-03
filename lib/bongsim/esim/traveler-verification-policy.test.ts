@@ -36,6 +36,6 @@ describe("traveler verification destination SSOT", () => {
 
     const twO = { plan_name: "대만", flags: { kyc: "O" } };
     expect(getKycLabelDistribution([twO])).toBe("required_only");
-    expect(shouldShowBadge(twO, "required_only")).toBe("required");
+    expect(shouldShowBadge(twO, "required_only")).toBeNull();
   });
 });

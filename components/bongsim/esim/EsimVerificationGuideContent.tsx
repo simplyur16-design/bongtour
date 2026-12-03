@@ -17,15 +17,15 @@ type Props = {
 export function EsimVerificationGuideContent({ className = "" }: Props) {
   return (
     <div className={className}>
-      <p className="text-sm font-semibold text-slate-900">여행자 인증이 필요한 eSIM 안내</p>
+      <p className="text-sm font-semibold text-slate-900">여행자 인증 안내</p>
       <ol className="mt-2 list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-slate-700 lg:text-sm">
         {STEPS.map((step) => (
           <li key={step}>{step}</li>
         ))}
       </ol>
       <p className="mt-3 text-xs leading-relaxed text-slate-600 lg:text-sm">
-        ICCID가 8985234로 시작하는 eSIM만 인증 대상입니다(홍콩·마카오·대만). 중국 본토 등 그 외 ICCID는
-        인증이 필요 없습니다. 결제 후 주문 완료 화면·이메일에서 ICCID를 확인할 수 있어요.
+        대만·홍콩에서 쓸 때, ICCID가 8985234로 시작하는 eSIM만 인증 대상입니다. 8985235·90000 등 그 외
+        ICCID는 인증이 필요 없습니다. 결제 후 이메일·알림톡 바우처 또는 홈페이지 '내 데이터'에서 ICCID를 확인할 수 있어요.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <a

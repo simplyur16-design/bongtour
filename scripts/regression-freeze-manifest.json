@@ -1522,7 +1522,7 @@
         "prebuild",
         "ci"
       ],
-      "summary": "여행자 인증(CMLink) — 홍콩·마카오·대만만, 중국 본토 단독 제외 (ICCID 8985234 SSOT)",
+      "summary": "여행자 인증 안내는 ICCID 8985234 기준. 구매 전 상품별 필요/불필요 배지·카탈로그 칩 비노출. 인제스트 flags.kyc 매핑은 유지. (사장님 12/3 16:29)",
       "checks": [
         {
           "file": "lib/bongsim/esim/traveler-verification-policy.ts",
@@ -36848,7 +36848,7 @@
         "prebuild",
         "ci"
       ],
-      "summary": "여행자 인증 — 홍콩·마카오·대만만 (중국 본토 제외)",
+      "summary": "여행자 인증 — ICCID 8985234 기준, 상품별 배지 비노출",
       "files": [
         "lib/bongsim/esim/traveler-verification-policy.test.ts",
         "lib/bongsim/esim/kyc-required.test.ts"

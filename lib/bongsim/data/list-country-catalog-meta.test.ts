@@ -36,12 +36,12 @@ describe("catalogMetaFromSlimRows", () => {
     expect(meta.cn?.travelerVerification).toBe("none");
   });
 
-  it("keeps required for taiwan when flags.kyc=O", () => {
+  it("does not expose travelerVerification for taiwan even when flags.kyc=O", () => {
     const meta = catalogMetaFromSlimRows(
       [row({ plan_name: "대만", flags: { kyc: "O" }, allowance_label: "1GB", plan_type: "daily" })],
       ["tw"],
     );
-    expect(meta.tw?.travelerVerification).toBe("required");
+    expect(meta.tw?.travelerVerification).toBe("none");
   });
 
   it("marks codes with no active SKU as not sellable", () => {

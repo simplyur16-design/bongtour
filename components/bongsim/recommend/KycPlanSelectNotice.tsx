@@ -15,6 +15,10 @@ type Props = {
  * 국가 공통 KYC 안내(usimsa에 없음)와 분리 — 실제 SKU 기준.
  */
 export function KycPlanSelectNotice({ distribution, compact }: Props) {
+  // 사장님 12/3 16:29: 상품·국가 단위 인증 필요/불필요 안내 비노출.
+  void distribution;
+  void compact;
+  return null;
   if (distribution === "none" || distribution === "not_required_only") return null;
 
   const isBinary = distribution === "binary";

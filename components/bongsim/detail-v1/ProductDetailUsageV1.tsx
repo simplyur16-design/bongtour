@@ -12,11 +12,12 @@ function Block({ title, body }: { title: string; body: string }) {
 
 export function ProductDetailUsageV1({
   usage,
-  showTravelerAuth = false,
+  showTravelerAuth = true,
 }: {
   usage: BongsimProductDetailUsageV1;
   showTravelerAuth?: boolean;
 }) {
+  void showTravelerAuth;
   return (
     <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-labelledby="usage-heading">
       <h2 id="usage-heading" className="text-[15px] font-semibold text-slate-900">
@@ -25,17 +26,11 @@ export function ProductDetailUsageV1({
       <div className="mt-3 grid gap-3">
         <Block title="활성화 정책" body={usage.activation_policy_raw} />
         <Block title="설치 기준" body={usage.install_benchmark_raw} />
-        <div className="grid grid-cols-2 gap-3">
-          <Block title="핫스팟" body={usage.hotspot_flag_raw} />
-          <Block title="신원인증(KYC)" body={usage.kyc_flag_raw} />
-        </div>
+        <Block title="핫스팟" body={usage.hotspot_flag_raw} />
       </div>
       <div className="mt-4 border-t border-slate-100 pt-3">
         <p className="text-[12px] font-semibold text-slate-700">eSIM 설치 방법</p>
-        {showTravelerAuth ? (
-          <p className="mt-1 text-[13px] text-slate-600">이 상품은 신원인증(KYC)이 O이므로 여행자 인증 안내를 먼저 보세요.</p>
-        ) : null}
-        <EsimInstallGuideLinks includeAuth={showTravelerAuth} className="mt-2 block text-[13px]" />
+        <EsimInstallGuideLinks includeAuth className="mt-2 block text-[13px]" />
       </div>
     </section>
   );

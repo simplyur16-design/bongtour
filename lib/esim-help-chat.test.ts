@@ -18,9 +18,10 @@ describe('esim help chat', () => {
     const refund = esimHelpTopic('refund')
     const stored = ADMIN_DRAFT_FAQ.find((item) => item.id === 'esim-refund')?.answer
     expect(refund?.lines[0]).toBe(stored)
-    expect(esimHelpTopic('auth')?.lines.some((line) => line.includes('신원인증(KYC)'))).toBe(true)
-    expect(esimHelpTopic('auth')?.lines.some((line) => line.includes('홍콩') && line.includes('마카오') && line.includes('대만'))).toBe(true)
-    expect(esimHelpTopic('auth')?.lines.some((line) => line.includes('중국 본토 단독') && line.includes('X'))).toBe(true)
+    expect(esimHelpTopic('auth')?.lines.some((line) => line.includes('8985234'))).toBe(true)
+    expect(esimHelpTopic('auth')?.lines.some((line) => line.includes('대만') && line.includes('홍콩'))).toBe(true)
+    expect(esimHelpTopic('auth')?.lines.some((line) => line.includes('global.cmlink.com/en/real-name'))).toBe(true)
+    expect(esimHelpTopic('auth')?.lines.some((line) => line.includes('마카오'))).toBe(false)
     expect(ESIM_HELP_TOPICS.map((topic) => topic.label)).toEqual([
       '아이폰 설치',
       '갤럭시 설치',
@@ -80,15 +81,19 @@ describe('esim help chat', () => {
     expect(galaxy.short.startsWith('eSIM 발급받기')).toBe(true)
   })
 
-  it('여행자 인증 질문은 상품이 대상이 아니면 숨긴다', () => {
+  it('여행자 인증 질문은 상품과 무관하게 항상 보인다', () => {
     const hidden = esimHelpCategoriesForContext({ showTravelerAuth: false })
     const shown = esimHelpCategoriesForContext({ showTravelerAuth: true })
     const hiddenIds = hidden.find((c) => c.id === 'install')?.questions.map((q) => q.id) ?? []
     const shownIds = shown.find((c) => c.id === 'install')?.questions.map((q) => q.id) ?? []
-    expect(hiddenIds).not.toContain('auth')
+    expect(hiddenIds).toContain('auth')
     expect(shownIds).toContain('auth')
     expect(hiddenIds.length).toBeGreaterThanOrEqual(3)
     expect(hiddenIds.length).toBeLessThanOrEqual(5)
+    const auth = shown.find((c) => c.id === 'install')?.questions.find((q) => q.id === 'auth')
+    expect(auth?.answer).toMatch(/1\. /)
+    expect(auth?.answer).toMatch(/8985234xxxxxxxxxxxx/)
+    expect(auth?.answer).not.toMatch(/유심사|usimsa/i)
   })
 })
 
