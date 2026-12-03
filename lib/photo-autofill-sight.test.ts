@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coverSearchSights, deriveDaySights, isCityOnlySight, sightMatchInText, sightProfile, sightSearchQueries } from '@/lib/photo-autofill-sight'
+import { coverSearchSights, deriveDaySights, foldPhotoText, isCityOnlySight, sightMatchInText, sightProfile, sightSearchQueries, verifiedNativeSightAliases } from '@/lib/photo-autofill-sight'
 
 const day = (routeText: string, title = '', description: string | null = null, imageKeyword: string | null = null) => ({
   title,
@@ -81,5 +81,46 @@ describe('photo-autofill-sight: 이름 일치(별칭 포함)', () => {
     expect(coverSearchSights(['홍콩', 'Hong Kong'], ['Ruins of St Paul', 'Hong Kong'])).toEqual(['Ruins of St Paul'])
     expect(coverSearchSights(['Ruins of St Paul'], ['National Palace Museum'])[0]).toBe('National Palace Museum')
     expect(coverSearchSights([''], ['National Palace Museum'])).toEqual(['National Palace Museum'])
+  })
+})
+
+
+describe('확인된 현지어 고유명 검색·장소 일치(01:46)', () => {
+  it('foldPhotoText가 한자·가나 고유명을 지우지 않는다', () => {
+    expect(foldPhotoText('象鼻山')).toBe('象鼻山')
+    expect(foldPhotoText('清水寺')).toBe('清水寺')
+    expect(foldPhotoText('金閣寺')).toBe('金閣寺')
+  })
+
+  it('코끼리코 언덕·상비산 검색어에 확인된 한자 공식명 象鼻山이 들어간다', () => {
+    const aliases = verifiedNativeSightAliases('코끼리코 언덕')
+    expect(aliases.some((a) => a.alias === '象鼻山' && a.source === 'sight_alias_groups')).toBe(true)
+    const qs = sightSearchQueries('코끼리코 언덕')
+    expect(qs[0]).toBe('Xiangbi Shan')
+    expect(qs).toContain('象鼻山')
+  })
+
+  it('청수사·Kiyomizu-dera 검색·사진 태그에 확인된 한자명 清水寺가 쓰인다', () => {
+    const aliases = verifiedNativeSightAliases('Kiyomizu-dera')
+    expect(aliases.some((a) => a.alias === '清水寺' && a.source === 'schedule_poi_regex_ssot')).toBe(true)
+    expect(sightSearchQueries('Kiyomizu-dera')).toContain('清水寺')
+    const prof = sightProfile('Kiyomizu-dera')
+    expect(sightMatchInText(prof, 'Autumn leaves at 清水寺, Kyoto')).toBeTruthy()
+    expect(sightMatchInText(prof, 'Kiyomizu-dera temple')).toBeTruthy()
+  })
+
+  it('도시 한자명만(杭州)은 관광지 검색어에 넣지 않는다', () => {
+    const qs = sightSearchQueries('West Lake Hangzhou')
+    expect(qs[0]).toBe('West Lake')
+    expect(qs).not.toContain('杭州')
+    const westLakeNative = verifiedNativeSightAliases('West Lake')
+    expect(westLakeNative.some((a) => a.alias === '西湖')).toBe(true)
+    expect(westLakeNative.some((a) => a.alias === '杭州')).toBe(false)
+  })
+
+  it('사전에 없는 현지어 표기를 추측해서 만들지 않는다', () => {
+    const aliases = verifiedNativeSightAliases('Wat Pho')
+    // 기존 별칭표에 태국어 문자가 없으므로 태국어를 지어내지 않는다
+    expect(aliases.every((a) => !/[฀-๿]/.test(a.alias))).toBe(true)
   })
 })

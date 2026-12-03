@@ -16,6 +16,8 @@ import { parseFlightSectionVerygoodtour } from '@/lib/flight-parser-verygoodtour
 import { parseFlightSectionYbtour } from '@/lib/flight-parser-ybtour'
 import { parseFlightSectionHanjintour, parseHanjintourFlightsFromDays } from '@/lib/flight-parser-hanjintour'
 import { isRegisterPendingPhotosReady, scheduleDayPhotoNotRequired } from '@/lib/register-pending-photos-ready'
+import { sightMatchInText, sightProfile } from '@/lib/photo-autofill-sight'
+import { firstMatchingScheduleSpotEn } from '@/lib/schedule-poi-regex-ssot'
 
 export const GATE_V2_REASON = {
   departure_city_flight_mismatch: 'departure_city_flight_mismatch',
@@ -1216,6 +1218,10 @@ export function pixabayCandidateMatchesDayPlace(candidate: PixabayPlaceCandidate
   const placeCountries = new Set([...placeKeys].map((k) => CITY_COUNTRY[k]).filter((c): c is string => !!c))
   const metaCountries = new Set([...metaKeys].map((k) => CITY_COUNTRY[k]).filter((c): c is string => !!c))
   if (placeCountries.size > 0 && [...metaCountries].some((c) => !placeCountries.has(c))) return false
+  // 관광지명·설명문 기준 일치(확인된 현지어 고유명 포함). 도시명만 같은 사진은 여기서 통과시키지 않는다.
+  const placeSight = firstMatchingScheduleSpotEn(placeText) || String(placeText ?? '').trim()
+  const prof = sightProfile(placeSight)
+  if ((prof.kind === 'sight' || prof.kind === 'generic') && sightMatchInText(prof, meta)) return true
   // 그날 장소가 도시보다 구체적(바나힐·오행산 등)이면 그 장소 키가 후보에 있어야 한다. 도시명만 같은 사진은 쓰지 않는다.
   const specific = [...placeKeys].filter((k) => !BROAD_DEST_CITIES.has(k) && !KR_DEP_KEYS.has(k))
   if (specific.length > 0 && metaKeys.size > 0) return specific.some((k) => metaKeys.has(k))

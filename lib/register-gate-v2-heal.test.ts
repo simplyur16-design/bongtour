@@ -1072,6 +1072,10 @@ describe('register-gate-v2-heal 00:30 문과장 hardening', () => {
     expect(pixabayCandidateMatchesDayPlace(cand('boracay, beach', 800), '보라카이')).toBe(false)
     expect(pixabayCandidateMatchesDayPlace(cand('paris, eiffel tower'), '홍콩 소호거리')).toBe(false)
   })
+  it('matches a Pixabay candidate tagged with a verified native-script sight name', () => {
+    expect(pixabayCandidateMatchesDayPlace(cand('清水寺, kyoto, autumn'), '청수사')).toBe(true)
+    expect(pixabayCandidateMatchesDayPlace(cand('osaka castle, osaka'), '청수사')).toBe(false)
+  })
   it('a 장가계 고속열차 title with a verified ICN flight drops the regional tag and is not a KTX hold', () => {
     const r = autoHealRegisterProduct({
       slug: 'pkg-hn-ktx', title: '[고속열차 왕복] 장가계 5일', destination: '장가계', primaryDestination: '장가계',

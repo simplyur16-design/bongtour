@@ -124,7 +124,9 @@ describe('place-dict-1128 queries are sight names only (사장님 08:55)', () =>
     expect(sightSearchQueries('Sydney Opera House')).toEqual(['Sydney Opera House'])
   })
   it('appended city is still stripped: West Lake Hangzhou → West Lake, Xian alone → none', () => {
-    expect(sightSearchQueries('West Lake Hangzhou')).toEqual(['West Lake'])
+    expect(sightSearchQueries('West Lake Hangzhou')[0]).toBe('West Lake')
+    expect(sightSearchQueries('West Lake Hangzhou')).toContain('西湖')
+    expect(sightSearchQueries('West Lake Hangzhou')).not.toContain('杭州')
     expect(sightSearchQueries('Xian')).toEqual([])
   })
   it('every allow-list entry contains a city word (otherwise it does not belong on the list)', () => {

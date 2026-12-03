@@ -5,18 +5,34 @@
  * - 별칭 사전(SIGHT_ALIAS_GROUPS)으로 같은 명소의 다른 표기를 같은 명소로 본다.
  * REGRESSION-FREEZE[photo-autofill-sight]: 명소 추출·도시만 탈락·별칭 일치 — manifest
  */
-import { englishFromScheduleKoreanSegmentWithRegex, findAllScheduleSpotMatchesInText, firstMatchingScheduleSpotEn, scheduleSpotRulesMatchingKeyword } from '@/lib/schedule-poi-regex-ssot'
+import { englishFromScheduleKoreanSegmentWithRegex, findAllScheduleSpotMatchesInText, firstMatchingScheduleSpotEn, firstMatchingScheduleCityEn, scheduleSpotRulesMatchingKeyword, SCHEDULE_SPOT_KO_REGEX_RULES, SCHEDULE_CITY_KO_REGEX_RULES } from '@/lib/schedule-poi-regex-ssot'
 import { LANDMARK_HOME, PLACE_NAMES } from '@/lib/register-photo-match-gate'
+import { isBareCityOrCountryKeyword } from '@/lib/pexels-place-name-keyword'
 
+/** 라틴·한글에 더해, 확인된 현지어 고유명 대조용으로 한자·가나·태국 문자도 남긴다(01:46). 베트남어 성조는 NFD 분해 후 라틴만 남는다. */
 export function foldPhotoText(value: unknown): string {
   return String(value ?? '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9가-힣]+/g, ' ')
+    .replace(/[^a-z0-9가-힣\u3040-\u30ff\u31f0-\u31ff\u3400-\u9fff\u0e00-\u0e7f]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
 }
+
+/** 한자·히라가나·가타카나·태국 문자 고유명(2자 이상). */
+export const NATIVE_SIGHT_SCRIPT_RE = /[\u3040-\u30ff\u31f0-\u31ff\u3400-\u9fff\u0e00-\u0e7f]{2,}/g
+
+/** 정규식 문자클래스 안의 조각은 버리고, 확인된 리터럴 고유명만 뽑는다. 새 이름을 추측하지 않는다. */
+export function nativeScriptLiteralsFromRegexSource(source: string): string[] {
+  const noClass = source.replace(/\\\[/g, '\0').replace(/\[[^\]]*\]/g, ' ').replace(/\0/g, '[')
+  const decoded = noClass.replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+  return [...new Set(decoded.match(NATIVE_SIGHT_SCRIPT_RE) ?? [])]
+}
+
+export type VerifiedNativeAliasSource = 'sight_alias_groups' | 'schedule_poi_regex_ssot'
+export type VerifiedNativeAlias = { alias: string; source: VerifiedNativeAliasSource }
+
 
 /** 같은 명소의 다른 이름(영문·현지·한글). 모두 소문자·악센트 제거 형태로 비교한다. */
 export const SIGHT_ALIAS_GROUPS: ReadonlyArray<readonly string[]> = [
@@ -183,17 +199,175 @@ export function sightCoreQuery(nameRaw: string): string {
   return foldPhotoText(q) === foldPhotoText(nameRaw) ? '' : q
 }
 
-function aliasGroupOf(folded: string): readonly string[] | null {
+function aliasRawGroupOf(folded: string): readonly string[] | null {
   for (const g of SIGHT_ALIAS_GROUPS) {
     const members = g.map(foldPhotoText)
-    if (members.includes(folded)) return members
+    if (members.includes(folded)) return g
   }
   for (const g of SIGHT_ALIAS_GROUPS) {
     const members = g.map(foldPhotoText)
-    if (members.some((m) => m.length >= 5 && ` ${folded} `.includes(` ${m} `))) return members
+    if (members.some((m) => m.length >= 5 && ` ${folded} `.includes(` ${m} `))) return g
   }
   return null
 }
+
+function aliasGroupOf(folded: string): readonly string[] | null {
+  const raw = aliasRawGroupOf(folded)
+  return raw ? raw.map(foldPhotoText) : null
+}
+
+/**
+ * 확인된 자료에만 있는 현지어 고유명(한자·가나·태국 문자). 추측한 번역은 넣지 않는다.
+ * 출처: SIGHT_ALIAS_GROUPS, schedule-poi-regex-ssot 리터럴. 도시명만인 표기는 제외.
+ */
+function compactKo(value: string): string {
+  return String(value ?? '').normalize('NFC').replace(/\s+/g, '')
+}
+
+function isKnownCityLabel(label: string): boolean {
+  const t = label.trim()
+  if (!t || /[.*+?()[\]{}]/.test(t)) return false
+  NATIVE_SIGHT_SCRIPT_RE.lastIndex = 0
+  if (NATIVE_SIGHT_SCRIPT_RE.test(t)) return false
+  NATIVE_SIGHT_SCRIPT_RE.lastIndex = 0
+  if (isCityToken(foldPhotoText(t))) return true
+  if (firstMatchingScheduleCityEn(t)) return true
+  const compact = compactKo(t)
+  return Object.values(PLACE_NAMES).some((names) => names.some((n) => compactKo(n) === compact || (foldPhotoText(n) && foldPhotoText(n) === foldPhotoText(t))))
+}
+
+/** 도시 정규식·도시만 있는 선택 그룹에 나온 한자·가나 표기. 관광지 별칭에서 제외한다. */
+let cityNativeMemo: Set<string> | null = null
+function verifiedCityNativeScripts(): Set<string> {
+  if (cityNativeMemo) return cityNativeMemo
+  const out = new Set<string>()
+  const harvestCityGroups = (source: string) => {
+    const noClass = source.replace(/\\\[/g, '\0').replace(/\[[^\]]*\]/g, ' ').replace(/\0/g, '[')
+    const decoded = noClass.replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    const groupRe = /\(\?:([^)]+)\)|\(([^)?*][^)]*)\)/g
+    let m: RegExpExecArray | null
+    while ((m = groupRe.exec(decoded))) {
+      const alts = (m[1] ?? m[2] ?? '').split('|').map((s) => s.replace(/\\/g, '').trim()).filter(Boolean)
+      if (alts.length < 2) continue
+      const cityish = alts.filter((a) => isKnownCityLabel(a))
+      const natives = alts.filter((a) => {
+        NATIVE_SIGHT_SCRIPT_RE.lastIndex = 0
+        return NATIVE_SIGHT_SCRIPT_RE.test(a)
+      })
+      NATIVE_SIGHT_SCRIPT_RE.lastIndex = 0
+      if (cityish.length >= 2 && cityish.length + natives.length === alts.length) {
+        for (const n of natives) out.add(n)
+      }
+    }
+  }
+  for (const rule of SCHEDULE_CITY_KO_REGEX_RULES) {
+    for (const n of nativeScriptLiteralsFromRegexSource(rule.re.source)) out.add(n)
+    harvestCityGroups(rule.re.source)
+  }
+  for (const rule of SCHEDULE_SPOT_KO_REGEX_RULES) harvestCityGroups(rule.re.source)
+  cityNativeMemo = out
+  return out
+}
+
+function isDistinctiveSightFold(folded: string): boolean {
+  const toks = folded.split(' ').filter(Boolean)
+  if (toks.length === 0) return false
+  if (toks.some((w) => /[\u3040-\u30ff\u31f0-\u31ff\u3400-\u9fff\u0e00-\u0e7f]/.test(w))) return true
+  if (toks.length === 1) {
+    const w = toks[0]!
+    return w.length >= 4 && !GENERIC_NOUNS.has(w) && !STOP_TOKENS.has(w) && !isCityToken(w)
+  }
+  // West Lake·Nagoya Castle 같은 두 낱말 공식명은 유지. castle 단독 같은 일반 명사만 탈락.
+  return !toks.every((w) => GENERIC_NOUNS.has(w) || STOP_TOKENS.has(w))
+}
+
+function aliasLookupFolds(sight: string): string[] {
+  const keys: string[] = []
+  const add = (k: string) => {
+    if (k && !keys.includes(k) && isDistinctiveSightFold(k)) keys.push(k)
+  }
+  add(foldPhotoText(sight))
+  const official = officialSearchName(sight)
+  if (official) {
+    add(foldPhotoText(official))
+    add(foldPhotoText(stripCityWordsFromQuery(official) || official))
+  }
+  const en = firstMatchingScheduleSpotEn(sight)
+  if (en) {
+    add(foldPhotoText(en))
+    add(foldPhotoText(stripCityWordsFromQuery(en) || en))
+  }
+  const ko = compactKo(sight)
+  if (/[가-힣]/.test(ko)) {
+    for (const g of SIGHT_ALIAS_GROUPS) {
+      if (g.some((a) => compactKo(a) === ko)) {
+        for (const m of g) add(foldPhotoText(m))
+      }
+    }
+  }
+  return keys
+}
+
+/**
+ * 확인된 자료에만 있는 현지어 고유명(한자·가나·태국 문자). 추측한 번역은 넣지 않는다.
+ * 출처: SIGHT_ALIAS_GROUPS, schedule-poi-regex-ssot 리터럴. 도시명만인 표기는 제외.
+ */
+export function verifiedNativeSightAliases(sight: string): VerifiedNativeAlias[] {
+  const lookup = aliasLookupFolds(sight)
+  const compact = compactKo(sight)
+  if (lookup.length === 0 && !/[가-힣]/.test(compact) && !NATIVE_SIGHT_SCRIPT_RE.test(sight)) return []
+  NATIVE_SIGHT_SCRIPT_RE.lastIndex = 0
+  const cityNative = verifiedCityNativeScripts()
+  const out: VerifiedNativeAlias[] = []
+  const seen = new Set<string>()
+  const add = (alias: string, source: VerifiedNativeAliasSource) => {
+    const a = String(alias ?? '').trim()
+    NATIVE_SIGHT_SCRIPT_RE.lastIndex = 0
+    if (!a || !NATIVE_SIGHT_SCRIPT_RE.test(a)) return
+    NATIVE_SIGHT_SCRIPT_RE.lastIndex = 0
+    if (cityNative.has(a)) return
+    const key = foldPhotoText(a) || compactKo(a)
+    if (!key || seen.has(key)) return
+    if (isCityToken(key) || key.split(' ').every((tok) => !tok || isCityToken(tok))) return
+    const cityEn = firstMatchingScheduleCityEn(a)
+    if (cityEn && (foldPhotoText(cityEn) === key || foldPhotoText(a) === foldPhotoText(cityEn))) return
+    if (isBareCityOrCountryKeyword(a) || isBareCityOrCountryKeyword(key)) return
+    seen.add(key)
+    out.push({ alias: a, source })
+  }
+  const considerGroups = new Set<readonly string[]>()
+  for (const folded of lookup) {
+    const rawGroup = aliasRawGroupOf(folded)
+    if (rawGroup) considerGroups.add(rawGroup)
+  }
+  if (/[가-힣]/.test(compact)) {
+    for (const g of SIGHT_ALIAS_GROUPS) {
+      if (g.some((a) => compactKo(a) === compact)) considerGroups.add(g)
+    }
+  }
+  NATIVE_SIGHT_SCRIPT_RE.lastIndex = 0
+  if (NATIVE_SIGHT_SCRIPT_RE.test(sight)) {
+    NATIVE_SIGHT_SCRIPT_RE.lastIndex = 0
+    for (const g of SIGHT_ALIAS_GROUPS) {
+      if (g.some((a) => foldPhotoText(a) === foldPhotoText(sight) || a === sight)) considerGroups.add(g)
+    }
+  }
+  NATIVE_SIGHT_SCRIPT_RE.lastIndex = 0
+  for (const g of considerGroups) for (const a of g) add(a, 'sight_alias_groups')
+  for (const rule of SCHEDULE_SPOT_KO_REGEX_RULES) {
+    const natives = nativeScriptLiteralsFromRegexSource(rule.re.source)
+    if (natives.length === 0) continue
+    const enFold = foldPhotoText(rule.en)
+    const enCore = foldPhotoText(stripCityWordsFromQuery(rule.en) || rule.en)
+    const nativeFolds = natives.map(foldPhotoText)
+    const coreOk = Boolean(enCore && isDistinctiveSightFold(enCore))
+    if (lookup.includes(enFold) || (coreOk && lookup.includes(enCore)) || nativeFolds.some((n) => n && isDistinctiveSightFold(n) && lookup.includes(n)) || natives.includes(sight) || natives.some((n) => compact && compactKo(n) === compact)) {
+      for (const a of natives) add(a, 'schedule_poi_regex_ssot')
+    }
+  }
+  return out
+}
+
 
 export function sightProfile(nameRaw: string): SightProfile {
   const name = String(nameRaw ?? '').trim()
@@ -216,9 +390,10 @@ export function sightProfile(nameRaw: string): SightProfile {
   if (head.length >= 2) required = head
   else if (head.length === 1) required = head[0]!.length >= 6 && nouns.length === 0 ? head : [...head, ...nouns.slice(0, 1)]
   else required = nonCity.filter((t) => !['old', 'town', 'city', 'national'].includes(t)).slice(0, 2)
-  if (alias) return { name, kind: 'sight', phraseTerms: [...new Set([folded, ...alias])].filter(Boolean), requiredTokens: required.length >= 2 || (required.length === 1 && required[0]!.length >= 4) ? required : [], needsCityAnchor: false, coreTokens: sightCoreTokens(name) }
+  const nativeFolds = verifiedNativeSightAliases(name).map((x) => foldPhotoText(x.alias)).filter(Boolean)
+  if (alias) return { name, kind: 'sight', phraseTerms: [...new Set([folded, ...alias, ...nativeFolds])].filter(Boolean), requiredTokens: required.length >= 2 || (required.length === 1 && required[0]!.length >= 4) ? required : [], needsCityAnchor: false, coreTokens: sightCoreTokens(name) }
   if (required.length === 0 || (required.length === 1 && required[0]!.length < 4)) return empty
-  const phrases = new Set<string>([folded, ...(alias ?? [])])
+  const phrases = new Set<string>([folded, ...(alias ?? []), ...nativeFolds])
   const weakOnly = strong.length === 0
   return {
     name,
@@ -253,10 +428,15 @@ export function sightMatchInText(profile: SightProfile, textRaw: string, anchorT
     return anchorTermsRaw.map(foldPhotoText).filter(Boolean).some((a) => text.includes(` ${a} `))
   }
   const anchored = () => anchorTermsRaw.map(foldPhotoText).filter(Boolean).some((a) => text.includes(` ${a} `))
+  const compactText = text.replace(/ /g, '')
   for (const p of profile.phraseTerms) {
-    if (!p || !text.includes(` ${p} `)) continue
+    if (!p) continue
+    NATIVE_SIGHT_SCRIPT_RE.lastIndex = 0
+    const nativeHit = NATIVE_SIGHT_SCRIPT_RE.test(p) && compactText.includes(p.replace(/ /g, ''))
+    NATIVE_SIGHT_SCRIPT_RE.lastIndex = 0
+    if (!nativeHit && !text.includes(` ${p} `)) continue
     // 일반 명사·흔한 형용사로만 이루어진 이름(blue mosque, old town square)은 같은 이름 다른 도시가 많아 도시 낱말이 같이 있어야 한다
-    const distinctive = p.split(' ').some((w) => w && !STOP_TOKENS.has(w) && !GENERIC_NOUNS.has(w) && !WEAK_ADJ.has(w) && !isCityToken(w))
+    const distinctive = p.split(' ').some((w) => w && !STOP_TOKENS.has(w) && !GENERIC_NOUNS.has(w) && !WEAK_ADJ.has(w) && !isCityToken(w)) || nativeHit
     if (anchorOk() && (distinctive || anchored())) return p
   }
   // REGRESSION-FREEZE[sight-compact-spelling-1128]: 띄어쓰기·하이픈 차이(Nong Nooch / nongnooch)로 맞는 사진을 틀림 판정하지 않는다.
@@ -757,21 +937,29 @@ export function officialSearchName(sight: string): string | null {
   return null
 }
 
+function withVerifiedNativeQueries(english: string[], sight: string): string[] {
+  const native = verifiedNativeSightAliases(sight)
+    .map((x) => x.alias)
+    .filter((a) => !english.some((e) => foldPhotoText(e) === foldPhotoText(a)))
+  return [...english, ...native]
+}
+
 export function sightSearchQueries(sight: string): string[] {
   // REGRESSION-FREEZE[place-dict-1128] no-city-in-query: 도시명 단독·명소명에 도시를 덧붙인 검색어 금지(사전 표기 'West Lake Hangzhou' 도 'West Lake' 로). 공식명 허용 목록만 예외 — manifest
+  // 영문 공식 검색어 뒤에, 확인된 자료의 현지어 고유명만 덧붙인다(01:46). 추측 번역·도시명 단독은 넣지 않는다.
   const preferred = officialSearchName(String(sight ?? ''))
   if (preferred) {
     const officialCity = officialNameWithCityWord(preferred)
-    if (officialCity) return [officialCity]
+    if (officialCity) return withVerifiedNativeQueries([officialCity], officialCity)
     const base = stripCityWordsFromQuery(preferred.replace(/\s+/g, ' '))
     if (!base) return []
     const prof = sightProfile(base)
     if (prof.kind === 'city' || prof.kind === 'empty') return []
     if (prof.kind === 'generic' && base.split(' ').length < 2) return []
-    return [base]
+    return withVerifiedNativeQueries([base], base)
   }
   const official = officialNameWithCityWord(String(sight ?? ''))
-  if (official) return [official]
+  if (official) return withVerifiedNativeQueries([official], official)
   const base = stripCityWordsFromQuery(String(sight ?? '').replace(/\s+/g, ' '))
   if (!base) return []
   const prof = sightProfile(base)
@@ -783,5 +971,6 @@ export function sightSearchQueries(sight: string): string[] {
   const core = sightCoreQuery(base)
   if (core && !out.includes(core)) out.push(core)
   // REGRESSION-FREEZE[place-dict-1128] no-city-in-query: 축약 검색어도 도시 낱말 없이 — manifest
-  return out.slice(0, 2)
+  return withVerifiedNativeQueries(out.slice(0, 2), base)
 }
+

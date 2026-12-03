@@ -6,13 +6,15 @@
 import { getFinalScheduleDayImageUrl } from '@/lib/final-image-selection'
 import { isRegisterScheduleNoPlacePhotoDay } from '@/lib/register-schedule-day-summary-finalize'
 
-/** 출발·귀국·공항 이동일이고 관광 장소가 없을 때만 사진을 요구하지 않는다. */
+/** 출발·귀국·공항 이동일이고 관광 장소가 없을 때만 사진을 요구하지 않는다.
+ *  마지막 날이라는 이유만으로 이동일로 보지 않는다. 도시명만 있고 관광지가 없는 날의 빈 사진은 not ready(01:46).
+ */
 export function scheduleDayPhotoNotRequired(
   row: { day?: number; title?: string | null; routeText?: string | null; hotelText?: string | null },
   maxDay: number,
 ): boolean {
   const text = `${row.title ?? ''} ${row.routeText ?? ''}`
-  const travel = /귀국|출발|공항/.test(text) || (maxDay >= 2 && Number(row.day) === maxDay)
+  const travel = /귀국|출발|공항/.test(text)
   if (!travel) return false
   return isRegisterScheduleNoPlacePhotoDay({ ...row, day: Number(row.day) || 0 }, maxDay)
 }
