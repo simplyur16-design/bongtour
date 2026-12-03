@@ -16,6 +16,9 @@ import { useSimplyurIntl, useSimplyurT } from "@/components/simplyur/SimplyurInt
 import type { SimplyurPublicProduct } from "@/lib/simplyur/public-product";
 import { normalizeSimplyurBuyerPhone } from "@/lib/simplyur/checkout/buyer-phone";
 import type { SimplyurProductViewState } from "@/lib/simplyur/product-design";
+import { EximbayPaymentFailNotice } from "@/components/simplyur/checkout/EximbayPaymentFailNotice";
+import { eximbayCustomerLocaleFromSimplyur } from "@/lib/payment/eximbay-error-messages";
+
 
 // REGRESSION-FREEZE[simplyur-eximbay-live-checkout]: Eximbay live request_pay — manifest
 // REGRESSION-FREEZE[simplyur-eximbay-live-checkout]: unlock UI after cancel — manifest
@@ -40,6 +43,8 @@ type Props = {
   /** Signed-in Google/Apple/email — prefill QR delivery address */
   initialBuyerEmail?: string;
   paymentFailed?: boolean;
+  /** Eximbay rescode from return_url — display only */
+  paymentFailRescode?: string;
   checkoutEnabled?: boolean;
   /** Dev-only Eximbay FGKey smoke */
   eximbayPrepUi?: boolean;
@@ -73,6 +78,7 @@ export function SimplyurCheckoutClient({
   initialState = initialProduct ? "loaded" : "not_found",
   initialBuyerEmail = "",
   paymentFailed = false,
+  paymentFailRescode = "",
   checkoutEnabled = SIMPLYUR_CHECKOUT_ENABLED,
   eximbayPrepUi = false,
 }: Props) {
@@ -243,9 +249,20 @@ export function SimplyurCheckoutClient({
     );
   }
 
+  const failNotice =
+    paymentFailed || paymentFailRescode ? (
+      <EximbayPaymentFailNotice
+        rescode={paymentFailRescode}
+        locale={eximbayCustomerLocaleFromSimplyur(locale)}
+        title="Payment not completed"
+        className="rounded-2xl border border-red-200 bg-red-50 px-4 py-4 text-sm text-red-950"
+      />
+    ) : null;
+
   if (!optionApiId || !product || initialState === "not_found") {
     return (
       <main className="mx-auto max-w-lg px-4 py-10" style={CHECKOUT_MAIN_TAB_CLEARANCE}>
+        {failNotice ? <div className="mb-6">{failNotice}</div> : null}
         <p className="text-sm text-[color:var(--su-ink-muted)]">{tr("product.notFound")}</p>
         <Link href={simplyurPath(locale, "/recommend")} className="mt-4 inline-block su-text-dan underline">
           {tr("product.backToPlans")}
@@ -258,6 +275,7 @@ export function SimplyurCheckoutClient({
     return (
       <main className="mx-auto max-w-lg px-4 py-10 sm:px-6" style={CHECKOUT_MAIN_TAB_CLEARANCE}>
         <h1 className="text-2xl font-bold su-text-ink">{tr("checkout.title")}</h1>
+        {failNotice ? <div className="mt-6">{failNotice}</div> : null}
         <div className="su-card mt-6 border border-[color:var(--su-dan-muted)] bg-[color:var(--su-dan-muted)] p-5">
           <p className="font-semibold su-text-dan">{tr("product.checkoutSoon")}</p>
           <p className="mt-2 text-sm leading-relaxed text-[color:var(--su-ink-muted)]">{tr("product.checkoutSoonHint")}</p>
@@ -365,9 +383,7 @@ export function SimplyurCheckoutClient({
           </span>
         </label>
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
-        {paymentFailed ? (
-          <p className="text-sm text-red-600">{tr("checkout.errorGeneric")}</p>
-        ) : null}
+        {failNotice}
 
         <button
           type="submit"

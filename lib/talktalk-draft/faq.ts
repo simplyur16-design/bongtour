@@ -1147,6 +1147,22 @@ export const ADMIN_DRAFT_FAQ: readonly TalktalkDraftFaqItem[] = [
     'package',
   ),
   inquiry(
+    'esim-pay-fail-x000',
+    '카드사에서 결제를 거절했어요 (오류코드 X000)',
+    '카드사에서 결제를 승인하지 않았어요. 카드 앱에서 해외결제 허용(차단 해제)과 한도를 확인한 뒤 다시 시도하시거나, 다른 카드로 결제해 주세요.',
+    'lib/payment/eximbay-error-messages.ts',
+    ['esim', 'payment'],
+    'esim',
+  ),
+  inquiry(
+    'esim-pay-fail-general',
+    '결제가 실패했어요',
+    '결제가 완료되지 않았어요. 잠시 후 다시 시도하시거나 다른 카드로 결제해 주세요. 화면에 오류코드가 있으면 그 코드를 고객센터에 알려 주세요. 계속 실패하면 고객센터로 문의해 주세요.',
+    'lib/payment/eximbay-error-messages.ts',
+    ['esim', 'payment'],
+    'esim',
+  ),
+  inquiry(
     'faq-agent-connect',
     '상담원과 직접 이야기하고 싶어요.',
     "'상담원 연결'이라고 남겨 주시면 담당 상담원에게 바로 연결해 드려요. 상담 가능 시간에 순서대로 답변드리고 있어요.",
@@ -1196,7 +1212,7 @@ const TOPIC_SUBGROUP_LABEL: Record<TalktalkFaqTopic, string> = {
 const ESIM_SUBGROUP_IDS: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['설치·개통', ['esim-iphone', 'esim-android', 'esim-when', 'esim-reg-wifi', 'esim-reg-manual-ios', 'esim-reg-manual-android', 'esim-reg-reset', 'esim-carrier-popup', 'esim-add-ios', 'esim-add-android', 'esim-install-window', 'esim-local-install-error', 'esim-early-install']],
   ['데이터·핫스팟', ['esim-roaming', 'esim-offline', 'esim-data-roaming', 'esim-airplane', 'esim-apn', 'esim-hotspot', 'esim-usage-phone', 'esim-usage-mypage', 'boss-esim-topup', 'boss-esim-speed']],
-  ['구매·결제', ['esim-qr-sent', 'esim-qr-missing', 'esim-activate', 'esim-qr-resend']],
+  ['구매·결제', ['esim-qr-sent', 'esim-qr-missing', 'esim-activate', 'esim-qr-resend', 'esim-pay-fail-x000', 'esim-pay-fail-general']],
   ['취소·환불', ['esim-refund', 'esim-exchange', 'esim-reinstall', 'esim-remove-steps', 'esim-move']],
   ['기기 호환', ['esim-device-check', 'esim-models', 'esim-lock', 'esim-dual', 'esim-voice']],
 ]

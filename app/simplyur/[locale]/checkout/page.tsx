@@ -12,7 +12,7 @@ import { isSimplyurEximbayPrepUiEnabled } from "@/lib/simplyur/payments/eximbay-
 
 type Props = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ optionApiId?: string; failed?: string; buyerEmail?: string }>;
+  searchParams: Promise<{ optionApiId?: string; failed?: string; buyerEmail?: string; rescode?: string }>;
 };
 
 export default async function SimplyurCheckoutPage({ params, searchParams }: Props) {
@@ -22,7 +22,8 @@ export default async function SimplyurCheckoutPage({ params, searchParams }: Pro
 
   const q = await searchParams;
   const optionApiId = (q.optionApiId ?? "").trim();
-  const paymentFailed = q.failed === "1";
+  const paymentFailed = q.failed === "1" || Boolean((q.rescode ?? "").trim() && (q.rescode ?? "").trim() !== "0000");
+  const paymentFailRescode = (q.rescode ?? "").trim();
 
   let initialProduct = null;
   let loaded: Awaited<ReturnType<typeof loadSimplyurKoreaProductByOptionIdCached>> | null = null;
@@ -47,6 +48,7 @@ export default async function SimplyurCheckoutPage({ params, searchParams }: Pro
       initialState={initialState}
       initialBuyerEmail={initialBuyerEmail}
       paymentFailed={paymentFailed}
+      paymentFailRescode={paymentFailRescode}
       checkoutEnabled={isSimplyurCheckoutEnabled()}
       eximbayPrepUi={isSimplyurEximbayPrepUiEnabled()}
     />

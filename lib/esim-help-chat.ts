@@ -103,6 +103,11 @@ export const ESIM_HELP_CATEGORIES: readonly HelpCategory[] = [
     q('activate', '사용 기간은 언제부터인가요?', faqAnswer('esim-activate')),
     q('qr-resend', 'QR을 다시 받을 수 있나요?', faqAnswer('esim-qr-resend')),
     q('topup', '데이터가 떨어지면 충전할 수 있나요?', faqAnswer('boss-esim-topup')),
+    q(
+      'pay-fail',
+      '결제가 실패했어요',
+      [faqAnswer('esim-pay-fail-x000'), faqAnswer('esim-pay-fail-general')].join('\n'),
+    ),
   ]),
   category('refund', '취소·환불', [
     q('refund', '환불은 언제 되나요?', faqAnswer('esim-refund')),

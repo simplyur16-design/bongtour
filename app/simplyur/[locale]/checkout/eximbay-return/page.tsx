@@ -4,6 +4,11 @@ import Link from "next/link";
 import { getPgPool } from "@/lib/bongsim/db/pool";
 import { isSimplyurLocale, type SimplyurLocale, simplyurPath } from "@/lib/simplyur/constants";
 import { SIMPLYUR_EXIMBAY_PROVIDER_ID } from "@/lib/simplyur/payments/providers/eximbay-payments";
+import { EximbayPaymentFailNotice } from "@/components/simplyur/checkout/EximbayPaymentFailNotice";
+import {
+  appendEximbayRescodeToResumeHref,
+  eximbayCustomerLocaleFromSimplyur,
+} from "@/lib/payment/eximbay-error-messages";
 
 // REGRESSION-FREEZE[simplyur-eximbay-payment-prep]: return_url stub — manifest
 // REGRESSION-FREEZE[simplyur-eximbay-live-checkout]: return → complete when paid — manifest
@@ -74,8 +79,9 @@ export default async function SimplyurEximbayReturnPage({ params, searchParams }
   const failed = Boolean(rescode && rescode !== "0000");
 
   // Cancel / decline — send buyer back to checkout (not stuck on this stub).
+  // Display-only: pass rescode so the order screen can show the same reason.
   if (failed && cancelResume) {
-    redirect(cancelResume);
+    redirect(appendEximbayRescodeToResumeHref(cancelResume, rescode));
   }
 
   if (orderNumber && (rescode === "0000" || !rescode)) {
@@ -108,15 +114,39 @@ export default async function SimplyurEximbayReturnPage({ params, searchParams }
     }
   }
 
+  const uiLocale =
+    firstQuery(q, "ui_lang") === "ko" ? "ko" : eximbayCustomerLocaleFromSimplyur(locale);
+
+
+  if (failed) {
+    return (
+      <main className="mx-auto max-w-lg px-4 py-12 sm:px-6">
+        <h1 className="text-2xl font-bold su-text-ink">{uiLocale === "ko" ? "결제가 완료되지 않았습니다" : "Payment not completed"}</h1>
+        <div className="mt-5">
+          <EximbayPaymentFailNotice rescode={rescode} locale={uiLocale} />
+        </div>
+        {orderNumber ? (
+          <p className="mt-3 text-xs text-[color:var(--su-ink-muted)]">
+            Order: <span className="font-mono">{orderNumber}</span>
+          </p>
+        ) : null}
+        <p className="mt-6">
+          <Link
+            href={cancelResume || simplyurPath(locale, "/recommend")}
+            className="text-sm font-semibold su-text-dan underline underline-offset-2"
+          >
+            {uiLocale === "ko" ? "결제 화면으로" : "Back to checkout"}
+          </Link>
+        </p>
+      </main>
+    );
+  }
+
   return (
     <main style={{ maxWidth: 480, margin: "48px auto", padding: 24, fontFamily: "system-ui" }}>
-      <h1 style={{ fontSize: 20, marginBottom: 12 }}>
-        {failed ? "Payment not completed" : "Confirming payment…"}
-      </h1>
+      <h1 style={{ fontSize: 20, marginBottom: 12 }}>Confirming payment…</h1>
       <p style={{ color: "#555", lineHeight: 1.5, marginBottom: 16 }}>
-        {failed
-          ? "The payment window reported a failure. You can return to checkout and try again."
-          : "If you completed payment, your eSIM will appear shortly. You can also check My eSIM."}
+        If you completed payment, your eSIM will appear shortly. You can also check My eSIM.
       </p>
       {rescode ? (
         <p style={{ fontSize: 14 }}>
@@ -130,9 +160,7 @@ export default async function SimplyurEximbayReturnPage({ params, searchParams }
         </p>
       ) : null}
       <p style={{ marginTop: 24 }}>
-        <Link href={cancelResume || simplyurPath(locale, failed ? "/recommend" : "/my-esim")}>
-          {failed ? "Back to checkout" : "My eSIM"}
-        </Link>
+        <Link href={cancelResume || simplyurPath(locale, "/my-esim")}>My eSIM</Link>
       </p>
     </main>
   );

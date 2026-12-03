@@ -128,6 +128,12 @@ describe('esim help chat', () => {
     expect(added['wifi']?.answer).toMatch(/보안되지 않은 네트워크/)
     expect(added['move']?.answer).toMatch(/같은 QR을 여러 기기에 반복 설치할 수 없습니다/)
     expect(added['speed']?.answer).toMatch(/상품별 고지 내용을 확인해 주세요/)
+    const payFail = ESIM_HELP_CATEGORIES.flatMap((c) => c.questions).find((q) => q.id === 'pay-fail')
+    expect(payFail?.question).toBe('결제가 실패했어요')
+    expect(payFail?.answer).toContain('카드사에서 결제를 승인하지 않았어요. 카드 앱에서 해외결제 허용(차단 해제)과 한도를 확인한 뒤 다시 시도하시거나, 다른 카드로 결제해 주세요.')
+    expect(payFail?.answer).toContain('화면에 오류코드가 있으면 그 코드를 고객센터에 알려 주세요.')
+    expect(payFail?.answer).not.toMatch(/유심사|usimsa/i)
+
     for (const item of Object.values(added)) {
       expect(item.answer).not.toMatch(/유심사|usimsa/i)
       expect(item.answer).not.toMatch(/마카오/)
