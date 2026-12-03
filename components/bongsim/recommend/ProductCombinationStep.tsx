@@ -374,6 +374,7 @@ export function ProductCombinationStep({
   } | null>(null);
   const [tripResume, setTripResume] = useState<{ start: Date; end: Date } | null>(null);
   const redirectRef = useRef(false);
+  const pendingDockCheckoutRef = useRef(false);
   const storedDoneParentSyncReady = useRef(false);
   const [checkoutPaused, setCheckoutPaused] = useState(
     () => Object.keys(initialStoredCompleted ?? {}).length > 0,
@@ -736,6 +737,15 @@ export function ProductCombinationStep({
     router.push(checkoutPath);
   };
 
+  // 요금 화면 하단 고정 「결제하기」(12/03): 선택 확정 → 상태 반영 후 기존 goToCheckout 그대로 호출
+  useEffect(() => {
+    if (!pendingDockCheckoutRef.current) return;
+    if (checkoutQueue.length === 0) return;
+    pendingDockCheckoutRef.current = false;
+    goToCheckout();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkoutQueue]);
+
   const shell = (inner: ReactNode) => (
     <div className="mx-auto w-full max-w-none px-0 sm:px-4 lg:max-w-5xl lg:px-6">{inner}</div>
   );
@@ -814,11 +824,11 @@ export function ProductCombinationStep({
     return (
       <BongsimRecommendAppShell singleCountry>
         <div className="bt-bongsim-readable pb-8 lg:pb-12">
-          <div className="border-b border-[#f0f0f6] px-4 py-3 lg:px-0">
+          <div className="border-b border-[#f0f0f6] px-4 py-1 lg:px-0 lg:py-3">
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex min-h-10 items-center text-[14px] font-semibold text-[#424242]"
+              className="inline-flex min-h-11 items-center text-[16px] font-semibold text-[#424242]"
             >
               ← 국가 선택
             </button>
@@ -841,9 +851,10 @@ export function ProductCombinationStep({
                 return next;
               });
             }}
-            onCompletePlan={(product, quantity, ctx) =>
-              completeCountryPlan(singleCode, product, quantity, ctx?.kycDistribution)
-            }
+            onCompletePlan={(product, quantity, ctx) => {
+              if (ctx?.checkout) pendingDockCheckoutRef.current = true;
+              completeCountryPlan(singleCode, product, quantity, ctx?.kycDistribution);
+            }}
             onChangeDays={resetSingleCountrySelection}
             priceHint={priceHint}
           />

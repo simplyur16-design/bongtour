@@ -1,12 +1,16 @@
 import { EsimLandingWhySection } from '@/app/travel/esim/EsimLandingWhySection'
-import { BongsimHomeMobile } from '@/components/bongsim/BongsimHomeMobile'
+import { EsimLandingTrustThree } from '@/app/travel/esim/EsimLandingTrustThree'
+import { SimplyurTeaserBanner } from '@/components/bongsim/SimplyurTeaserBanner'
 
 /** eSIM 랜딩 — 히어로 아래 본문·푸터 (초기 JS 분할용) */
 export default function EsimLandingBelowFold() {
   return (
     <>
-      <main className="mx-auto max-w-4xl px-4 pb-12 pt-10 lg:max-w-5xl lg:px-0 lg:pb-14 lg:pt-12">
-        <BongsimHomeMobile />
+      <main className="mx-auto max-w-4xl px-4 pb-28 pt-4 lg:max-w-6xl lg:px-12 lg:pb-14 lg:pt-6">
+        <EsimLandingTrustThree />
+        <div className="mt-10">
+          <SimplyurTeaserBanner variant="inline" />
+        </div>
         <div className="mt-14 lg:mt-20">
           <EsimLandingWhySection />
         </div>

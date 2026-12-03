@@ -3,9 +3,27 @@
 type Props = {
   className?: string;
   onClick?: () => void;
+  /** outline: 이모지 없는 테두리 버튼 + 안내 한 줄(eSIM 랜딩 12/03 시안) */
+  variant?: "card" | "outline";
 };
 
-export function GiftForeignFriendEntry({ className = "", onClick }: Props) {
+export function GiftForeignFriendEntry({ className = "", onClick, variant = "card" }: Props) {
+  if (variant === "outline") {
+    return (
+      <div className={className}>
+        <button
+          type="button"
+          onClick={() => onClick?.()}
+          className="flex min-h-[3.5rem] w-full items-center justify-center rounded-full border-2 border-[#1F1B2D] bg-white px-5 text-[17px] font-bold text-[#1F1B2D] transition hover:bg-slate-50 active:scale-[0.99]"
+        >
+          외국인 친구에게 eSIM 선물하기
+        </button>
+        <p className="mt-2 text-center text-[16px] leading-[1.5] text-slate-600">
+          나라·요금을 고른 뒤 결제 화면에서 「선물하기」를 켜 주세요.
+        </p>
+      </div>
+    );
+  }
   return (
     <button
       type="button"

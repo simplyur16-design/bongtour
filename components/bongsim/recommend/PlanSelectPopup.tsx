@@ -210,8 +210,13 @@ type Props = {
   onComplete: (
     product: ProductOption,
     quantity: number,
-    ctx?: { kycDistribution: KycLabelDistribution },
+    ctx?: { kycDistribution: KycLabelDistribution; checkout?: boolean },
   ) => void;
+  /**
+   * 단일 국가 요금 화면(12/03 시안): 추천 플랜 기본 선택 + 하단 고정 「총 금액 + 결제하기」.
+   * 결제하기는 onComplete(…, { checkout: true }) → 상위의 기존 goToCheckout(router.push) 그대로.
+   */
+  dockCheckout?: boolean;
 };
 
 type PlanCardProps = {
@@ -407,16 +412,16 @@ function PlanCard({
         consumerKrw={packageTotal}
         affiliationVerified={affiliationVerified}
         billableDays={billableDays}
-        size={layout === "desktop" ? "md" : "sm"}
+        size="lg"
       />
     ) : null;
 
   if (layout === "desktop") {
     const borderClass = isSelected
-      ? "border-2 border-[#6366F1]"
+      ? "border-2 border-[#D85A30] bg-[#FFF6F2]"
       : isRecommended
-        ? "border-2 border-[#AFA9EC]"
-        : "border-[0.5px] border-[#E5E5E5]";
+        ? "border-2 border-[#F2B8A2] bg-[#FFFFFF]"
+        : "border border-[#E5E5E5] bg-[#FFFFFF]";
     const desktopSubLine =
       planType === "fixed"
         ? fixedDays != null
@@ -430,20 +435,20 @@ function PlanCard({
         tabIndex={0}
         onClick={onSelect}
         onKeyDown={onPlanCardSelectKeyDown(onSelect)}
-        className={`flex w-full cursor-pointer flex-col rounded-lg bg-[#FFFFFF] p-[10px_12px] text-left transition hover:opacity-95 ${borderClass}`}
+        className={`flex w-full cursor-pointer flex-col rounded-xl p-[14px_16px] text-left transition hover:opacity-95 ${borderClass}`}
         aria-pressed={isSelected}
       >
         {isRecommended ? (
-          <span className="mb-1 inline-block self-start rounded-full border-0 bg-[#EEEDFE] px-2 py-0.5 text-[10px] font-medium text-[#26215C]">
+          <span className="mb-1.5 inline-block self-start rounded-md border-0 bg-[#D85A30] px-2 py-0.5 text-[14px] font-bold text-white">
             추천
           </span>
         ) : null}
 
         <div className="flex gap-[8px]">
           <div className="flex min-w-0 flex-1 flex-col gap-[4px]">
-            <div className="text-[18px] font-medium leading-none text-[#1F1B2D]">{allowance}</div>
-            <div className="text-[13px] font-medium text-[#1F1B2D]">{desktopSubLine}</div>
-            <div className="truncate text-[11px] text-[#9CA3AF]">{country}</div>
+            <div className="text-[20px] font-bold leading-[1.3] text-[#1F1B2D]">{allowance}</div>
+            <div className="text-[16px] font-medium leading-[1.5] text-[#1F1B2D]">{desktopSubLine}</div>
+            <div className="truncate text-[14px] leading-[1.5] text-[#6B7280]">{country}</div>
           </div>
 
           <div className="flex shrink-0 flex-col items-end justify-center gap-[2px]">
@@ -458,7 +463,7 @@ function PlanCard({
           </div>
         </div>
 
-        <EsimFreeDataBenefitLine product={product} variant="plan" />
+        <EsimFreeDataBenefitLine product={product} variant="plan-line" />
 
         {kycBadge != null ? (
           <div className="mt-[6px]">
@@ -470,10 +475,10 @@ function PlanCard({
   }
 
   const borderStyle = isSelected
-    ? { border: "2px solid #6366F1" }
+    ? { border: "2px solid #D85A30", background: "#FFF6F2" }
     : isRecommended
-      ? { border: "2px solid #AFA9EC" }
-      : { border: "0.5px solid var(--color-border-tertiary, #e2e8f0)" };
+      ? { border: "2px solid #F2B8A2" }
+      : { border: "1px solid var(--color-border-tertiary, #e2e8f0)" };
 
   return (
     <div
@@ -481,7 +486,7 @@ function PlanCard({
       tabIndex={0}
       onClick={onSelect}
       onKeyDown={onPlanCardSelectKeyDown(onSelect)}
-      className="flex w-full cursor-pointer items-center gap-3 rounded-lg bg-white px-3.5 py-3 text-left transition hover:opacity-95"
+      className="flex w-full cursor-pointer items-center gap-3 rounded-2xl bg-white px-4 py-4 text-left transition hover:opacity-95"
       style={borderStyle}
       aria-pressed={isSelected}
     >
@@ -489,8 +494,8 @@ function PlanCard({
         <div className="mb-1.5 flex flex-wrap items-center gap-[5px]">
           {isRecommended ? (
             <span
-              className="inline-block rounded-full px-2 py-0.5 text-[11px] font-medium"
-              style={{ background: "#EEEDFE", color: "#26215C" }}
+              className="inline-block rounded-md px-2 py-0.5 text-[14px] font-bold"
+              style={{ background: "#D85A30", color: "#FFFFFF" }}
             >
               추천
             </span>
@@ -499,26 +504,24 @@ function PlanCard({
         </div>
         {planType === "fixed" ? (
           <>
-            <div className="mb-1 text-lg font-medium text-slate-900">{allowance}</div>
+            <div className="mb-1 text-[19px] font-bold leading-[1.3] text-slate-900">{allowance}</div>
             {fixedDays != null ? (
-              <div className="mb-1 text-xs text-slate-400">{fixedDays}일 이내 사용</div>
+              <div className="mb-1 text-[16px] leading-[1.5] text-slate-600">{fixedDays}일 이내 사용</div>
             ) : null}
-            <div className="text-xs text-slate-400">
+            <div className="text-[14px] leading-[1.5] text-slate-500">
               {country} · {carrier}
             </div>
           </>
         ) : (
           <>
-            <div className="mb-1 text-xs text-slate-500">{cardSubLine(product)}</div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-lg font-medium text-slate-900">{allowance}</span>
-              <span className="text-xs text-slate-400">
-                {country} · {carrier}
-              </span>
+            <div className="text-[19px] font-bold leading-[1.3] text-slate-900">{allowance}</div>
+            <div className="mt-0.5 text-[16px] leading-[1.5] text-slate-600">{cardSubLine(product)}</div>
+            <div className="text-[14px] leading-[1.5] text-slate-500">
+              {country} · {carrier}
             </div>
           </>
         )}
-        <EsimFreeDataBenefitLine product={product} variant="plan" />
+        <EsimFreeDataBenefitLine product={product} variant="plan-line" />
       </div>
       <div className="shrink-0 text-right">
         {priceBlock}
@@ -543,6 +546,7 @@ export function PlanSelectPopup({
   tripDays,
   onBack,
   onComplete,
+  dockCheckout = false,
 }: Props) {
   const { affiliationVerified } = useAffiliationVerified();
   const [loading, setLoading] = useState(false);
@@ -777,6 +781,12 @@ export function PlanSelectPopup({
     onComplete(selectedProduct, quantity, { kycDistribution });
   };
 
+  /** 하단 고정 결제하기 — 선택 확정 후 상위에서 기존 체크아웃 이동 */
+  const handleDockCheckout = () => {
+    if (!selectedProduct || !canComplete) return;
+    onComplete(selectedProduct, quantity, { kycDistribution, checkout: true });
+  };
+
   const handleQuantityDecrease = (e: MouseEvent) => {
     e.stopPropagation();
     setQuantity((q) => Math.max(PLAN_QUANTITY_MIN, q - 1));
@@ -807,6 +817,25 @@ export function PlanSelectPopup({
     setSelectedId(null);
   }, [activeTab, authFilter]);
 
+  // 하단 고정 결제 바가 푸터·마지막 카드를 가리지 않게 페이지 아래 여백 확보(언마운트 시 원복)
+  useEffect(() => {
+    if (!dockCheckout || !open) return;
+    const prev = document.body.style.paddingBottom;
+    document.body.style.paddingBottom = "calc(9rem + env(safe-area-inset-bottom))";
+    return () => {
+      document.body.style.paddingBottom = prev;
+    };
+  }, [dockCheckout, open]);
+
+  // 요금 화면: 선택이 비면 현재 목록의 추천(없으면 첫 카드)을 기본 선택
+  useEffect(() => {
+    if (!dockCheckout || !open || loading || err) return;
+    if (selectedId) return;
+    if (tabCards.length === 0) return;
+    const pinned = tabCards.find((c) => c.isPinned) ?? tabCards[0]!;
+    setSelectedId(pinned.product.option_api_id);
+  }, [dockCheckout, open, loading, err, selectedId, tabCards]);
+
   useEffect(() => {
     if (!showAuthToggle || !open || loading) return;
     if (planTypesCollapsed) return;
@@ -832,33 +861,45 @@ export function PlanSelectPopup({
 
   const panel = (
     <div className={inline ? "flex flex-col text-slate-900" : "flex max-h-[92vh] flex-col"}>
-      <div className="border-b border-slate-100 px-5 pb-4 pt-5">
-        <p className="text-[13px] text-slate-500">
-          {countryName} · {tripDaysFloored}일
-        </p>
+      <div className={dockCheckout ? "px-5 pt-1 empty:hidden" : "border-b border-slate-100 px-5 pb-4 pt-5"}>
+        {dockCheckout ? null : (
+          <p className="text-[13px] text-slate-500">
+            {countryName} · {tripDaysFloored}일
+          </p>
+        )}
         {showDayMatchNotice ? (
           <p className="mt-1.5 rounded-lg border border-blue-100 bg-blue-50/90 px-3 py-2 text-xs font-medium leading-snug text-blue-900 lg:text-sm">
             {tripDaysFloored}일 여정에 맞는 {displayMatchedDays}일 플랜입니다
           </p>
         ) : null}
-        <h2 className="mt-1 text-[1.05rem] font-bold leading-snug text-slate-900 lg:text-xl">
+        <h2
+          className={
+            dockCheckout
+              ? "sr-only"
+              : "mt-1 text-[1.05rem] font-bold leading-snug text-slate-900 lg:text-xl"
+          }
+        >
           {formatEsimTripDaysPlanPickTitle(tripDaysFloored)}
         </h2>
         {/* 국가 구매 안내는 국가 패널·다국가 상단에만 — 플랜 선택 영역 중복 금지 */}
         {/* REGRESSION-FREEZE[bongsim-cn-purchase-notices-user-facing]: 플랜 팝업에 구매 안내 카드 금지 — manifest */}
         <KycPlanSelectNotice distribution={kycDistribution} compact />
-        <DayUsageSummary
-          className="mt-3"
-          tripDays={tripDaysFloored}
-          product={selectedProduct}
-          priceKrw={unitKrw}
-        />
+        {dockCheckout ? null : (
+          <DayUsageSummary
+            className="mt-3"
+            tripDays={tripDaysFloored}
+            product={selectedProduct}
+            priceKrw={unitKrw}
+          />
+        )}
         {isRegionPackCode(countryCode) ? (
           <PlanCoverageCountriesPanel destinationCode={countryCode} className="mt-3" />
         ) : null}
-        <p className="mt-2 text-[11px] leading-relaxed text-[#767676]">
-          상품마다 활성화 정책·망(로밍/로컬)이 다릅니다. 선택한 카드의 조건을 확인해 주세요.
-        </p>
+        {dockCheckout ? null : (
+          <p className="mt-2 text-[11px] leading-relaxed text-[#767676]">
+            상품마다 활성화 정책·망(로밍/로컬)이 다릅니다. 선택한 카드의 조건을 확인해 주세요.
+          </p>
+        )}
       </div>
 
       {showAuthToggle ? (
@@ -965,9 +1006,11 @@ export function PlanSelectPopup({
 
       <div
         className={
-          inline
-            ? "max-h-[min(55vh,520px)] overflow-y-auto px-5 py-4 lg:max-h-[min(70vh,640px)]"
-            : "flex-1 overflow-y-auto px-5 py-4"
+          inline && dockCheckout
+            ? "px-4 py-4 lg:px-5"
+            : inline
+              ? "max-h-[min(55vh,520px)] overflow-y-auto px-5 py-4 lg:max-h-[min(70vh,640px)]"
+              : "flex-1 overflow-y-auto px-5 py-4"
         }
       >
         {loading && (
@@ -1007,7 +1050,7 @@ export function PlanSelectPopup({
                     onQuantityIncrease={handleQuantityIncrease}
                     onSelect={() => setSelectedId(product.option_api_id)}
                   />
-                  {isCardSelected ? (
+                  {isCardSelected && !dockCheckout ? (
                     <PlanInlineConfirmBar
                       barRef={inlineConfirmRef}
                       totalKrw={totalKrw}
@@ -1026,8 +1069,8 @@ export function PlanSelectPopup({
               onClick={() => setShowOtherPlanTypes(true)}
               className="flex w-full flex-col items-center justify-center gap-0.5 rounded-2xl border border-dashed border-slate-300 bg-slate-50/80 py-4 transition hover:border-teal-300 hover:bg-teal-50/40"
             >
-              <span className="text-[14px] font-bold text-slate-700">더보기</span>
-              <span className="text-[12px] font-medium text-slate-500">종량제·데일리 플랜</span>
+              <span className={dockCheckout ? "text-[16px] font-bold text-slate-800" : "text-[14px] font-bold text-slate-700"}>더보기</span>
+              <span className={dockCheckout ? "text-[15px] font-medium text-slate-600" : "text-[12px] font-medium text-slate-500"}>종량제·데일리 플랜</span>
             </button>
           ) : null}
         </div>
@@ -1107,7 +1150,7 @@ export function PlanSelectPopup({
                                 setSelectedId(product.option_api_id);
                               }}
                             />
-                            {isCardSelected ? (
+                            {isCardSelected && !dockCheckout ? (
                               <PlanInlineConfirmBar
                                 barRef={inlineConfirmRef}
                                 totalKrw={totalKrw}
@@ -1129,6 +1172,51 @@ export function PlanSelectPopup({
         ) : null}
       </div>
 
+      {dockCheckout ? (
+        <>
+          <p className="px-5 pb-2 text-[15px] leading-[1.5] text-slate-600">
+            상품마다 활성화 정책·망(로밍/로컬)이 다릅니다. 선택한 카드의 조건을 확인해 주세요.
+          </p>
+          <div
+            data-esim-pay-dock
+            className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-6px_24px_rgba(15,23,42,0.08)] backdrop-blur"
+          >
+            <div className="mx-auto w-full max-w-[468px] lg:flex lg:max-w-4xl lg:items-center lg:gap-8">
+              <div className="flex items-baseline justify-between gap-3 lg:flex-1 lg:justify-end">
+                <span className="text-[16px] font-medium text-slate-600">총 금액</span>
+                {totalKrw != null ? (
+                  <span className="text-right">
+                    {affiliationVerified && listTotalKrw != null && listTotalKrw > totalKrw ? (
+                      <span className="mr-2 text-[15px] text-slate-400 line-through tabular-nums">
+                        {formatKrw(listTotalKrw)}
+                      </span>
+                    ) : null}
+                    <span className="text-[26px] font-bold tabular-nums tracking-tight text-[#1F1B2D]">
+                      {formatKrw(totalKrw)}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="text-[16px] font-semibold text-slate-500">
+                    {loading ? "불러오는 중…" : "요금제를 골라 주세요"}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={!canComplete}
+                onClick={handleDockCheckout}
+                className={`mt-2 flex min-h-[3.5rem] w-full items-center justify-center rounded-full text-[18px] font-bold transition lg:mt-0 lg:w-[22rem] ${
+                  canComplete
+                    ? "bg-[#D85A30] text-white shadow-md hover:bg-[#C04A20]"
+                    : "cursor-not-allowed bg-slate-200 text-slate-500"
+                }`}
+              >
+                {canComplete ? "결제하기" : "요금제를 고르면 결제할 수 있어요"}
+              </button>
+            </div>
+          </div>
+        </>
+      ) : (
       <div className="border-t border-slate-100 px-5 py-4 lg:px-6">
         {canComplete ? (
           <p className="mb-3 text-center text-xs text-slate-500 lg:text-sm">
@@ -1151,6 +1239,7 @@ export function PlanSelectPopup({
           이전
         </button>
       </div>
+      )}
     </div>
   );
 

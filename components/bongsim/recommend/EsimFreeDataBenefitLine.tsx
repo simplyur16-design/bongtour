@@ -6,7 +6,7 @@ type ProductLike = Pick<ProductOption, "network_family" | "plan_name">;
 type Props = {
   product: ProductLike;
   /** plan=플랜 카드(회색 2줄), summary=선택 요약(파랑 강조) */
-  variant?: "plan" | "summary";
+  variant?: "plan" | "summary" | "plan-line";
   className?: string;
 };
 
@@ -15,6 +15,14 @@ type Props = {
  */
 export function EsimFreeDataBenefitLine({ product, variant = "plan", className }: Props) {
   if (!esimHasFreeData(product.network_family, product.plan_name)) return null;
+
+  if (variant === "plan-line") {
+    return (
+      <p className={className ?? "mt-1 text-[15px] font-medium leading-[1.5] text-slate-600"}>
+        구글맵·ChatGPT 데이터 무료
+      </p>
+    );
+  }
 
   if (variant === "summary") {
     return (

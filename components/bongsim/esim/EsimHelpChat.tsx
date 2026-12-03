@@ -103,7 +103,7 @@ export default function EsimHelpChat() {
   }
 
   return (
-    <div className="pointer-events-none fixed bottom-24 right-4 z-50 flex flex-col items-end gap-2 lg:bottom-4">
+    <div className="pointer-events-none fixed bottom-[5rem] right-3 z-50 flex flex-col items-end gap-2 lg:bottom-4 lg:right-4">
       {open ? (
         <section
           className="pointer-events-auto flex max-h-[min(70vh,560px)] w-[min(100vw-2rem,22rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
@@ -224,7 +224,7 @@ export default function EsimHelpChat() {
           </footer>
         </section>
       ) : null}
-      {/* REGRESSION-FREEZE[esim-help-chat-visible-1122]: 입구는 오른쪽 아래 작은 동그란 봉실장 얼굴 아이콘만 보이고(채널톡·카카오 상담 방식), 누르면 대화창이 열린다. 390에서는 하단 고정 막대 위(bottom-24)에 둔다 — manifest */}
+      {/* REGRESSION-FREEZE[esim-help-chat-visible-1122]: 입구는 오른쪽 아래 작은 동그란 봉실장 얼굴 아이콘만 보이고(채널톡·카카오 상담 방식), 누르면 대화창이 열린다. 390에서는 하단 고정 막대 바로 위(bottom-[5rem], 12/03 본문 가림 줄임)에 둔다 — manifest */}
       <button
         type="button"
         data-esim-help-entry

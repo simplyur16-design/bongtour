@@ -38,7 +38,7 @@ type Props = {
   onCompletePlan: (
     product: ProductOption,
     quantity: number,
-    ctx?: { kycDistribution?: KycLabelDistribution },
+    ctx?: { kycDistribution?: KycLabelDistribution; checkout?: boolean },
   ) => void;
   onChangeDays: () => void;
   priceHint?: RecommendPlansPriceHint | null;
@@ -72,7 +72,7 @@ export function SingleCountryPurchasePanel({
 
   return (
     <div className="pb-6">
-      <div className="border-b border-[#f0f0f6] px-4 pb-5 pt-2">
+      <div className="border-b border-[#f0f0f6] px-4 pb-4 pt-2">
         <div className="flex items-center gap-3">
           <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full ring-2 ring-[#f0f0f6]">
             {isRegion ? (
@@ -90,7 +90,7 @@ export function SingleCountryPurchasePanel({
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <h1 className="text-[22px] font-bold leading-[32px] tracking-[-1.1px] text-[#111]">
+            <h1 className="text-[26px] font-bold leading-[1.35] tracking-[-0.5px] text-[#111]">
               {countryName}
             </h1>
           </div>
@@ -100,17 +100,18 @@ export function SingleCountryPurchasePanel({
 
         {/* 국가·권역 공통 — 플랜 팝업이 아닌 여기 1회만 (중국 VPN·개통 안내 중복 방지) */}
         <div className="mt-4">
-          <CountryPurchaseNoticeList countryCode={code} compact />
+          <CountryPurchaseNoticeList countryCode={code} compact collapsible />
         </div>
 
         {!done ? (
-          <div className="mt-5">
+          <div className="mt-4">
             <DayChipPicker
               value={chipValue}
               options={availableDays}
               recommendedDay={recommendedDay}
               onChange={onApplyTripDays}
-              label="이용 일수"
+              label="며칠 쓰시나요?"
+              concise
             />
           </div>
         ) : null}
@@ -158,6 +159,7 @@ export function SingleCountryPurchasePanel({
           tripDays={planCtx.tripDays}
           onBack={onBackFromPlan}
           onComplete={onCompletePlan}
+          dockCheckout
         />
       ) : null}
     </div>

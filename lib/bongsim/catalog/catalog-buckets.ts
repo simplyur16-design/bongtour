@@ -12,8 +12,8 @@ export const CATALOG_BUCKET_ORDER: CatalogBucketKey[] = [
 ];
 
 export const CATALOG_BUCKET_META: Record<CatalogBucketKey, { title: string; description: string }> = {
-  local: { title: "로컬", description: "국내 망 기준 요금제" },
-  roam_unlimited: { title: "로밍 · 무제한", description: "해외 로밍 무제한 라인" },
+  local: { title: "로컬", description: "현지 통신사를 쓰는 요금제" },
+  roam_unlimited: { title: "로밍 · 무제한", description: "로밍으로 쓰는 무제한 요금제" },
   roam_fixed: { title: "로밍 · 종량제", description: "데이터 용량 기준 로밍" },
   roam_daily: { title: "로밍 · 데일리", description: "일 단위 로밍" },
 };

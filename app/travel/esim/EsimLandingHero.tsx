@@ -1,69 +1,57 @@
 import Link from 'next/link'
-import SafeImage from '@/app/components/SafeImage'
 import { bongsimCountryPickerHref, bongsimPath } from '@/lib/bongsim/constants'
-import { ESIM_HERO_IMAGE_URL } from '@/lib/esim-hero-constants'
-import EsimLandingHeroBackground from '@/app/travel/esim/EsimLandingHeroBackground'
+import { BongsimHomeMobile } from '@/components/bongsim/BongsimHomeMobile'
 
-const HERO_ALT = '해외 데이터, QR 한 번이면 끝 — Bong투어 eSIM'
-
+/**
+ * eSIM 랜딩 첫 화면 — 12/03 시안(사장님 승인 14:14).
+ * 모바일: 제목 → 주 버튼 하나 → 검색·인기 국가. PC: 왼쪽 제목, 오른쪽 나라 선택 패널.
+ */
 export default function EsimLandingHero() {
-  const useLocalImage = ESIM_HERO_IMAGE_URL.startsWith('/')
-
   return (
     <section
-      className="relative w-full min-h-[480px] overflow-hidden border-b border-bt-border-soft/60 md:min-h-[600px]"
+      className="relative w-full overflow-hidden bg-gradient-to-b from-[#FFF1E9] via-[#FFF8F4] to-white"
       aria-labelledby="esim-hero-heading"
     >
-      {useLocalImage ? (
-        <SafeImage
-          src={ESIM_HERO_IMAGE_URL}
-          alt={HERO_ALT}
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover object-center"
-        />
-      ) : (
-        <EsimLandingHeroBackground src={ESIM_HERO_IMAGE_URL} />
-      )}
-
-      <div className="relative z-10 mx-auto max-w-7xl px-6 py-16 md:px-12 md:py-24">
-        <div className="max-w-md rounded-2xl bg-white/92 px-5 py-6 shadow-[0_8px_32px_rgba(31,27,45,0.08)] backdrop-blur-sm md:max-w-lg md:px-7 md:py-8">
+      <div className="relative z-10 mx-auto grid max-w-6xl gap-6 px-4 pb-6 pt-6 md:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:items-center lg:gap-14 lg:px-12 lg:py-16">
+        <div className="min-w-0">
           <h1
             id="esim-hero-heading"
-            className="text-balance text-3xl font-bold leading-tight text-[#1F1B2D] md:text-5xl"
+            className="text-balance text-[32px] font-bold leading-[1.3] text-[#1F1B2D] md:text-[44px] lg:text-[52px]"
           >
             해외 데이터,
             <br />
             <span className="text-[#D85A30]">QR 한 번</span>이면 끝
           </h1>
-          <p className="mt-4 text-xl font-semibold leading-snug text-[#1F1B2D] md:text-2xl">
-            초보도 OK · 요금 폭탄 없이
-            <span className="text-[#D85A30]"> eSIM</span>
+          <p className="mt-3 text-[18px] leading-[1.5] text-[#1F1B2D] lg:mt-4 lg:text-[22px]">
+            초보도 OK · 요금 폭탄 없이 eSIM
           </p>
-
-          <div className="mt-6 flex flex-wrap gap-x-4 gap-y-2 text-sm md:text-base">
-            <Link
-              href={bongsimPath('/devices')}
-              className="font-medium text-[#1F1B2D] underline underline-offset-4 transition-opacity hover:opacity-80"
-            >
-              사용가능 기기 확인하기 →
-            </Link>
-            <Link
-              href={bongsimPath('/guide')}
-              className="font-medium text-[#1F1B2D] underline underline-offset-4 transition-opacity hover:opacity-80"
-            >
-              설치 가이드 보기 →
-            </Link>
-          </div>
 
           <Link
             href={bongsimCountryPickerHref()}
             // REGRESSION-FREEZE[bongsim-esim-hero-country-picker-landing]: 히어로→랜딩 피커 — manifest
-            className="mt-8 inline-flex items-center justify-center rounded-full bg-[#D85A30] px-8 py-3 text-base font-semibold text-white transition-colors hover:bg-[#C04A20] md:text-lg"
+            className="mt-5 flex min-h-[3.5rem] w-full items-center justify-center rounded-full bg-[#D85A30] px-8 text-[17px] font-bold text-white transition-colors hover:bg-[#C04A20] lg:hidden"
           >
-            나에게 맞는 eSIM 찾기
+            나라 고르고 요금 보기
           </Link>
+
+          <div className="mt-8 hidden flex-wrap gap-3 lg:flex">
+            <Link
+              href={bongsimPath('/devices')}
+              className="inline-flex min-h-12 items-center rounded-full border-2 border-[#1F1B2D] bg-white px-6 text-[16px] font-semibold text-[#1F1B2D] transition hover:bg-slate-50"
+            >
+              사용 가능 기기 확인
+            </Link>
+            <Link
+              href={bongsimPath('/guide')}
+              className="inline-flex min-h-12 items-center rounded-full border-2 border-[#1F1B2D] bg-white px-6 text-[16px] font-semibold text-[#1F1B2D] transition hover:bg-slate-50"
+            >
+              설치 가이드 보기
+            </Link>
+          </div>
+        </div>
+
+        <div className="min-w-0">
+          <BongsimHomeMobile />
         </div>
       </div>
     </section>

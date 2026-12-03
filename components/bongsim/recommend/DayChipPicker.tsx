@@ -18,6 +18,8 @@ type Props = {
   recommendedDay?: number | null;
   label?: string;
   className?: string;
+  /** 간결형: 큰 제목 + 선택 일수 한 줄 요약 (12/03 요금 화면 시안) */
+  concise?: boolean;
 };
 
 /** usimsa·simplyur 혼합 — 개별 테두리 칩 + 선택 시 채움 + 기본일 틴트 + 스크롤 fade */
@@ -28,6 +30,7 @@ export function DayChipPicker({
   recommendedDay = null,
   label,
   className,
+  concise = false,
 }: Props) {
   if (options.length === 0) {
     return (
@@ -45,7 +48,15 @@ export function DayChipPicker({
   return (
     <div className={className}>
       {label ? (
-        <p className="text-[15px] font-semibold tracking-[-0.02em] text-[#111]">{label}</p>
+        <p
+          className={
+            concise
+              ? "text-[20px] font-bold leading-[1.4] text-[#1F1B2D]"
+              : "text-[15px] font-semibold tracking-[-0.02em] text-[#111]"
+          }
+        >
+          {label}
+        </p>
       ) : null}
       <div className="mt-3">
         <TripDayChipScrollRow
@@ -56,10 +67,18 @@ export function DayChipPicker({
         />
       </div>
       {/* REGRESSION-FREEZE[bongsim-esim-duration-activation-copy]: 오늘 시작 혼동 금지 — manifest */}
+      {concise ? (
+        <p className="mt-2 text-[16px] leading-[1.5] text-slate-600">
+          {value != null
+            ? `${value}일 = 개통 후 ${value * 24}시간 · 오늘부터 쓰는 일정이 아닙니다`
+            : "N일 = 개통 후 N×24시간 · 오늘부터 쓰는 일정이 아닙니다"}
+        </p>
+      ) : (
       <p className="mt-2 text-[13px] text-[#999]">
         판매 중인 요금제 일수만 표시됩니다 · N일=개통(활성화) 후 N×24시간 · 오늘부터 쓰는 일정이 아닙니다
         (상품별 상이)
       </p>
+      )}
     </div>
   );
 }

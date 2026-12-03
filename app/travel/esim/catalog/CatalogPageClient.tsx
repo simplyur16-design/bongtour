@@ -162,12 +162,12 @@ export default function CatalogPageClient({
         <Header />
         <div className="min-h-full bg-slate-50">
           <main className="mx-auto max-w-3xl px-4 py-10">
-            <h1 className="text-lg font-semibold text-slate-900">요금제 목록</h1>
-            <p className="mt-3 text-sm text-slate-600">
+            <h1 className="text-[22px] font-bold text-slate-900">요금제 목록</h1>
+            <p className="mt-3 text-[16px] leading-[1.5] text-slate-700">
               {bootstrapRecovering
                 ? "목록을 다시 불러오는 중…"
                 : bootstrapError === "db_unconfigured"
-                  ? "DATABASE_URL이 설정되지 않았거나 DB에 연결할 수 없습니다."
+                  ? "지금은 요금제 목록을 불러올 수 없습니다. 잠시 후 다시 시도해 주세요."
                   : bootstrapError === "connection_timeout"
                     ? "일시적으로 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."
                     : "목록을 불러오지 못했습니다."}
@@ -202,9 +202,9 @@ export default function CatalogPageClient({
             <span className="mx-1.5 text-slate-300">/</span>
             <span className="text-slate-800">요금제</span>
           </nav>
-          <h1 className="mt-3 text-[22px] font-semibold tracking-tight text-slate-900">요금제 목록</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">
-            Excel에서 반영된 상품 옵션을 망·플랜 유형별로 묶어 보여줍니다. 카드를 누르면 상세 페이지로 이동합니다.
+          <h1 className="mt-3 text-[24px] font-bold tracking-tight text-slate-900">요금제 목록</h1>
+          <p className="mt-2 max-w-2xl text-[16px] leading-[1.5] text-slate-700">
+            나라·일수·요금제 종류별로 eSIM을 모았습니다. 카드를 누르면 상세를 볼 수 있습니다.
           </p>
 
           <div className="mt-10 space-y-12">
@@ -219,11 +219,8 @@ export default function CatalogPageClient({
               return (
                 <section key={key} className="space-y-4">
                   <div>
-                    <h2 className="text-lg font-semibold text-slate-900">{meta.title}</h2>
-                    <p className="mt-1 text-sm text-slate-500">
-                      {meta.description}
-                      <span className="ml-2 tabular-nums text-slate-400">({count.toLocaleString("ko-KR")}개)</span>
-                    </p>
+                    <h2 className="text-[20px] font-bold text-slate-900">{meta.title}</h2>
+                    <p className="mt-1 text-[16px] leading-[1.5] text-slate-600">{meta.description}</p>
                   </div>
 
                   {state.error ? (
@@ -257,9 +254,9 @@ export default function CatalogPageClient({
                       type="button"
                       disabled={state.loadingMore}
                       onClick={() => void fetchBucketPage(key, state.items.length, true)}
-                      className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-teal-200 hover:text-teal-900 disabled:opacity-60"
+                      className="min-h-12 rounded-xl border border-slate-200 bg-white px-5 py-3 text-[16px] font-semibold text-slate-700 shadow-sm transition hover:border-teal-200 hover:text-teal-900 disabled:opacity-60"
                     >
-                      {state.loadingMore ? "불러오는 중…" : `더 보기 (${state.items.length}/${state.total})`}
+                      {state.loadingMore ? "불러오는 중…" : "요금제 더 보기"}
                     </button>
                   ) : null}
                 </section>
@@ -268,8 +265,8 @@ export default function CatalogPageClient({
           </div>
 
           {totalProducts === 0 ? (
-            <p className="mt-10 text-sm text-slate-600">
-              등록된 상품이 없습니다. 내부 Excel 가져오기를 먼저 실행해 주세요.
+            <p className="mt-10 text-[16px] leading-[1.5] text-slate-700">
+              지금은 표시할 요금제가 없습니다. 잠시 후 다시 확인해 주세요.
             </p>
           ) : null}
         </main>

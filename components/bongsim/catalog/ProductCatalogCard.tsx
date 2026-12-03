@@ -38,13 +38,13 @@ export function ProductCatalogCard({ row, kycDistribution }: Props) {
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold leading-snug text-slate-900">
+          <p className="flex flex-wrap items-center gap-2 text-[17px] font-bold leading-[1.4] text-slate-900">
             <span>{row.plan_name}</span>
             <TravelerVerificationProductBadge state={kycBadge} size="sm" showHelpIcon />
           </p>
-          <p className="mt-1 text-xs font-medium text-slate-700">{optionLabel}</p>
-          <p className="mt-1 line-clamp-2 text-[12px] leading-snug text-slate-600">{row.option_label}</p>
-          <p className="mt-2 text-[11px] text-slate-400">
+          <p className="mt-1 text-[16px] font-medium leading-[1.5] text-slate-800">{optionLabel}</p>
+          <p className="mt-1 line-clamp-2 text-[16px] leading-[1.5] text-slate-600">{row.option_label}</p>
+          <p className="mt-2 text-[16px] leading-[1.5] text-slate-500">
             {row.allowance_label} · {row.days_raw}
           </p>
         </div>
@@ -52,9 +52,8 @@ export function ProductCatalogCard({ row, kycDistribution }: Props) {
           <AffiliationMemberPrice
             consumerKrw={price}
             affiliationVerified={affiliationVerified}
-            size="sm"
+            size="md"
           />
-          <p className="mt-1 font-mono text-[10px] text-slate-400">{row.option_api_id}</p>
         </div>
       </div>
     </Link>
