@@ -70,17 +70,6 @@ export function HomeReviewGridCard({
           {dest}
         </p>
       ) : null}
-      {r.customer_type ? (
-        <p
-          className={
-            oceanWarm
-              ? 'mt-0.5 text-[11px] text-[var(--bt-ow-meta)]'
-              : 'mt-0.5 text-[11px] text-slate-500'
-          }
-        >
-          {r.customer_type}
-        </p>
-      ) : null}
       <h3
         className={
           oceanWarm
