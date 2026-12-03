@@ -14,6 +14,7 @@ export const GATE_V2_REASON = {
   return_city_flight_mismatch: 'return_city_flight_mismatch',
   departure_city_as_visited: 'departure_city_as_visited',
   day_photo_place_mismatch: 'day_photo_place_mismatch',
+  heal_fix_unapplied: 'heal_fix_unapplied',
 } as const
 
 export type GateV2Reason = (typeof GATE_V2_REASON)[keyof typeof GATE_V2_REASON]
@@ -24,6 +25,7 @@ export const GATE_V2_REASON_KO: Record<GateV2Reason, string> = {
   return_city_flight_mismatch: '오는편 출발 도시와 마지막 날 도시가 다름',
   departure_city_as_visited: '출발 도시가 방문지처럼 일정 문구에 쓰임',
   day_photo_place_mismatch: '일차 사진 장소가 그날 제목·동선과 안 맞음',
+  heal_fix_unapplied: '자동 수정이 확인 적용되기 전까지 등록 보류',
 }
 
 export type FlightLeg = {
@@ -68,6 +70,8 @@ export type PhotoPoolPixabayRow = {
   sourcePhotoId?: string | null
   attractionName?: string | null
   cityName?: string | null
+  countryName?: string | null
+  countryKey?: string | null
   filePath?: string | null
   photographer?: string | null
   sourceUrl?: string | null
@@ -92,6 +96,11 @@ export type GateV2Input = {
   bgImageCityName?: string | null
   bgImagePlaceName?: string | null
   photoPool?: readonly PhotoPoolPixabayRow[] | null
+  /** 상품 국가(한글명 또는 countryKey). 풀 매칭 시 국가 일치에 사용 */
+  country?: string | null
+  countryKey?: string | null
+  /** true 일 때만 auto-fix 패치가 이미 DB에 적용된 것으로 보고 wouldRegister 를 허용 */
+  fixesApplied?: boolean
 }
 
 export type GateV2Fix = {
@@ -383,32 +392,154 @@ function pixabayOnly(pool: readonly PhotoPoolPixabayRow[] | null | undefined): P
   return (pool ?? []).filter((p) => /pixabay/i.test(String(p.source ?? 'Pixabay')))
 }
 
-function findPoolPhoto(
+const KR_DEP_KEYS = new Set(['incheon', 'gimpo', 'busan', 'cheongju', 'daegu', 'jeju'])
+
+const BLOCKED_POOL_IDS = new Set(['pb-4567909'])
+
+const COUNTRY_NORM: Record<string, string> = {
+  베트남: 'vn', vietnam: 'vn', vn: 'vn', vie: 'vn',
+  필리핀: 'ph', philippines: 'ph', ph: 'ph', php: 'ph',
+  스페인: 'es', spain: 'es', es: 'es', españa: 'es', espana: 'es',
+  포르투갈: 'pt', portugal: 'pt', pt: 'pt',
+  이탈리아: 'it', italy: 'it', it: 'it',
+  그리스: 'gr', greece: 'gr', gr: 'gr',
+  브루나이: 'bn', brunei: 'bn', bn: 'bn',
+  태국: 'th', thailand: 'th', th: 'th',
+  일본: 'jp', japan: 'jp', jp: 'jp',
+  중국: 'cn', china: 'cn', cn: 'cn',
+  대만: 'tw', taiwan: 'tw', tw: 'tw',
+  홍콩: 'hk', hongkong: 'hk', hk: 'hk',
+  싱가포르: 'sg', singapore: 'sg', sg: 'sg',
+  말레이시아: 'my', malaysia: 'my', my: 'my',
+  인도네시아: 'id', indonesia: 'id', id: 'id',
+  미국: 'us', usa: 'us', us: 'us',
+  프랑스: 'fr', france: 'fr', fr: 'fr',
+  영국: 'gb', uk: 'gb', 'unitedkingdom': 'gb', gb: 'gb',
+  독일: 'de', germany: 'de', de: 'de',
+  오스트리아: 'at', austria: 'at', at: 'at',
+  체코: 'cz', czech: 'cz', cz: 'cz',
+  스위스: 'ch', switzerland: 'ch', ch: 'ch',
+  호주: 'au', australia: 'au', au: 'au',
+  괌: 'gu', guam: 'gu', gu: 'gu',
+}
+
+const CITY_COUNTRY: Record<string, string> = {
+  danang: 'vn', hoian: 'vn', linhung: 'vn', mykhe: 'vn', marble: 'vn', banahills: 'vn',
+  cathedral: 'vn', goldenbridge: 'vn', hanoi: 'vn', halong: 'vn', hochiminh: 'vn',
+  clark: 'ph', boracay: 'ph',
+  madrid: 'es', barcelona: 'es', seville: 'es', granada: 'es', ronda: 'es',
+  lisbon: 'pt', porto: 'pt',
+  athens: 'gr',
+  brunei: 'bn',
+  vatican: 'it',
+}
+
+function normCountry(s: string | null | undefined): string | null {
+  const raw = String(s ?? '').trim()
+  if (!raw) return null
+  const n = norm(raw)
+  return COUNTRY_NORM[n] ?? COUNTRY_NORM[raw.toLowerCase()] ?? null
+}
+
+function countryFromText(text: string): string | null {
+  const direct = normCountry(text)
+  if (direct) return direct
+  for (const k of textCityKeys(text)) {
+    if (CITY_COUNTRY[k]) return CITY_COUNTRY[k]
+    if (COUNTRY_NORM[k]) return COUNTRY_NORM[k]
+  }
+  return null
+}
+
+export type FindPoolPhotoOpts = {
+  country?: string | null
+  destText?: string | null
+  slotPlaceText?: string | null
+  excludeUrls?: Set<string>
+  minScore?: number
+  /** 대표 사진처럼 목적지 도시만으로도 매칭을 허용. 일차 슬롯은 false */
+  allowCityOnly?: boolean
+}
+
+export function findPoolPhoto(
   pool: readonly PhotoPoolPixabayRow[],
   query: string,
-  opts?: { excludeUrls?: Set<string>; minScore?: number },
+  opts?: FindPoolPhotoOpts,
 ): PhotoPoolPixabayRow | null {
   const q = norm(query)
   if (q.length < 2) return null
-  const qKeys = textCityKeys(query)
+  const wantCountry =
+    normCountry(opts?.country ?? '') ||
+    countryFromText(String(opts?.destText ?? '')) ||
+    countryFromText(query)
+  const destKeys = textCityKeys(String(opts?.destText ?? ''))
+  const slotKeys = new Set([...textCityKeys(String(opts?.slotPlaceText ?? query)), ...textCityKeys(query)])
+  const specific = [...slotKeys].filter((k) => !destKeys.has(k) && !KR_DEP_KEYS.has(k))
+  if (specific.length === 0 && !opts?.allowCityOnly) return null
   const pix = pixabayOnly(pool)
   const scored = pix
     .map((p) => {
-      if (opts?.excludeUrls?.has(String(p.filePath ?? ''))) return { p, score: 0 }
-      const hay = `${p.attractionName ?? ''} ${p.cityName ?? ''}`
-      const hayN = norm(hay)
+      const id = String(p.sourcePhotoId ?? '')
+      if (id && BLOCKED_POOL_IDS.has(id)) return { p, score: 0 }
+      const path = String(p.filePath ?? '')
+      if (opts?.excludeUrls?.has(path)) return { p, score: 0 }
+      const hay = `${p.attractionName ?? ''} ${p.cityName ?? ''} ${p.countryName ?? ''} ${fileNameFromUrl(path)}`
+      const rowCountry =
+        normCountry(p.countryName) ||
+        normCountry(p.countryKey) ||
+        countryFromText(hay)
+      if (wantCountry && rowCountry && wantCountry !== rowCountry) return { p, score: 0 }
+      if (wantCountry && !rowCountry) return { p, score: 0 }
+      const rowKeys = textCityKeys(hay)
+      const foreignCity = [...rowKeys].filter(
+        (k) => CITY_COUNTRY[k] && !destKeys.has(k) && !slotKeys.has(k) && !KR_DEP_KEYS.has(k),
+      )
+      if (foreignCity.length > 0) return { p, score: 0 }
+      if (specific.length > 0 && !specific.some((k) => rowKeys.has(k))) return { p, score: 0 }
+      if (specific.length === 0 && opts?.allowCityOnly) {
+        const cityHit = [...slotKeys].some((k) => !KR_DEP_KEYS.has(k) && rowKeys.has(k))
+        if (!cityHit) return { p, score: 0 }
+      }
+      const hayN = norm(`${p.attractionName ?? ''} ${p.cityName ?? ''}`)
       let score = 0
       if (hayN && q && (hayN.includes(q) || q.includes(hayN))) score += 5
       for (const tok of query.split(/[\s·,/()]+/).filter((t) => t.length >= 2)) {
         if (hayN.includes(norm(tok))) score += 2
       }
-      const overlap = [...qKeys].filter((k) => textCityKeys(hay).has(k) && !['danang', 'incheon'].includes(k))
+      const overlap = [...(specific.length > 0 ? specific : slotKeys)].filter((k) => rowKeys.has(k) && !KR_DEP_KEYS.has(k))
       if (overlap.length > 0) score += 6
       return { p, score }
     })
     .filter((x) => x.score >= (opts?.minScore ?? 4))
     .sort((a, b) => b.score - a.score)
   return scored[0]?.p ?? null
+}
+
+function fileNameFromUrl(url: string): string {
+  const tail = (url.split('/').pop() ?? '').split('?')[0]
+  try {
+    return decodeURIComponent(tail)
+  } catch {
+    return tail
+  }
+}
+
+/** 캡션·키워드가 실제 사진(파일명)과 다른지. 동선에 그 장소가 있는지는 보지 않는다. */
+export function captionMismatchesPhoto(day: DayRow): boolean {
+  const cap = `${day.imageDisplayName ?? ''} ${day.imageDisplayName2 ?? ''} ${day.imageKeyword ?? ''}`.trim()
+  const file = fileNameFromUrl(String(day.imageUrl ?? ''))
+  if (!cap || !file) return false
+  const capN = norm(cap)
+  const fileN = norm(file)
+  if (capN.length >= 2 && fileN.includes(capN)) return false
+  const capKeys = [...textCityKeys(cap)].filter((k) => !KR_DEP_KEYS.has(k))
+  const fileKeys = [...textCityKeys(file)].filter((k) => !KR_DEP_KEYS.has(k))
+  if (capKeys.some((k) => k !== 'danang' && fileKeys.includes(k))) return false
+  const skipTok = new Set(['pixabay', 'pexels', 'photopool', 'danang', 'vietnam', 'webp', 'jpeg', 'jpg', 'png'])
+  const capToks = cap.split(/[\s_\-()/·]+/).map(norm).filter((t) => t.length >= 4 && !skipTok.has(t))
+  const fileToks = file.split(/[\s_\-()/·]+/).map(norm).filter((t) => t.length >= 4 && !skipTok.has(t))
+  if (capToks.some((t) => fileToks.some((f) => f.includes(t) || t.includes(f)))) return false
+  return true
 }
 
 function primaryTitlePlace(title: string | null | undefined): string {
@@ -818,12 +949,20 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
       titleParts.length > 0 &&
       !titleParts.some((part) => norm(photoSight).includes(norm(part)) || norm(part).includes(norm(photoSight))) &&
       ![...textCityKeys(photoSight)].some((k) => k !== 'danang' && textCityKeys(String(d.title ?? '')).has(k))
-    const wantReplace = cityClash || captionMismatch || (titleParts.length > 0 && !onRoute && !!photoSight)
-    if (!wantReplace && onRoute) continue
-    if (!wantReplace && !cityClash) continue
+    const capMismatch = captionMismatchesPhoto(d)
+    const wantReplace = cityClash || captionMismatch || capMismatch || (titleParts.length > 0 && !onRoute && !!photoSight)
+    if (!wantReplace && !capMismatch && !cityClash) continue
     let hit: PhotoPoolPixabayRow | null = null
+    const destText = `${destination ?? ''} ${title ?? ''}`
+    const slotText = `${d.title ?? ''} ${d.routeText ?? ''} ${d.city ?? ''} ${titlePlace}`
     for (const q of [...titleParts, d.imageKeyword ?? '', titlePlace].filter(Boolean) as string[]) {
-      hit = findPoolPhoto(pool, q, { excludeUrls: usedUrls })
+      hit = findPoolPhoto(pool, q, {
+        excludeUrls: usedUrls,
+        country: input.country ?? input.countryKey ?? null,
+        destText,
+        slotPlaceText: slotText,
+        allowCityOnly: false,
+      })
       if (hit) break
     }
     if (hit?.filePath) {
@@ -855,9 +994,13 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
         note: `PhotoPool Pixabay(${hit.sourcePhotoId}) 로 그날 장소 사진을 교체한다.`,
       })
       log.push(`fix(5): day ${d.day ?? i + 1} photo → ${hit.sourcePhotoId} ${hit.attractionName}`)
-    } else if (onRoute || (!cityClash && [...photoKeys].some((k) => placeKeys.has(k) || textCityKeys(String(destination ?? title ?? '')).has(k)))) {
-      // 같은 도시·동선 안의 영문 명소명과 한글 제목이 안 맞을 뿐이면 대기하지 않는다(별칭 없음).
-      log.push(`skip(5): day ${d.day ?? i + 1} photo city/route matches; no Pixabay replacement; photo left as-is`)
+    } else if (capMismatch) {
+      holds.push({
+        reason: 'day_photo_place_mismatch',
+        detail: `day ${d.day ?? i + 1} 캡션(${d.imageDisplayName || d.imageKeyword || ''}) 이 사진과 다름(동선에 있어도 보류)`,
+        autoFixed: false,
+      })
+      log.push(`hold(5): day ${d.day ?? i + 1} caption vs photo mismatch — not skipped for being on-route`)
     } else if (cityClash) {
       holds.push({
         reason: 'day_photo_place_mismatch',
@@ -865,8 +1008,13 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
         autoFixed: false,
       })
       log.push(`hold(5): day ${d.day ?? i + 1} no Pixabay match for ${titleParts.join('|') || titlePlace}`)
-    } else {
-      log.push(`skip(5): day ${d.day ?? i + 1} mismatch not proven (no alias / no city clash)`)
+    } else if (wantReplace) {
+      holds.push({
+        reason: 'day_photo_place_mismatch',
+        detail: `day ${d.day ?? i + 1} 사진이 그날 제목·동선과 다른데 PhotoPool Pixabay 대체 없음`,
+        autoFixed: false,
+      })
+      log.push(`hold(5): day ${d.day ?? i + 1} place mismatch held (no skip for on-route)`)
     }
   }
 
@@ -878,7 +1026,12 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
     const destKeys = textCityKeys(`${destination ?? ''} ${title ?? ''}`)
     if (coverKeys.size > 0 && destKeys.size > 0 && ![...coverKeys].some((k) => destKeys.has(k))) {
       const query = String(destination ?? title ?? '')
-      const hit = findPoolPhoto(pool, query)
+      const hit = findPoolPhoto(pool, query, {
+        country: input.country ?? input.countryKey ?? null,
+        destText: query,
+        slotPlaceText: query,
+        allowCityOnly: true,
+      })
       if (hit?.filePath) {
         fixes.push({
           field: 'bgImageUrl',
@@ -897,6 +1050,16 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
         log.push('hold(cover): no honest Pixabay cover match')
       }
     }
+  }
+
+  if (fixes.length > 0 && input.fixesApplied !== true) {
+    const reasons = [...new Set(fixes.map((f) => String(f.reason)))]
+    holds.push({
+      reason: 'heal_fix_unapplied',
+      detail: `자동 수정 ${fixes.length}건(${reasons.join(',')})이 DB에 적용·확인되기 전까지 등록 보류`,
+      autoFixed: false,
+    })
+    log.push('hold: auto-fix pending confirmation (wouldRegister blocked)')
   }
 
   const unresolved = holds.filter((h) => !h.autoFixed)

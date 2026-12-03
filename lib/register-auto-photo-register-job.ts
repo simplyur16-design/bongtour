@@ -629,6 +629,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
         bgImagePhotographer: true,
         bgImageSourceUrl: true,
         bgImageCityName: true,
+        country: true,
         bgImagePlaceName: true,
         bgImageRehostSearchLabel: true,
         localDepartureTag: true,
@@ -664,6 +665,9 @@ export async function runAutoPhotoRegisterJob(opts?: {
       bgImageUrl: p.bgImageUrl,
       bgImageCityName: p.bgImageCityName,
       bgImagePlaceName: p.bgImagePlaceName,
+      country: (p as { country?: string | null }).country ?? (p as { countryKey?: string | null }).countryKey ?? null,
+      countryKey: (p as { countryKey?: string | null }).countryKey ?? null,
+      // job still does not write auto-fix patches; heal will HOLD until fixesApplied
     })
     if (heal.fixes.length > 0) {
       console.log('[register-gate-v2] auto-heal', { id, fixes: heal.fixes.length, holds: heal.holds.length, log: heal.log })
@@ -683,9 +687,12 @@ export async function runAutoPhotoRegisterJob(opts?: {
       departureAirportLabel: p.departureAirportLabel,
       flightStructured,
       rawMeta: p.rawMeta,
+      country: p.country ?? p.countryKey ?? null,
+      countryKey: p.countryKey ?? null,
+      fixesApplied: false,
     })
-    // 고칠 수 있는 항목은 패치로 남기고, 남은 hold 만 등록을 막는다.
-    // (패치의 DB 반영은 별도 승인된 적용 단계에서 한다 — 이 함수는 판단·로그)
+    // auto-fix 패치는 이 함수가 DB에 쓰지 않는다. 미적용 패치가 있으면
+    // evaluateAutoRegisterGate / heal_fix_unapplied 가 등록을 막는다.
 
     // 등록 전 사진 게이트(방문지 불일치·공개 상품과 중복·무관 사진·저화질·용량): 기존 검사에 더하기만 한다.
     try {

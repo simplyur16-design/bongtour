@@ -15,8 +15,8 @@ import {
 import { autoRegisterSwitches } from '@/lib/register-auto-photo-register-job'
 
 const cover = 'https://cdn.example/a-pexels-1.webp'
-const d1 = 'https://cdn.example/d1-pexels-2.webp'
-const d2 = 'https://cdn.example/d2-pexels-3.webp'
+const d1 = 'https://cdn.example/da-nang-my-khe-beach-pexels-2.webp'
+const d2 = 'https://cdn.example/ba-na-hills-pexels-3.webp'
 const sched = JSON.stringify([
   { day: 1, imageUrl: d1, imageKeyword: '미케비치', imageSource: { source: 'Pexels', photographer: 'A', originalLink: 'https://www.pexels.com/photo/1', cityMatch: 'meta' } },
   { day: 2, imageUrl: d2, imageKeyword: '바나힐', title: '바나힐 테마파크 관광', imageSource: { source: 'Pexels', photographer: 'B', originalLink: 'https://www.pexels.com/photo/2' } },

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   autoHealRegisterProduct,
+  findPoolPhoto,
   GATE_V2_REASON,
   type DayRow,
   type FlightStructured,
@@ -113,8 +114,20 @@ describe('register-gate-v2-heal fixtures', () => {
     expect(r.wouldAutoFix).toBe(true)
     expect(r.patched.destination).toMatch(/하노이/)
     expect(r.patched.destination).not.toMatch(/호치민/)
-    expect(r.wouldHold).toBe(false)
-    expect(r.wouldRegister).toBe(true)
+    expect(r.wouldHold).toBe(true)
+    expect(r.wouldRegister).toBe(false)
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.heal_fix_unapplied)).toBe(true)
+    const applied = autoHealRegisterProduct({
+      slug: 'pkg-hn-0271',
+      title: p.title,
+      destination: p.destination,
+      primaryDestination: p.primaryDestination,
+      schedule: p.days,
+      bgImageUrl: p.bgImageUrl,
+      fixesApplied: true,
+    })
+    expect(applied.wouldHold).toBe(false)
+    expect(applied.wouldRegister).toBe(true)
   })
 
 
@@ -136,7 +149,9 @@ describe('register-gate-v2-heal fixtures', () => {
       photoPool: fx.photoPool,
     })
     expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.departure_city_as_visited)).toBe(true)
-    expect(r.wouldHold).toBe(false)
+    expect(r.wouldHold).toBe(true)
+    expect(r.wouldRegister).toBe(false)
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.heal_fix_unapplied)).toBe(true)
     const day1 = r.patched.days.find((d) => d.day === 1)
     expect(day1?.title).toMatch(/청주\s*→\s*다낭/)
     expect(day1?.title ?? '').not.toMatch(/청주시/)
@@ -180,5 +195,96 @@ describe('register-gate-v2-heal fixtures', () => {
     })
     expect(r.holds).toEqual([])
     expect(r.wouldRegister).toBe(true)
+  })
+})
+
+describe('register-gate-v2-heal revise 22:35', () => {
+  it('auto-fix without confirmed apply must HOLD (wouldRegister stays false)', () => {
+    const p = fx['pkg-hn-0271']
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-hn-0271',
+      title: p.title,
+      destination: p.destination,
+      primaryDestination: p.primaryDestination,
+      schedule: p.days,
+      bgImageUrl: p.bgImageUrl,
+    })
+    expect(r.wouldAutoFix).toBe(true)
+    expect(r.fixes.length).toBeGreaterThan(0)
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.heal_fix_unapplied)).toBe(true)
+    expect(r.wouldRegister).toBe(false)
+  })
+
+  it('findPoolPhoto requires country + slot place match: 0270 must not get Athens/Brunei/mis-labeled Golden Bridge; 0304 day 5 must not get pb-4567909', () => {
+    const loose: PhotoPoolPixabayRow[] = [
+      { sourcePhotoId: 'pb-athens', attractionName: 'Acropolis', cityName: '아테네', countryName: '그리스', filePath: 'https://example/athens.webp', source: 'Pixabay' },
+      { sourcePhotoId: 'pb-brunei', attractionName: 'Sultan Omar Ali Saifuddin Mosque', cityName: '브루나이', countryName: '브루나이', filePath: 'https://example/brunei.webp', source: 'Pixabay' },
+      { sourcePhotoId: 'pb-gold', attractionName: 'Golden Bridge', cityName: '클락', countryName: '필리핀', filePath: 'https://example/%EB%8B%A4%EB%82%AD_Golden_Bridge.webp', source: 'Pixabay' },
+      { sourcePhotoId: 'pb-4567909', attractionName: 'Da Nang Cathedral', cityName: '다낭', countryName: '베트남', filePath: 'https://example/chandelier-pb-4567909.webp', source: 'Pixabay' },
+      { sourcePhotoId: 'pb-7438162', attractionName: 'Linh Ung Pagoda', cityName: '다낭', countryName: '베트남', filePath: 'https://example/Linh_Ung_Pagoda_Pixabay.webp', source: 'Pixabay' },
+    ]
+    const p = fx['pkg-hn-0270']
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-hn-0270',
+      title: p.title,
+      destination: p.destination,
+      primaryDestination: p.primaryDestination,
+      localDepartureTag: p.localDepartureTag,
+      departureAirportLabel: p.departureAirportLabel,
+      schedule: p.days,
+      flightStructured: p.flightStructured,
+      bgImageUrl: p.bgImageUrl,
+      bgImagePlaceName: p.bgImagePlaceName,
+      country: '필리핀',
+      photoPool: loose,
+    })
+    expect(r.fixes.some((f) => f.field === 'bgImageUrl')).toBe(false)
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.day_photo_place_mismatch)).toBe(true)
+    expect(findPoolPhoto(loose, '클락', { country: '필리핀', destText: '클락', slotPlaceText: '클락', allowCityOnly: true })?.sourcePhotoId ?? null).toBeNull()
+    expect(
+      findPoolPhoto(loose, '다낭 출발 · 귀국', {
+        country: '베트남',
+        destText: '다낭',
+        slotPlaceText: '다낭 출발 · 귀국',
+        allowCityOnly: false,
+      })?.sourcePhotoId ?? null,
+    ).toBeNull()
+    expect(
+      findPoolPhoto(loose, '손짜 영응사', {
+        country: '베트남',
+        destText: '다낭',
+        slotPlaceText: '다낭 대성당 · 손짜 영응사',
+        allowCityOnly: false,
+      })?.sourcePhotoId,
+    ).toBe('pb-7438162')
+  })
+
+  it('day caption vs photo mismatch HOLDs even when the photo place is on that day route (0304 day 2 내원교)', () => {
+    const p = fx['pkg-hn-0304']
+    const days = p.days.map((d) =>
+      d.day === 2
+        ? {
+            ...d,
+            imageDisplayName: '마블 마운틴 엘리베이터',
+            imageKeyword: 'Marble Mountains',
+            imageUrl: 'https://kr.object.ncloudstorage.com/bongtour/photo-pool/다낭_Da_Nang_Japanese_Covered_Bridge_Pexels__mwr682ei.webp',
+          }
+        : d,
+    )
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-hn-0304',
+      title: p.title,
+      destination: p.destination,
+      primaryDestination: p.primaryDestination,
+      localDepartureTag: p.localDepartureTag,
+      departureAirportLabel: p.departureAirportLabel,
+      schedule: days,
+      country: '베트남',
+    })
+    const day2 = days.find((d) => d.day === 2)
+    expect(day2?.routeText ?? '').toMatch(/내원교/)
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.day_photo_place_mismatch && /day 2/.test(h.detail))).toBe(true)
+    expect(r.wouldRegister).toBe(false)
+    expect(r.log.some((l) => /day 2 caption vs photo mismatch/.test(l))).toBe(true)
   })
 })

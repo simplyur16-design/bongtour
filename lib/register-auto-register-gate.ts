@@ -57,6 +57,9 @@ export type AutoRegisterGateInput = {
   departureAirportLabel?: string | null
   flightStructured?: FlightStructured | null
   rawMeta?: string | null
+  country?: string | null
+  photoPool?: import('@/lib/register-gate-v2-heal').PhotoPoolPixabayRow[] | null
+  fixesApplied?: boolean
 }
 
 export type AutoRegisterBlockReason =
@@ -90,6 +93,7 @@ export type AutoRegisterBlockReason =
   | 'departure_city_as_visited'
   | 'day_photo_place_mismatch'
   | 'destination_itinerary_mismatch'
+  | 'heal_fix_unapplied'
 
 export const AUTO_REGISTER_BLOCK_REASON_KO: Record<AutoRegisterBlockReason, string> = {
   status_out_of_scope: '등록대기 상태 아님',
@@ -123,6 +127,7 @@ export const AUTO_REGISTER_BLOCK_REASON_KO: Record<AutoRegisterBlockReason, stri
   departure_city_as_visited: '출발 도시가 방문지처럼 일정 문구에 쓰임',
   day_photo_place_mismatch: '일차·대표 사진 장소가 그날 제목·목적지와 안 맞음',
   destination_itinerary_mismatch: 'destination 이 제목·일정과 다름',
+  heal_fix_unapplied: '자동 수정이 확인 적용되기 전까지 등록 보류',
 }
 
 /**
@@ -317,6 +322,10 @@ export function evaluateAutoRegisterGate(p: AutoRegisterGateInput): AutoRegister
     bgImageUrl: p.bgImageUrl,
     bgImageCityName: p.bgImageCityName,
     bgImagePlaceName: p.bgImagePlaceName,
+    country: p.country ?? p.countryKey,
+    countryKey: p.countryKey,
+    photoPool: p.photoPool,
+    fixesApplied: p.fixesApplied,
   })
   for (const h of heal.holds) {
     reasons.add(h.reason as AutoRegisterBlockReason)
