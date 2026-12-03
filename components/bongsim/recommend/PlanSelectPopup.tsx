@@ -817,16 +817,6 @@ export function PlanSelectPopup({
     setSelectedId(null);
   }, [activeTab, authFilter]);
 
-  // 하단 고정 결제 바가 푸터·마지막 카드를 가리지 않게 페이지 아래 여백 확보(언마운트 시 원복)
-  useEffect(() => {
-    if (!dockCheckout || !open) return;
-    const prev = document.body.style.paddingBottom;
-    document.body.style.paddingBottom = "calc(9rem + env(safe-area-inset-bottom))";
-    return () => {
-      document.body.style.paddingBottom = prev;
-    };
-  }, [dockCheckout, open]);
-
   // 요금 화면: 선택이 비면 현재 목록의 추천(없으면 첫 카드)을 기본 선택
   useEffect(() => {
     if (!dockCheckout || !open || loading || err) return;
@@ -1007,7 +997,7 @@ export function PlanSelectPopup({
       <div
         className={
           inline && dockCheckout
-            ? "px-4 py-4 lg:px-5"
+            ? "px-4 py-4 pb-[9.5rem] lg:px-5 lg:pb-32"
             : inline
               ? "max-h-[min(55vh,520px)] overflow-y-auto px-5 py-4 lg:max-h-[min(70vh,640px)]"
               : "flex-1 overflow-y-auto px-5 py-4"

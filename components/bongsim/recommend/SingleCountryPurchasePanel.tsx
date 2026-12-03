@@ -71,7 +71,7 @@ export function SingleCountryPurchasePanel({
   const recommendedDay = pickDefaultTripDaysForDestination(code, availableDays);
 
   return (
-    <div className="pb-6">
+    <div className="pb-[9.5rem] lg:pb-32">
       <div className="border-b border-[#f0f0f6] px-4 pb-4 pt-2">
         <div className="flex items-center gap-3">
           <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full ring-2 ring-[#f0f0f6]">
