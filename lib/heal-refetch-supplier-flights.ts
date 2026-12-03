@@ -3,10 +3,15 @@
  * 로그인·예약 없음. 한진은 공개 JSON API, 하나는 기존 pkg 상세 API.
  */
 import type { FlightStructured } from '@/lib/register-gate-v2-heal'
-import { parseHanjintourFlightsFromSchedule } from '@/lib/flight-parser-hanjintour'
+import {
+  mergeHanjintourFlights,
+  parseHanjintourFlightsFromEventDetail,
+  parseHanjintourFlightsFromSchedule,
+} from '@/lib/flight-parser-hanjintour'
 import { createHanjintourClient } from '@/lib/hanjintour-http'
 import {
   fetchHanjintourCalendar,
+  fetchHanjintourEventDetail,
   fetchHanjintourSchedule,
   hanjintourSearchWindow,
 } from '@/lib/hanjintour-api'
@@ -29,11 +34,14 @@ export async function refetchHanjintourFlights(gdsNo: string): Promise<{ flight:
   const first = departures.find((d) => d.date >= today) ?? departures[0]
   if (!first?.evtNo) return null
   const schedule = await fetchHanjintourSchedule(client, first.evtNo)
-  const flight = parseHanjintourFlightsFromSchedule(schedule)
+  const detail = await fetchHanjintourEventDetail(client, first.evtNo)
+  const fromDetail = parseHanjintourFlightsFromEventDetail(detail)
+  const fromSchedule = parseHanjintourFlightsFromSchedule(schedule)
+  const flight = mergeHanjintourFlights(fromDetail, fromSchedule)
   if (!hasData(flight)) return null
   return {
     flight,
-    sourceUrl: `https://www.hanjintravel.com/api/v1/dp/display/schedule?evtNo=${encodeURIComponent(first.evtNo)}`,
+    sourceUrl: `https://www.hanjintravel.com/api/v1/dp/display/event-detail?evtNo=${encodeURIComponent(first.evtNo)}`,
     evtNo: first.evtNo,
   }
 }

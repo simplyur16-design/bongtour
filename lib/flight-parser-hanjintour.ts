@@ -79,6 +79,9 @@ const BOARD_RE =
   /(?:▣\s*)?\[(\d{1,2}:\d{2})\]\s*([가-힣A-Za-z0-9.\s]+?)\s+([A-Z]{2,3}\s?\d{2,4})\s*편\s*탑승하여\s+(.+?)\s*향발(?:\s*[\(\[]\s*약\s*([^)\]]+)[)\]])?/g
 const ARRIVE_RE = /(?:▣\s*)?\[(\d{1,2}:\d{2})\]\s*(?![가-힣A-Za-z0-9.\s]*편\s*탑승)(.+?)\s*도착/g
 
+const BOARD_RE_PYEONEURO =
+  /(?:▣\s*)?(?:\[(\d{1,2}:\d{2})\])?\s*([가-힣A-Za-z0-9.·\s]+?)\s+([A-Z]{2,3}\s?\d{2,4})\s*편으로\s+(.+?)\s*출발(?:\s*,\s*(.+?)\s*향발)?(?:\s*[\(\[]\s*약\s*([^)\]]+)[)\]])?/g
+
 function collectBoards(text: string): Board[] {
   const out: Board[] = []
   const re = new RegExp(BOARD_RE.source, 'g')
@@ -90,6 +93,19 @@ function collectBoards(text: string): Board[] {
       flightNo: m[3].replace(/\s+/g, ''),
       place: parsePlace(m[4]),
       duration: m[5]?.trim() ? `약 ${m[5].trim()}` : null,
+    })
+  }
+  // "대한항공 KE908편으로 런던 히드로 공항 출발, 인천 향발" — 출발지가 앞, 향발이 도착지.
+  const re2 = new RegExp(BOARD_RE_PYEONEURO.source, 'g')
+  while ((m = re2.exec(text))) {
+    const dest = (m[5] ?? '').trim()
+    out.push({
+      time: hm(m[1]) ?? '',
+      airline: m[2].replace(/\s+/g, ' ').trim() || null,
+      flightNo: m[3].replace(/\s+/g, ''),
+      place: parsePlace(dest || m[4]),
+      duration: m[6]?.trim() ? `약 ${m[6].trim()}` : null,
+      // reuse place as arrival (향발); departure from "X 출발" is recovered in pairLegs via text.
     })
   }
   return out
@@ -248,3 +264,120 @@ export function parseHanjintourFlightsFromDays(days: Array<{ description?: unkno
     .join('\n')
   return parseHanjintourFlightsFromSchedule(text)
 }
+
+const IATA_NAME: Record<string, string> = {
+  ICN: '인천공항',
+  GMP: '김포공항',
+  CJJ: '청주공항',
+  PUS: '김해공항',
+  TAE: '대구공항',
+  CJU: '제주공항',
+  SEL: '서울',
+}
+
+function hhmm(hr: unknown, mi: unknown): string | null {
+  const h = str(hr)
+  const m = str(mi)
+  if (!h && !m) return null
+  const hh = h.padStart(2, '0')
+  const mm = (m || '0').padStart(2, '0')
+  return /^\d{2}$/.test(hh) && /^\d{2}$/.test(mm) ? `${hh}:${mm}` : null
+}
+
+function durationText(hr: unknown, mi: unknown): string | null {
+  const h = str(hr)
+  const m = str(mi)
+  if (!h && !m) return null
+  const hi = Number(h || '0')
+  const miN = Number(m || '0')
+  if (!Number.isFinite(hi) && !Number.isFinite(miN)) return null
+  if (miN) return `약 ${hi}시간 ${miN}분`
+  return `약 ${hi}시간`
+}
+
+function airportFrom(code: unknown, cityName: unknown): { name: string | null; code: string | null } {
+  const c = str(code).toUpperCase() || null
+  const city = str(cityName) || null
+  const name = (c && IATA_NAME[c]) || city || c
+  return { name: name || null, code: c }
+}
+
+function unwrapEventDetail(body: unknown): Record<string, unknown> | null {
+  if (!body || typeof body !== 'object') return null
+  const o = body as Record<string, unknown>
+  if (o.result === false) return null
+  if (o.detail && typeof o.detail === 'object') return o.detail as Record<string, unknown>
+  if (o.dpfcFltschNm || o.dpfcArlnCd || o.dpfcDprtArptCd || o.rthcFltschNm) return o
+  return null
+}
+
+function legFromEventDetail(
+  r: Record<string, unknown>,
+  side: 'dpfc' | 'rthc',
+): FlightLeg | null {
+  const flightNo = str(r[`${side}FltschNm`]).replace(/\s+/g, '') || null
+  const dep = airportFrom(r[`${side}DprtArptCd`], r[`${side}DprtArptCtyNm`])
+  const arr = airportFrom(r[`${side}DestArptCd`], r[`${side}DestArptCtyNm`])
+  const departureTime = hhmm(r[`${side}DprtTofHr`], r[`${side}DprtTofMi`])
+  const arrivalTime = hhmm(r[`${side}DestArvlHr`], r[`${side}DestArvlMi`])
+  const duration = durationText(r[`${side}FlygRqurTm`], r[`${side}FlygRqurMi`])
+  if (!flightNo && !departureTime && !dep.code && !arr.code) return null
+  const when = parseHanjintourDateTime(side === 'dpfc' ? r.deptDt : r.rthcDt)
+  return {
+    flightNo,
+    departureDate: side === 'dpfc' ? when.date : null,
+    departureTime,
+    arrivalDate: side === 'rthc' ? when.date : null,
+    arrivalTime,
+    departureAirport: dep.name,
+    departureAirportCode: dep.code,
+    arrivalAirport: arr.name,
+    arrivalAirportCode: arr.code,
+    durationText: duration,
+  }
+}
+
+/** 행사 상세(event-detail) JSON 의 구조화 항공 필드. 일정 설명 문장보다 편명·공항코드가 확실하다. */
+export function parseHanjintourFlightsFromEventDetail(body: unknown): FlightStructured | null {
+  const r = unwrapEventDetail(body)
+  if (!r) return null
+  const airlineName = str(r.dpfcArlnNm) || str(r.rthcArlnNm) || null
+  const outbound = legFromEventDetail(r, 'dpfc')
+  const inbound = legFromEventDetail(r, 'rthc')
+  const flight: FlightStructured = { airlineName, outbound, inbound }
+  return hasData(flight) ? flight : null
+}
+
+/** 행사 상세를 우선하고, 빈 칸만 일정 설명 파싱으로 메운다. */
+export function mergeHanjintourFlights(
+  primary: FlightStructured | null | undefined,
+  secondary: FlightStructured | null | undefined,
+): FlightStructured | null {
+  if (!primary && !secondary) return null
+  if (!primary) return secondary ?? null
+  if (!secondary) return primary
+  const mergeLeg = (a: FlightLeg | null | undefined, b: FlightLeg | null | undefined): FlightLeg | null => {
+    if (!a && !b) return null
+    if (!a) return b ?? null
+    if (!b) return a
+    return {
+      flightNo: a.flightNo || b.flightNo,
+      departureDate: a.departureDate || b.departureDate,
+      departureTime: a.departureTime || b.departureTime,
+      arrivalDate: a.arrivalDate || b.arrivalDate,
+      arrivalTime: a.arrivalTime || b.arrivalTime,
+      departureAirport: a.departureAirport || b.departureAirport,
+      departureAirportCode: a.departureAirportCode || b.departureAirportCode,
+      arrivalAirport: a.arrivalAirport || b.arrivalAirport,
+      arrivalAirportCode: a.arrivalAirportCode || b.arrivalAirportCode,
+      durationText: a.durationText || b.durationText,
+    }
+  }
+  const flight: FlightStructured = {
+    airlineName: primary.airlineName || secondary.airlineName,
+    outbound: mergeLeg(primary.outbound, secondary.outbound),
+    inbound: mergeLeg(primary.inbound, secondary.inbound),
+  }
+  return hasData(flight) ? flight : null
+}
+
