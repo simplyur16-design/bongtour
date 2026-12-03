@@ -23,23 +23,23 @@ const TRUST_ITEMS = [
   },
 ] as const;
 
-/** eSIM 랜딩 — 나라 선택 바로 아래: 기기 확인 · 구매 전 안심 3가지 · 선물하기 */
-export function EsimLandingTrustThree() {
+/** eSIM 랜딩 — 나라 선택 바로 아래: 구매 전 안심 3가지. 기기 확인·선물하기는 모바일에서 '더 알아보기' 탭으로 이동. */
+export function EsimLandingTrustThree({ compact = false }: { compact?: boolean } = {}) {
   return (
-    <div className="space-y-10">
+    <div className={compact ? "space-y-4 lg:space-y-10" : "space-y-10"}>
       <Link
         href={bongsimPath("/devices")}
-        className="flex min-h-[3.5rem] items-center justify-between gap-3 rounded-2xl bg-[#F3F2F8] px-5 py-3 lg:hidden"
+        className="hidden min-h-[3.5rem] items-center justify-between gap-3 rounded-2xl bg-[#F3F2F8] px-5 py-3 lg:hidden"
       >
         <span className="text-[16px] font-semibold leading-[1.5] text-[#1F1B2D]">내 폰이 eSIM을 지원하나요?</span>
         <span className="shrink-0 text-[16px] font-bold text-[#D85A30] underline underline-offset-4">기기 확인</span>
       </Link>
 
       <section aria-labelledby="esim-trust-heading">
-        <h2 id="esim-trust-heading" className="text-[22px] font-bold leading-[1.4] text-[#1F1B2D] lg:sr-only">
+        <h2 id="esim-trust-heading" className={`font-bold leading-[1.3] text-[#1F1B2D] lg:sr-only ${compact ? "text-[15px]" : "text-[22px]"}`}>
           구매 전 안심되는 3가지
         </h2>
-        <ol className="mt-5 space-y-5 lg:mt-0 lg:grid lg:grid-cols-3 lg:gap-8 lg:space-y-0">
+        <ol className={`${compact ? "mt-2 space-y-1.5" : "mt-5 space-y-5"} lg:mt-0 lg:grid lg:grid-cols-3 lg:gap-8 lg:space-y-0`}>
           {TRUST_ITEMS.map((item, i) => {
             const inner = (
               <>
@@ -50,8 +50,8 @@ export function EsimLandingTrustThree() {
                   {i + 1}
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[18px] font-bold leading-[1.4] text-[#1F1B2D]">{item.title}</span>
-                  <span className="mt-1 block text-[16px] leading-[1.5] text-slate-600 break-keep">{item.body}</span>
+                  <span className={`block font-bold leading-[1.3] text-[#1F1B2D] ${compact ? "text-[14px] lg:text-[18px]" : "text-[18px]"}`}>{item.title}</span>
+                  <span className={`mt-0.5 block leading-[1.35] text-slate-600 break-keep ${compact ? "text-[12px] lg:text-[16px]" : "text-[16px]"}`}>{item.body}</span>
                 </span>
               </>
             );
@@ -70,7 +70,7 @@ export function EsimLandingTrustThree() {
         </ol>
       </section>
 
-      <div className="lg:mx-auto lg:max-w-xl">
+      <div className="hidden lg:mx-auto lg:block lg:max-w-xl">
         <GiftForeignFriendEntry
           variant="outline"
           onClick={() => {

@@ -19,6 +19,10 @@ export const ESIM_INSTALL_FAQ_QUESTION = "eSIM 설치 방법";
 export const ESIM_TRAVELER_AUTH_SUMMARY =
   "대만·홍콩에서 쓸 때 ICCID가 8985234로 시작하면 여행자 인증이 필요해요. ICCID는 바우처 하단 '구매정보'에서 확인할 수 있어요.";
 
+/** FAQ 기본 1줄. 사실은 SUMMARY의 첫 문장과 같다. */
+export const ESIM_TRAVELER_AUTH_LINE =
+  "대만·홍콩에서 쓸 때 ICCID가 8985234로 시작하면 여행자 인증이 필요해요.";
+
 export const ESIM_TRAVELER_AUTH_BULLETS = [
   "대만·홍콩에서 쓸 때, 받은 바우처의 ICCID가 8985234로 시작하면 여행자 인증이 필요해요. 일부 상품은 인증이 필요하지 않을 수 있으니, 먼저 ICCID를 확인해 주세요.",
   "1. ICCID 쉽게 확인하는 법",

@@ -125,6 +125,91 @@ function MaskedInstallField({ label, value, copyLabel }: { label: string; value:
   );
 }
 
+
+function canDownloadQr(url: string): boolean {
+  if (!url) return false;
+  if (url.startsWith("data:")) return true;
+  try {
+    const parsed = new URL(url, typeof window === "undefined" ? "https://bongtour.com" : window.location.href);
+    return parsed.origin === window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
+function QrSaveButton({ url, filename }: { url: string; filename: string }) {
+  const downloadable = canDownloadQr(url);
+  const onSave = () => {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+  if (downloadable) {
+    return (
+      <button
+        type="button"
+        className="mt-2 inline-flex min-h-10 items-center justify-center rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
+        onClick={onSave}
+      >
+        QR 저장
+      </button>
+    );
+  }
+  return (
+    <div className="mt-2 text-center">
+      <p className="text-xs font-medium text-slate-600">QR 저장</p>
+      <p className="mt-0.5 text-xs text-slate-500">길게 눌러 저장하세요</p>
+    </div>
+  );
+}
+
+function ManualInstallBlock({ order }: { order: OrderRow }) {
+  const [open, setOpen] = useState(false);
+  const installables = order.topups.filter((t) => t.smdp || t.activate_code || t.iccid || t.qr_code_img_url);
+  const rows = installables.length ? installables : [
+    {
+      topup_id: "order",
+      status: "",
+      qr_code_img_url: order.qr_code_img_url,
+      smdp: order.sm_dp_plus_address,
+      activate_code: order.activation_code,
+      iccid: orderIccids(order)[0] ?? null,
+    },
+  ];
+  const hasManual = rows.some((t) => t.smdp || t.activate_code || t.iccid);
+  if (!hasManual && !orderIccids(order).length) return null;
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span>수동 설치 보기</span>
+        <span className="text-xs font-semibold text-teal-800">{open ? "접기" : "더보기"}</span>
+      </button>
+      {open ? (
+        <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+          {rows.map((t) => (
+            <div key={t.topup_id} className="border-t border-slate-200 first:border-t-0 first:pt-0 pt-3">
+              {t.smdp ? <ManualInstallField label="SM-DP+ 주소" value={t.smdp} copyLabel="주소 복사" /> : null}
+              {t.activate_code ? (
+                <MaskedInstallField label="활성화 코드" value={t.activate_code} copyLabel="코드 복사" />
+              ) : null}
+              {t.iccid ? <ManualInstallField label="ICCID" value={t.iccid} copyLabel="ICCID 복사" /> : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function orderIccids(order: OrderRow): string[] {
   const values = order.topups.map((t) => t.iccid?.trim() ?? "").filter(Boolean);
   if (order.traveler_verification_iccid?.trim() && !values.includes(order.traveler_verification_iccid.trim())) {
@@ -137,6 +222,95 @@ import MypagePageHeading from '@/components/mypage/MypagePageHeading'
 import { EsimTravelerVerificationCallout } from "@/components/bongsim/esim/EsimTravelerVerificationCallout";
 import { EsimMypageUsimsaCsLinks } from "@/components/bongsim/EsimMypageUsimsaCsLinks";
 import { OrderCompleteRefundActions } from "@/components/bongsim/order-complete/OrderCompleteRefundActions";
+
+
+function OrderManageFold({
+  order,
+  onUsage,
+  onRefunded,
+  onOpenQr,
+}: {
+  order: OrderRow;
+  onUsage: () => void;
+  onRefunded: () => void;
+  onOpenQr: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span>주문 관리</span>
+        <span className="text-xs font-semibold text-teal-800">{open ? "접기" : "더보기"}</span>
+      </button>
+      {open ? (
+        <div className="mt-2 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <dl className="grid grid-cols-2 gap-2 text-sm">
+            <div>
+              <dt className="text-xs text-slate-500">주문일</dt>
+              <dd className="font-medium text-slate-800">
+                {new Date(order.created_at).toLocaleDateString("ko-KR", {
+                  year: "numeric",
+                  month: "short",
+                  day: "numeric",
+                })}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-slate-500">결제금액</dt>
+              <dd className="font-medium text-teal-800">{formatKrw(order.grand_total_krw)}</dd>
+            </div>
+            <div className="col-span-2">
+              <dt className="text-xs text-slate-500">주문번호</dt>
+              <dd className="font-mono text-xs text-slate-700">{order.order_number}</dd>
+            </div>
+            {order.option_label ? (
+              <div className="col-span-2">
+                <dt className="text-xs text-slate-500">옵션</dt>
+                <dd className="text-xs text-slate-700">{order.option_label}</dd>
+              </div>
+            ) : null}
+          </dl>
+          <div className="flex flex-wrap gap-2">
+            {order.can_show_qr && order.topups.filter((t) => t.qr_code_img_url || t.smdp || t.activate_code).length > 1 ? (
+              <button
+                type="button"
+                className="rounded-xl border border-teal-200 bg-white px-3 py-2 text-sm font-semibold text-teal-900"
+                onClick={onOpenQr}
+              >
+                QR·설치정보 보기
+              </button>
+            ) : null}
+            {order.can_check_usage ? (
+              <button
+                type="button"
+                className="rounded-xl border border-teal-200 bg-teal-50/80 px-3 py-2 text-sm font-semibold text-teal-900"
+                onClick={onUsage}
+              >
+                데이터 사용량 확인
+              </button>
+            ) : null}
+          </div>
+          {order.requires_traveler_verification && order.traveler_verification_iccid ? (
+            <EsimTravelerVerificationCallout iccid={order.traveler_verification_iccid} />
+          ) : null}
+          <OrderCompleteRefundActions
+            orderId={order.order_id}
+            cancelEligible={order.cancel_eligible}
+            cancelBlockReason={order.cancel_block_reason}
+            orderStatus={order.status}
+            showHeading
+            onSuccess={onRefunded}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 export default function MyEsimOrdersClient({ previewOrders }: { previewOrders?: OrderRow[] } = {}) {
   const [rows, setRows] = useState<OrderRow[]>([]);
@@ -218,111 +392,51 @@ export default function MyEsimOrdersClient({ previewOrders }: { previewOrders?: 
         {rows.map((o) => (
           <article
             key={o.order_id}
-            className="rounded-2xl border border-teal-100/90 bg-white/95 p-4 shadow-sm backdrop-blur-sm sm:p-5"
+            data-esim-order-card
+            className="rounded-2xl border border-teal-100/90 bg-white/95 p-3 shadow-sm backdrop-blur-sm sm:p-5"
           >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex min-w-0 flex-1 gap-3">
-                <span className="text-3xl leading-none" aria-hidden>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="text-2xl leading-none" aria-hidden>
                   {o.country_flag}
                 </span>
                 <div className="min-w-0">
-                  <p className="font-semibold text-slate-900">{o.country_label}</p>
-                  <p className="mt-0.5 truncate text-sm text-slate-600" title={o.plan_name}>
+                  <p className="truncate text-sm font-semibold text-slate-900">{o.country_label}</p>
+                  <p className="truncate text-xs text-slate-600" title={o.plan_name}>
                     {o.plan_name}
                   </p>
-                  {o.option_label ? (
-                    <p className="mt-0.5 text-xs text-slate-500">{o.option_label}</p>
-                  ) : null}
                 </div>
               </div>
               <span
-                className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${badgeClass(o.display_status)}`}
+                className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badgeClass(o.display_status)}`}
               >
                 {o.display_status}
               </span>
             </div>
 
-            <dl className="mt-4 grid grid-cols-2 gap-2 text-sm sm:grid-cols-2">
-              <div>
-                <dt className="text-xs text-slate-500">주문일</dt>
-                <dd className="font-medium text-slate-800">
-                  {new Date(o.created_at).toLocaleDateString("ko-KR", {
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric",
-                  })}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-slate-500">결제금액</dt>
-                <dd className="font-medium text-teal-800">{formatKrw(o.grand_total_krw)}</dd>
-              </div>
-              <div className="col-span-2">
-                <dt className="text-xs text-slate-500">주문번호</dt>
-                <dd className="font-mono text-xs text-slate-700">{o.order_number}</dd>
-              </div>
-            </dl>
-
             {o.can_show_qr && o.qr_code_img_url ? (
-              <div className="mt-4 flex justify-center rounded-xl border border-teal-100 bg-white p-3">
+              <div className="mt-3 flex flex-col items-center rounded-xl border border-teal-100 bg-white p-2">
                 {/* eslint-disable-next-line @next/next/no-img-element -- 외부 eSIM QR URL 동적 도메인 */}
                 <img
                   src={o.qr_code_img_url}
                   alt="eSIM QR"
-                  className="h-44 w-44 object-contain"
+                  className="h-40 w-40 object-contain"
                 />
+                <QrSaveButton url={o.qr_code_img_url} filename={`esim-qr-${o.order_number || o.order_id}.png`} />
               </div>
-            ) : null}
-            {orderIccids(o).length ? (
-              <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left">
-                <p className="text-xs font-medium text-slate-600">ICCID</p>
-                {orderIccids(o).map((id) => (
-                  <p key={id} className="mt-1 break-all font-mono text-xs text-slate-800">
-                    {id}
-                  </p>
-                ))}
-              </div>
-            ) : null}
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              {o.can_show_qr ? (
-                <button
-                  type="button"
-                  className="rounded-xl bg-gradient-to-r from-teal-500 to-cyan-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:from-teal-600 hover:to-cyan-700"
-                  onClick={() => setQrModal(o)}
-                >
-                  {o.topups.filter((t) => t.qr_code_img_url || t.smdp || t.activate_code).length > 1
-                    ? "QR·설치정보 보기"
-                    : "QR코드 보기"}
-                </button>
-              ) : null}
-              {o.can_check_usage ? (
-                <button
-                  type="button"
-                  className="rounded-xl border border-teal-200 bg-teal-50/80 px-4 py-2 text-sm font-semibold text-teal-900 transition hover:bg-teal-100"
-                  onClick={() => void openUsage(o.order_id)}
-                >
-                  데이터 사용량 확인
-                </button>
-              ) : null}
-            </div>
-
-            {o.requires_traveler_verification && o.traveler_verification_iccid ? (
-              <div className="mt-4">
-                <EsimTravelerVerificationCallout iccid={o.traveler_verification_iccid} />
-              </div>
+            ) : o.can_show_qr ? (
+              <button
+                type="button"
+                className="mt-3 w-full rounded-xl border border-teal-200 bg-teal-50/80 px-4 py-2 text-sm font-semibold text-teal-900"
+                onClick={() => setQrModal(o)}
+              >
+                QR코드 보기
+              </button>
             ) : null}
 
-            <div className="mt-4">
-              <OrderCompleteRefundActions
-                orderId={o.order_id}
-                cancelEligible={o.cancel_eligible}
-                cancelBlockReason={o.cancel_block_reason}
-                orderStatus={o.status}
-                showHeading
-                onSuccess={() => void load()}
-              />
-            </div>
+            <ManualInstallBlock order={o} />
+
+            <OrderManageFold order={o} onUsage={() => void openUsage(o.order_id)} onRefunded={() => void load()} onOpenQr={() => setQrModal(o)} />
           </article>
         ))}
 

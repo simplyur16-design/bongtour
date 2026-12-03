@@ -4,6 +4,7 @@ import { ProductDetailSpecsV1 } from "@/components/bongsim/detail-v1/ProductDeta
 import { ProductDetailStickyBarV1 } from "@/components/bongsim/detail-v1/ProductDetailStickyBarV1";
 import { ProductDetailSummaryV1 } from "@/components/bongsim/detail-v1/ProductDetailSummaryV1";
 import { ProductDetailUsageV1 } from "@/components/bongsim/detail-v1/ProductDetailUsageV1";
+import { MobileDetailsFold } from "@/components/bongsim/esim/MobileDetailsFold";
 import {
   shouldShowBadge,
   type KycLabelDistribution,
@@ -31,10 +32,26 @@ export function ProductDetailV1View({
         kycBadge={kycBadge}
         qosRaw={detail.specs.qos_raw}
       />
-      <ProductDetailSpecsV1 specs={detail.specs} />
-      <ProductDetailUsageV1 usage={detail.usage} />
-      <ProductDetailPoliciesV1 policies={detail.policies} />
-      <ProductDetailStickyBarV1 sticky={detail.sticky} />
+      <div className="md:hidden" data-esim-buy-mobile>
+        <ProductDetailStickyBarV1 sticky={detail.sticky} />
+      </div>
+      <div className="md:hidden">
+        <MobileDetailsFold title="요금·망 정보" openLabel="더보기" alwaysFolded>
+          <ProductDetailSpecsV1 specs={detail.specs} />
+        </MobileDetailsFold>
+        <MobileDetailsFold title="사용·활성화" openLabel="더보기" alwaysFolded>
+          <ProductDetailUsageV1 usage={detail.usage} />
+        </MobileDetailsFold>
+        <MobileDetailsFold title="환불·유의·운영 정책" openLabel="더보기" alwaysFolded>
+          <ProductDetailPoliciesV1 policies={detail.policies} />
+        </MobileDetailsFold>
+      </div>
+      <div className="hidden md:block">
+        <ProductDetailSpecsV1 specs={detail.specs} />
+        <ProductDetailUsageV1 usage={detail.usage} />
+        <ProductDetailPoliciesV1 policies={detail.policies} />
+        <ProductDetailStickyBarV1 sticky={detail.sticky} />
+      </div>
     </div>
   );
 }

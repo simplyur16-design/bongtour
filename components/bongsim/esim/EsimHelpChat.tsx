@@ -156,13 +156,14 @@ export default function EsimHelpChat() {
     <div className="pointer-events-none fixed bottom-[5rem] right-3 z-50 flex flex-col items-end gap-2 lg:bottom-4 lg:right-4">
       {open ? (
         <section
-          className="pointer-events-auto flex max-h-[min(70vh,560px)] w-[min(100vw-2rem,22rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+          className="pointer-events-auto flex max-h-[min(62vh,420px)] w-[min(100vw-1.5rem,20rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
           aria-label="봉실장"
+          data-esim-help-panel
         >
-          <header className="flex items-center gap-2 border-b border-slate-100 px-3 py-2">
-            <img src="/images/bongtour-logo.webp" alt="봉투어" className="h-6 w-auto" />
-            <Face mood={mood} />
-            <p className="flex-1 text-sm font-bold text-slate-900">봉실장</p>
+          <header className="flex items-center gap-1.5 border-b border-slate-100 px-2.5 py-1.5">
+            <img src="/images/bongtour-logo.webp" alt="봉투어" className="h-5 w-auto" />
+            <Face mood={mood} className="h-7 w-7" />
+            <p className="flex-1 text-[13px] font-bold text-slate-900">봉실장</p>
             <button
               type="button"
               className="rounded-full p-1 text-slate-500 hover:bg-slate-100"
@@ -174,7 +175,7 @@ export default function EsimHelpChat() {
               </svg>
             </button>
           </header>
-          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-3 text-sm leading-relaxed text-slate-800">
+          <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-2.5 py-2 text-[13px] leading-snug text-slate-800">
             {categoryId ? (
               <button
                 type="button"
@@ -222,9 +223,9 @@ export default function EsimHelpChat() {
             ) : null}
             {question && parts ? (
               <>
-                <p className="ml-auto w-fit max-w-[85%] rounded-xl bg-[#2f8fc7] px-3 py-2 text-white">{question.question}</p>
-                <div className="rounded-xl bg-sky-50 px-3 py-2">
-                  <p>{parts.short}</p>
+                <p className="ml-auto w-fit max-w-[85%] rounded-xl bg-[#2f8fc7] px-2.5 py-1.5 text-[12px] text-white">{question.question}</p>
+                <div className="rounded-xl bg-sky-50 px-2.5 py-1.5">
+                  <p className="whitespace-pre-line">{parts.short}</p>
                   {parts.rest && expanded ? <p className="mt-2 whitespace-pre-line">{parts.rest}</p> : null}
                   {parts.rest ? (
                     <button
@@ -280,13 +281,13 @@ export default function EsimHelpChat() {
             ) : null}
             {copiedAgent || copiedTranscript ? <p className="text-xs font-semibold text-[#2f8fc7]">{ESIM_HELP_PASTE_NOTICE}</p> : null}
           </div>
-          <footer className="grid grid-cols-2 gap-2 border-t border-slate-100 p-3">
-            <button type="button" className="rounded-lg bg-[#2f8fc7] py-2 text-center text-sm font-semibold text-white" onClick={() => void openAgentChat()}>
+          <footer className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 px-2 py-1.5">
+            <button type="button" className="inline-flex h-8 flex-1 items-center justify-center rounded-md bg-[#2f8fc7] px-2 text-[11px] font-semibold text-white" onClick={() => void openAgentChat()}>
               {ESIM_AGENT_CHAT_LABEL}
             </button>
             <button
               type="button"
-              className="rounded-lg bg-[#f2c94c] py-2 text-sm font-semibold text-slate-900"
+              className="inline-flex h-8 flex-1 items-center justify-center rounded-md bg-[#f2c94c] px-2 text-[11px] font-semibold text-slate-900"
               onClick={() => void copyTranscript()}
             >
               {copiedTranscript ? '복사함' : '상담 내용 복사'}

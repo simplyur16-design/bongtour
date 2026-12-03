@@ -37,7 +37,7 @@ export function HomeDestinationGrid({ items, onBeforeNavigate, limit, variant = 
   if (visible.length === 0) return null;
   if (variant === "chip") {
     return (
-      <ul className="grid grid-cols-3 gap-2.5 lg:grid-cols-4 lg:gap-3">
+      <ul className="grid grid-cols-3 gap-2 lg:grid-cols-4 lg:gap-3">
         {visible.map((c) => {
           const label = isRegionPackCode(c.code) ? regionPackGridLabel(c.code, c) : c.nameKr;
           return (
@@ -45,7 +45,7 @@ export function HomeDestinationGrid({ items, onBeforeNavigate, limit, variant = 
               <Link
                 href={bongsimPath(`/recommend?country=${encodeURIComponent(c.code)}`)}
                 onClick={() => onBeforeNavigate?.(c.code)}
-                className="flex min-h-[3.5rem] w-full items-center justify-center rounded-2xl border border-slate-200 bg-white px-2 py-2 text-center text-[17px] font-semibold leading-[1.35] text-[#1F1B2D] transition hover:border-[#D85A30] hover:text-[#D85A30] active:scale-[0.98] active:bg-orange-50"
+                className="flex min-h-11 w-full items-center justify-center rounded-2xl border border-slate-200 bg-white px-2 py-1.5 text-center text-[15px] font-semibold leading-[1.3] text-[#1F1B2D] transition hover:border-[#D85A30] hover:text-[#D85A30] active:scale-[0.98] active:bg-orange-50 lg:min-h-[3.5rem] lg:py-2 lg:text-[17px]"
               >
                 <span className="line-clamp-2 break-keep">{label}</span>
               </Link>

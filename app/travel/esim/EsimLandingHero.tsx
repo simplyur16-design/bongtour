@@ -12,24 +12,24 @@ export default function EsimLandingHero() {
       className="relative w-full overflow-hidden bg-gradient-to-b from-[#FFF1E9] via-[#FFF8F4] to-white"
       aria-labelledby="esim-hero-heading"
     >
-      <div className="relative z-10 mx-auto grid max-w-6xl gap-6 px-4 pb-6 pt-6 md:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:items-center lg:gap-14 lg:px-12 lg:py-16">
+      <div className="relative z-10 mx-auto grid max-w-6xl gap-2 px-4 pb-2 pt-2 md:px-8 md:gap-6 md:pb-6 md:pt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:items-center lg:gap-14 lg:px-12 lg:py-16">
         <div className="min-w-0">
           <h1
             id="esim-hero-heading"
-            className="text-balance text-[32px] font-bold leading-[1.3] text-[#1F1B2D] md:text-[44px] lg:text-[52px]"
+            className="text-balance text-[24px] font-bold leading-[1.25] text-[#1F1B2D] md:text-[44px] lg:text-[52px]"
           >
             해외 데이터,
             <br />
             <span className="text-[#D85A30]">QR 한 번</span>이면 끝
           </h1>
-          <p className="mt-3 text-[18px] leading-[1.5] text-[#1F1B2D] lg:mt-4 lg:text-[22px]">
+          <p className="mt-1.5 text-[14px] leading-[1.4] text-[#1F1B2D] md:mt-3 md:text-[18px] lg:mt-4 lg:text-[22px]">
             초보도 OK · 요금 폭탄 없이 eSIM
           </p>
 
           <Link
             href={bongsimCountryPickerHref()}
             // REGRESSION-FREEZE[bongsim-esim-hero-country-picker-landing]: 히어로→랜딩 피커 — manifest
-            className="mt-5 flex min-h-[3.5rem] w-full items-center justify-center rounded-full bg-[#D85A30] px-8 text-[17px] font-bold text-white transition-colors hover:bg-[#C04A20] lg:hidden"
+            className="mt-2 flex min-h-10 w-full items-center justify-center rounded-full bg-[#D85A30] px-8 text-[15px] font-bold text-white transition-colors hover:bg-[#C04A20] lg:hidden"
           >
             나라 고르고 요금 보기
           </Link>

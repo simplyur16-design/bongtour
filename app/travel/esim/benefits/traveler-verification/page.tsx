@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { buildEsimSearchMetadata, esimSearchTitle } from "@/lib/seo/esim-search-metadata";
 import { EsimBenefitPageShell } from "@/components/bongsim/EsimBenefitPageShell";
 import { TravelerAuthFaqFold } from "@/components/bongsim/esim/TravelerAuthFaqFold";
-import { ESIM_TRAVELER_AUTH_SUMMARY } from "@/lib/bongsim/esim-install-guide";
+import { ESIM_TRAVELER_AUTH_LINE } from "@/lib/bongsim/esim-install-guide";
 
 const TRAVELER_VERIFICATION_URL = "https://global.cmlink.com/en/real-name";
 
@@ -19,9 +19,9 @@ export default function EsimTravelerVerificationPage() {
   return (
     <EsimBenefitPageShell
       title="여행자 인증(실명 인증) 안내"
-      subtitle={ESIM_TRAVELER_AUTH_SUMMARY}
+      subtitle={ESIM_TRAVELER_AUTH_LINE}
       introHeading="여행자 인증이란"
-      intro={ESIM_TRAVELER_AUTH_SUMMARY}
+      intro={ESIM_TRAVELER_AUTH_LINE}
       introBullets={[]}
       countriesHeading=""
       countriesText=""

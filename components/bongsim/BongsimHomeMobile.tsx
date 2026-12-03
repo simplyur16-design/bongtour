@@ -39,7 +39,7 @@ function MoreCountriesButton({ onClick, expanded }: { onClick: () => void; expan
       type="button"
       onClick={onClick}
       aria-expanded={expanded}
-      className="flex min-h-[3.5rem] w-full items-center justify-center rounded-2xl border border-slate-200 bg-white px-2 text-[17px] font-semibold text-[#1F1B2D] transition hover:border-[#D85A30] hover:text-[#D85A30]"
+      className="flex min-h-11 w-full items-center justify-center rounded-2xl border border-slate-200 bg-white px-2 text-[15px] font-semibold text-[#1F1B2D] transition hover:border-[#D85A30] hover:text-[#D85A30] lg:min-h-[3.5rem] lg:text-[17px]"
     >
       {expanded ? "접기" : "더보기"}
     </button>
@@ -110,7 +110,7 @@ export function BongsimHomeMobile() {
               }
             }}
             placeholder="어디로 떠나시나요? 나라 이름 입력"
-            className="w-full rounded-2xl border-2 border-[#1F1B2D] bg-white px-4 py-3.5 text-[17px] leading-[1.5] text-[#1F1B2D] outline-none transition placeholder:text-slate-400 focus:border-[#D85A30] focus:ring-2 focus:ring-[#D85A30]/20"
+            className="w-full rounded-2xl border-2 border-[#1F1B2D] bg-white px-4 py-2.5 text-[16px] leading-[1.4] text-[#1F1B2D] outline-none transition placeholder:text-slate-400 focus:border-[#D85A30] focus:ring-2 focus:ring-[#D85A30]/20 md:py-3.5 md:text-[17px]"
             autoComplete="off"
             enterKeyHint="search"
           />
@@ -128,7 +128,7 @@ export function BongsimHomeMobile() {
           </div>
         ) : (
           <>
-            <h3 className="mt-6 text-[20px] font-bold leading-[1.4] text-[#1F1B2D] lg:hidden">인기 국가</h3>
+            <h3 className="mt-3 text-[16px] font-bold leading-[1.4] text-[#1F1B2D] lg:hidden lg:mt-6 lg:text-[20px]">인기 국가</h3>
             <div className="mt-3 lg:mt-4">
               <HomeDestinationGrid
                 items={popularFirst}
