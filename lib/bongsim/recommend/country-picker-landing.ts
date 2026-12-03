@@ -40,6 +40,7 @@ export function shouldRedirectRecommendToLandingPickerNow(opts: {
  * hydration 직후처럼 쿼리가 아직 null일 때만 한 틱 가린다. 모든 진입을 clientReady에 묶으면
  * 일반 진입이 「불러오는 중…」으로 한 번 깜빡인다.
  */
+// REGRESSION-FREEZE[bongsim-recommend-no-hard-refresh-spin]: 체크아웃 복귀는 funnelHydrated 전까지 셸 — manifest
 export function shouldShowRecommendQueryBootShell(opts: {
   clientReady: boolean;
   countryCode: string | null;

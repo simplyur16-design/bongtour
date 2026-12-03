@@ -21490,12 +21490,19 @@
           "mustInclude": [
             "REGRESSION-FREEZE[bongsim-recommend-no-hard-refresh-spin]",
             "useSyncExternalStore",
-            "fromCheckout && !funnelHydrated",
+            "shouldShowRecommendQueryBootShell",
             "getFromCheckoutQuerySnapshot"
           ],
           "mustNotInclude": [
             "from \"next/navigation\"",
             "from 'next/navigation'"
+          ]
+        },
+        {
+          "file": "lib/bongsim/recommend/country-picker-landing.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[bongsim-recommend-no-hard-refresh-spin]",
+            "opts.fromCheckout && !opts.funnelHydrated"
           ]
         }
       ]
