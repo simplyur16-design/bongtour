@@ -919,7 +919,7 @@ export const ADMIN_DRAFT_FAQ: readonly TalktalkDraftFaqItem[] = [
     category: 'esim',
     question: '어떤 기종이 eSIM을 지원하나요?',
     answer:
-      '이용 가능 기기 화면 기준입니다. 2018년에 나온 iPhone XR·XS 이후와 iPhone SE 2·3세대를 지원합니다. 국내 출시 삼성은 Z Fold4·Flip4와 S23 시리즈 이후이며, Galaxy S22 이전 국내 출시 모델은 지원되지 않습니다. 해외판은 규격이 다를 수 있으니 설정에 eSIM 추가 메뉴가 있는지 확인합니다. 중국 본토 내수용 iPhone은 대부분 지원되지 않습니다.',
+      '이용 가능 기기 화면 기준입니다. 2018년에 나온 iPhone XR·XS 이후와 iPhone SE 2·3세대를 지원합니다. 국내 출시 삼성은 Z Fold4·Flip4와 S23 시리즈 이후이며, Galaxy S22 이전 국내 출시 모델은 지원되지 않습니다. 해외판은 규격이 다를 수 있으니 설정에 eSIM 추가 메뉴가 있는지 확인합니다. Google Pixel은 Pixel 3 이후 모델을 지원합니다. Pixel 3·3 XL·3a·3a XL은 일부 지역 버전이 제외되며, 호주·대만·일본 등 특정 지역 판매 버전의 Pixel 3은 eSIM이 제한될 수 있습니다. 중국 본토 내수용 iPhone은 대부분 지원되지 않습니다. 해외 직구 또는 현지 구매한 단말은 지역 버전에 따라 지원 스펙이 다를 수 있습니다.',
     source: 'app/travel/esim/help/device-compatibility/page.tsx',
     sourceUrl: BDT002_URL,
     sourceNote:

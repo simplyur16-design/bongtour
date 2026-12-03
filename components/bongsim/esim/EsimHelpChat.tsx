@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ESIM_AGENT_CHAT_LABEL,
   ESIM_AGENT_CHAT_URL,
-  ESIM_HELP_NO_ISSUE,
   ESIM_HELP_NO_ORDERS,
   ESIM_HELP_LOGIN_PROMPT,
   ESIM_HELP_LOGIN_URL,
@@ -16,13 +15,15 @@ import {
   helpOrderStatusLine,
   helpOrderTitle,
   type HelpOrder,
-  ESIM_HELP_CATEGORIES,
+  ESIM_HELP_CHAT_CONTEXT_ID,
   ESIM_HELP_CONTACT_CATEGORY,
   ESIM_HELP_GREETING,
+  esimHelpCategoriesForContext,
   esimHelpCategory,
   esimHelpTranscript,
   splitHelpAnswer,
   type ChatMood,
+  type EsimHelpChatContext,
 } from '@/lib/esim-help-chat'
 
 function Face({ mood, className = 'h-9 w-9' }: { mood: ChatMood; className?: string }) {
@@ -42,6 +43,17 @@ function Face({ mood, className = 'h-9 w-9' }: { mood: ChatMood; className?: str
   )
 }
 
+function readHelpChatContext(): EsimHelpChatContext {
+  if (typeof document === 'undefined') return {}
+  const el = document.getElementById(ESIM_HELP_CHAT_CONTEXT_ID)
+  if (!el?.textContent) return {}
+  try {
+    return JSON.parse(el.textContent) as EsimHelpChatContext
+  } catch {
+    return {}
+  }
+}
+
 export default function EsimHelpChat() {
   const [open, setOpen] = useState(false)
   const [categoryId, setCategoryId] = useState<string | null>(null)
@@ -53,7 +65,12 @@ export default function EsimHelpChat() {
   const emailRef = useRef('')
   const [pickedNo, setPickedNo] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
-  const category = categoryId ? esimHelpCategory(categoryId) : null
+  const [chatContext, setChatContext] = useState<EsimHelpChatContext>({})
+  useEffect(() => {
+    setChatContext(readHelpChatContext())
+  }, [])
+  const categories = esimHelpCategoriesForContext(chatContext)
+  const category = categoryId ? esimHelpCategory(categoryId, chatContext) : null
   const isContact = categoryId === ESIM_HELP_CONTACT_CATEGORY.id
   const question = category && questionId ? category.questions.find((item) => item.id === questionId) ?? null : null
   const parts = question ? splitHelpAnswer(question.answer) : null
@@ -170,7 +187,7 @@ export default function EsimHelpChat() {
               <>
                 <p className="rounded-xl bg-sky-50 px-3 py-2">{ESIM_HELP_GREETING}</p>
                 <div className="grid grid-cols-2 gap-2" data-esim-help-categories>
-                  {[...ESIM_HELP_CATEGORIES, ESIM_HELP_CONTACT_CATEGORY].map((item) => (
+                  {[...categories, ESIM_HELP_CONTACT_CATEGORY].map((item) => (
                     <button
                       key={item.id}
                       type="button"

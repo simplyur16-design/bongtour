@@ -104,13 +104,25 @@ export const ESIM_HELP_CATEGORIES: readonly HelpCategory[] = [
 /** 상담 연결 분류(주문 조회·고객센터)는 화면에서 따로 그린다. */
 export const ESIM_HELP_CONTACT_CATEGORY = { id: 'contact', label: '상담 연결' } as const
 
-export function esimHelpCategory(id: string): HelpCategory | null {
-  return ESIM_HELP_CATEGORIES.find((item) => item.id === id) ?? null
+export const ESIM_HELP_CHAT_CONTEXT_ID = 'esim-help-chat-context'
+
+export type EsimHelpChatContext = {
+  /** false면 여행자 인증 질문을 숨긴다. 없거나 true면 보여 준다. */
+  showTravelerAuth?: boolean
 }
 
-const HEADING_LIKE = /(하기|받기)\.?$/
+export function esimHelpCategoriesForContext(ctx?: EsimHelpChatContext | null): HelpCategory[] {
+  if (ctx?.showTravelerAuth !== false) return ESIM_HELP_CATEGORIES.map((c) => c)
+  return ESIM_HELP_CATEGORIES.map((c) =>
+    c.id === 'install' ? { ...c, questions: c.questions.filter((q) => q.id !== 'auth') } : c,
+  )
+}
 
-/** 답을 짧은 앞부분(문장 2개, 140자 이내)과 '더 보기'로 펼칠 나머지로 나눈다. 문장은 바꾸지 않는다. */
+export function esimHelpCategory(id: string, ctx?: EsimHelpChatContext | null): HelpCategory | null {
+  return esimHelpCategoriesForContext(ctx).find((item) => item.id === id) ?? null
+}
+
+/** 답을 짧은 앞부분(문장 2개, 140자 이내)과 '더 보기'로 펼칠 나머지로 나눈다. 문장은 바꾸지 않으며 앞 문장을 버리지 않는다. */
 export function splitHelpAnswer(answer: string, maxShort = 140): { short: string; rest: string } {
   const sentences = answer
     .split(/(?<=[.!?。])\s+|\n+/)
@@ -120,7 +132,6 @@ export function splitHelpAnswer(answer: string, maxShort = 140): { short: string
   let i = 0
   for (; i < sentences.length; i++) {
     const s = sentences[i]
-    if (shortParts.length === 0 && HEADING_LIKE.test(s)) continue
     if (shortParts.length >= 2 || (shortParts.join(' ') + ' ' + s).trim().length > maxShort) break
     shortParts.push(s)
   }

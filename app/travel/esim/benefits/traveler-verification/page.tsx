@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   ...buildEsimSearchMetadata({
     title: esimSearchTitle("여행자 인증(실명 인증) 안내"),
     description:
-      "홍콩·마카오·대만 eSIM(여행용) 사용 전 여행자 인증(실명 인증) 방법과 ICCID(8985234) 확인 기준을 안내합니다.",
+      "홍콩·마카오·대만 eSIM(여행용) 중 상품 목록 신원인증(KYC)이 O인 상품만 여행자 인증이 필요합니다. 중국 본토 단독 상품은 신원인증이 X입니다.",
     path: "/travel/esim/benefits/traveler-verification",
   }),
 };
@@ -18,13 +18,12 @@ export default function EsimTravelerVerificationPage() {
   return (
     <EsimBenefitPageShell
       title="여행자 인증(실명 인증) 안내"
-      subtitle="홍콩·마카오·대만은 사용 전 본인 확인이 필요해요"
+      subtitle="홍콩·마카오·대만 상품 중 신원인증(KYC)이 O인 경우만 여행자 인증이 필요해요"
       introHeading="여행자 인증이란"
-      intro="일부 국가의 통신 정책상, 본인 확인이 완료되어야 데이터 사용이 가능합니다. 간단한 여권 정보 인증으로 진행됩니다."
-      introBullets={ESIM_TRAVELER_AUTH_BULLETS.slice(0, 4)}
+      intro="상품 페이지의 신원인증(KYC) 값이 O이면 여행자 인증 대상입니다. X이면 인증이 필요 없습니다."
+      introBullets={[...ESIM_TRAVELER_AUTH_BULLETS]}
       countriesHeading="내 상품이 인증 대상인지 확인"
-      countriesText="ICCID 번호 앞자리로 인증 필요 여부를 확인할 수 있어요."
-      countriesBullets={ESIM_TRAVELER_AUTH_BULLETS.slice(4)}
+      countriesText="상품 페이지의 신원인증(KYC) 항목이 O인지 확인해 주세요. 홍콩, 마카오, 대만 상품도 상품에 따라 X일 수 있습니다."
       noticeHeading="인증 방법"
       noticeLink={{
         href: TRAVELER_VERIFICATION_URL,

@@ -5,6 +5,7 @@ import { ProductDetailStickyBarV1 } from "@/components/bongsim/detail-v1/Product
 import { ProductDetailSummaryV1 } from "@/components/bongsim/detail-v1/ProductDetailSummaryV1";
 import { ProductDetailUsageV1 } from "@/components/bongsim/detail-v1/ProductDetailUsageV1";
 import {
+  getEffectiveKycLabelState,
   shouldShowBadge,
   type KycLabelDistribution,
 } from "@/lib/bongsim/esim/kyc-required";
@@ -21,9 +22,14 @@ export function ProductDetailV1View({
   }
 
   const kycBadge = shouldShowBadge(
-    { flags: { kyc: detail.usage.kyc_flag_raw } },
+    { flags: { kyc: detail.usage.kyc_flag_raw }, plan_name: detail.summary.plan_name },
     kycDistribution,
   );
+  const showTravelerAuth =
+    getEffectiveKycLabelState({
+      flags: { kyc: detail.usage.kyc_flag_raw },
+      plan_name: detail.summary.plan_name,
+    }) === "required";
 
   return (
     <div>
@@ -33,7 +39,7 @@ export function ProductDetailV1View({
         qosRaw={detail.specs.qos_raw}
       />
       <ProductDetailSpecsV1 specs={detail.specs} />
-      <ProductDetailUsageV1 usage={detail.usage} />
+      <ProductDetailUsageV1 usage={detail.usage} showTravelerAuth={showTravelerAuth} />
       <ProductDetailPoliciesV1 policies={detail.policies} />
       <ProductDetailStickyBarV1 sticky={detail.sticky} />
     </div>

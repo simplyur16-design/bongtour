@@ -11,7 +11,8 @@ import { notFound } from "next/navigation";
 import { ProductDetailV1View } from "@/components/bongsim/detail-v1/ProductDetailV1View";
 import { getProductDetailByOptionApiIdCached } from "@/lib/bongsim/data/load-product-detail-cached";
 import { listKycFlagProductsForPlanName } from "@/lib/bongsim/data/list-kyc-flag-products-for-plan-name";
-import { getKycLabelDistribution } from "@/lib/bongsim/esim/kyc-required";
+import { getEffectiveKycLabelState, getKycLabelDistribution } from "@/lib/bongsim/esim/kyc-required";
+import { ESIM_HELP_CHAT_CONTEXT_ID } from "@/lib/esim-help-chat";
 import EsimHelpChat from '@/components/bongsim/esim/EsimHelpChat'
 
 type Props = { params: Promise<{ optionApiId: string }> };
@@ -65,10 +66,20 @@ export default async function ProductDetailV1Page({ params }: Props) {
   const kycDistribution = getKycLabelDistribution(
     await listKycFlagProductsForPlanName(res.detail.summary.plan_name),
   );
+  const showTravelerAuth =
+    getEffectiveKycLabelState({
+      flags: { kyc: res.detail.usage.kyc_flag_raw },
+      plan_name: res.detail.summary.plan_name,
+    }) === "required";
 
   return (
     <div className="min-h-screen bg-bt-page">
       <Header />
+      <script
+        id={ESIM_HELP_CHAT_CONTEXT_ID}
+        type="application/json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify({ showTravelerAuth }) }}
+      />
       <div className="min-h-full bg-slate-50 pb-8">
       <main className="mx-auto max-w-lg px-4 pt-3 sm:max-w-2xl sm:px-6 sm:pt-4 lg:max-w-3xl lg:px-8 lg:pt-6">
         <nav className="text-[12px] text-slate-500 lg:text-[13px]">

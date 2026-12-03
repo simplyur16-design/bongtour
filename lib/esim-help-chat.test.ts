@@ -9,6 +9,7 @@ import {
   esimHelpTopic,
   esimHelpTranscript,
   splitHelpAnswer,
+  esimHelpCategoriesForContext,
 } from '@/lib/esim-help-chat'
 import { talktalkFaqAdminGroups } from '@/lib/talktalk-draft/faq'
 
@@ -17,7 +18,9 @@ describe('esim help chat', () => {
     const refund = esimHelpTopic('refund')
     const stored = ADMIN_DRAFT_FAQ.find((item) => item.id === 'esim-refund')?.answer
     expect(refund?.lines[0]).toBe(stored)
-    expect(esimHelpTopic('auth')?.lines.some((line) => line.includes('8985234'))).toBe(true)
+    expect(esimHelpTopic('auth')?.lines.some((line) => line.includes('신원인증(KYC)'))).toBe(true)
+    expect(esimHelpTopic('auth')?.lines.some((line) => line.includes('홍콩') && line.includes('마카오') && line.includes('대만'))).toBe(true)
+    expect(esimHelpTopic('auth')?.lines.some((line) => line.includes('중국 본토 단독') && line.includes('X'))).toBe(true)
     expect(ESIM_HELP_TOPICS.map((topic) => topic.label)).toEqual([
       '아이폰 설치',
       '갤럭시 설치',
@@ -54,7 +57,8 @@ describe('esim help chat', () => {
     const refund = ESIM_HELP_CATEGORIES.find((c) => c.id === 'refund')?.questions.find((item) => item.id === 'refund')
     expect(stored.has(refund?.answer ?? '')).toBe(true)
     const iphone = splitHelpAnswer(ESIM_HELP_CATEGORIES[0].questions[0].answer)
-    expect(iphone.short).not.toMatch(/^eSIM 발급받기/)
+    expect(`${iphone.short}\n${iphone.rest}`).toMatch(/eSIM 발급받기/)
+    expect(iphone.short.length).toBeGreaterThan(0)
     expect(iphone.rest.length).toBeGreaterThan(0)
     const widget = readFileSync('components/bongsim/esim/EsimHelpChat.tsx', 'utf8')
     expect(widget).toContain('더 보기')
@@ -67,6 +71,24 @@ describe('esim help chat', () => {
     const subs = new Set(esim?.items.map((item) => item.subgroup))
     for (const label of ['설치·개통', '데이터·핫스팟', '구매·결제', '취소·환불', '기기 호환']) expect(subs.has(label)).toBe(true)
     expect(esim?.items.filter((item) => item.subgroup === '기타').length).toBe(0)
+  })
+
+  it('아이폰·갤럭시 답의 첫 문장 eSIM 발급받기를 버리지 않는다', () => {
+    const iphone = splitHelpAnswer(ESIM_HELP_CATEGORIES[0].questions[0].answer)
+    const galaxy = splitHelpAnswer(ESIM_HELP_CATEGORIES[0].questions[1].answer)
+    expect(iphone.short.startsWith('eSIM 발급받기')).toBe(true)
+    expect(galaxy.short.startsWith('eSIM 발급받기')).toBe(true)
+  })
+
+  it('여행자 인증 질문은 상품이 대상이 아니면 숨긴다', () => {
+    const hidden = esimHelpCategoriesForContext({ showTravelerAuth: false })
+    const shown = esimHelpCategoriesForContext({ showTravelerAuth: true })
+    const hiddenIds = hidden.find((c) => c.id === 'install')?.questions.map((q) => q.id) ?? []
+    const shownIds = shown.find((c) => c.id === 'install')?.questions.map((q) => q.id) ?? []
+    expect(hiddenIds).not.toContain('auth')
+    expect(shownIds).toContain('auth')
+    expect(hiddenIds.length).toBeGreaterThanOrEqual(3)
+    expect(hiddenIds.length).toBeLessThanOrEqual(5)
   })
 })
 
