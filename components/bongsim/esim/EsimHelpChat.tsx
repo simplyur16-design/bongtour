@@ -1,13 +1,21 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ESIM_AGENT_CHAT_LABEL,
   ESIM_AGENT_CHAT_URL,
   ESIM_HELP_NO_ISSUE,
   ESIM_HELP_NO_ORDERS,
-  ESIM_HELP_ORDER_PROMPT,
-  ESIM_HELP_QR_READY,
+  ESIM_HELP_LOGIN_PROMPT,
+  ESIM_HELP_LOGIN_URL,
+  ESIM_HELP_MY_ORDERS_URL,
+  ESIM_HELP_PICK_ORDER,
+  ESIM_HELP_PASTE_NOTICE,
+  buildAgentHandoffSummary,
+  helpOrderDate,
+  helpOrderStatusLine,
+  helpOrderTitle,
+  type HelpOrder,
   ESIM_HELP_CATEGORIES,
   ESIM_HELP_CONTACT_CATEGORY,
   ESIM_HELP_GREETING,
@@ -16,12 +24,6 @@ import {
   splitHelpAnswer,
   type ChatMood,
 } from '@/lib/esim-help-chat'
-
-type OrderHit = {
-  order_number?: string
-  display_status?: string
-  can_show_qr?: boolean
-}
 
 function Face({ mood, className = 'h-9 w-9' }: { mood: ChatMood; className?: string }) {
   const mouth =
@@ -45,52 +47,82 @@ export default function EsimHelpChat() {
   const [categoryId, setCategoryId] = useState<string | null>(null)
   const [questionId, setQuestionId] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
-  const [orderNo, setOrderNo] = useState('')
-  const [orderLine, setOrderLine] = useState<string | null>(null)
+  const [orders, setOrders] = useState<HelpOrder[] | null>(null)
+  const [loggedIn, setLoggedIn] = useState<boolean | null>(null)
+  const [email, setEmail] = useState('')
+  const emailRef = useRef('')
+  const [pickedNo, setPickedNo] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const category = categoryId ? esimHelpCategory(categoryId) : null
   const isContact = categoryId === ESIM_HELP_CONTACT_CATEGORY.id
   const question = category && questionId ? category.questions.find((item) => item.id === questionId) ?? null : null
   const parts = question ? splitHelpAnswer(question.answer) : null
-  const mood: ChatMood = orderLine ? 'sorry' : question ? 'help' : isContact || orderNo ? 'think' : 'hello'
+  const picked = orders ? orders.find((o) => o.order_number === pickedNo) ?? (orders.length === 1 ? orders[0] : null) : null
+  const orderLine = picked && isContact ? helpOrderStatusLine(picked) : null
+  const mood: ChatMood = orderLine ? 'sorry' : question ? 'help' : isContact ? 'think' : 'hello'
+  const inquiry = [category?.label, question?.question].filter(Boolean).join(' > ')
+  const summary = buildAgentHandoffSummary({ order: picked, email: email || emailRef.current, inquiry })
   const transcript = esimHelpTranscript(
-    [category?.label, question?.question, question?.answer, orderLine].filter((item): item is string => Boolean(item)),
+    [category?.label, question?.question, question?.answer, picked ? summary : null].filter((item): item is string => Boolean(item)),
   )
 
   function goHome() {
     setCategoryId(null)
     setQuestionId(null)
     setExpanded(false)
-    setOrderLine(null)
   }
 
   function goCategory(id: string) {
     setCategoryId(id)
     setQuestionId(null)
     setExpanded(false)
-    setOrderLine(null)
   }
 
-  async function lookupOrder() {
-    const needle = orderNo.trim()
-    if (!needle) return
-    const res = await fetch('/api/bongsim/mypage/orders', { cache: 'no-store' })
-    if (res.status === 401) {
-      setOrderLine(ESIM_HELP_NO_ORDERS)
-      return
+  useEffect(() => {
+    if (!open || loggedIn !== null) return
+    let alive = true
+    void (async () => {
+      try {
+        const res = await fetch('/api/bongsim/mypage/orders', { cache: 'no-store' })
+        if (!alive) return
+        if (res.status === 401) {
+          setLoggedIn(false)
+          return
+        }
+        const body = (await res.json().catch(() => null)) as { orders?: HelpOrder[] } | null
+        setOrders(body?.orders ?? [])
+        setLoggedIn(true)
+        const sess = (await fetch('/api/auth/session', { cache: 'no-store' }).then((r) => r.json()).catch(() => null)) as {
+          user?: { email?: string | null }
+        } | null
+        const em = sess?.user?.email?.trim() ?? ''; if (alive) { emailRef.current = em; setEmail(em) }
+      } catch {
+        if (alive) setLoggedIn(false)
+      }
+    })()
+    return () => {
+      alive = false
     }
-    const body = (await res.json().catch(() => null)) as { orders?: OrderHit[] } | null
-    const orders = body?.orders ?? []
-    if (orders.length === 0) {
-      setOrderLine(ESIM_HELP_NO_ORDERS)
-      return
+  }, [open, loggedIn])
+
+  async function openAgentChat() {
+    let handoffEmail = email || emailRef.current
+    if (!handoffEmail) {
+      const sess = (await fetch('/api/auth/session', { cache: 'no-store' }).then((r) => r.json()).catch(() => null)) as {
+        user?: { email?: string | null }
+      } | null
+      handoffEmail = sess?.user?.email?.trim() ?? ''
+      emailRef.current = handoffEmail
+      if (handoffEmail) setEmail(handoffEmail)
     }
-    const hit = orders.find((order) => String(order.order_number ?? '').trim() === needle)
-    if (!hit) {
-      setOrderLine(ESIM_HELP_NO_ORDERS)
-      return
+    const handoff = buildAgentHandoffSummary({ order: picked, email: handoffEmail, inquiry })
+    window.open(ESIM_AGENT_CHAT_URL, '_blank', 'noopener,noreferrer')
+    try {
+      await navigator.clipboard.writeText(handoff)
+      setCopied(true)
+    } catch {
+      setCopied(false)
     }
-    setOrderLine([hit.display_status, hit.can_show_qr ? ESIM_HELP_QR_READY : ESIM_HELP_NO_ISSUE].filter(Boolean).join('\n'))
   }
 
   async function copyTranscript() {
@@ -189,31 +221,51 @@ export default function EsimHelpChat() {
                 </div>
               </>
             ) : null}
-            {isContact ? <p className="rounded-xl bg-sky-50 px-3 py-2">주문번호로 발급 상태를 확인하거나, 아래 {ESIM_AGENT_CHAT_LABEL}로 문의해 주세요.</p> : null}
-            {orderLine ? <p className="whitespace-pre-line rounded-xl bg-sky-50 px-3 py-2">{orderLine}</p> : null}
-            <label className="block text-xs text-slate-500">
-              {ESIM_HELP_ORDER_PROMPT}
-              <span className="mt-1 flex gap-2">
-                <input
-                  value={orderNo}
-                  onChange={(event) => setOrderNo(event.target.value)}
-                  className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2 py-1 text-sm"
-                  inputMode="text"
-                  autoComplete="off"
-                />
-                <button type="button" className="rounded-lg bg-slate-900 px-2 py-1 text-xs font-semibold text-white" onClick={() => void lookupOrder()}>
-                  조회
-                </button>
-              </span>
-            </label>
+            {isContact ? (
+              <div className="space-y-2" data-esim-help-orders>
+                {loggedIn === false ? (
+                  <>
+                    <p className="rounded-xl bg-sky-50 px-3 py-2">{ESIM_HELP_LOGIN_PROMPT}</p>
+                    <a href={ESIM_HELP_LOGIN_URL} className="block rounded-lg bg-slate-900 py-2 text-center text-sm font-semibold text-white">
+                      로그인하고 내 주문 보기
+                    </a>
+                  </>
+                ) : null}
+                {loggedIn && orders && orders.length === 0 ? <p className="rounded-xl bg-sky-50 px-3 py-2">{ESIM_HELP_NO_ORDERS}</p> : null}
+                {loggedIn && orders && orders.length > 1 && !picked ? (
+                  <>
+                    <p className="rounded-xl bg-sky-50 px-3 py-2">{ESIM_HELP_PICK_ORDER}</p>
+                    <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                      {orders.slice(0, 5).map((o) => (
+                        <li key={o.order_number}>
+                          <button type="button" className="w-full px-3 py-2 text-left text-sm" onClick={() => setPickedNo(o.order_number ?? null)}>
+                            {helpOrderTitle(o)}
+                            <span className="block text-xs text-slate-500">{helpOrderDate(o.created_at)} · {o.display_status}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : null}
+                {picked ? (
+                  <div className="rounded-xl bg-sky-50 px-3 py-2">
+                    <p className="font-semibold">{helpOrderTitle(picked)}</p>
+                    <p className="whitespace-pre-line">{orderLine}</p>
+                    <a href={ESIM_HELP_MY_ORDERS_URL} className="mt-1 inline-block text-xs font-semibold text-[#2f8fc7]">내 eSIM 열기 ›</a>
+                    {orders && orders.length > 1 ? (
+                      <button type="button" className="ml-3 text-xs font-semibold text-[#2f8fc7]" onClick={() => setPickedNo(null)}>다른 주문 고르기</button>
+                    ) : null}
+                  </div>
+                ) : null}
+                <p className="text-xs text-slate-500">아래 {ESIM_AGENT_CHAT_LABEL}를 누르면 주문 정보가 복사돼요. 상담창에 붙여넣어 주세요.</p>
+              </div>
+            ) : null}
+            {copied ? <p className="text-xs font-semibold text-[#2f8fc7]">{ESIM_HELP_PASTE_NOTICE}</p> : null}
           </div>
           <footer className="grid grid-cols-2 gap-2 border-t border-slate-100 p-3">
-            <a
-              href={ESIM_AGENT_CHAT_URL}
-              className="rounded-lg bg-[#2f8fc7] py-2 text-center text-sm font-semibold text-white"
-            >
+            <button type="button" className="rounded-lg bg-[#2f8fc7] py-2 text-center text-sm font-semibold text-white" onClick={() => void openAgentChat()}>
               {ESIM_AGENT_CHAT_LABEL}
-            </a>
+            </button>
             <button
               type="button"
               className="rounded-lg bg-[#f2c94c] py-2 text-sm font-semibold text-slate-900"

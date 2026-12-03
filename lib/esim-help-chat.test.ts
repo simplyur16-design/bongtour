@@ -69,3 +69,30 @@ describe('esim help chat', () => {
     expect(esim?.items.filter((item) => item.subgroup === '기타').length).toBe(0)
   })
 })
+
+import { buildAgentHandoffSummary } from '@/lib/esim-help-chat'
+
+describe('esim help chat order handoff', () => {
+  it('주문번호 입력칸 없이 내 주문을 읽고, 고객센터 요약엔 필요한 것만 담는다', () => {
+    const widget = readFileSync('components/bongsim/esim/EsimHelpChat.tsx', 'utf8')
+    expect(widget).not.toMatch(/orderNo|ESIM_HELP_ORDER_PROMPT/)
+    expect(widget).toContain('/api/bongsim/mypage/orders')
+    expect(widget).toContain('data-esim-help-orders')
+    const text = buildAgentHandoffSummary({
+      order: {
+        order_number: 'BS-1',
+        plan_name: '일본 3일',
+        created_at: '2026-12-01T16:00:00Z',
+        display_status: '결제완료',
+        traveler_verification_iccid: '8982000000000000001',
+      },
+      email: 'a@b.co',
+      inquiry: '설치·개통 > QR이 안 읽혀요',
+    })
+    expect(text).toContain('주문번호: BS-1')
+    expect(text).toContain('결제일: 2026-12-02')
+    expect(text).toContain('ICCID: 8982000000000000001')
+    expect(text).toContain('이메일: a@b.co')
+    expect(text).not.toMatch(/카드|paymentKey|비밀번호|token|LPA:/i)
+  })
+})

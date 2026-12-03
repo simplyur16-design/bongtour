@@ -132,7 +132,6 @@ export function esimHelpTopic(id: string): ChatTopic | null {
   return ESIM_HELP_TOPICS.find((item) => item.id === id) ?? null
 }
 
-export const ESIM_HELP_ORDER_PROMPT = '주문번호'
 export const ESIM_HELP_NO_ISSUE = '아직 발급 정보가 없습니다.'
 export const ESIM_HELP_NO_ORDERS = '아직 eSIM 주문 내역이 없습니다.'
 export const ESIM_HELP_QR_READY = 'QR코드가 발급됩니다.'
@@ -141,4 +140,55 @@ export { ESIM_AGENT_CHAT_LABEL, ESIM_AGENT_CHAT_URL, esimAgentChatLine }
 
 export function esimHelpTranscript(lines: readonly string[]): string {
   return [...lines, esimAgentChatLine()].filter(Boolean).join('\n')
+}
+
+/** 챗봇이 읽는 내 주문(읽기 전용 API 응답 중 상담에 필요한 칸만). */
+export type HelpOrder = {
+  order_number?: string
+  display_status?: string
+  can_show_qr?: boolean
+  created_at?: string
+  plan_name?: string
+  option_label?: string
+  country_label?: string
+  traveler_verification_iccid?: string | null
+}
+
+export const ESIM_HELP_LOGIN_PROMPT = '로그인하시면 내 주문을 자동으로 불러와 상담해 드려요.'
+export const ESIM_HELP_LOGIN_URL = '/auth/signin?callbackUrl=%2Fmypage%2Fesim'
+export const ESIM_HELP_MY_ORDERS_URL = '/mypage/esim'
+export const ESIM_HELP_PICK_ORDER = '상담할 주문을 골라 주세요.'
+export const ESIM_HELP_PASTE_NOTICE = '상담 내용을 복사했어요. 상담창에 붙여넣어 주세요.'
+
+const SECRET_LIKE = /(\d[ -]?){13,19}|paymentkey|billing|password|비밀번호|token|토큰|secret|LPA:/i
+
+export function helpOrderTitle(order: HelpOrder): string {
+  return [order.country_label, order.plan_name, order.option_label].map((v) => String(v ?? '').trim()).filter((v) => v && v !== '—').join(' · ') || 'eSIM 주문'
+}
+
+export function helpOrderDate(iso?: string): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const kst = new Date(d.getTime() + 9 * 3600 * 1000)
+  return kst.toISOString().slice(0, 10)
+}
+
+export function helpOrderStatusLine(order: HelpOrder): string {
+  return [order.display_status, order.can_show_qr ? ESIM_HELP_QR_READY : ESIM_HELP_NO_ISSUE].filter(Boolean).join('\n')
+}
+
+/** 고객센터에 붙여넣을 요약. 주문번호·상품·결제일·ICCID·이메일·문의만. 카드·결제키·비밀번호·토큰·QR/활성화 코드는 넣지 않는다. */
+export function buildAgentHandoffSummary(input: { order?: HelpOrder | null; email?: string; inquiry?: string }): string {
+  const lines: string[] = ['[봉투어 eSIM 상담 요청]']
+  const o = input.order
+  if (o?.order_number) lines.push(`주문번호: ${o.order_number}`)
+  if (o) lines.push(`상품: ${helpOrderTitle(o)}`)
+  const date = helpOrderDate(o?.created_at)
+  if (date) lines.push(`결제일: ${date}`)
+  if (o?.display_status) lines.push(`상태: ${o.display_status}`)
+  if (o?.traveler_verification_iccid) lines.push(`ICCID: ${o.traveler_verification_iccid}`)
+  if (input.email) lines.push(`이메일: ${input.email}`)
+  if (input.inquiry) lines.push(`문의: ${input.inquiry}`)
+  return lines.filter((line) => !SECRET_LIKE.test(line.replace(/^(주문번호|ICCID): .*/, ''))).join('\n')
 }
