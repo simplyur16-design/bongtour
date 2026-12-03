@@ -674,6 +674,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
         departureAirportLabel: true,
         hasBookableDepartures: true,
         registerPhotosReady: true,
+        departures: { select: { departureDate: true }, orderBy: { departureDate: 'asc' }, take: 60 },
         _count: { select: { departures: true, itineraryDays: true } },
       },
     })
@@ -706,6 +707,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
           originSource: p.originSource,
           originCode: p.originCode,
           originUrl: p.originUrl,
+          preferredDepartureDates: p.departures.map((d) => d.departureDate.toISOString().slice(0, 10)),
         })
         if (got?.flight) flightStructured = got.flight
       } catch {

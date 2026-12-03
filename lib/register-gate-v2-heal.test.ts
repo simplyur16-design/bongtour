@@ -1198,3 +1198,53 @@ describe('isVerifiedIcnGmpDeparture', () => {
     expect(isVerifiedIcnGmpDeparture({ departureAirport: '청주공항', departureAirportCode: null })).toBe(false)
   })
 })
+
+describe('register-gate-v2-heal 01:30 문과장 days-text flight is not an ICN/GMP proof', () => {
+  it('does not drop a regional tag from a flight guessed from itinerary text', () => {
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-hj-textflight',
+      title: '[청주출발] 다낭 4일',
+      destination: '다낭',
+      country: '베트남',
+      localDepartureTag: ['cheongju'],
+      departureAirportLabel: 'cheongju',
+      schedule: [
+        { day: 1, title: '다낭', routeText: '다낭', description: '▣ [13:10] 대한항공 KE646편 탑승하여 인천 향발' },
+        { day: 4, title: '귀국', routeText: '귀국' },
+      ],
+    })
+    expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(false)
+    expect(r.patched.localDepartureTag).toContain('cheongju')
+  })
+})
+
+describe('register-gate-v2-heal missing return flight', () => {
+  it('holds a multi-day package that only has an outbound leg (독일/베네룩스 9일 style)', () => {
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-xx-0049',
+      title: '독일/베네룩스 9일 #비즈니스석 #큐켄호프튤립축제 #반고흐미술관 #운하크루즈',
+      destination: '독일',
+      country: '독일',
+      photosReady: true,
+      bgImageUrl: 'https://example.com/photo-pool/Frankfurt.webp',
+      schedule: [
+        { day: 1, title: '프랑크푸르트', routeText: '프랑크푸르트', imageUrl: 'https://example.com/Frankfurt.webp', imageDisplayName: '프랑크푸르트', imageSource: { sight: 'Frankfurt' } },
+        { day: 9, title: '귀국', routeText: '귀국', imageUrl: 'https://example.com/Frankfurt.webp', imageDisplayName: '프랑크푸르트', imageSource: { sight: 'Frankfurt' } },
+      ],
+      flightStructured: {
+        airlineName: '루프트한자 독일항공',
+        outbound: {
+          flightNo: 'LH713',
+          departureTime: '12:20',
+          departureAirport: '인천공항',
+          departureAirportCode: 'ICN',
+          arrivalAirport: '프랑크푸르트',
+          arrivalAirportCode: 'FRA',
+        },
+        inbound: null,
+      },
+    })
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.missing_return_flight)).toBe(true)
+    expect(r.wouldRegister).toBe(false)
+  })
+})

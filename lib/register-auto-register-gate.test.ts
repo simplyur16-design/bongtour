@@ -19,12 +19,13 @@ const d1 = 'https://cdn.example/da-nang-my-khe-beach-pexels-2.webp'
 const d2 = 'https://cdn.example/ba-na-hills-pexels-3.webp'
 const sched = JSON.stringify([
   { day: 1, imageUrl: d1, imageKeyword: '미케비치', imageSource: { source: 'Pexels', photographer: 'A', originalLink: 'https://www.pexels.com/photo/1', cityMatch: 'meta' } },
-  { day: 2, imageUrl: d2, imageKeyword: '바나힐', title: '바나힐 테마파크 관광', imageSource: { source: 'Pexels', photographer: 'B', originalLink: 'https://www.pexels.com/photo/2' } },
+  { day: 2, imageUrl: d2, imageKeyword: '바나힐', title: '다낭 바나힐 테마파크 관광', routeText: '다낭 바나힐', imageSource: { source: 'Pexels', photographer: 'B', originalLink: 'https://www.pexels.com/photo/2' } },
 ])
 const ok = (bytes: number, width = 1920) => ({ bytes, width })
 
 const icnDadFlight = {
   outbound: { departureAirport: '인천', arrivalAirport: '다낭', departureDate: '2026-11-01', departureTime: '09:00', arrivalDate: '2026-11-01', arrivalTime: '12:30' },
+  inbound: { departureAirport: '다낭', arrivalAirport: '인천', departureDate: '2026-11-04', departureTime: '13:00', arrivalDate: '2026-11-04', arrivalTime: '19:00' },
 }
 
 function base(over: Partial<AutoRegisterGateInput> = {}): AutoRegisterGateInput {

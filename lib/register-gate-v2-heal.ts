@@ -28,6 +28,7 @@ export const GATE_V2_REASON = {
   missing_slug: 'missing_slug',
   missing_schedule: 'missing_schedule',
   missing_flights: 'missing_flights',
+  missing_return_flight: 'missing_return_flight',
   photos_not_ready: 'photos_not_ready',
   ferry_departure: 'ferry_departure',
   overseas_departure_flights_separate: 'overseas_departure_flights_separate',
@@ -47,6 +48,7 @@ export const GATE_V2_REASON_KO: Record<GateV2Reason, string> = {
   missing_slug: '상품 slug 없음',
   missing_schedule: '일정(schedule) 없음',
   missing_flights: '항공 정보 없음',
+  missing_return_flight: '오는편 항공 정보 없음',
   photos_not_ready: 'photos_ready 가 아직 true 가 아님',
   ferry_departure: '선박·페리 출발(항공 패키지가 아님)',
   overseas_departure_flights_separate: '현지·해외 출발이거나 항공권 별도 판매',
@@ -1007,11 +1009,12 @@ function placeLabelFromKeys(keys: Set<string>): string {
   return [...keys].map((k) => ko[k] ?? k).join(' ')
 }
 
+function hasFlightLeg(leg: FlightLeg | null | undefined): boolean {
+  return !!(leg && (leg.departureAirport || leg.arrivalAirport || leg.flightNo || (leg.departureTime && leg.departureDate)))
+}
+
 function hasFlightData(flight: FlightStructured | null | undefined): boolean {
-  const legs = [flight?.outbound, flight?.inbound]
-  return legs.some((leg) =>
-    !!(leg && (leg.departureAirport || leg.arrivalAirport || leg.flightNo || (leg.departureTime && leg.departureDate))),
-  )
+  return hasFlightLeg(flight?.outbound) || hasFlightLeg(flight?.inbound)
 }
 
 function isFerryDeparture(input: GateV2Input, flight: FlightStructured | null): boolean {
@@ -1238,10 +1241,14 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
   const holds: GateV2Hold[] = []
   const tags = tagList(input.localDepartureTag)
   const days = parseDays(input.schedule).map((d) => ({ ...d }))
+  let flightFromDaysText = false
   let flight = parseFlightStructured(input.flightStructured, input.rawMeta)
   if (!hasFlightData(flight)) {
     const fromDays = parseHanjintourFlightsFromDays(days)
-    if (hasFlightData(fromDays)) flight = fromDays
+    if (hasFlightData(fromDays)) {
+      flight = fromDays
+      flightFromDaysText = true
+    }
   }
   const outbound = flight?.outbound ?? null
   const inbound = flight?.inbound ?? null
@@ -1277,7 +1284,8 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
       // 제목의 '고속열차'만, 또는 장가계 등 현지 고속철은 HOLD 가 아니다.
       const fixTo = departureFixFromFlightKeys(flightKeys)
       const trainLeg = isDomesticKoreanKtxSrtToHub(healSourceText(input, days))
-      const verifiedHub = isVerifiedIcnGmpDeparture(outbound)
+      // 일정 문장에서 추정한 항공(출국 기본값 ICN 가정)은 ICN/GMP 확인으로 치지 않는다: 오는 편 한 줄만 있어도 ICN→ICN 이 만들어진다.
+      const verifiedHub = isVerifiedIcnGmpDeparture(outbound) && !flightFromDaysText
       const declaredMatchesRegionalFlight =
         !seoul &&
         declared.some((tag) => {
@@ -2020,6 +2028,19 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
       autoFixed: false,
     })
     log.push('hold: missing flights (also absent in stored raw)')
+  } else if (
+    hasFlightData(patchedFlight) &&
+    !hasFlightLeg(patchedFlight?.inbound) &&
+    !isDomesticDayTrip(input, patchedFlight) &&
+    !isOverseasOrTicketlessDeparture(input) &&
+    !isFerryDeparture(input, patchedFlight)
+  ) {
+    holds.push({
+      reason: 'missing_return_flight',
+      detail: '가는편만 있고 오는편이 없어 등록할 수 없음',
+      autoFixed: false,
+    })
+    log.push('hold: missing return flight (outbound only)')
   }
   const scheduleJsonForReady = JSON.stringify(days)
   let photosReady: boolean | null = input.photosReady ?? null
