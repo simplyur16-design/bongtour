@@ -372,6 +372,22 @@ export function extractYbtourMeetingFromScheduleTm(
   return { meetingPlaceRaw: place, meetingInfoRaw, meetingNoticeRaw: note }
 }
 
+
+function ybtourCityToIata(name: string | null | undefined): string | null {
+  const n = String(name ?? '').replace(/\s+/g, '')
+  if (!n) return null
+  if (/인천국제공항|인천공항|^인천$/.test(n) || /인천/.test(String(name ?? '')) && n === '인천') return 'ICN'
+  if (/김포국제공항|김포공항|^김포$/.test(n)) return 'GMP'
+  if (/김해국제공항|김해공항|부산공항|^부산$|^김해$/.test(n)) return 'PUS'
+  if (/청주국제공항|청주공항|^청주$/.test(n)) return 'CJJ'
+  if (/대구국제공항|대구공항|^대구$/.test(n)) return 'TAE'
+  if (/제주국제공항|제주공항|^제주$/.test(n)) return 'CJU'
+  if (/무안/.test(n)) return 'MWX'
+  if (/양양/.test(n)) return 'YNY'
+  if (/광주공항|^광주$/.test(n)) return 'KWJ'
+  return null
+}
+
 export function buildYbtourFlightStructuredFromTm(
   scheduleDetailTm: YbtourScheduleTmRow[],
   opts?: { airlineName?: string | null },
@@ -382,11 +398,11 @@ export function buildYbtourFlightStructuredFromTm(
   const arrDate = ybtourYmd8ToIso(row.evArriveDt)
   const outbound = {
     departureAirport: row.outDeprtCityNm?.trim() || null,
-    departureAirportCode: null,
+    departureAirportCode: ybtourCityToIata(row.outDeprtCityNm),
     departureDate: depDate,
     departureTime: ybtourHmToDisplay(row.outDeprtTm),
     arrivalAirport: row.outArrvCityNm?.trim() || null,
-    arrivalAirportCode: null,
+    arrivalAirportCode: ybtourCityToIata(row.outArrvCityNm),
     arrivalDate: depDate,
     arrivalTime: ybtourHmToDisplay(row.outArrvTm),
     flightNo: row.outFlightNm?.trim() || null,
@@ -394,11 +410,11 @@ export function buildYbtourFlightStructuredFromTm(
   }
   const inbound = {
     departureAirport: row.inDeprtCityNm?.trim() || null,
-    departureAirportCode: null,
+    departureAirportCode: ybtourCityToIata(row.inDeprtCityNm),
     departureDate: arrDate,
     departureTime: ybtourHmToDisplay(row.inDeprtTm),
     arrivalAirport: row.inArrvCityNm?.trim() || null,
-    arrivalAirportCode: null,
+    arrivalAirportCode: ybtourCityToIata(row.inArrvCityNm),
     arrivalDate: arrDate,
     arrivalTime: ybtourHmToDisplay(row.inArrvTm),
     flightNo: row.inFlightNm?.trim() || null,

@@ -19,6 +19,7 @@ import { isRegisterPendingPhotosReady, scheduleDayPhotoNotRequired } from '@/lib
 
 export const GATE_V2_REASON = {
   departure_city_flight_mismatch: 'departure_city_flight_mismatch',
+  departure_unverified: 'departure_unverified',
   flight_times_inconsistent: 'flight_times_inconsistent',
   return_city_flight_mismatch: 'return_city_flight_mismatch',
   departure_city_as_visited: 'departure_city_as_visited',
@@ -37,6 +38,7 @@ export type GateV2Reason = (typeof GATE_V2_REASON)[keyof typeof GATE_V2_REASON]
 
 export const GATE_V2_REASON_KO: Record<GateV2Reason, string> = {
   departure_city_flight_mismatch: '제목·태그 출발 도시와 항공 출발 공항이 다름',
+  departure_unverified: '항공 출발 공항이 확인되지 않음',
   flight_times_inconsistent: '가는편·오는편 시각이 복사되거나 불가능함',
   return_city_flight_mismatch: '오는편 출발 도시와 마지막 날 도시가 다름',
   departure_city_as_visited: '출발 도시가 방문지처럼 일정 문구에 쓰임',
@@ -443,6 +445,88 @@ export function parseFlightStructured(
   }
   const parsed = parseSupplierFlightRaw(rawMeta)
   return parsed ?? flight ?? null
+}
+
+
+/** 항공 구간 필드의 한국 공항명·코드를 IATA 로 정규화한다. 일정 본문 추론은 하지 않는다. */
+export function normalizeKrDepartureAirport(
+  name: string | null | undefined,
+  code: string | null | undefined,
+): { name: string | null; code: string | null } {
+  const c = String(code ?? '').trim().toUpperCase()
+  const n = String(name ?? '').replace(/\s+/g, '')
+  const byCode: Record<string, string> = {
+    ICN: '인천국제공항',
+    GMP: '김포국제공항',
+    PUS: '김해국제공항',
+    TAE: '대구국제공항',
+    CJJ: '청주국제공항',
+    CJU: '제주국제공항',
+    MWX: '무안국제공항',
+    YNY: '양양국제공항',
+    KWJ: '광주공항',
+  }
+  if (c && byCode[c]) return { name: name?.trim() || byCode[c], code: c }
+  const byName: Array<{ re: RegExp; code: string; label: string }> = [
+    { re: /인천국제공항|인천공항/, code: 'ICN', label: '인천국제공항' },
+    { re: /^인천$/, code: 'ICN', label: '인천' },
+    { re: /김포국제공항|김포공항|^김포$/, code: 'GMP', label: '김포국제공항' },
+    { re: /김해국제공항|김해공항|부산공항|^부산$|^김해$/, code: 'PUS', label: '김해국제공항' },
+    { re: /청주국제공항|청주공항|^청주$/, code: 'CJJ', label: '청주국제공항' },
+    { re: /대구국제공항|대구공항|^대구$/, code: 'TAE', label: '대구국제공항' },
+    { re: /제주국제공항|제주공항|^제주$/, code: 'CJU', label: '제주국제공항' },
+    { re: /무안/, code: 'MWX', label: '무안국제공항' },
+    { re: /양양/, code: 'YNY', label: '양양국제공항' },
+    { re: /광주공항|^광주$/, code: 'KWJ', label: '광주공항' },
+  ]
+  for (const row of byName) {
+    if (row.re.test(n) || row.re.test(String(name ?? ''))) {
+      return { name: name?.trim() || row.label, code: row.code }
+    }
+  }
+  return { name: name?.trim() || null, code: c || null }
+}
+
+/** 출국 구간이 ICN/GMP 임이 공항 코드(또는 그로 정규화되는 공항명)로 확인된 때에만 true. */
+export function isVerifiedIcnGmpDeparture(leg: { departureAirport?: string | null; departureAirportCode?: string | null } | null | undefined): boolean {
+  if (!leg) return false
+  const normed = normalizeKrDepartureAirport(leg.departureAirport, leg.departureAirportCode)
+  return normed.code === 'ICN' || normed.code === 'GMP'
+}
+
+/**
+ * 국내 KTX/SRT 로 인천·김포 공항에 가는 것이 원문에 명시된 경우만 true.
+ * 제목의 '고속열차'만, 또는 장가계 등 현지 고속철은 해당하지 않는다 (사장님 00:53).
+ */
+export function isDomesticKoreanKtxSrtToHub(text: string | null | undefined): boolean {
+  const t = String(text ?? '')
+  if (!t.trim()) return false
+  const hub = /인천공항|인천국제공항|김포공항|김포국제공항/
+  const station = /오송|천안아산|대전역|대전\s*역/
+  const ktx = /KTX|SRT/
+  if (ktx.test(t) && (hub.test(t) || /공항\s*이동/.test(t) || station.test(t))) return true
+  if (/(?:고속열차|고속철도).{0,40}(?:인천공항|인천국제공항|김포공항|김포국제공항)/.test(t)) return true
+  if (/(?:인천공항|인천국제공항|김포공항|김포국제공항).{0,40}(?:고속열차|고속철도|KTX|SRT)/.test(t)) return true
+  return false
+}
+
+function healSourceText(input: {
+  title?: string | null
+  routeSummary?: string | null
+  citiesCaption?: string | null
+  itineraries?: Array<{ description?: string | null }> | null
+}, days: Array<{ title?: unknown; routeText?: unknown; description?: unknown; descriptions?: unknown }>): string {
+  const parts: string[] = [String(input.title ?? ''), String(input.routeSummary ?? ''), String(input.citiesCaption ?? '')]
+  for (const d of days) {
+    if (typeof d.title === 'string') parts.push(d.title)
+    if (typeof d.routeText === 'string') parts.push(d.routeText)
+    if (typeof d.description === 'string') parts.push(d.description)
+    if (Array.isArray(d.descriptions)) parts.push(...d.descriptions.filter((x): x is string => typeof x === 'string'))
+  }
+  for (const it of input.itineraries ?? []) {
+    if (typeof it.description === 'string') parts.push(it.description)
+  }
+  return parts.filter(Boolean).join('\n')
 }
 
 function declaredLocalTags(title: string | null, tags: string[], label: string | null): string[] {
@@ -1188,17 +1272,26 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
       return flightKeys.size > 0 && ![...want].some((k) => flightKeys.has(k))
     })
     if (mismatch.length > 0 && flightKeys.size > 0) {
-      // 봉실장 00:21·00:25: 지역 출발 태그 삭제는 실제 항공이 ICN/GMP 일 때만.
-      // 실제 지방공항 출발은 태그를 유지한다. 고속열차·KTX·SRT 연계는 태그를 지우지 않고 HOLD.
+      // 사장님 00:21·00:25·00:53·00:54: 지역 출발 태그 삭제는 확인된 ICN/GMP 출발일 때만.
+      // 실제 지방공항 출발은 태그를 유지한다. 국내 KTX/SRT 로 인천·김포에 가는 것이 원문에 명시된 경우만 HOLD.
+      // 제목의 '고속열차'만, 또는 장가계 등 현지 고속철은 HOLD 가 아니다.
       const fixTo = departureFixFromFlightKeys(flightKeys)
-      const trainLeg = /고속열차|KTX|SRT/i.test(String(title ?? ''))
+      const trainLeg = isDomesticKoreanKtxSrtToHub(healSourceText(input, days))
+      const verifiedHub = isVerifiedIcnGmpDeparture(outbound)
       const declaredMatchesRegionalFlight =
         !seoul &&
         declared.some((tag) => {
           const want = airportKeys(LOCAL_DEP[tag]?.ko[0] ?? tag, LOCAL_DEP[tag]?.codes[0] ?? null)
           return [...want].some((k) => flightKeys.has(k))
         })
-      if (seoul && fixTo && !trainLeg) {
+      if (trainLeg) {
+        holds.push({
+          reason: 'departure_city_flight_mismatch',
+          detail: `원문에 국내 KTX·SRT 로 인천·김포 공항에 가는 구간이 있어 지역 출발 태그(${mismatch.join(',')})를 지우지 않고 대기`,
+          autoFixed: false,
+        })
+        log.push(`hold(1): domestic KTX/SRT to hub — keep tag ${mismatch.join(',')}`)
+      } else if (seoul && fixTo && verifiedHub) {
         const from = {
           title,
           localDepartureTag: [...localDepartureTag],
@@ -1216,6 +1309,13 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
           note: `실제 항공이 ${departureAirportLabel === 'gimpo' ? '김포' : '인천'} 출발이라 지역 출발 태그를 지운다. 제목은 그대로 둔다. 고치기 전 태그는 rawMeta.healSnapshots 에 남긴다.`,
         })
         log.push(`fix(1): drop regional tag ${mismatch.join(',')} (title kept), flight ${[...flightKeys].join(',')}`)
+      } else if (seoul && !verifiedHub) {
+        holds.push({
+          reason: 'departure_unverified',
+          detail: `항공 출발지가 인천·김포로 보이지만 공항 코드가 확인되지 않아 지역 출발 태그(${mismatch.join(',')})를 지우지 않고 대기`,
+          autoFixed: false,
+        })
+        log.push(`hold(1): unverified seoul-looking departure — keep tag ${mismatch.join(',')}`)
       } else if (declaredMatchesRegionalFlight) {
         log.push(`keep(1): regional flight ${[...flightKeys].join(',')} — leaving departure tags ${declared.join(',')} unchanged`)
       } else {

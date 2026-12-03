@@ -4,6 +4,9 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   autoHealRegisterProduct,
+  isDomesticKoreanKtxSrtToHub,
+  isVerifiedIcnGmpDeparture,
+  normalizeKrDepartureAirport,
   applyHealPatchToInput,
   buildHealPersistWrite,
   buildHealRollbackRecord,
@@ -1069,18 +1072,34 @@ describe('register-gate-v2-heal 00:30 문과장 hardening', () => {
     expect(pixabayCandidateMatchesDayPlace(cand('boracay, beach', 800), '보라카이')).toBe(false)
     expect(pixabayCandidateMatchesDayPlace(cand('paris, eiffel tower'), '홍콩 소호거리')).toBe(false)
   })
-  it('a 고속열차 왕복 title with a 인천 flight is held, not auto-cleared of its regional departure tag', () => {
+  it('a 장가계 고속열차 title with a verified ICN flight drops the regional tag and is not a KTX hold', () => {
     const r = autoHealRegisterProduct({
       slug: 'pkg-hn-ktx', title: '[고속열차 왕복] 장가계 5일', destination: '장가계', primaryDestination: '장가계',
       localDepartureTag: ['cheongju'], departureAirportLabel: 'cheongju', country: '중국', photosReady: true,
       flightStructured: {
-        outbound: { departureAirport: '인천 국제공항', arrivalAirport: '장가계', departureDate: '2026-11-01', departureTime: '09:00', arrivalDate: '2026-11-01', arrivalTime: '12:00' },
-        inbound: { departureAirport: '장가계', arrivalAirport: '인천 국제공항', departureDate: '2026-11-05', departureTime: '13:00', arrivalDate: '2026-11-05', arrivalTime: '18:00' },
+        outbound: { departureAirport: '인천 국제공항', departureAirportCode: 'ICN', arrivalAirport: '장가계', departureDate: '2026-11-01', departureTime: '09:00', arrivalDate: '2026-11-01', arrivalTime: '12:00' },
+        inbound: { departureAirport: '장가계', arrivalAirport: '인천 국제공항', arrivalAirportCode: 'ICN', departureDate: '2026-11-05', departureTime: '13:00', arrivalDate: '2026-11-05', arrivalTime: '18:00' },
       },
-      schedule: [{ day: 1, title: '장가계', routeText: '장가계', imageKeyword: 'Zhangjiajie', imageUrl: 'https://example.com/Zhangjiajie.webp' }],
+      schedule: [{ day: 1, title: '중국 고속철도 CRH · 장가계', routeText: '중국 고속철도 CRH - 장가계', imageKeyword: 'Zhangjiajie', imageUrl: 'https://example.com/Zhangjiajie.webp' }],
     })
-    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(true)
-    expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(false)
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(false)
+    expect(r.fixes.some((f) => f.field === 'localDepartureTag' && f.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(true)
+    expect(r.patched.title).toBe('[고속열차 왕복] 장가계 5일')
+    expect(r.patched.localDepartureTag).not.toContain('cheongju')
+  })
+
+  it('HOLDs when the source says the customer takes a domestic KTX to Incheon airport', () => {
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-hn-ktx-icn', title: '[청주출발] KTX 이용 인천공항 이동 다낭 3일', destination: '다낭', primaryDestination: '다낭',
+      localDepartureTag: ['cheongju'], departureAirportLabel: 'cheongju', country: '베트남', photosReady: true,
+      flightStructured: {
+        outbound: { departureAirport: '인천 국제공항', departureAirportCode: 'ICN', arrivalAirport: '다낭', departureDate: '2026-11-01', departureTime: '09:00', arrivalDate: '2026-11-01', arrivalTime: '12:00' },
+        inbound: { departureAirport: '다낭', arrivalAirport: '인천 국제공항', arrivalAirportCode: 'ICN', departureDate: '2026-11-03', departureTime: '13:00', arrivalDate: '2026-11-03', arrivalTime: '18:00' },
+      },
+      schedule: [{ day: 1, title: '인천', routeText: 'KTX 오송역에서 인천공항으로 이동 후 출국', imageUrl: 'https://example.com/Danang.webp' }],
+    })
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.departure_city_flight_mismatch && /KTX|SRT|고속/.test(h.detail))).toBe(true)
+    expect(r.fixes.some((f) => f.field === 'localDepartureTag')).toBe(false)
     expect(r.patched.localDepartureTag).toContain('cheongju')
   })
 
@@ -1155,5 +1174,27 @@ describe('register-gate-v2-heal 00:30 문과장 hardening', () => {
     expect(r.holds.some((h) => h.reason === GATE_V2_REASON.day_photo_place_mismatch)).toBe(true)
     expect(r.fixes.some((f) => f.field === 'registerPhotosReady')).toBe(false)
     expect(r.patched.photosReady).not.toBe(true)
+  })
+})
+
+describe('isDomesticKoreanKtxSrtToHub', () => {
+  it('does not treat 장가계 고속열차 wording as a domestic KTX hold', () => {
+    expect(isDomesticKoreanKtxSrtToHub('[고속열차 왕복] 장가계 5일\n중국 고속철도 CRH')).toBe(false)
+    expect(isDomesticKoreanKtxSrtToHub('고속열차')).toBe(false)
+  })
+  it('detects a domestic KTX/SRT transfer to Incheon or a Korean station', () => {
+    expect(isDomesticKoreanKtxSrtToHub('KTX 이용 인천공항 이동')).toBe(true)
+    expect(isDomesticKoreanKtxSrtToHub('SRT 이용 공항 이동')).toBe(true)
+    expect(isDomesticKoreanKtxSrtToHub('KTX로 오송에서 출발')).toBe(true)
+  })
+})
+
+describe('isVerifiedIcnGmpDeparture', () => {
+  it('accepts IATA codes and unambiguous Korean airport names', () => {
+    expect(isVerifiedIcnGmpDeparture({ departureAirport: '인천 국제공항', departureAirportCode: 'ICN' })).toBe(true)
+    expect(isVerifiedIcnGmpDeparture({ departureAirport: '인천 국제공항', departureAirportCode: null })).toBe(true)
+    expect(isVerifiedIcnGmpDeparture({ departureAirport: '김포', departureAirportCode: null })).toBe(true)
+    expect(normalizeKrDepartureAirport('청주공항', null).code).toBe('CJJ')
+    expect(isVerifiedIcnGmpDeparture({ departureAirport: '청주공항', departureAirportCode: null })).toBe(false)
   })
 })
