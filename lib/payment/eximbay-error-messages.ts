@@ -262,9 +262,9 @@ export const EXIMBAY_CUSTOMER_ERROR_MESSAGES: Readonly<Record<string, EximbayErr
   ),
   TL03: doc(
     "Decline",
-    "Decline: Exceeds the daily transaction count limit per card",
-    "이 카드의 하루 결제 횟수 한도를 넘어서 결제가 거절되었어요. 다른 카드로 결제해 주세요.",
-    "This payment exceeds the daily transaction-count limit for this card. Please pay with a different card.",
+    "Decline: Exceeds the weekly transaction amount limit per card",
+    "이 카드의 주간 결제 금액 한도를 넘어서 결제가 거절되었어요. 한도를 확인한 뒤 다시 시도하시거나 다른 카드로 결제해 주세요.",
+    "This payment exceeds the weekly amount limit for this card. Please check the limit and try again, or pay with a different card.",
   ),
   TL04: doc(
     "Decline",
@@ -324,7 +324,7 @@ export const EXIMBAY_CUSTOMER_ERROR_MESSAGES: Readonly<Record<string, EximbayErr
   TS01: doc(
     "Decline - 3DS",
     "3DS authentification failure (3D-not enrolled)",
-    "카드 추가 인증(3DS)에 실패했어요. 카드가 추가 인증을 지원하는지 확인한 뒤 다시 시도하거나, 다른 카드로 결제해 주세요.",
+    "카드 추가 인증(3DS)에 실패했어요. 카드가 추가 인증을 지원하는지 확인한 뒤 다시 시도하시거나, 다른 카드로 결제해 주세요.",
     "Card authentication (3-D Secure) failed because this card is not enrolled. Please check whether the card supports authentication, or pay with a different card.",
   ),
   TS02: doc(

@@ -121,13 +121,14 @@ export default async function SimplyurEximbayReturnPage({ params, searchParams }
   if (failed) {
     return (
       <main className="mx-auto max-w-lg px-4 py-12 sm:px-6">
-        <h1 className="text-2xl font-bold su-text-ink">{uiLocale === "ko" ? "결제가 완료되지 않았습니다" : "Payment not completed"}</h1>
+        <h1 className="text-2xl font-bold su-text-ink">{uiLocale === "ko" ? "결제가 완료되지 않았어요" : "Payment not completed"}</h1>
         <div className="mt-5">
           <EximbayPaymentFailNotice rescode={rescode} locale={uiLocale} />
         </div>
         {orderNumber ? (
           <p className="mt-3 text-xs text-[color:var(--su-ink-muted)]">
-            Order: <span className="font-mono">{orderNumber}</span>
+            {uiLocale === "ko" ? "주문번호" : "Order number"}:{" "}
+            <span className="font-mono">{orderNumber}</span>
           </p>
         ) : null}
         <p className="mt-6">

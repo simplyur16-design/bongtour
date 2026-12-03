@@ -75,6 +75,16 @@ describe("eximbay customer error messages", () => {
     expect(blob).not.toMatch(FORBIDDEN);
   });
 
+  it("maps TL03 to the official Korean weekly amount limit, not the EN-doc typo", () => {
+    const ko = getEximbayCustomerErrorView("TL03", "ko");
+    const en = getEximbayCustomerErrorView("TL03", "en");
+    expect(ko.known).toBe(true);
+    expect(ko.message).toContain("주간 결제 금액 한도");
+    expect(ko.message).not.toContain("하루 결제 횟수");
+    expect(en.message).toMatch(/weekly amount limit/i);
+    expect(en.message).not.toMatch(/daily transaction-count/i);
+  });
+
   it("copies rescode onto the checkout resume URL without changing a success code", () => {
     expect(normalizeEximbayRescode(" x000 ")).toBe("X000");
     expect(

@@ -250,7 +250,7 @@ export function SimplyurCheckoutClient({
   }
 
   const failNotice =
-    paymentFailed || paymentFailRescode ? (
+    (paymentFailRescode && paymentFailRescode !== "0000") || (paymentFailed && !paymentFailRescode) ? (
       <EximbayPaymentFailNotice
         rescode={paymentFailRescode}
         locale={eximbayCustomerLocaleFromSimplyur(locale)}
