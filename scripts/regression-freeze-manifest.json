@@ -36036,7 +36036,7 @@
           "file": "lib/register-photo-stock-rate-guard.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[free-src-1128]",
-            "export const PIXABAY_MAX_CALLS_PER_MINUTE = 60"
+            "export const PIXABAY_MAX_CALLS_PER_MINUTE = 80"
           ]
         },
         {

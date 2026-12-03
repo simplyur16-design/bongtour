@@ -14,6 +14,7 @@ import { parseFlightSectionHanatour } from '@/lib/flight-parser-hanatour'
 import { parseFlightSectionModetour } from '@/lib/flight-parser-modetour'
 import { parseFlightSectionVerygoodtour } from '@/lib/flight-parser-verygoodtour'
 import { parseFlightSectionYbtour } from '@/lib/flight-parser-ybtour'
+import { parseFlightSectionHanjintour, parseHanjintourFlightsFromDays } from '@/lib/flight-parser-hanjintour'
 import { isRegisterPendingPhotosReady, scheduleDayPhotoNotRequired } from '@/lib/register-pending-photos-ready'
 
 export const GATE_V2_REASON = {
@@ -1153,7 +1154,11 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
   const holds: GateV2Hold[] = []
   const tags = tagList(input.localDepartureTag)
   const days = parseDays(input.schedule).map((d) => ({ ...d }))
-  const flight = parseFlightStructured(input.flightStructured, input.rawMeta)
+  let flight = parseFlightStructured(input.flightStructured, input.rawMeta)
+  if (!hasFlightData(flight)) {
+    const fromDays = parseHanjintourFlightsFromDays(days)
+    if (hasFlightData(fromDays)) flight = fromDays
+  }
   const outbound = flight?.outbound ?? null
   const inbound = flight?.inbound ?? null
   let title = input.title ?? null
@@ -1199,18 +1204,18 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
           localDepartureTag: [...localDepartureTag],
           departureAirportLabel: input.departureAirportLabel ?? null,
         }
-        if (title) title = rewriteTitleDepartureAirport(title, fixTo.ko)
-        localDepartureTag = fixTo.tag ? [fixTo.tag] : localDepartureTag.filter((tag) => !(tag in LOCAL_DEP))
-        departureAirportLabel = fixTo.label
-        healSnapshots.departureTitle = { ...from, atKst: formatHealKst() }
+        // 사장님 00:21:20: 지역 출발 표시만 지운다. 제목은 그대로 둔다.
+        localDepartureTag = localDepartureTag.filter((tag) => !(tag in LOCAL_DEP))
+        departureAirportLabel = flightKeys.has('gimpo') && !flightKeys.has('incheon') ? 'gimpo' : 'incheon'
+        healSnapshots.departureTitle = { ...from, atKst: formatHealKst(), titleKept: true }
         fixes.push({
-          field: 'title.departure',
+          field: 'localDepartureTag',
           from,
           to: { title, localDepartureTag: [...localDepartureTag], departureAirportLabel },
           reason: 'departure_city_flight_mismatch',
-          note: `제목·태그 출발지를 실제 항공 출발지(${fixTo.ko})에 맞춘다. 고치기 전 값은 rawMeta.healSnapshots.departureTitle 에 남긴다.`,
+          note: `실제 항공이 ${departureAirportLabel === 'gimpo' ? '김포' : '인천'} 출발이라 지역 출발 태그를 지운다. 제목은 그대로 둔다. 고치기 전 태그는 rawMeta.healSnapshots 에 남긴다.`,
         })
-        log.push(`fix(1): declared ${mismatch.join(',')} → flight ${[...flightKeys].join(',')} (${fixTo.ko})`)
+        log.push(`fix(1): drop regional tag ${mismatch.join(',')} (title kept), flight ${[...flightKeys].join(',')}`)
       } else if (declaredMatchesRegionalFlight) {
         log.push(`keep(1): regional flight ${[...flightKeys].join(',')} — leaving departure tags ${declared.join(',')} unchanged`)
       } else {
@@ -1932,13 +1937,17 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
       log.push('fix: registerPhotosReady → true (cover + required day photos present, place checks passed)')
     }
     photosReady = true
-  } else if (photosReady !== true) {
+  } else {
+    if (photosReady === true) log.push('photos_ready was true but day photos are incomplete or fail place checks — clear')
+    photosReady = false
     holds.push({
       reason: 'photos_not_ready',
-      detail: 'photos_ready 가 true 가 아니고, 커버 또는 필수 일차 사진이 아직 없음',
+      detail: photoPlaceHeld
+        ? '일차 사진이 장소 검증을 통과하지 못해 photos_ready 를 켜지 않음'
+        : '커버 또는 일차 사진이 아직 없어 photos_ready 를 켜지 않음',
       autoFixed: false,
     })
-    log.push('hold: photos_ready is not true (cover or required day photos missing)')
+    log.push('hold: photos_ready not set (photos incomplete or place check failed)')
   }
 
   if (fixes.length > 0 && input.fixesApplied !== true) {
@@ -2003,6 +2012,10 @@ export type HealPersistColumns = {
   bgImageUrl?: string | null
   slug?: string | null
   registerPhotosReady?: boolean
+  registrationStatus?: string | null
+  autoRegisterBlockReason?: string | null
+  autoRegisterCheckedAt?: Date | string | null
+  needsImageReview?: boolean | null
 }
 
 /** Prisma updateMany data: title is required so only include it when it is a string. */
@@ -2077,18 +2090,80 @@ function daysFromSchedule(schedule: string | DayRow[] | null | undefined): DayRo
   }
 }
 
+export type HealSnapshotEntry = {
+  atKst: string
+  kind: string
+  from?: unknown
+  fields?: string[]
+  reasons?: string[]
+  columns?: unknown
+  fixCount?: number
+  productId?: string
+  titleKept?: boolean
+}
+
+function isSnapshotEntry(v: unknown): v is HealSnapshotEntry {
+  return !!v && typeof v === 'object' && !Array.isArray(v) && typeof (v as HealSnapshotEntry).kind === 'string'
+}
+
+/** rawMeta.healSnapshots 를 배열로 읽는다. 예전 객체 형식은 항목으로 펼친다. */
+export function listHealSnapshots(rawMeta: string | null | undefined): HealSnapshotEntry[] {
+  const base = parseJsonObject(rawMeta)
+  if (!base) return []
+  const v = base.healSnapshots
+  if (Array.isArray(v)) return v.filter(isSnapshotEntry)
+  if (v && typeof v === 'object') {
+    return Object.entries(v as Record<string, unknown>).map(([kind, val]) => {
+      const row = val && typeof val === 'object' && !Array.isArray(val) ? (val as Record<string, unknown>) : {}
+      return { atKst: typeof row.atKst === 'string' ? row.atKst : '', kind, from: val }
+    })
+  }
+  return []
+}
+
+function snapshotSafeColumns(cols: HealPersistColumns | undefined): HealPersistColumns | undefined {
+  if (!cols) return cols
+  if (cols.rawMeta == null) return { ...cols }
+  const obj = parseJsonObject(cols.rawMeta)
+  if (!obj) return { ...cols }
+  const { healSnapshots: _drop, ...rest } = obj
+  return { ...cols, rawMeta: JSON.stringify(rest) }
+}
+
+export function appendHealSnapshots(rawMeta: string | null | undefined, entries: HealSnapshotEntry[]): string {
+  const base = parseJsonObject(rawMeta) ?? {}
+  const list = listHealSnapshots(JSON.stringify(base))
+  base.healSnapshots = [...list, ...entries]
+  return JSON.stringify(base)
+}
+
 function mergeHealSnapshots(raw: string | null | undefined, snaps: Record<string, unknown>): string | null {
   if (Object.keys(snaps).length === 0) return raw ?? null
-  const base = parseJsonObject(raw) ?? {}
-  const existing =
-    base.healSnapshots && typeof base.healSnapshots === 'object' && !Array.isArray(base.healSnapshots)
-      ? { ...(base.healSnapshots as Record<string, unknown>) }
-      : {}
-  for (const [k, v] of Object.entries(snaps)) {
-    if (!(k in existing)) existing[k] = v
-  }
-  base.healSnapshots = existing
-  return JSON.stringify(base)
+  const entries = Object.entries(snaps).map(([kind, val]) => {
+    const row = val && typeof val === 'object' && !Array.isArray(val) ? (val as Record<string, unknown>) : {}
+    return {
+      atKst: typeof row.atKst === 'string' ? row.atKst : '',
+      kind,
+      from: val,
+    }
+  })
+  return appendHealSnapshots(raw, entries)
+}
+
+/** 워커 쓰기의 롤백 기록을 rawMeta.healSnapshots[] 에 붙인다(디스크·새 env 없이 DB에 남김). */
+export function embedHealRollbackInRawMeta(currentRawMeta: string | null | undefined, rec: HealRollbackRecord): string {
+  return appendHealSnapshots(currentRawMeta, [
+    {
+      atKst: rec.atKst,
+      kind: 'product_write',
+      productId: rec.productId,
+      from: snapshotSafeColumns(rec.from),
+      fields: rec.fields,
+      reasons: rec.reasons,
+      columns: snapshotSafeColumns(rec.columns),
+      fixCount: rec.fixCount,
+    },
+  ])
 }
 
 /** Merge patched flight + route rawMeta into a storeable JSON string. */

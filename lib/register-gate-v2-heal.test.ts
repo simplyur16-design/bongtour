@@ -342,13 +342,16 @@ describe('register-gate-v2-heal revise 23:03–23:06', () => {
     const flight = {
       outbound: { departureAirport: '인천', arrivalAirport: '칼리보', departureDate: '2026-11-01', departureTime: '09:20', arrivalDate: '2026-11-01', arrivalTime: '12:55' },
     }
-    const base = { title: p.title, destination: p.destination, schedule: p.days, flightStructured: flight, slug: 'pkg-yb-0198', ...ready }
+    const base = { title: p.title, destination: p.destination, schedule: p.days, flightStructured: flight, slug: 'pkg-yb-0198', bgImageUrl: p.bgImageUrl, ...ready }
     const noSlug = autoHealRegisterProduct({ ...base, slug: null, usedSlugs: ['pkg-xx-0001'] })
     expect(noSlug.fixes.some((f) => f.reason === GATE_V2_REASON.missing_slug && f.to === 'pkg-xx-0002')).toBe(true)
     expect(noSlug.holds.some((h) => h.reason === GATE_V2_REASON.missing_slug)).toBe(false)
     expect(autoHealRegisterProduct({ ...base, schedule: [] }).holds.some((h) => h.reason === GATE_V2_REASON.missing_schedule)).toBe(true)
     expect(autoHealRegisterProduct({ ...base, flightStructured: null }).holds.some((h) => h.reason === GATE_V2_REASON.missing_flights)).toBe(true)
-    expect(autoHealRegisterProduct({ ...base, photosReady: false }).holds.some((h) => h.reason === GATE_V2_REASON.photos_not_ready)).toBe(true)
+    const readyOff = autoHealRegisterProduct({ ...base, photosReady: false })
+    expect(readyOff.fixes.some((f) => f.reason === GATE_V2_REASON.photos_not_ready && f.to === true)).toBe(true)
+    expect(readyOff.holds.some((h) => h.reason === GATE_V2_REASON.photos_not_ready)).toBe(false)
+    expect(autoHealRegisterProduct({ ...base, photosReady: false, bgImageUrl: null }).holds.some((h) => h.reason === GATE_V2_REASON.photos_not_ready)).toBe(true)
     expect(autoHealRegisterProduct(base).holds.some((h) => h.reason === GATE_V2_REASON.missing_slug || h.reason === GATE_V2_REASON.missing_schedule || h.reason === GATE_V2_REASON.missing_flights || h.reason === GATE_V2_REASON.photos_not_ready)).toBe(false)
   })
 
@@ -688,7 +691,7 @@ describe('register-gate-v2-heal 23:30 Cheongju / Korean departure airports', () 
     expect(r.patched.title).toMatch(/\[청주출발\]/)
   })
 
-  it('[청주출발] title with an ICN flight auto-fixes the title to the actual flight departure and keeps a before-snapshot', () => {
+  it('[청주출발] title with an ICN flight drops the regional tag, keeps the title, and keeps a before-snapshot', () => {
     const r = autoHealRegisterProduct({
       slug: 'pkg-hn-cjj-icn-mismatch',
       title: '[청주출발] 다낭 3일',
@@ -704,8 +707,7 @@ describe('register-gate-v2-heal 23:30 Cheongju / Korean departure airports', () 
     })
     expect(r.holds.some((h) => h.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(false)
     expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(true)
-    expect(r.patched.title).toMatch(/\[인천출발\]/)
-    expect(r.patched.title).not.toMatch(/\[청주출발\]/)
+    expect(r.patched.title).toBe('[청주출발] 다낭 3일')
     expect(r.patched.localDepartureTag).not.toContain('cheongju')
     expect(String(r.patched.rawMeta ?? '')).toMatch(/"title":"\[청주출발\] 다낭 3일"/)
     expect(r.holds.some((h) => h.reason === GATE_V2_REASON.heal_fix_unapplied)).toBe(true)

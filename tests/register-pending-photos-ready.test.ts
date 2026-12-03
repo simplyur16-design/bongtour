@@ -35,4 +35,12 @@ describe('pending-approve-photos-ready', () => {
     ])
     assert.equal(isRegisterPendingPhotosReady('https://img.example/cover.jpg', schedule), true)
   })
+
+  it('도시만 있는 날의 빈 사진은 ready 가 아니다', () => {
+    const schedule = JSON.stringify([
+      { day: 1, imageUrl: 'https://img.example/1.jpg', title: '파타야', routeText: '파타야' },
+      { day: 2, imageUrl: '', title: '파타야', routeText: '파타야' },
+    ])
+    assert.equal(isRegisterPendingPhotosReady('https://img.example/cover.jpg', schedule), false)
+  })
 })
