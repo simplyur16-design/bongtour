@@ -161,7 +161,7 @@ describe('r03-25-26 새 후보 게이트 vs 기존 칸 재판정', () => {
       originalLink: 'https://unsplash.com/@ada',
       width: 2000,
     } as never)
-    expect(unsplashPol.pass).toBe(true)
+    expect(unsplashPol.pass).toBe(false) // Unsplash 금지(12/03)
     const wikiDay = checkDayPhotoPolicy({
       url: 'https://cdn.example.com/photo-pool/a.webp',
       source: 'CC0',

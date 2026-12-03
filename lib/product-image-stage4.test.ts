@@ -11,7 +11,6 @@ import {
   splitIntoBatches,
   type BatchReviewFile,
 } from '@/lib/product-image-backfill-plan'
-import { buildUnsplashHotlinkUrl, searchUnsplashHeroCandidates, triggerUnsplashDownload } from '@/lib/unsplash-service'
 
 const OWN_ENC =
   'https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%AF%B8%EC%95%BC%EC%BD%94%EC%A7%80%EB%A7%88_%ED%86%A0%EC%98%A4%EB%A6%AC%EC%9D%B4%EC%BC%80_%EC%99%B8_7%EB%8F%84%EC%8B%9C_primary_hero_manual-upload__mr7uegf6.webp'
@@ -75,47 +74,6 @@ describe('stage 4: migration is additive (column-only) + rollback', () => {
     const rb = fs.readFileSync(`${dir}/rollback.sql`, 'utf8')
     expect(rb).toContain('DROP COLUMN IF EXISTS "bgImageAiPrompt"')
     expect(fs.existsSync('scripts/ops/backup-product-image-fields-20261030.sh')).toBe(true)
-  })
-})
-
-describe('stage 4: Unsplash provider', () => {
-  const KEY = 'test-secret-key-123'
-  const photo = {
-    id: 'abc',
-    width: 6000,
-    height: 4000,
-    urls: { raw: 'https://images.unsplash.com/photo-1?ixid=x' },
-    links: { download_location: 'https://api.unsplash.com/photos/abc/download?ixid=x' },
-  }
-  it('disabled without env (no fetch)', async () => {
-    const f = vi.fn()
-    expect(await searchUnsplashHeroCandidates('Paris', 5, 'Paris', { env: {}, fetchImpl: f as never })).toEqual([])
-    expect(await triggerUnsplashDownload(photo.links.download_location, { env: {}, fetchImpl: f as never })).toBe(false)
-    expect(f).not.toHaveBeenCalled()
-  })
-  it('Client-ID auth, hotlinked URL, download_location kept', async () => {
-    const f = vi.fn(async () => new Response(JSON.stringify({ results: [photo] }), { status: 200 }))
-    const got = await searchUnsplashHeroCandidates('Paris', 5, 'Paris', { env: { UNSPLASH_ACCESS_KEY: KEY }, fetchImpl: f as never })
-    expect(got[0]!.imageUrl.startsWith('https://images.unsplash.com/photo-1')).toBe(true)
-    expect(got[0]!.imageUrl).toContain('w=2400')
-    expect(got[0]!.width).toBe(2400)
-    expect(got[0]!.downloadLocation).toBe(photo.links.download_location)
-    const init = (f.mock.calls[0] as unknown as [string, RequestInit])[1]
-    expect((init.headers as Record<string, string>).Authorization).toBe(`Client-ID ${KEY}`)
-    expect(JSON.stringify(got)).not.toContain(KEY)
-  })
-  it('download_location only to api.unsplash.com; errors never log key', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const f = vi.fn(async () => {
-      throw new Error(`boom Client-ID ${KEY}`)
-    })
-    expect(await triggerUnsplashDownload('https://evil.example/x', { env: { UNSPLASH_ACCESS_KEY: KEY }, fetchImpl: f as never })).toBe(false)
-    expect(await triggerUnsplashDownload(photo.links.download_location, { env: { UNSPLASH_ACCESS_KEY: KEY }, fetchImpl: f as never })).toBe(false)
-    expect(JSON.stringify(warn.mock.calls)).not.toContain(KEY)
-    warn.mockRestore()
-  })
-  it('hotlink builder keeps API host', () => {
-    expect(new URL(buildUnsplashHotlinkUrl(photo.urls.raw)).hostname).toBe('images.unsplash.com')
   })
 })
 

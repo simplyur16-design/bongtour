@@ -14,9 +14,9 @@ const unsplash = { source: 'unsplash', url: 'https://x/u.webp', externalId: 'u1'
 const gen = { source: 'gemini', url: 'https://x/g-gemini-1.webp', isGenerated: true, prompt: 'Da Nang beach, no landmark', width: 1536 }
 
 describe('image source policy (WORK-ORDER 8)', () => {
-  it('Pexels first, then Unsplash/CC0, generated last', () => {
+  it('Pexels first, Unsplash banned (stays behind), generated last', () => {
     const ordered = orderImageCandidatesByPolicy([gen, unsplash, pexels])
-    expect(ordered.map((c) => c.source)).toEqual(['pexels', 'unsplash', 'gemini'])
+    expect(ordered.map((c) => c.source)).toEqual(['pexels', 'gemini', 'unsplash'])
   })
   it('rejects iStock and CC BY', () => {
     expect(evaluateImageCandidatePolicy({ source: 'istock', url: 'https://x/i.webp', width: 2000 }).fails).toContain('L2-ISTOCK')
@@ -34,10 +34,9 @@ describe('image source policy (WORK-ORDER 8)', () => {
     const p = evaluateImageCandidatePolicy({ source: 'pexels', url: 'https://x/a-pexels-1.webp', width: 1920 })
     expect(p.pass).toBe(true)
     expect(p.creditRequired).toBe(false)
-    expect(evaluateImageCandidatePolicy({ source: 'unsplash', url: 'https://x/u.webp', width: 2400 }).fails).toEqual(['L1-UNSPLASH-NO-CREDIT'])
     const u = evaluateImageCandidatePolicy({ source: 'unsplash', url: 'https://x/u.webp', width: 2400, photographer: 'B', authorProfileUrl: 'https://unsplash.com/@bbb' })
-    expect(u.pass).toBe(true)
-    expect(u.creditRequired).toBe(true)
+    expect(u.pass).toBe(false)
+    expect(u.fails).toContain('L1-UNSPLASH-BANNED')
     expect(evaluateImageCandidatePolicy({ source: 'wikimedia', license: 'CC0', url: 'https://x/c.jpg', width: 3000 }).pass).toBe(true)
     expect(evaluateImageCandidatePolicy({ ...pexels, photographer: '', externalId: '', originalLink: '' }).fails).toEqual([])
   })

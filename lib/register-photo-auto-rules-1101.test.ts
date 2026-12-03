@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import sharp from 'sharp'
 import { findStockPhotoByChain, chainCandidateTextBlockReason, PHOTO_CHAIN_STOCK_ORDER } from '@/lib/register-photo-source-chain'
-import { searchUnsplashHeroCandidates, triggerUnsplashDownload, isUnsplashPaidOrSponsoredPhoto } from '@/lib/unsplash-service'
-import { PexelsCallGuard, UnsplashCallBudget, type StockGuardClock } from '@/lib/register-photo-stock-rate-guard'
+import { PexelsCallGuard, type StockGuardClock } from '@/lib/register-photo-stock-rate-guard'
 import { isMonochromeRgb, isMonochromePhotoUrl, altSaysMonochrome } from '@/lib/register-photo-monochrome'
 import { buildRegisterDayAiPhotoPrompt, firstRoutePlaceForAiPhoto } from '@/lib/register-day-ai-photo-prompt'
 import { dayPhotoAiLabel, DAY_PHOTO_AI_LABEL_KO } from '@/lib/register-day-photo-ai-label'
@@ -63,57 +62,6 @@ describe('사진 출처 순서 (Pexels, Unsplash 제외 R03-26)', () => {
     expect(r1.photo).toBeNull()
     expect(searchUnsplash).not.toHaveBeenCalled()
     expect(ok).not.toHaveBeenCalled()
-  })
-})
-
-describe('Unsplash 무료만 · 시간당 45번 · 403/429 멈춤', () => {
-  it('Unsplash+ / premium / 스폰서 사진은 뺀다', async () => {
-    expect(isUnsplashPaidOrSponsoredPhoto({ premium: true })).toBe(true)
-    expect(isUnsplashPaidOrSponsoredPhoto({ plus: true })).toBe(true)
-    expect(isUnsplashPaidOrSponsoredPhoto({ urls: { raw: 'https://plus.unsplash.com/premium_photo-1' } })).toBe(true)
-    expect(isUnsplashPaidOrSponsoredPhoto({ sponsorship: { sponsor: {} } })).toBe(true)
-    expect(isUnsplashPaidOrSponsoredPhoto({ premium: false, plus: false, sponsorship: null, urls: { raw: 'https://images.unsplash.com/photo-1' } })).toBe(false)
-    const photo = (id: string, extra: Record<string, unknown>) => ({
-      id,
-      width: 4000,
-      height: 2600,
-      urls: { raw: `https://images.unsplash.com/photo-${id}` },
-      links: { download_location: `https://api.unsplash.com/photos/${id}/download` },
-      user: { name: 'A', links: { html: 'https://unsplash.com/@a' } },
-      ...extra,
-    })
-    const fetchImpl = vi.fn(async () =>
-      okJson({ results: [photo('free', {}), photo('prem', { premium: true }), photo('plus', { plus: true, urls: { raw: 'https://plus.unsplash.com/premium_photo-2' } })] }),
-    ) as unknown as typeof fetch
-    const out = await searchUnsplashHeroCandidates('Wat Pho', 10, 'Wat Pho', { env, fetchImpl, budget: new UnsplashCallBudget(fakeClock()) })
-    expect(out.map((x) => x.unsplashId)).toEqual(['free'])
-  })
-  it('키가 없으면 네트워크 없이 빈 결과', async () => {
-    const fetchImpl = vi.fn() as unknown as typeof fetch
-    expect(await searchUnsplashHeroCandidates('x', 5, 'x', { env: {}, fetchImpl })).toEqual([])
-    expect(await triggerUnsplashDownload('https://api.unsplash.com/photos/a/download', { env: {}, fetchImpl })).toBe(false)
-    expect(fetchImpl).not.toHaveBeenCalled()
-  })
-  it('검색 + download_location 을 합쳐 한 시간 45번까지, 한 시간 지나면 다시', async () => {
-    const clock = fakeClock()
-    const budget = new UnsplashCallBudget(clock)
-    const fetchImpl = vi.fn(async () => okJson({ results: [] })) as unknown as typeof fetch
-    for (let i = 0; i < 30; i++) await searchUnsplashHeroCandidates('q', 5, 'q', { env, fetchImpl, budget })
-    for (let i = 0; i < 20; i++) await triggerUnsplashDownload('https://api.unsplash.com/photos/a/download', { env, fetchImpl, budget })
-    expect((fetchImpl as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(45)
-    clock.t += 60 * 60 * 1000 + 1
-    expect(budget.remaining()).toBe(45)
-  })
-  it('403·429 를 받으면 다시 부르지 않는다(재시도 없음)', async () => {
-    for (const status of [403, 429]) {
-      const budget = new UnsplashCallBudget(fakeClock())
-      const fetchImpl = vi.fn(async () => okJson({}, status)) as unknown as typeof fetch
-      await searchUnsplashHeroCandidates('q', 5, 'q', { env, fetchImpl, budget })
-      await searchUnsplashHeroCandidates('q', 5, 'q', { env, fetchImpl, budget })
-      await triggerUnsplashDownload('https://api.unsplash.com/photos/a/download', { env, fetchImpl, budget })
-      expect((fetchImpl as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(1)
-      expect(budget.isStopped()).toBe(true)
-    }
   })
 })
 

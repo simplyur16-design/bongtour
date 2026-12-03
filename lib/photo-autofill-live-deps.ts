@@ -11,6 +11,7 @@ import { parseImageDimensions, probeImageDimensions } from '@/lib/image-dimensio
 import { searchNoAttributionCc0 } from '@/lib/photo-autofill-openverse'
 import { isBlockedAutoFillOrigin } from '@/lib/photo-autofill-blocked-origin'
 import { isPixabayStopped, searchPixabayCandidates } from '@/lib/pixabay-service'
+import { filterPixabayCandidatesByPlace, type ProductPlace } from '@/lib/pixabay-product-photo'
 import type { AcquireDeps, StockTier } from '@/lib/photo-autofill-acquire'
 import { AUTOFILL_COVER_MAX_BYTES, AUTOFILL_DAY_MAX_BYTES, type AutofillCandidate } from '@/lib/photo-autofill-gate'
 import { sightMatchInText, sightProfile, sightSearchQueries } from '@/lib/photo-autofill-sight'
@@ -69,6 +70,11 @@ export type LiveDepsOptions = {
   random?: () => number
 }
 
+function pixabayPlace(destination: string, query: string): ProductPlace {
+  const q = query.trim()
+  return { cityKo: destination?.trim() || null, landmarksEn: /[A-Za-z]{4}/.test(q) ? [q] : [] }
+}
+
 export function createLiveAcquireDeps(opts: LiveDepsOptions): AcquireDeps {
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   const random = opts.random ?? Math.random
@@ -77,8 +83,9 @@ export function createLiveAcquireDeps(opts: LiveDepsOptions): AcquireDeps {
     search: async (tier: StockTier, query: string, perPage: number) => {
       // REGRESSION-FREEZE[r03-25-26-source-1128]: Unsplash 검색은 자동 채움에서 호출하지 않는다(R03-26) — manifest
       if (tier === 'unsplash') return []
+      // 사장님 12/03: Pixabay 후보는 장소 일치·사람·품질·다른 나라 블랙리스트를 통과한 것만(애매하면 비움 → 기본 이미지)
       return tier === 'pixabay'
-        ? searchPixabayCandidates(query, perPage)
+        ? filterPixabayCandidatesByPlace(await searchPixabayCandidates(query, perPage), pixabayPlace(opts.destination, query))
         : (await collectChainCandidates(query, 'pexels')).map(chainToAutofillCandidate)
     },
     stockOffReason: (tier: StockTier) => (tier === 'pixabay' ? (isPixabayStopped() === 'pixabay_no_key' ? 'pixabay_no_key' : null) : null),
@@ -101,7 +108,7 @@ export function createLiveAcquireDeps(opts: LiveDepsOptions): AcquireDeps {
           pause: () => sleep(AUTOFILL_PAUSE_BASE_MS + Math.floor(random() * AUTOFILL_PAUSE_JITTER_MS)),
           // REGRESSION-FREEZE[unsplash-share-1127]: 사장님 20:16 R03-26 — 풀 보충도 Unsplash 를 호출하지 않는다(가드 함수·한도 상수는 유지, 호출만 끊음) — manifest
           search: async (tier) => {
-            if (tier === 'pixabay') return searchPixabayCandidates(sight, 15)
+            if (tier === 'pixabay') return filterPixabayCandidatesByPlace(await searchPixabayCandidates(sight, 15), pixabayPlace(opts.destination, sight))
             return (await collectChainCandidates(sight, 'pexels')).map(chainToAutofillCandidate)
           },
           searchCc0: async () => searchNoAttributionCc0(sight, 15),

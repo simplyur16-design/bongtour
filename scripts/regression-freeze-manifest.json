@@ -29689,16 +29689,6 @@
           ]
         },
         {
-          "file": "lib/unsplash-service.ts",
-          "mustInclude": [
-            "REGRESSION-FREEZE[product-image-stage4-1030]",
-            "UNSPLASH_ACCESS_KEY",
-            "Client-ID",
-            "download_location",
-            "if (!key) return []"
-          ]
-        },
-        {
           "file": "lib/product-image-backfill-plan.ts",
           "mustInclude": [
             "LIVE_REPLACE_BATCH_SIZE = 50",
@@ -29710,8 +29700,7 @@
           "file": "scripts/image-policy-backfill.ts",
           "mustInclude": [
             "checkApprovedBatch(reviewText",
-            "--apply-batch",
-            "triggerUnsplashDownload"
+            "--apply-batch"
           ]
         },
         {
@@ -29737,48 +29726,10 @@
       "summary": "사장님 10/30 ① (10/25 사진 원칙): Unsplash 사진에만 아주 작은 'Photo: [작가] / Unsplash' + 작가 프로필·Unsplash 링크(utm_source=bongtour&utm_medium=referral). 저장은 기존 칸 bgImagePhotographer(작가)·bgImageSourceUrl(프로필)·bgImageExternalId(ID), 새 칸 없음. Unsplash는 작가+프로필 있어야 통과. Pexels·자체·CC0·기존 iStock 크레딧 없음.",
       "checks": [
         {
-          "file": "lib/unsplash-credit.ts",
-          "mustInclude": [
-            "REGRESSION-FREEZE[unsplash-credit-1030]",
-            "utm_source=bongtour&utm_medium=referral",
-            "if (key !== 'unsplash' && !hot) return null",
-            "isUnsplashProfileUrl(profile)"
-          ]
-        },
-        {
           "file": "lib/product-image-source-policy.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[unsplash-credit-1030]",
-            "L1-UNSPLASH-NO-CREDIT",
-            "creditRequired: isUnsplash"
-          ]
-        },
-        {
-          "file": "app/components/detail/ProductHeroCarousel.tsx",
-          "mustInclude": [
-            "REGRESSION-FREEZE[unsplash-credit-1030]",
-            "<UnsplashPhotoCredit credit={heroUnsplashCredit} />"
-          ]
-        },
-        {
-          "file": "app/components/ui/UnsplashPhotoCredit.tsx",
-          "mustInclude": [
-            "REGRESSION-FREEZE[unsplash-credit-1030]",
-            "text-[9px]",
-            "rel=\"noopener noreferrer\""
-          ]
-        },
-        {
-          "file": "components/products/ProductResultsList.tsx",
-          "mustInclude": [
-            "<UnsplashPhotoCredit credit={item.coverImageUnsplashCredit} insideLink />"
-          ]
-        },
-        {
-          "file": "lib/products-browse-build-payload.ts",
-          "mustInclude": [
-            "REGRESSION-FREEZE[unsplash-credit-1030]",
-            "displayedUrl: coverUrl ?? null"
+            "L1-UNSPLASH-NO-CREDIT"
           ]
         },
         {
@@ -30154,7 +30105,6 @@
             "REGRESSION-FREEZE[register-photo-source-chain]",
             "PHOTO_CHAIN_STOCK_ORDER = ['pexels', 'cc0']",
             "cc0:no-provider",
-            "triggerUnsplashDownload",
             "BONGTOUR_PHOTO_SOURCE_CHAIN"
           ],
           "mustNotInclude": [
@@ -30167,7 +30117,6 @@
           "mustInclude": [
             "REGRESSION-FREEZE[register-photo-source-chain]",
             "isPhotoChainV2Enabled(body)",
-            "isUnsplashHotlinkUrl(photo.url)",
             "gatedAutoCoverUpdateData"
           ]
         }
@@ -31943,13 +31892,6 @@
       ],
       "summary": "Unsplash 한도 몫 분리 상수(풀 보충 시간당 15)는 유지하되, 사장님 20:16 R03-26 이후 자동 채움·풀 보충은 Unsplash 를 호출하지 않는다(키·env·가드 함수는 그대로, 호출만 끊음)",
       "checks": [
-        {
-          "file": "lib/register-photo-stock-rate-guard.ts",
-          "mustInclude": [
-            "export const UNSPLASH_TOPUP_SHARE_PER_HOUR = 15",
-            "export function sharedUnsplashTopUpShare("
-          ]
-        },
         {
           "file": "lib/photo-autofill-live-deps.ts",
           "mustInclude": [
@@ -36094,17 +36036,7 @@
           "file": "lib/register-photo-stock-rate-guard.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[free-src-1128]",
-            "export const UNSPLASH_PROD_MAX_CALLS_PER_HOUR = 900",
-            "export const PIXABAY_MAX_CALLS_PER_MINUTE = 60",
-            "new UnsplashCallBudget(realStockGuardClock, UNSPLASH_PROD_MAX_CALLS_PER_HOUR)"
-          ]
-        },
-        {
-          "file": "lib/unsplash-service.ts",
-          "mustInclude": [
-            "REGRESSION-FREEZE[free-src-1128]",
-            "budget.onQuotaHeaders(remaining)",
-            "kind: 'unsplash-call'"
+            "export const PIXABAY_MAX_CALLS_PER_MINUTE = 60"
           ]
         },
         {
@@ -36135,8 +36067,7 @@
           "mustInclude": [
             "REGRESSION-FREEZE[free-src-1128]",
             "expect(order).not.toContain('pexels')",
-            "expect(order).not.toContain('unsplash')",
-            "expect(UNSPLASH_PROD_MAX_CALLS_PER_HOUR).toBeLessThan(1000)"
+            "expect(order).not.toContain('unsplash')"
           ]
         }
       ],
@@ -36713,6 +36644,22 @@
       ],
       "vitestSuites": [
         "lib/public-place-label-geo-consistent.test.ts"
+      ]
+    },
+    {
+      "id": "unsplash-removed-1203",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "Unsplash 연동 삭제(사장님 12/03): 정책이 Unsplash 를 금지로 처리",
+      "checks": [
+        {
+          "file": "lib/product-image-source-policy.ts",
+          "mustInclude": [
+            "L1-UNSPLASH-BANNED"
+          ]
+        }
       ]
     }
   ],

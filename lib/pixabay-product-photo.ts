@@ -2,7 +2,7 @@
  * 상품 사진 Pixabay 공급자 (사장님 12/03 19:57~19:59).
  * 합격 조건(모두 통과해야 하며 애매하면 버린다 → 사진 비움 = 기본 이미지):
  *  1) 라이선스: Pixabay Content License(상업 이용 가능, 출처 표기 의무 없음). 화면에 출처 표기 안 함.
- *  2) 해상도: 저장본 가로 1920px 이상(원본 imageWidth>=1920 이고 fullHDURL/imageURL 이 있을 때만. largeImageURL 은 최대 1280px 이라 단독으로는 불합격).
+ *  2) 해상도: 원본 imageWidth>=1280(사장님 12/03 20:14 '1280px OK'). 저장본은 fullHDURL·imageURL 이 있으면 그것, 없으면 largeImageURL(1280).
  *  3) 화질: blur·watermark·낮은 화질 태그 제외, 일러스트·벡터 제외.
  *  4) 사람·초상이 주인공인 사진 제외(태그). 로고·상표·간판은 허용(사장님 19:59).
  *  5) 도시·나라·명소 일치: 상품 목적지가 태그·검색어·사진 페이지 주소와 맞아야 하고, 다른 나라·명소 표지가 있으면 제외.
@@ -58,7 +58,7 @@ export type AcceptedPhoto = {
 export type RejectReason =
   | 'not_photo' | 'low_resolution' | 'no_hd_url' | 'quality_tag' | 'person_main' | 'wrong_place' | 'no_place_match' | 'no_id'
 
-export const MIN_STORED_WIDTH = 1920
+export const MIN_STORED_WIDTH = 1280 // 사장님 12/03 20:14: 1280px OK (largeImageURL)
 
 /** 사람·초상이 주인공일 가능성이 높은 태그 */
 export const PERSON_TAGS = new Set([
@@ -153,8 +153,8 @@ export function evaluatePixabayHit(hit: PixabayRawHit, place: ProductPlace, minW
   const w0 = Math.floor(Number(hit.imageWidth) || 0)
   const h0 = Math.floor(Number(hit.imageHeight) || 0)
   if (w0 < minWidth) return { ok: false, reason: 'low_resolution' }
-  // 1920px 이상 저장본은 fullHDURL(1920) 또는 imageURL(원본)이 있을 때만 받을 수 있다(전체 API 승인 필요)
-  const dl = String(hit.fullHDURL || hit.imageURL || '').trim()
+  // 저장본 주소: fullHDURL(1920) > imageURL(원본) > largeImageURL(1280)
+  const dl = String(hit.fullHDURL || hit.imageURL || hit.largeImageURL || '').trim()
   if (!/^https:\/\//i.test(dl)) return { ok: false, reason: 'no_hd_url' }
   const tags = String(hit.tags ?? '').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)
   const tagWords = tags.flatMap((t) => t.split(/\s+/))
@@ -232,7 +232,7 @@ export async function searchPixabayRaw(
   if (!q) return []
   const now = deps.now ?? Date.now
   const cache = deps.cache ?? defaultCache()
-  const ck = `photo|places|horizontal|popular|1920|${q.toLowerCase()}`
+  const ck = `photo|places|horizontal|popular|1280|${q.toLowerCase()}`
   const hit = await cache.get(ck, now())
   if (hit) return hit
   const s = st()
@@ -280,4 +280,18 @@ export async function findPixabayPhotosForProduct(place: ProductPlace, limit = 1
   const q = buildPixabayQuery(place)
   if (!q) return []
   return pickPixabayPhotos(await searchPixabayRaw(q, deps), place, limit)
+}
+
+/** 자동 채움 후보(AutofillCandidate 모양)에 같은 장소·사람·품질 규칙을 적용한다. 통과한 것만 남긴다(애매하면 제외 → 기본 이미지). */
+export function filterPixabayCandidatesByPlace<C extends { url: string; tags?: readonly string[] | null; pageUrl?: string | null; originalLink?: string | null }>(
+  cands: readonly C[],
+  place: ProductPlace,
+): C[] {
+  return cands.filter((c, i) => {
+    const r = evaluatePixabayHit(
+      { id: i + 1, type: 'photo', tags: (c.tags ?? []).join(','), pageURL: c.pageUrl ?? c.originalLink ?? '', imageWidth: MIN_STORED_WIDTH, imageHeight: MIN_STORED_WIDTH, largeImageURL: c.url },
+      place,
+    )
+    return r.ok
+  })
 }

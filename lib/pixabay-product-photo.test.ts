@@ -14,8 +14,8 @@ describe('pixabay product photo acceptance', () => {
   })
   it('rejects person-main, low width, no HD url, blur; allows logo/sign', () => {
     expect(evaluatePixabayHit({ ...base, tags: 'okinawa, woman, portrait' }, okinawa)).toEqual({ ok: false, reason: 'person_main' })
-    expect(evaluatePixabayHit({ ...base, imageWidth: 1600, tags: 'okinawa' }, okinawa)).toEqual({ ok: false, reason: 'low_resolution' })
-    expect(evaluatePixabayHit({ ...base, fullHDURL: undefined, tags: 'okinawa' }, okinawa)).toEqual({ ok: false, reason: 'no_hd_url' })
+    expect(evaluatePixabayHit({ ...base, imageWidth: 1000, tags: 'okinawa' }, okinawa)).toEqual({ ok: false, reason: 'low_resolution' })
+    expect(evaluatePixabayHit({ ...base, fullHDURL: undefined, largeImageURL: undefined, tags: 'okinawa' }, okinawa)).toEqual({ ok: false, reason: 'no_hd_url' })
     expect(evaluatePixabayHit({ ...base, tags: 'okinawa, blurry' }, okinawa)).toEqual({ ok: false, reason: 'quality_tag' })
     expect(evaluatePixabayHit({ ...base, tags: 'okinawa, shop, sign, logo' }, okinawa).ok).toBe(true)
   })

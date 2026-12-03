@@ -17,7 +17,7 @@ import {
   WRONG_PHOTO_REPLACE_TIME_BUDGET_MS,
 } from '@/lib/photo-replace-wrong-1128'
 import { exceptionsHitStockQuota } from '@/lib/photo-gate-runner'
-import { PexelsCallGuard, PixabayCallGuard, UnsplashCallBudget, type StockGuardClock } from '@/lib/register-photo-stock-rate-guard'
+import { PexelsCallGuard, PixabayCallGuard, type StockGuardClock } from '@/lib/register-photo-stock-rate-guard'
 import {
   evaluateRegistrationPhotos,
   photoSourceIsAiGenerated,
@@ -493,12 +493,6 @@ describe('self-heal-no-cap-1128: 상한 없이 한 실행에서 모두 처리, �
   it('가드는 다음 호출 가능 시각을 돌려준다(시간당·분당 창)', () => {
     let t = 1_000_000
     const clock: StockGuardClock = { now: () => t, sleep: async () => {} }
-    const u = new UnsplashCallBudget(clock, 2)
-    expect(u.nextAvailableAtMs()).toBe(t)
-    u.tryAcquire()
-    t += 1000
-    u.tryAcquire()
-    expect(u.nextAvailableAtMs()).toBe(1_000_000 + 60 * 60 * 1000)
     const px = new PixabayCallGuard(clock, 1)
     px.tryAcquire()
     expect(px.nextAvailableAtMs()).toBe(t + 60 * 1000)

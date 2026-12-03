@@ -21,7 +21,6 @@ import {
 import { openverseRowsToCandidates } from '@/lib/photo-autofill-openverse'
 import { poolRowOriginSource } from '@/lib/photo-autofill-live-deps'
 import { checkDayPhotoPolicy } from '@/lib/register-day-photo-policy'
-import { UNSPLASH_TOPUP_SHARE_PER_HOUR, UnsplashCallBudget } from '@/lib/register-photo-stock-rate-guard'
 import { isRegisterIngestDomesticKoreaProduct } from '@/lib/register-ingest-reject-domestic-korea'
 import { computeRegisterPrePhotoQueueFlags } from '@/lib/register-pre-photo-queue-flags'
 import { acquireVerifiedPhoto, type AcquireDeps } from '@/lib/photo-autofill-acquire'
@@ -92,15 +91,6 @@ describe('풀 원 출처 (pool-origin-source-1127)', () => {
     const base = { url: 'https://cdn.example.com/photo-pool/a.webp', photographer: 'x', originalLink: 'https://commons.wikimedia.org/wiki/File:A.jpg', width: 2000, bytes: 200_000 }
     expect(checkDayPhotoPolicy({ ...base, source: 'PhotoPool' }).reasons).toContain('policy:L2-OTHER-SOURCE')
     expect(checkDayPhotoPolicy({ ...base, source: 'CC0' }).ok).toBe(true)
-  })
-})
-
-describe('Unsplash 몫 분리 (unsplash-share-1127)', () => {
-  it('풀 보충 몫은 시간당 15', () => {
-    expect(UNSPLASH_TOPUP_SHARE_PER_HOUR).toBe(15)
-    const b = new UnsplashCallBudget({ now: () => 0, sleep: async () => {} }, UNSPLASH_TOPUP_SHARE_PER_HOUR)
-    for (let i = 0; i < 15; i++) expect(b.tryAcquire()).toBe(true)
-    expect(b.tryAcquire()).toBe(false)
   })
 })
 

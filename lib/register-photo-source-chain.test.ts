@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   findStockPhotoByChain,
   isPhotoChainV2Enabled,
-  unsplashSizedHotlink,
   PHOTO_CHAIN_STOCK_ORDER,
 } from '@/lib/register-photo-source-chain'
 
@@ -64,8 +63,5 @@ describe('register-photo-source-chain', () => {
     expect(isPhotoChainV2Enabled({}, {})).toBe(false)
     expect(isPhotoChainV2Enabled({ photoChain: 'v2' }, {})).toBe(true)
     expect(isPhotoChainV2Enabled({}, { BONGTOUR_PHOTO_SOURCE_CHAIN: '1' })).toBe(true)
-  })
-  it('sizes Unsplash hotlinks to 1600 wide', () => {
-    expect(unsplashSizedHotlink('https://images.unsplash.com/photo-1?w=2400&q=80')).toContain('w=1600')
   })
 })

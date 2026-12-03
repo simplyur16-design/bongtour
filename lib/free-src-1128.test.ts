@@ -7,9 +7,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { acquireVerifiedPhoto, type AcquireDeps, type AcquireInput } from '@/lib/photo-autofill-acquire'
 import { buildPublicPhotoUsage, type AutofillCandidate } from '@/lib/photo-autofill-gate'
-import { PixabayCallGuard, UNSPLASH_PROD_MAX_CALLS_PER_HOUR, UnsplashCallBudget, sharedUnsplashCallBudget } from '@/lib/register-photo-stock-rate-guard'
+import { PixabayCallGuard } from '@/lib/register-photo-stock-rate-guard'
 import { __resetPixabayCacheForTest, isPixabayStopped, pixabayHitsToCandidates, searchPixabayCandidates } from '@/lib/pixabay-service'
-import { __resetUnsplashCacheForTest, searchUnsplashHeroCandidates } from '@/lib/unsplash-service'
 import { __resetOpenverseForTest, isOpenverseStopped, openverseRowsToCandidates, searchOpenverseCc0 } from '@/lib/photo-autofill-openverse'
 import { evaluateImageCandidatePolicy, resolveImageSourceTier } from '@/lib/product-image-source-policy'
 import { poolRowOriginSource } from '@/lib/photo-autofill-live-deps'
@@ -23,7 +22,6 @@ const res = (body: unknown, status = 200, headers: Record<string, string> = {}) 
 
 beforeEach(() => {
   __resetPixabayCacheForTest()
-  __resetUnsplashCacheForTest()
   __resetOpenverseForTest()
 })
 afterEach(() => vi.restoreAllMocks())
@@ -85,18 +83,6 @@ describe('free-src-1128 source order', () => {
     expect(firstIdx('pixabay')).toBeLessThan(firstIdx('cc0'))
     if (!r.ok) expect(r.exception.detail).toContain('pexels_limit')
   })
-  it('Pexels 멈춤 중 Unsplash 는 호출·채택하지 않는다(R03-26)', async () => {
-    const { d, order } = deps({ pexelsStopped: true, results: (t) => (t === 'unsplash' ? [cand('u1', 'Unsplash')] : []) })
-    const r = await acquireVerifiedPhoto(input(), d)
-    expect(order).not.toContain('unsplash')
-    expect(r.ok).toBe(false)
-  })
-  it('Unsplash 가 비면 Pixabay 를 채택한다', async () => {
-    const { d } = deps({ pexelsStopped: true, results: (t) => (t === 'pixabay' ? [cand('pb-1', 'Pixabay')] : []) })
-    const r = await acquireVerifiedPhoto(input(), d)
-    expect(r.ok).toBe(true)
-    if (r.ok) expect(r.photo.source).toBe('Pixabay')
-  })
   it('Pixabay 키 없음은 호출 없이 pixabay_no_key 로 남기고 CC0 로 간다', async () => {
     const { d, order } = deps({
       pexelsStopped: true,
@@ -145,27 +131,6 @@ describe('free-src-1128 licenses (출처 표기 의무 없는 사진만)', () =>
 })
 
 describe('free-src-1128 guards', () => {
-  it('공용 Unsplash 예산은 시간당 900(<1000)', () => {
-    expect(UNSPLASH_PROD_MAX_CALLS_PER_HOUR).toBe(900)
-    expect(UNSPLASH_PROD_MAX_CALLS_PER_HOUR).toBeLessThan(1000)
-    expect(sharedUnsplashCallBudget().remaining()).toBeLessThanOrEqual(900)
-  })
-  it('Unsplash 응답 헤더 remaining 0 이면 1시간 멈춤, 같은 검색은 24시간 보관(호출 1번)', async () => {
-    const clock = fakeClock()
-    const budget = new UnsplashCallBudget(clock, 900)
-    const env = { UNSPLASH_ACCESS_KEY: 'test-only' }
-    const fetchImpl = vi.fn(async () => res({ results: [] }, 200, { 'x-ratelimit-remaining': '5' })) as unknown as typeof fetch
-    await searchUnsplashHeroCandidates('Blue Mosque', 10, 'Blue Mosque', { env, fetchImpl, budget, cache: true, now: clock.now })
-    await searchUnsplashHeroCandidates('Blue Mosque', 10, 'Blue Mosque', { env, fetchImpl, budget, cache: true, now: clock.now })
-    expect((fetchImpl as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(1)
-    const zero = vi.fn(async () => res({ results: [] }, 200, { 'x-ratelimit-remaining': '0' })) as unknown as typeof fetch
-    await searchUnsplashHeroCandidates('Hagia Sophia', 10, 'Hagia Sophia', { env, fetchImpl: zero, budget, cache: true, now: clock.now })
-    expect(budget.isStopped()).toBe(true)
-    await searchUnsplashHeroCandidates('Galata Tower', 10, 'Galata Tower', { env, fetchImpl: zero, budget, cache: true, now: clock.now })
-    expect((zero as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(1)
-    clock.t += 60 * 60 * 1000 + 1
-    expect(budget.isStopped()).toBe(false)
-  })
   it('Pixabay: 키 없으면 네트워크 0 + no_key 로그 1줄, 60초 60번, 헤더 0 이면 reset 까지 정지, 24시간 보관', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     const none = vi.fn() as unknown as typeof fetch
