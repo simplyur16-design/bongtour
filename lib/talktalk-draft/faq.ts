@@ -1084,7 +1084,7 @@ export const ADMIN_DRAFT_FAQ: readonly TalktalkDraftFaqItem[] = [
   inquiry(
     'boss-esim-speed',
     '어느 정도 속도가 정상인가요?',
-    '정상 속도는 상품마다 달라서 상품별 고지 내용을 확인해 주세요. 고지보다 많이 느리면 고객센터 연결링크로 문의해 주세요.',
+    '정상 속도는 상품마다 달라서 상품별 고지 내용을 확인해 주세요. 고지보다 많이 느리면 고객센터로 문의해 주세요.',
     'docs/talktalk-faq-inventory-1116.md',
     ['esim'],
     'esim',
