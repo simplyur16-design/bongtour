@@ -631,6 +631,8 @@ export async function runAutoPhotoRegisterJob(opts?: {
         bgImageCityName: true,
         bgImagePlaceName: true,
         bgImageRehostSearchLabel: true,
+        localDepartureTag: true,
+        departureAirportLabel: true,
         hasBookableDepartures: true,
         _count: { select: { departures: true, itineraryDays: true } },
       },
@@ -642,6 +644,30 @@ export async function runAutoPhotoRegisterJob(opts?: {
     const urls = [String(p.bgImageUrl ?? '').trim(), ...scheduleImageUrls(p.schedule)].filter(Boolean)
     const probes: Record<string, ProbedImage> = {}
     for (const u of [...new Set(urls)]) probes[u] = await probeStoredImage(u, f)
+    let flightStructured: import('@/lib/register-gate-v2-heal').FlightStructured | null = null
+    try {
+      const { parseFlightStructured } = await import('@/lib/register-gate-v2-heal')
+      flightStructured = parseFlightStructured(null, p.rawMeta ?? null)
+    } catch {
+      flightStructured = null
+    }
+    const { autoHealRegisterProduct } = await import('@/lib/register-gate-v2-heal')
+    const heal = autoHealRegisterProduct({
+      title: p.title,
+      destination: p.destination,
+      primaryDestination: p.primaryDestination,
+      localDepartureTag: p.localDepartureTag,
+      departureAirportLabel: p.departureAirportLabel,
+      schedule: p.schedule,
+      flightStructured,
+      rawMeta: p.rawMeta,
+      bgImageUrl: p.bgImageUrl,
+      bgImageCityName: p.bgImageCityName,
+      bgImagePlaceName: p.bgImagePlaceName,
+    })
+    if (heal.fixes.length > 0) {
+      console.log('[register-gate-v2] auto-heal', { id, fixes: heal.fixes.length, holds: heal.holds.length, log: heal.log })
+    }
     const gate = evaluateAutoRegisterGate({
       ...p,
       registrationStatus: p.registrationStatus === 'pre_photo_blocked' ? 'pending' : p.registrationStatus,
@@ -653,7 +679,13 @@ export async function runAutoPhotoRegisterJob(opts?: {
       // 가격 값 자체는 쓰지 않고 '있음' 여부만
       hasBookablePrice: p.hasBookableDepartures === true && priceRows === 1,
       probes,
+      localDepartureTag: p.localDepartureTag,
+      departureAirportLabel: p.departureAirportLabel,
+      flightStructured,
+      rawMeta: p.rawMeta,
     })
+    // 고칠 수 있는 항목은 패치로 남기고, 남은 hold 만 등록을 막는다.
+    // (패치의 DB 반영은 별도 승인된 적용 단계에서 한다 — 이 함수는 판단·로그)
 
     // 등록 전 사진 게이트(방문지 불일치·공개 상품과 중복·무관 사진·저화질·용량): 기존 검사에 더하기만 한다.
     try {

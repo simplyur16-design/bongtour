@@ -15,6 +15,7 @@ import {
 import { mapDestination } from '@/lib/pexels-keyword'
 // REGRESSION-FREEZE[register-day-photo-policy]: 일차 사진 도시 일치 — manifest
 import { dayPhotoCityVerified } from '@/lib/register-day-photo-policy'
+import { autoHealRegisterProduct, type FlightStructured } from '@/lib/register-gate-v2-heal'
 
 /** 카드에도 쓰이는 대표 사진 상한(카드 기준) */
 export const AUTO_REGISTER_CARD_MAX_BYTES = 200_000
@@ -52,6 +53,10 @@ export type AutoRegisterGateInput = {
   hasBookablePrice: boolean
   /** URL → 측정 결과. 없으면 '측정 안 됨'으로 보류 */
   probes: Record<string, ProbedImage | undefined>
+  localDepartureTag?: readonly string[] | string | null
+  departureAirportLabel?: string | null
+  flightStructured?: FlightStructured | null
+  rawMeta?: string | null
 }
 
 export type AutoRegisterBlockReason =
@@ -79,6 +84,12 @@ export type AutoRegisterBlockReason =
   | 'photo_wrong_kind'
   | 'no_future_departures'
   | 'fit_itinerary_missing'
+  | 'departure_city_flight_mismatch'
+  | 'flight_times_inconsistent'
+  | 'return_city_flight_mismatch'
+  | 'departure_city_as_visited'
+  | 'day_photo_place_mismatch'
+  | 'destination_itinerary_mismatch'
 
 export const AUTO_REGISTER_BLOCK_REASON_KO: Record<AutoRegisterBlockReason, string> = {
   status_out_of_scope: '등록대기 상태 아님',
@@ -106,6 +117,12 @@ export const AUTO_REGISTER_BLOCK_REASON_KO: Record<AutoRegisterBlockReason, stri
   photo_wrong_kind: '지도·간판·AI 생성·흑백·상품 안 중복 사진(자동 교체 실패)',
   no_future_departures: '향후 출발일 없음(등록 안 함)',
   fit_itinerary_missing: '자유여행 추천일정 없음·일차 부족',
+  departure_city_flight_mismatch: '제목·태그 출발 도시와 항공 출발 공항이 다름',
+  flight_times_inconsistent: '가는편·오는편 시각이 복사되거나 불가능함',
+  return_city_flight_mismatch: '오는편 출발 도시와 마지막 날 도시가 다름',
+  departure_city_as_visited: '출발 도시가 방문지처럼 일정 문구에 쓰임',
+  day_photo_place_mismatch: '일차·대표 사진 장소가 그날 제목·목적지와 안 맞음',
+  destination_itinerary_mismatch: 'destination 이 제목·일정과 다름',
 }
 
 /**
@@ -287,6 +304,23 @@ export function evaluateAutoRegisterGate(p: AutoRegisterGateInput): AutoRegister
       reasons.add('day_photo_city_unverified')
       detail.push(`day${String(d.day ?? '?')}:city`)
     }
+  }
+  const heal = autoHealRegisterProduct({
+    title: p.title,
+    destination: p.destination,
+    primaryDestination: p.primaryDestination,
+    localDepartureTag: p.localDepartureTag,
+    departureAirportLabel: p.departureAirportLabel,
+    schedule: p.schedule,
+    flightStructured: p.flightStructured,
+    rawMeta: p.rawMeta,
+    bgImageUrl: p.bgImageUrl,
+    bgImageCityName: p.bgImageCityName,
+    bgImagePlaceName: p.bgImagePlaceName,
+  })
+  for (const h of heal.holds) {
+    reasons.add(h.reason as AutoRegisterBlockReason)
+    detail.push(h.detail)
   }
   return { ok: reasons.size === 0, reasons: [...reasons], detail }
 }

@@ -1,0 +1,464 @@
+{
+  "pkg-hn-0303": {
+    "slug": "pkg-hn-0303",
+    "title": "스페인/포르투갈 일주 9일＃직항/중간항공1회 #전일정4성호텔/시내호텔1박 #몬세라트&포르투케이블카/플라멩코 #포르투/리스본/오비두스 #바르셀로나자유시간 #맛10/루프탑",
+    "destination": "포르투갈",
+    "primaryDestination": "포르투갈",
+    "localDepartureTag": [
+      "busan"
+    ],
+    "departureAirportLabel": null,
+    "flightStructured": {
+      "debug": {
+        "status": "partial",
+        "selectedInRaw": "KE0916",
+        "candidateCount": 1,
+        "exposurePolicy": "public_full",
+        "selectedOutRaw": "KE0915",
+        "supplierBrandKey": "hanatour",
+        "partialStructured": true,
+        "expectFlightNumber": true
+      },
+      "inbound": {
+        "flightNo": "KE0916",
+        "arrivalDate": "2027-04-11",
+        "arrivalTime": "16:20",
+        "durationText": null,
+        "departureDate": "2027-04-11",
+        "departureTime": "16:20",
+        "arrivalAirport": "인천국제공항",
+        "departureAirport": "바르셀로나",
+        "arrivalAirportCode": null,
+        "departureAirportCode": null
+      },
+      "outbound": {
+        "flightNo": "KE0915",
+        "arrivalDate": "2027-04-11",
+        "arrivalTime": "16:20",
+        "durationText": null,
+        "departureDate": "2027-04-03",
+        "departureTime": "11:50",
+        "arrivalAirport": "바르셀로나",
+        "departureAirport": "인천국제공항",
+        "arrivalAirportCode": null,
+        "departureAirportCode": null
+      },
+      "airlineName": null,
+      "reviewNeeded": false,
+      "reviewReasons": [],
+      "rawFlightLines": []
+    },
+    "days": [
+      {
+        "day": 1,
+        "title": "바르셀로나",
+        "city": null,
+        "routeText": "바르셀로나",
+        "description": "인천에서 출발해 바르셀로나에 도착합니다. 숙소는 알렉상드르 피라 콩그레스입니다.",
+        "imageDisplayName": null,
+        "imageKeyword": "Barcelona",
+        "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EC%9D%B4%ED%83%88%EB%A6%AC%EC%95%84_Sagrada_Familia_Barcelona_Pexels__mwrr7g2x.webp",
+        "imagePhotographer": "Mehmet Turgut  Kirkgoz",
+        "imageSource": {
+          "sight": "Sagrada Familia Barcelona",
+          "source": "Pexels",
+          "cityMatch": "pool",
+          "externalId": "16984552",
+          "sightMatch": "sagrada+familia",
+          "originalLink": "https://www.pexels.com/photo/river-by-sagrada-familia-in-barcelona-spain-16984552/",
+          "photographer": "Mehmet Turgut  Kirkgoz"
+        }
+      },
+      {
+        "day": 2,
+        "title": "바르셀로나 · 람블라스 거리",
+        "city": null,
+        "routeText": "바르셀로나 - 성 가족 성당 - 구엘 공원 - 까사 밀라 - 까사 바뜨요 - 까딸루냐 광장 - 람블라스 거리",
+        "description": "바르셀로나와 성 가족 성당을 둘러봅니다. 구엘 공원과 까사 밀라를 이어서 방문합니다. 이어서 까사 바뜨요, 까딸루냐 광장, 람블라스 거리도 방문합니다. 숙소는 액시스 포르토 비즈니스 & 스파 호텔입니다.",
+        "imageDisplayName": null,
+        "imageKeyword": "Park Guell",
+        "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EC%8A%A4%ED%8E%98%EC%9D%B8_Park_Guell_Barcelona_Pexels__mwrj83ai.webp",
+        "imagePhotographer": "AXP Photography",
+        "imageSource": {
+          "sight": "Park Guell Barcelona",
+          "source": "Pexels",
+          "cityMatch": "pool",
+          "externalId": "27278819",
+          "sightMatch": "guell+park",
+          "originalLink": "https://www.pexels.com/photo/the-view-from-the-top-of-park-guell-in-barcelona-27278819/",
+          "photographer": "AXP Photography"
+        }
+      },
+      {
+        "day": 3,
+        "title": "포르투 · 클레리구스 성당 및 종탑",
+        "city": null,
+        "routeText": "동 루이스 다리 - 포르투 케이블카 - 상 벤투 역 - 볼량시장 - 포르투 대성당 - 클레리구스 성당 및 종탑",
+        "description": "포르투와 동 루이스 다리를 둘러봅니다. 포르투 케이블카와 상 벤투 역을 이어서 방문합니다. 이어서 볼량시장, 클레리구스 성당 및 종탑도 방문합니다. 숙소는 머큐어 리즈보아 알마다입니다.",
+        "imageDisplayName": null,
+        "imageKeyword": "Dom Luis I Bridge",
+        "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%ED%8F%AC%EB%A5%B4%ED%88%AC%EA%B0%88_Dom_Luis_I_Bridge_Pixabay__mx026duk.webp",
+        "imagePhotographer": "christinak93",
+        "imageSource": {
+          "sight": "Dom Luis I Bridge",
+          "source": "Pixabay",
+          "cityMatch": "meta",
+          "externalId": "pb-4778066",
+          "sightMatch": "dom luis i bridge",
+          "originalLink": "https://pixabay.com/photos/portugal-porto-ponte-dom-luis-i-4778066/",
+          "photographer": "christinak93"
+        }
+      },
+      {
+        "day": 4,
+        "title": "리스본 · 파스테이스 드 벨렝",
+        "city": null,
+        "routeText": "리스본 - 벨렘탑 - 발견기념비 - 제로니모스 수도원 - 파스테이스 드 벨렝",
+        "description": "리스본과 벨렘탑을 둘러봅니다. 발견기념비와 제로니모스 수도원을 이어서 방문합니다. 이어서 파스테이스 드 벨렝도 방문합니다. 숙소는 호텔 M.",
+        "imageDisplayName": null,
+        "imageKeyword": "Jeronimos Monastery",
+        "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EC%8A%A4%ED%8E%98%EC%9D%B8_Belem_Tower_Pexels__mvvpd80a.webp",
+        "imagePhotographer": "Tiago Chaves",
+        "imageSource": {
+          "sight": "Belem Tower Lisbon",
+          "source": "Pexels",
+          "cityMatch": "pool",
+          "externalId": "40242475",
+          "sightMatch": "belem+tower",
+          "originalLink": "https://www.pexels.com/photo/belem-tower-in-lisbon-against-clear-blue-sky-40242475/",
+          "photographer": "Tiago Chaves"
+        }
+      },
+      {
+        "day": 5,
+        "title": "세비야 · 투우장",
+        "city": null,
+        "routeText": "스페인 광장 - 세비야 대성당 - 히랄다 탑 - 론다 - 누에보 다리 - 투우장",
+        "description": "세비야와 스페인 광장을 둘러봅니다. 세비야 대성당과 히랄다 탑을 이어서 방문합니다. 이어서 론다, 누에보 다리, 투우장도 방문합니다. 숙소는 그란 호텔 루나 데 그라나다입니다.",
+        "imageDisplayName": null,
+        "imageKeyword": "Plaza de Espana Seville",
+        "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EA%B4%8C_Plaza_de_Espana_Guam_Spanish_steps_Pexels__mwrj0xo0.webp",
+        "imagePhotographer": "Rino Adamo",
+        "imageSource": {
+          "sight": "Plaza de Espana Seville Spain",
+          "source": "Pexels",
+          "cityMatch": "pool",
+          "externalId": "35037755",
+          "sightMatch": "core:plaza+espana",
+          "originalLink": "https://www.pexels.com/photo/ornate-ceramic-balustrade-at-plaza-de-espana-35037755/",
+          "photographer": "Rino Adamo"
+        }
+      },
+      {
+        "day": 6,
+        "title": "그라나다 · 알바이신 지구 조망",
+        "city": null,
+        "routeText": "그라나다 - 알함브라 궁전 - 헤네랄리페 - 카를로스 5세 궁전 - 알카사바 - 알바이신 지구 조망",
+        "description": "그라나다와 알함브라 궁전을 둘러봅니다. 헤네랄리페와 카를로스 5세 궁전을 이어서 방문합니다. 이어서 알카사바, 알바이신 지구 조망도 방문합니다. 숙소는 호텔 엠페라도르입니다.",
+        "imageDisplayName": null,
+        "imageKeyword": "Alhambra Palace Granada",
+        "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EC%8A%A4%ED%8E%98%EC%9D%B8_Alhambra_Palace_Granada_Pexels__mwsno7n4.webp",
+        "imagePhotographer": "Zekai Zhu",
+        "imageSource": {
+          "sight": "Alhambra Palace Granada",
+          "source": "Pexels",
+          "cityMatch": "pool",
+          "externalId": "11829134",
+          "sightMatch": "core:alhambra",
+          "originalLink": "https://www.pexels.com/photo/alhambra-palace-in-grenade-11829134/",
+          "photographer": "Zekai Zhu"
+        }
+      },
+      {
+        "day": 7,
+        "title": "마드리드 왕궁 · 필라르 광장",
+        "city": null,
+        "routeText": "마드리드 왕궁 - 프라도 미술관 - 마요르 광장 - 필라르 대성당 - 필라르 광장",
+        "description": "마드리드 왕궁과 프라도 미술관을 둘러봅니다. 마요르 광장을 이어서 방문합니다. 이어서 필라르 대성당, 필라르 광장도 방문합니다. 숙소는 호텔 에우로스타스 레이 페르난도입니다.",
+        "imageDisplayName": null,
+        "imageKeyword": "Royal Palace",
+        "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%ED%8F%AC%EB%A5%B4%ED%88%AC%EA%B0%88_Royal_Palace_Madrid_Pexels__mwrm3abx.webp",
+        "imagePhotographer": "Esteban Arango",
+        "imageSource": {
+          "sight": "Royal Palace Madrid",
+          "source": "Pexels",
+          "cityMatch": "pool",
+          "externalId": "9846470",
+          "sightMatch": "royal+palace",
+          "originalLink": "https://www.pexels.com/photo/garden-and-facade-of-the-royal-palace-of-madrid-spain-9846470/",
+          "photographer": "Esteban Arango"
+        }
+      },
+      {
+        "day": 8,
+        "title": "몬세라트 케이블카 · 몬세라트 수도원",
+        "city": null,
+        "routeText": "몬세라트 케이블카 - 몬세라트 수도원",
+        "description": "몬세라트와 몬세라트 수도원을 둘러봅니다. 몬세라트 케이블카를 이어서 방문합니다. 숙소는 엄선된 4성 호텔입니다.",
+        "imageDisplayName": null,
+        "imageKeyword": "Montserrat Monastery",
+        "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%ED%8F%AC%EB%A5%B4%ED%88%AC%EA%B0%88_Montserrat_Monastery_Pexels__mwrgpqlf.webp",
+        "imagePhotographer": "Jose Rodriguez Ortega",
+        "imageSource": {
+          "sight": "Montserrat Monastery Spain mountain",
+          "source": "Pexels",
+          "cityMatch": "pool",
+          "externalId": "34394410",
+          "sightMatch": "montserrat+monastery",
+          "originalLink": "https://www.pexels.com/photo/aerial-view-of-montserrat-monastery-spain-34394410/",
+          "photographer": "Jose Rodriguez Ortega"
+        }
+      },
+      {
+        "day": 9,
+        "title": "마드리드 출발 · 귀국",
+        "city": null,
+        "routeText": "마드리드",
+        "description": "마드리드에서 출발해 귀국합니다.",
+        "imageDisplayName": null,
+        "imageKeyword": "Madrid",
+        "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%ED%8F%AC%EB%A5%B4%ED%88%AC%EA%B0%88_Prado_Museum_Madrid_Pixabay__mx027spg.webp",
+        "imagePhotographer": "donfalcone",
+        "imageSource": {
+          "sight": "Prado Museum Madrid",
+          "source": "Pixabay",
+          "cityMatch": "meta",
+          "externalId": "pb-1758045",
+          "sightMatch": "prado+museum",
+          "originalLink": "https://pixabay.com/photos/madrid-prado-museum-architecture-1758045/",
+          "photographer": "donfalcone"
+        }
+      }
+    ]
+  },
+  "pkg-hn-0304": {
+    "slug": "pkg-hn-0304",
+    "title": "[출발확정] [청주출발] 스타투어매니저와 함께하는 다낭 5일 #해변위치 월드체인5성리조트 #바나힐 #호이안 야경투어 #미슐랭맛집 #다낭타워 스테이크 #씨푸드 #푸드트럭",
+    "destination": "다낭",
+    "primaryDestination": "다낭",
+    "localDepartureTag": [
+      "cheongju"
+    ],
+    "departureAirportLabel": "cheongju",
+    "days": [
+      {
+        "day": 1,
+        "title": "청주시 · 다낭",
+        "city": null,
+        "routeText": "청주시 - 다낭",
+        "description": "청주에서 출발해 다낭에 도착합니다. 이어서 청주시도 방문합니다. 숙소는 크라운 플라자 다낭 바이 IHG입니다.",
+        "imageDisplayName": null,
+        "imageKeyword": "Da Nang Dragon Bridge",
+        "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%8B%A4%EB%82%AD_Da_Nang_Dragon_Bridge_Pexels__mwqxkqlo.webp",
+        "imagePhotographer": "Pham Huynh  Tuan Vy",
+        "imageSource": {
+          "sight": "Da Nang Dragon Bridge",
+          "source": "Pexels",
+          "cityMatch": "pool",
+          "externalId": "40158753",
+          "sightMatch": "dragon bridge",
+          "originalLink": "https://www.pexels.com/photo/scenic-view-of-the-dragon-bridge-and-city-skyline-40158753/",
+          "photographer": "Pham Huynh  Tuan Vy"
+        }
+      },
+      {
+        "day": 2,
+        "title": "마블 마운틴(오행산) 엘리베이터 · 못 티",
+        "city": null,
+        "routeText": "마블 마운틴(오행산) 엘리베이터 - 호이안 - 내원교 - 광조 회관 - 턴키의 집 - 풍흥의 집 - 못 티",
+        "description": "스페셜포함 [하나팩2.0] 호이안 씨클로 씨클로는 바퀴가 3개 달린 인력거로 베트남만의 독특한 교통수단입니다. 씨클로를 타고 호이안 올드타운을 천천히 둘러보며 베트남 문화의 참다운 매력을 느껴보세요. 이어서 마블 마운틴 엘리베이터, 내원교, 광조 회관도 방문합니다. 숙소는 크라운 플라자 다낭 바이 IHG입니다.",
+        "imageDisplayName": null,
+        "imageKeyword": "Marble Mountains",
+        "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%8B%A4%EB%82%AD_Da_Nang_Japanese_Covered_Bridge_Pexels__mwr682ei.webp",
+        "imagePhotographer": "Pham Huan",
+        "imageSource": {
+          "sight": "Japanese Covered Bridge",
+          "source": "Pexels",
+          "cityMatch": "pool",
+          "externalId": "33757637",
+          "sightMatch": "japanese covered bridge",
+          "originalLink": "https://www.pexels.com/photo/h-i-an-ancient-japanese-covered-bridge-33757637/",
+          "photographer": "Pham Huan"
+        }
+      },
+      {
+        "day": 3,
+        "title": "바나힐 테마파크 · 하나투어 푸드트럭",
+        "city": null,
+        "routeText": "바나힐 테마파크 - 롯데마트 - 하나투어 푸드트럭",
+        "description": "바나힐 테마파크에서 종일 일정을 보냅니다. 이어서 롯데마트, 하나투어 푸드트럭도 방문합니다. 숙소는 크라운 플라자 다낭 바이 IHG입니다.",
+        "imageDisplayName": null,
+        "imageKeyword": "Ba Na Hills",
+        "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%8B%A4%EB%82%AD_Da_Nang_Ba_Na_Hills_PhotoPool__mwruqlaj.webp",
+        "imagePhotographer": "Kirandeep Singh Walia",
+        "imageSource": {
+          "sight": "Ba Na Hills",
+          "source": "Pexels",
+          "cityMatch": "pool",
+          "externalId": "20551073",
+          "sightMatch": "ba na hills",
+          "originalLink": "https://www.pexels.com/photo/ba-na-hills-in-vietnam-20551073/",
+          "photographer": "Kirandeep Singh Walia"
+        }
+      },
+      {
+        "day": 4,
+        "title": "다낭 대성당(핑크 성당) · 손짜 영응사",
+        "city": null,
+        "routeText": "다낭 대성당(핑크 성당) - 한시장 - 미케 비치 - 핑크 비치 - 손짜 영응사",
+        "description": "다낭 대성당과 한시장을 둘러봅니다. 미케 비치와 핑크 비치를 이어서 방문합니다. 이어서 손짜 영응사도 방문합니다.",
+        "imageDisplayName": null,
+        "imageKeyword": "Da Nang Cathedral",
+        "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%8B%A4%EB%82%AD_Da_Nang_My_Khe_Beach_Pexels__mwrurvvk.webp",
+        "imagePhotographer": "nhavantuonglai",
+        "imageSource": {
+          "sight": "My Khe Beach",
+          "source": "Pexels",
+          "cityMatch": "meta",
+          "externalId": "36123464",
+          "sightMatch": "my khe beach",
+          "originalLink": "https://www.pexels.com/photo/serene-sunset-at-my-khe-beach-da-n-ng-36123464/",
+          "photographer": "nhavantuonglai"
+        }
+      },
+      {
+        "day": 5,
+        "title": "다낭 출발 · 귀국",
+        "city": null,
+        "routeText": "숙박 없음(귀국)",
+        "description": "숙박 없음에서 일정을 마무리한 뒤 귀국 이동으로 이어갑니다.",
+        "imageDisplayName": null,
+        "imageKeyword": "Da Nang",
+        "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%8B%A4%EB%82%AD_Da_Nang_My_Khe_Beach_Pexels__mwrurjdq.webp",
+        "imagePhotographer": "Tom Shutkin",
+        "imageSource": {
+          "sight": "My Khe Beach Da Nang",
+          "source": "Pexels",
+          "cityMatch": "pool",
+          "externalId": "40475943",
+          "sightMatch": "my+khe",
+          "originalLink": "https://www.pexels.com/photo/sunny-beach-day-at-my-khe-beach-in-da-nang-40475943/",
+          "photographer": "Tom Shutkin"
+        }
+      }
+    ]
+  },
+  "pkg-yb-0198": {
+    "slug": "pkg-yb-0198",
+    "title": "보라카이 TW 3박4일 #노쇼핑노옵션 #파라다이스가든 #자유#픽업 #호핑or마사지",
+    "destination": "보라카이",
+    "primaryDestination": "보라카이",
+    "bgImageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/보라카이_Boracay_PhotoPool__mwpw81pe.webp",
+    "days": [
+      {
+        "day": 1,
+        "title": "보라카이 도착",
+        "routeText": "보라카이",
+        "description": "보라카이에 도착합니다.",
+        "imageKeyword": "Boracay",
+        "imageUrl": "https://example/boracay-1.webp",
+        "imageSource": {
+          "sight": "Boracay White Beach",
+          "source": "Pexels"
+        }
+      }
+    ]
+  },
+  "pkg-hn-0270": {
+    "slug": "pkg-hn-0270",
+    "title": "[청주출발][베스트셀러]클락 골프 5일 #골프텔 #36홀*3회 #레이크우드 골프텔 #레이크우드CC #가성비최고 #2인단독라운드 #카트진입가능 #조중식포함",
+    "destination": "클락",
+    "primaryDestination": "클락",
+    "localDepartureTag": [
+      "cheongju"
+    ],
+    "departureAirportLabel": "cheongju",
+    "bgImageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/다낭_Da_Nang_Golden_Bridge_Pexels__mwpw49rv.webp",
+    "bgImagePlaceName": "Golden Bridge Da Nang",
+    "days": [
+      {
+        "day": 1,
+        "title": "청주 → 클락",
+        "routeText": "청주공항 → 클락",
+        "description": "청주에서 출발해 클락에 도착합니다.",
+        "imageKeyword": "Clark",
+        "imageUrl": "https://example/clark-1.webp",
+        "imageSource": {
+          "sight": "Clark",
+          "source": "Pexels"
+        }
+      }
+    ],
+    "flightStructured": {
+      "outbound": {
+        "departureAirport": "청주공항",
+        "departureAirportCode": "CJJ",
+        "departureDate": "2027-01-10",
+        "departureTime": "10:00",
+        "arrivalAirport": "클락",
+        "arrivalDate": "2027-01-10",
+        "arrivalTime": "13:30"
+      },
+      "inbound": {
+        "departureAirport": "클락",
+        "departureDate": "2027-01-14",
+        "departureTime": "14:00",
+        "arrivalAirport": "청주공항",
+        "arrivalAirportCode": "CJJ",
+        "arrivalDate": "2027-01-14",
+        "arrivalTime": "19:00"
+      }
+    }
+  },
+  "pkg-hn-0271": {
+    "slug": "pkg-hn-0271",
+    "title": "하노이/하롱베이 4일 #현지출발 #항공권별도 #데이크루즈&뷔페 #하롱베이 스피드보트비경 #옌뜨국립공원",
+    "destination": "호치민",
+    "primaryDestination": "호치민",
+    "bgImageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/하노이_Halong_Bay_Limestone_Islands_Pexels__mwrndwln.webp",
+    "days": [
+      {
+        "day": 1,
+        "title": "하노이 도착",
+        "routeText": "하노이",
+        "description": "하노이에 도착합니다.",
+        "imageKeyword": "Hanoi",
+        "imageSource": {
+          "sight": "Hanoi Old Quarter",
+          "source": "Pexels"
+        }
+      },
+      {
+        "day": 2,
+        "title": "하롱베이 · 데이크루즈",
+        "routeText": "하롱베이",
+        "description": "하롱베이를 둘러봅니다.",
+        "imageKeyword": "Halong Bay",
+        "imageSource": {
+          "sight": "Halong Bay",
+          "source": "Pexels"
+        }
+      }
+    ]
+  },
+  "photoPool": [
+    {
+      "source": "Pixabay",
+      "sourcePhotoId": "pb-7438162",
+      "attractionName": "Linh Ung Pagoda",
+      "cityName": "다낭",
+      "filePath": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/다낭_Linh_Ung_Pagoda_Pixabay__mx0bysle.webp",
+      "photographer": "Leino194",
+      "sourceUrl": "https://pixabay.com/photos/buddha-danang-moon-sky-vietnam-7438162/"
+    },
+    {
+      "source": "Pixabay",
+      "sourcePhotoId": "pb-5712899",
+      "attractionName": "Dragon Bridge",
+      "cityName": "다낭 Da Nang",
+      "filePath": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/다낭_Da_Nang_Han_River_Bridge_Da_Nang_night_Pixabay__mx1sdlgk.webp",
+      "photographer": "betrancam",
+      "sourceUrl": "https://pixabay.com/photos/river-bridge-night-evening-5712899/"
+    }
+  ]
+}
