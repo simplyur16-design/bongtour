@@ -83,7 +83,8 @@ async function writeHealProductWithRollback(opts: {
   const { buildHealRollbackRecord, healPersistColumnsForPrisma } = await import('@/lib/register-gate-v2-heal')
   const { storeHealRollbackSnapshot } = await import('@/lib/heal-rollback-dir')
   const rec = buildHealRollbackRecord(opts.id, opts.write)
-  const stored = await storeHealRollbackSnapshot({ productId: opts.id, currentRawMeta: opts.current.rawMeta, rec })
+  // 패치된 rawMeta(항공·healSnapshots 수정분)가 있으면 그 위에 스냅샷을 붙인다. 옛 rawMeta 위에 붙이면 수정분이 덮어써져 사라진다.
+  const stored = await storeHealRollbackSnapshot({ productId: opts.id, currentRawMeta: opts.write.columns.rawMeta ?? opts.current.rawMeta, rec })
   if (!stored) {
     console.log('[register-gate-v2] refuse write: no durable snapshot store (rawMeta or Ncloud)', { id: opts.id })
     return 0

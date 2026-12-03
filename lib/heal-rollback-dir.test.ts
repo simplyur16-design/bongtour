@@ -41,4 +41,30 @@ describe('storeHealRollbackSnapshot', () => {
     const embedded = embedHealRollbackInRawMeta('{"prePhoto":true}', rec)
     expect(listHealSnapshots(embedded).length).toBeGreaterThan(0)
   })
+
+  it('keeps a patched rawMeta (flight fixes) when that value is the snapshot base', async () => {
+    const rec = buildHealRollbackRecord('prod-flight', {
+      table: 'Product',
+      from: { rawMeta: '{"structuredSignals":{"flightStructured":null}}' },
+      columns: {
+        rawMeta: '{"structuredSignals":{"flightStructured":{"airlineName":"대한항공","outbound":{"flightNo":"KE925","departureAirportCode":"ICN"}}}}',
+      },
+      reasons: ['missing_flights'],
+      fixCount: 1,
+      fields: ['rawMeta'],
+    })
+    const prev = process.env.HEAL_ROLLBACK_DIR
+    delete process.env.HEAL_ROLLBACK_DIR
+    // job uses opts.write.columns.rawMeta ?? opts.current.rawMeta
+    const patched = rec.columns.rawMeta as string
+    const stored = await storeHealRollbackSnapshot({ productId: 'prod-flight', currentRawMeta: patched, rec })
+    if (prev != null) process.env.HEAL_ROLLBACK_DIR = prev
+    expect(stored?.stores).toContain('db')
+    const parsed = JSON.parse(stored?.rawMeta ?? '{}') as { structuredSignals?: { flightStructured?: { outbound?: { flightNo?: string } } } }
+    expect(parsed.structuredSignals?.flightStructured?.outbound?.flightNo).toBe('KE925')
+    expect(listHealSnapshots(stored?.rawMeta ?? null).some((s) => s.kind === 'product_write' && s.productId === 'prod-flight')).toBe(true)
+    // 옛 rawMeta 만 넘기면 항공 수정분이 사라진다(덮어쓰기 버그).
+    const lost = embedHealRollbackInRawMeta('{"structuredSignals":{"flightStructured":null}}', rec)
+    expect(JSON.parse(lost).structuredSignals?.flightStructured?.outbound?.flightNo).toBeUndefined()
+  })
 })
