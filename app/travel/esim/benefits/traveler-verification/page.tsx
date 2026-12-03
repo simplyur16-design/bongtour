@@ -20,10 +20,10 @@ export default function EsimTravelerVerificationPage() {
       title="여행자 인증(실명 인증) 안내"
       subtitle="대만·홍콩에서 쓸 때, 바우처 ICCID가 8985234로 시작하면 여행자 인증이 필요해요"
       introHeading="여행자 인증이란"
-      intro="일부 상품은 인증이 필요하지 않을 수 있습니다. 받은 바우처의 ICCID가 8985234로 시작하는지만 확인하세요."
+      intro="일부 상품은 인증이 필요하지 않을 수 있어요. 받은 바우처의 ICCID가 8985234로 시작하는지만 확인해 주세요."
       introBullets={[...ESIM_TRAVELER_AUTH_BULLETS]}
-      countriesHeading="ICCID로 확인"
-      countriesText="이메일 바우처 하단 '구매정보', 알림톡 바우처, 또는 홈페이지 하단 '내 데이터'에서 ICCID를 확인하세요. 8985235 또는 90000으로 시작하면 인증이 필요하지 않습니다."
+      countriesHeading="ICCID 쉽게 확인하는 법"
+      countriesText="이메일로 받은 바우처라면 아래쪽 '구매정보'에서 번호를 찾으면 돼요. 알림톡으로 받은 바우처라면 그 안에 있는 번호예요. 홈페이지라면 아래쪽 '내 데이터'를 누른 다음, 나라 이름 아래에 있는 번호가 8985234로 시작하는지 보면 돼요. 8985235나 90000으로 시작하면 인증이 필요 없어요."
       noticeHeading="인증 방법"
       noticeLink={{
         href: TRAVELER_VERIFICATION_URL,
