@@ -117,4 +117,15 @@ describe('esim help chat order handoff', () => {
     expect(text).toContain('이메일: a@b.co')
     expect(text).not.toMatch(/카드|paymentKey|비밀번호|token|LPA:/i)
   })
+
+  it('비로그인·주문 미선택 안내와 고객센터·상담복사 상태를 구분한다', () => {
+    const widget = readFileSync('components/bongsim/esim/EsimHelpChat.tsx', 'utf8')
+    expect(widget).toContain("picked ? '주문 정보가 복사돼요' : '상담 내용이 복사돼요'")
+    expect(widget).toContain('copiedAgent')
+    expect(widget).toContain('copiedTranscript')
+    expect(widget).toContain('setCopiedAgent')
+    expect(widget).toContain('setCopiedTranscript')
+    expect(widget).toContain("{copiedTranscript ? '복사함' : '상담 내용 복사'}")
+    expect(widget).not.toMatch(/const \[copied, setCopied\]/)
+  })
 })

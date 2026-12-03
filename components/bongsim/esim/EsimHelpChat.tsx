@@ -64,7 +64,8 @@ export default function EsimHelpChat() {
   const [email, setEmail] = useState('')
   const emailRef = useRef('')
   const [pickedNo, setPickedNo] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
+  const [copiedAgent, setCopiedAgent] = useState(false)
+  const [copiedTranscript, setCopiedTranscript] = useState(false)
   const [chatContext, setChatContext] = useState<EsimHelpChatContext>({})
   useEffect(() => {
     setChatContext(readHelpChatContext())
@@ -136,18 +137,18 @@ export default function EsimHelpChat() {
     window.open(ESIM_AGENT_CHAT_URL, '_blank', 'noopener,noreferrer')
     try {
       await navigator.clipboard.writeText(handoff)
-      setCopied(true)
+      setCopiedAgent(true)
     } catch {
-      setCopied(false)
+      setCopiedAgent(false)
     }
   }
 
   async function copyTranscript() {
     try {
       await navigator.clipboard.writeText(transcript)
-      setCopied(true)
+      setCopiedTranscript(true)
     } catch {
-      setCopied(false)
+      setCopiedTranscript(false)
     }
   }
 
@@ -274,10 +275,10 @@ export default function EsimHelpChat() {
                     ) : null}
                   </div>
                 ) : null}
-                <p className="text-xs text-slate-500">아래 {ESIM_AGENT_CHAT_LABEL}를 누르면 주문 정보가 복사돼요. 상담창에 붙여넣어 주세요.</p>
+                <p className="text-xs text-slate-500">아래 {ESIM_AGENT_CHAT_LABEL}를 누르면 {picked ? '주문 정보가 복사돼요' : '상담 내용이 복사돼요'}. 상담창에 붙여넣어 주세요.</p>
               </div>
             ) : null}
-            {copied ? <p className="text-xs font-semibold text-[#2f8fc7]">{ESIM_HELP_PASTE_NOTICE}</p> : null}
+            {copiedAgent || copiedTranscript ? <p className="text-xs font-semibold text-[#2f8fc7]">{ESIM_HELP_PASTE_NOTICE}</p> : null}
           </div>
           <footer className="grid grid-cols-2 gap-2 border-t border-slate-100 p-3">
             <button type="button" className="rounded-lg bg-[#2f8fc7] py-2 text-center text-sm font-semibold text-white" onClick={() => void openAgentChat()}>
@@ -288,7 +289,7 @@ export default function EsimHelpChat() {
               className="rounded-lg bg-[#f2c94c] py-2 text-sm font-semibold text-slate-900"
               onClick={() => void copyTranscript()}
             >
-              {copied ? '복사함' : '상담 내용 복사'}
+              {copiedTranscript ? '복사함' : '상담 내용 복사'}
             </button>
           </footer>
         </section>
