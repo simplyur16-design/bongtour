@@ -7,7 +7,10 @@
  *   BONGTOUR_AUTO_REGISTER_FLIP=1     자동 검사 통과 상품만 registered 로 전환
  *   BONGTOUR_AUTO_REGISTER_RECORD=1   실패 사유를 관리자 화면용 칸에 기록(FLIP=1 이면 함께 기록)
  * - 가격은 읽지도 쓰지도 않음(예약 가능 가격이 '있는지'만 hasBookableDepartures/minBookableAdultPrice IS NOT NULL 로 확인).
- * - 공급사 원문 칸은 쓰지 않음. 쓰는 칸: registrationStatus·autoUnpublished*·autoRegisterBlockReason·autoRegisterCheckedAt·needsImageReview.
+ * - 쓰는 칸: registrationStatus·autoUnpublished*·autoRegisterBlockReason·autoRegisterCheckedAt·needsImageReview.
+ *   게이트 v2 (FLIP=1 일 때만 DB 쓰기): 검사 → 틀린 항목만 auto-fix → 상품별 적용 전 스냅샷(롤백 기록) → 패치 저장 → 재검사 → 통과 시 등록.
+ *   맞은 문구·사진은 쓰지 않는다. 빈/불일치 일차 사진은 Pixabay(캐시 우선, 일괄 호출 없음)로 채우고 풀에 저장. 키는 env에서만 읽고 값·요청 URL은 로그하지 않는다.
+ *   FLIP=0 이면 패치·스냅샷·등록을 계획만 하고 DB에 쓰지 않는다.
  * REGRESSION-FREEZE[register-auto-register-gate]: 기본 꺼짐, 통과만 registered, 실패는 사유만 — manifest
  */
 import { isRegisterIngestDomesticKoreaProduct } from '@/lib/register-ingest-reject-domestic-korea'
@@ -654,8 +657,15 @@ export async function runAutoPhotoRegisterJob(opts?: {
     } catch {
       flightStructured = null
     }
-    const { autoHealRegisterProduct } = await import('@/lib/register-gate-v2-heal')
-    const heal = autoHealRegisterProduct({
+    const {
+      autoHealRegisterProduct,
+      applyHealPatchToInput,
+      buildHealPersistWrite,
+      buildHealRollbackRecord,
+      collectOpenPhotoSlots,
+      healPersistColumnsForPrisma,
+    } = await import('@/lib/register-gate-v2-heal')
+    const healInput = {
       slug: p.slug,
       photosReady: p.registerPhotosReady,
       title: p.title,
@@ -671,14 +681,145 @@ export async function runAutoPhotoRegisterJob(opts?: {
       bgImagePlaceName: p.bgImagePlaceName,
       country: (p as { country?: string | null }).country ?? (p as { countryKey?: string | null }).countryKey ?? null,
       countryKey: (p as { countryKey?: string | null }).countryKey ?? null,
-      // job still does not write auto-fix patches; heal will HOLD until fixesApplied
-    })
-    if (heal.fixes.length > 0) {
-      console.log('[register-gate-v2] auto-heal', { id, fixes: heal.fixes.length, holds: heal.holds.length, log: heal.log })
     }
-    const gate = evaluateAutoRegisterGate({
+    let heal = autoHealRegisterProduct(healInput)
+    let fixesApplied = false
+    let gateProduct = {
       ...p,
       slug: p.slug,
+      photosReady: p.registerPhotosReady,
+      localDepartureTag: p.localDepartureTag,
+      departureAirportLabel: p.departureAirportLabel,
+      flightStructured,
+      rawMeta: p.rawMeta,
+      country: p.country ?? p.countryKey ?? null,
+      countryKey: p.countryKey ?? null,
+    }
+    if (heal.fixes.length > 0 || heal.holds.some((h) => h.reason === 'day_photo_place_mismatch')) {
+      const planned = buildHealPersistWrite(healInput, heal)
+      const rollback = planned ? buildHealRollbackRecord(id, planned) : null
+      const pixabaySlots = collectOpenPhotoSlots(heal)
+      console.log('[register-gate-v2] auto-heal', {
+        id,
+        fixes: heal.fixes.length,
+        holds: heal.holds.length,
+        fields: planned?.fields ?? [],
+        pixabaySlots: pixabaySlots.length,
+        persist: sw.flip ? 'flip' : 'skipped_flip_off',
+      })
+      if (planned && !sw.flip) {
+        // FLIP=0: 계획·롤백 초안만. DB에 쓰지 않는다.
+        console.log('[register-gate-v2] heal-plan', { id, fields: planned.fields, reasons: planned.reasons, rollbackAt: rollback?.atKst })
+      }
+      if (planned && sw.flip) {
+        const { mkdir, writeFile } = await import('node:fs/promises')
+        const { join } = await import('node:path')
+        const rollbackDir = (process.env.HEAL_ROLLBACK_DIR ?? '').trim() || join(process.cwd(), 'tmp-heal-rollbacks')
+        await mkdir(rollbackDir, { recursive: true })
+        await writeFile(join(rollbackDir, `${id}.json`), JSON.stringify(rollback, null, 2), 'utf8')
+        const wrote = await prisma.product.updateMany({
+          where: {
+            id,
+            title: p.title ?? null,
+            schedule: p.schedule ?? null,
+            rawMeta: p.rawMeta ?? null,
+            bgImageUrl: p.bgImageUrl ?? null,
+          },
+          data: healPersistColumnsForPrisma(planned.columns),
+        })
+        if (wrote.count === 1) {
+          const appliedInput = applyHealPatchToInput(healInput, heal)
+          heal = autoHealRegisterProduct(appliedInput)
+          fixesApplied = true
+          const appliedSchedule =
+            typeof appliedInput.schedule === 'string'
+              ? appliedInput.schedule
+              : appliedInput.schedule
+                ? JSON.stringify(appliedInput.schedule)
+                : p.schedule
+          gateProduct = {
+            ...gateProduct,
+            title: appliedInput.title ?? p.title,
+            destination: appliedInput.destination ?? p.destination,
+            primaryDestination: appliedInput.primaryDestination ?? p.primaryDestination,
+            schedule: appliedSchedule,
+            rawMeta: appliedInput.rawMeta ?? p.rawMeta,
+            bgImageUrl: appliedInput.bgImageUrl ?? p.bgImageUrl,
+            localDepartureTag: Array.isArray(appliedInput.localDepartureTag)
+              ? [...appliedInput.localDepartureTag]
+              : p.localDepartureTag,
+            flightStructured: appliedInput.flightStructured ?? null,
+          }
+          const newUrls = [String(gateProduct.bgImageUrl ?? '').trim(), ...scheduleImageUrls(gateProduct.schedule)].filter(Boolean)
+          for (const u of [...new Set(newUrls)]) {
+            if (!probes[u]) probes[u] = await probeStoredImage(u, f)
+          }
+        }
+      }
+      // Pixabay fill for empty/mismatch slots: cache first, one query per slot, no bulk. Live save only when FLIP=1.
+      const stillOpen = collectOpenPhotoSlots(heal)
+      if (stillOpen.length > 0 && sw.flip) {
+        try {
+          const { searchPixabayCandidates, loadPixabayQueryCacheFromFile, defaultPixabayQueryCachePath } = await import('@/lib/pixabay-service')
+          const { savePhotoToPool } = await import('@/lib/photo-pool')
+          loadPixabayQueryCacheFromFile(defaultPixabayQueryCachePath())
+          let days = Array.isArray(gateProduct.schedule)
+            ? (gateProduct.schedule as import('@/lib/register-gate-v2-heal').DayRow[])
+            : (() => {
+                try {
+                  const v = JSON.parse(String(gateProduct.schedule ?? '[]'))
+                  return Array.isArray(v) ? v : []
+                } catch {
+                  return []
+                }
+              })()
+          let filled = 0
+          for (const slot of stillOpen) {
+            if (!slot.query) continue
+            const rows = await searchPixabayCandidates(slot.query, 10)
+            const pick = rows[0]
+            if (!pick?.url) continue
+            const img = await f(pick.url, { signal: AbortSignal.timeout(20000) })
+            if (!img.ok) continue
+            const buf = Buffer.from(await img.arrayBuffer())
+            const city = String(p.primaryDestination ?? p.destination ?? 'unknown')
+            const saved = await savePhotoToPool(prisma, buf, city, slot.query.slice(0, 80), 'pixabay', {
+              attribution: { photographer: pick.photographer, sourceUrl: pick.originalLink ?? pick.pageUrl, sourcePhotoId: pick.id },
+            })
+            days = days.map((d) =>
+              d.day === slot.day
+                ? { ...d, imageUrl: saved.filePath, imageDisplayName: saved.attractionName, imageKeyword: saved.attractionName, imagePhotographer: saved.photographer }
+                : d,
+            )
+            filled++
+          }
+          if (filled > 0) {
+            const sched = JSON.stringify(days)
+            await prisma.product.updateMany({ where: { id }, data: { schedule: sched } })
+            const appliedInput = {
+              ...healInput,
+              schedule: days,
+              title: gateProduct.title,
+              destination: gateProduct.destination,
+              primaryDestination: gateProduct.primaryDestination,
+              rawMeta: gateProduct.rawMeta,
+              bgImageUrl: gateProduct.bgImageUrl,
+              localDepartureTag: gateProduct.localDepartureTag,
+              flightStructured: gateProduct.flightStructured,
+              fixesApplied: true,
+            }
+            heal = autoHealRegisterProduct(appliedInput)
+            fixesApplied = true
+            gateProduct = { ...gateProduct, schedule: sched }
+          }
+        } catch (err) {
+          console.log('[register-gate-v2] pixabay-fill', { id, error: err instanceof Error ? err.name : 'Error' })
+        }
+      }
+    }
+    const gate = evaluateAutoRegisterGate({
+      ...gateProduct,
+      slug: gateProduct.slug,
       photosReady: p.registerPhotosReady,
       registrationStatus: p.registrationStatus === 'pre_photo_blocked' ? 'pending' : p.registrationStatus,
       sportsThemeTag: p.sportsThemeTag ?? null,
@@ -689,16 +830,14 @@ export async function runAutoPhotoRegisterJob(opts?: {
       // 가격 값 자체는 쓰지 않고 '있음' 여부만
       hasBookablePrice: p.hasBookableDepartures === true && priceRows === 1,
       probes,
-      localDepartureTag: p.localDepartureTag,
+      localDepartureTag: gateProduct.localDepartureTag,
       departureAirportLabel: p.departureAirportLabel,
-      flightStructured,
-      rawMeta: p.rawMeta,
+      flightStructured: gateProduct.flightStructured,
+      rawMeta: gateProduct.rawMeta,
       country: p.country ?? p.countryKey ?? null,
       countryKey: p.countryKey ?? null,
-      fixesApplied: false,
+      fixesApplied,
     })
-    // auto-fix 패치는 이 함수가 DB에 쓰지 않는다. 미적용 패치가 있으면
-    // evaluateAutoRegisterGate / heal_fix_unapplied 가 등록을 막는다.
 
     // 등록 전 사진 게이트(방문지 불일치·공개 상품과 중복·무관 사진·저화질·용량): 기존 검사에 더하기만 한다.
     try {

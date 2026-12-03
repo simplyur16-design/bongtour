@@ -10,12 +10,60 @@
  * REGRESSION-FREEZE[free-src-1128]: Pixabay 단일 관문(키 없으면 건너뜀·60초 60번·헤더 0 이면 reset 까지 정지·24시간 보관·저장소 업로드) — manifest
  */
 import type { AutofillCandidate } from '@/lib/photo-autofill-gate'
+import { photoSubjectIsPerson } from '@/lib/photo-autofill-gate'
 import { sharedPixabayCallGuard, type PixabayCallGuard } from '@/lib/register-photo-stock-rate-guard'
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 export const PIXABAY_API_KEY_ENV = 'PIXABAY_API_KEY'
 export const PIXABAY_API = 'https://pixabay.com/api/'
 export const PIXABAY_RESULT_CACHE_TTL_MS = 24 * 60 * 60 * 1000
 const CACHE_MAX = 2000
+
+/** Durable query cache so repeated worker/dry-run passes do not re-call Pixabay. Not under .cache (may be wiped). */
+export function defaultPixabayQueryCachePath(env: Record<string, string | undefined> = process.env): string {
+  const p = (env.PIXABAY_QUERY_CACHE_PATH ?? '').trim()
+  return p || join(process.cwd(), 'tmp-pixabay-query-cache.json')
+}
+
+/** License is Pixabay Content License (already required by pixabayHitsToCandidates). Drop person-as-main-subject hits. */
+export function filterPixabayCandidatesForRegister(rows: readonly AutofillCandidate[]): AutofillCandidate[] {
+  return rows.filter((c) => {
+    const title = `${c.title ?? ''} ${c.altText ?? ''}`
+    const tags = (c.tags ?? []).join(' ')
+    return !photoSubjectIsPerson({ title, tags })
+  })
+}
+
+type FileCache = { version: 1; savedAt: number; entries: Record<string, CacheEntry> }
+let fileCachePath: string | null = null
+
+export function loadPixabayQueryCacheFromFile(filePath: string, now: number = Date.now()): number {
+  fileCachePath = filePath
+  if (!existsSync(filePath)) return 0
+  try {
+    const data = JSON.parse(readFileSync(filePath, 'utf8')) as FileCache
+    let n = 0
+    for (const [k, v] of Object.entries(data.entries ?? {})) {
+      if (v && typeof v.at === 'number' && Array.isArray(v.rows) && now - v.at < PIXABAY_RESULT_CACHE_TTL_MS) {
+        cache().set(k, { at: v.at, rows: v.rows })
+        n++
+      }
+    }
+    return n
+  } catch {
+    return 0
+  }
+}
+
+export function persistPixabayQueryCacheToFile(filePath: string = fileCachePath ?? defaultPixabayQueryCachePath()): void {
+  const entries: Record<string, CacheEntry> = {}
+  for (const [k, v] of cache()) entries[k] = v
+  const tmp = `${filePath}.tmp`
+  writeFileSync(tmp, JSON.stringify({ version: 1, savedAt: Date.now(), entries }))
+  renameSync(tmp, filePath)
+  fileCachePath = filePath
+}
 
 export function getPixabayKey(env: Record<string, string | undefined> = process.env): string | null {
   const k = (env[PIXABAY_API_KEY_ENV] ?? '').trim()
@@ -100,7 +148,7 @@ export function pixabayHitsToCandidates(data: unknown): AutofillCandidate[] {
 export async function searchPixabayCandidates(
   query: string,
   perPage: number,
-  deps: { env?: Record<string, string | undefined>; fetchImpl?: typeof fetch; guard?: PixabayCallGuard; now?: () => number } = {},
+  deps: { env?: Record<string, string | undefined>; fetchImpl?: typeof fetch; guard?: PixabayCallGuard; now?: () => number; cachePath?: string } = {},
 ): Promise<AutofillCandidate[]> {
   const key = getPixabayKey(deps.env ?? process.env)
   if (!key) {
@@ -115,8 +163,15 @@ export async function searchPixabayCandidates(
   const take = Math.max(3, Math.min(50, perPage))
   const ck = `${q.toLowerCase()}|${take}`
   const now = deps.now ?? Date.now
+  if (!fileCachePath) {
+    try {
+      loadPixabayQueryCacheFromFile((deps as { cachePath?: string }).cachePath ?? defaultPixabayQueryCachePath(deps.env ?? process.env), now())
+    } catch {
+      /* ignore */
+    }
+  }
   const hit = cache().get(ck)
-  if (hit && now() - hit.at < PIXABAY_RESULT_CACHE_TTL_MS) return hit.rows
+  if (hit && now() - hit.at < PIXABAY_RESULT_CACHE_TTL_MS) return filterPixabayCandidatesForRegister(hit.rows)
   const pending = inflight().get(ck)
   if (pending) return pending
   const guard = deps.guard ?? sharedPixabayCallGuard()
@@ -143,10 +198,16 @@ export async function searchPixabayCandidates(
         console.log(JSON.stringify({ kind: 'pixabay-call', status, remaining: Number.isFinite(remaining) ? remaining : null }))
         return []
       }
-      const rows = pixabayHitsToCandidates(await res.json())
+      const rows = filterPixabayCandidatesForRegister(pixabayHitsToCandidates(await res.json()))
+      // 키·요청 URL·응답 본문은 기록하지 않는다.
       console.log(JSON.stringify({ kind: 'pixabay-call', status, remaining: Number.isFinite(remaining) ? remaining : null, hits: rows.length }))
       if (cache().size >= CACHE_MAX) cache().clear()
       cache().set(ck, { at: now(), rows })
+      try {
+        persistPixabayQueryCacheToFile((deps as { cachePath?: string }).cachePath ?? fileCachePath ?? defaultPixabayQueryCachePath(deps.env ?? process.env))
+      } catch {
+        /* ignore */
+      }
       return rows
     } catch (e) {
       console.log(JSON.stringify({ kind: 'pixabay-call', status, error: e instanceof Error ? e.name : 'Error' }))
@@ -170,4 +231,5 @@ export function __resetPixabayCacheForTest(): void {
   cache().clear()
   inflight().clear()
   g.__btPixabayNoKeyLogged = false
+  fileCachePath = null
 }

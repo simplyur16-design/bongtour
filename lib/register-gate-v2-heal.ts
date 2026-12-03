@@ -7,6 +7,8 @@
  *       (5) 일차 사진 장소 vs 그날 제목·동선 장소
  * 상품 원문(일정, flightStructured, PhotoPool Pixabay)으로 고칠 수 있으면 패치를 만들고,
  * 고칠 수 없으면 hold 사유 코드를 남긴다. DB 쓰기는 호출 쪽이 결정한다.
+ * 이미 맞은 문구·사진은 손대지 않는다. 틀린 것만 고친다.
+ * 빈 일차 사진 칸은 맞는 Pixabay/풀 사진으로 채우고, 없으면 그 상품만 hold(빈 칸 등록 불가).
  */
 export const GATE_V2_REASON = {
   departure_city_flight_mismatch: 'departure_city_flight_mismatch',
@@ -149,6 +151,7 @@ export type GateV2Result = {
     citiesCaption: string | null
     itineraries: Array<{ id?: number | string; day?: number | null; description?: string | null }>
     rawMeta: string | null
+    bgImageUrl: string | null
   }
   /** true if after applying fixes there is no remaining hold */
   wouldRegister: boolean
@@ -157,10 +160,13 @@ export type GateV2Result = {
 }
 
 const LOCAL_DEP: Record<string, { codes: string[]; names: RegExp; ko: string[] }> = {
-  busan: { codes: ['PUS'], names: /부산|김해|PUS/i, ko: ['부산', '김해'] },
-  cheongju: { codes: ['CJJ'], names: /청주|CJJ/i, ko: ['청주', '청주시'] },
-  daegu: { codes: ['TAE'], names: /대구|TAE/i, ko: ['대구'] },
-  jeju: { codes: ['CJU'], names: /제주|CJU/i, ko: ['제주', '제주시'] },
+  busan: { codes: ['PUS'], names: /부산|김해|PUS|busan|gimhae/i, ko: ['부산', '김해'] },
+  cheongju: { codes: ['CJJ'], names: /청주|CJJ|cheongju/i, ko: ['청주', '청주시'] },
+  daegu: { codes: ['TAE'], names: /대구|TAE|daegu/i, ko: ['대구'] },
+  jeju: { codes: ['CJU'], names: /제주|CJU|jeju/i, ko: ['제주', '제주시'] },
+  muan: { codes: ['MWX'], names: /무안|MWX|muan/i, ko: ['무안'] },
+  yangyang: { codes: ['YNY'], names: /양양|YNY|yangyang/i, ko: ['양양'] },
+  gwangju: { codes: ['KWJ'], names: /광주|KWJ|gwangju/i, ko: ['광주'] },
 }
 
 const SEOUL_HUB = { codes: ['ICN', 'GMP', 'SEL'], names: /인천|김포|ICN|GMP|서울/i, ko: ['인천', '김포'] }
@@ -190,10 +196,13 @@ const CITY_ALIASES: Record<string, string[]> = {
   boracay: ['보라카이', 'boracay'],
   incheon: ['인천', '인천국제공항', 'icn'],
   gimpo: ['김포', '김포공항', 'gmp'],
-  busan: ['부산', '김해', 'pus', '부산공항'],
-  cheongju: ['청주', '청주시', '청주공항', 'cjj'],
-  daegu: ['대구', '대구공항', 'tae'],
-  jeju: ['제주', '제주시', '제주공항', 'cju'],
+  busan: ['부산', '부산시', '김해', '김해공항', '부산공항', 'busan', 'gimhae', 'pus'],
+  cheongju: ['청주', '청주시', '청주공항', '청주국제공항', 'cheongju', 'cheongju airport', 'cheongju international', 'cjj'],
+  daegu: ['대구', '대구시', '대구공항', '대구국제공항', 'daegu', 'tae'],
+  jeju: ['제주', '제주시', '제주공항', '제주국제공항', 'jeju', 'cju'],
+  muan: ['무안', '무안공항', '무안국제공항', 'muan', 'mwx'],
+  yangyang: ['양양', '양양공항', '양양국제공항', 'yangyang', 'yny'],
+  gwangju: ['광주', '광주공항', 'gwangju', 'kwj'],
   // 문과장 2255 오탐 표본의 검증된 한영 장소 별칭만 (추측 추가 금지)
   sounkyo: ['소운쿄', 'sounkyo'],
   vinpearl: ['빈펄', '빈펄사파리', 'vinpearl', 'vinpearlsafari'],
@@ -421,6 +430,9 @@ const LEG_COORDS: Record<string, [number, number]> = {
   cheongju: [36.72, 127.5],
   daegu: [35.89, 128.66],
   jeju: [33.51, 126.49],
+  muan: [34.99, 126.38],
+  yangyang: [38.06, 128.67],
+  gwangju: [35.13, 126.81],
   clark: [15.19, 120.56],
   boracay: [11.92, 121.95],
   danang: [16.04, 108.2],
@@ -485,7 +497,13 @@ function pixabayOnly(pool: readonly PhotoPoolPixabayRow[] | null | undefined): P
   return (pool ?? []).filter((p) => /pixabay/i.test(String(p.source ?? 'Pixabay')))
 }
 
-const KR_DEP_KEYS = new Set(['incheon', 'gimpo', 'busan', 'cheongju', 'daegu', 'jeju'])
+const KR_DEP_KEYS = new Set(['seoul', 'incheon', 'gimpo', 'busan', 'cheongju', 'daegu', 'jeju', 'muan', 'yangyang', 'gwangju'])
+
+/** Destination cities from a title or destination field, excluding Korean departure airports. */
+function destinationTravelKeys(text: string): Set<string> {
+  return new Set([...textCityKeys(text)].filter((k) => !KR_DEP_KEYS.has(k)))
+}
+
 
 const BLOCKED_POOL_IDS = new Set(['pb-4567909'])
 
@@ -611,13 +629,20 @@ export function findPoolPhoto(
   return scored[0]?.p ?? null
 }
 
+/** Strip stock-photo source tokens so "PhotoPool" never matches porto/opo, pexels, etc. */
+function sanitizeFilenamePlace(text: string): string {
+  return String(text ?? '').replace(/photo[-_ ]?pool|pixabay|pexels|unsplash|wikimedia/gi, ' ')
+}
+
 function fileNameFromUrl(url: string): string {
   const tail = (url.split('/').pop() ?? '').split('?')[0]
+  let decoded = tail
   try {
-    return decodeURIComponent(tail)
+    decoded = decodeURIComponent(tail)
   } catch {
-    return tail
+    decoded = tail
   }
+  return sanitizeFilenamePlace(decoded)
 }
 
 /** 캡션·키워드가 실제 사진(파일명)과 다른지. 동선에 그 장소가 있는지는 보지 않는다. */
@@ -730,6 +755,51 @@ function photoMatchesVisitedKeys(day: DayRow, visited: Set<string>): boolean {
   return nonDep.some((k) => visited.has(k))
 }
 
+/** Destination-level cities (not attractions). A generic city/beach photo may illustrate these, not a more specific title. */
+const BROAD_DEST_CITIES = new Set([
+  'danang', 'hanoi', 'halong', 'hochiminh', 'clark', 'boracay',
+  'madrid', 'barcelona', 'seville', 'granada', 'lisbon', 'porto',
+  'sydney', 'singapore', 'hongkong', 'dubai', 'athens', 'brunei', 'vatican',
+])
+
+const GENERIC_BEACH_OR_SCENIC = /whitebeach|diniwidbeach|beach|해변|비치|sunset|석양|sunrise|일출|야자|palm|sand|바다|ocean|sea|island|섬|skyline|cityscape|전경/
+
+const TITLE_FILLER_RE = /출발|귀국|도착|자유일정|무료강습|체험|투어|일정|일차|호텔|리조트|항공|이동|and|with|free|tour|day/g
+
+function leftoverPlaceTokens(text: string): string[] {
+  let raw = sanitizeFilenamePlace(String(text ?? ''))
+  raw = raw.replace(/__[a-z0-9]+/gi, ' ')
+  raw = raw.replace(/\.(webp|jpg|jpeg|png|gif|avif)\b/gi, ' ')
+  let n = norm(raw)
+  for (const aliases of Object.values(CITY_ALIASES)) {
+    for (const a of aliases) {
+      const an = norm(a)
+      if (an.length >= 2) n = n.replaceAll(an, ' ')
+    }
+  }
+  n = n.replace(TITLE_FILLER_RE, ' ')
+  return n.split(/[^a-z0-9가-힣]+/).filter((t) => t.length >= 2 && !GENERIC_BEACH_OR_SCENIC.test(t) && !/^(webp|jpg|jpeg|png|gif|avif)$/.test(t))
+}
+
+/** True when the day title names a specific place (디몰, 다이빙, 쇼핑센터, 바나힐…) but the photo is only the city or a generic beach. */
+export function photoTooGenericForSpecificTitle(day: DayRow): boolean {
+  const title = String(day.title ?? '')
+  if (!title.trim()) return false
+  const titleKeys = [...textCityKeys(title)].filter((k) => !KR_DEP_KEYS.has(k) && !BROAD_DEST_CITIES.has(k))
+  const titleLeft = leftoverPlaceTokens(title)
+  if (titleKeys.length === 0 && titleLeft.length === 0) return false
+  const photo = `${captionPlaceText(day)} ${fileNameFromUrl(String(day.imageUrl ?? ''))} ${sightText(day)}`
+  const photoKeys = textCityKeys(photo)
+  if (titleKeys.some((k) => photoKeys.has(k))) return false
+  const photoN = norm(photo)
+  if (titleLeft.some((t) => photoN.includes(t))) return false
+  const photoLeft = leftoverPlaceTokens(photo)
+  const photoOnlyBroad =
+    photoLeft.length === 0 &&
+    [...photoKeys].filter((k) => !KR_DEP_KEYS.has(k)).every((k) => BROAD_DEST_CITIES.has(k) || photoKeys.size === 0)
+  return photoOnlyBroad || (photoLeft.length === 0 && ![...photoKeys].some((k) => !BROAD_DEST_CITIES.has(k) && !KR_DEP_KEYS.has(k)))
+}
+
 function isDepartureDay(_day: DayRow, index: number): boolean {
   return index === 0
 }
@@ -796,7 +866,7 @@ function isOverseasOrTicketlessDeparture(input: GateV2Input): boolean {
   const t = `${input.title ?? ''} ${input.destination ?? ''}`
   if (/항공권별도|항공별도|항공\s*불포함|항공권\s*별도/.test(t)) return true
   const m = t.match(/\[([^\]]+출발)\]/g) ?? []
-  const local = /인천출발|김포출발|부산출발|청주출발|대구출발|제주출발|서울출발/
+  const local = /인천출발|김포출발|부산출발|청주출발|대구출발|제주출발|무안출발|양양출발|광주출발|서울출발/
   return m.some((tag) => !local.test(tag))
 }
 
@@ -831,6 +901,7 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
   let destination = input.destination ?? null
   let primaryDestination = input.primaryDestination ?? null
   let localDepartureTag = [...tags]
+  let bgImageUrl = input.bgImageUrl ?? null
   const patchedFlight: FlightStructured | null = flight
     ? {
         ...flight,
@@ -851,32 +922,14 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
       return flightKeys.size > 0 && ![...want].some((k) => flightKeys.has(k))
     })
     if (mismatch.length > 0 && flightKeys.size > 0) {
-      // Flight ICN/GMP is the source of truth — drop the regional tag / title prefix.
-      const fromTags = [...localDepartureTag]
-      localDepartureTag = localDepartureTag.filter((t) => !mismatch.includes(t))
-      let newTitle = title
-      if (title) {
-        newTitle = title
-          .replace(/\s*\[부산출발\]\s*/g, ' ')
-          .replace(/\s*\[청주출발\]\s*/g, ' ')
-          .replace(/\s*\[대구출발\]\s*/g, ' ')
-          .replace(/\s*\[제주출발\]\s*/g, ' ')
-          .replace(/^\s*부산출발\s*/g, '')
-          .replace(/^\s*청주출발\s*/g, '')
-          .replace(/\s{2,}/g, ' ')
-          .trim()
-      }
-      if (fromTags.join() !== localDepartureTag.join() || newTitle !== title) {
-        fixes.push({
-          field: 'localDepartureTag+title',
-          from: { localDepartureTag: fromTags, title },
-          to: { localDepartureTag, title: newTitle },
-          reason: 'departure_city_flight_mismatch',
-          note: `항공 출발이 ${outbound.departureAirport ?? outbound.departureAirportCode ?? '?'} 인데 태그/제목이 ${mismatch.join(',')} 로 표시됨. 항공을 기준으로 태그를 비운다.`,
-        })
-        title = newTitle
-        log.push(`fix(1): cleared local departure ${mismatch.join(',')} to match flight ${[...flightKeys].join(',')}`)
-      }
+      // Title/tag departure city ≠ actual flight airport is a HOLD, not an auto-fix.
+      // A genuine 청주/부산/대구/무안/양양 departure that matches the flight must never hold for this reason.
+      holds.push({
+        reason: 'departure_city_flight_mismatch',
+        detail: `제목·태그의 출발 도시(${mismatch.join(',')})가 항공 출발지(${outbound.departureAirport ?? outbound.departureAirportCode ?? '?'})와 다름`,
+        autoFixed: false,
+      })
+      log.push(`hold(1): declared ${mismatch.join(',')} vs flight ${[...flightKeys].join(',')}`)
     }
   }
 
@@ -1156,9 +1209,8 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
     ) {
       const from = { destination, primaryDestination }
       // Use title cities if present, else itinerary (skip KR departure cities)
-      const skip = new Set(['incheon', 'gimpo', 'busan', 'cheongju', 'daegu', 'jeju'])
-      const prefer = [...titleKeys].filter((k) => !skip.has(k))
-      const nextKeys = prefer.length > 0 ? prefer : [...itineraryKeys].filter((k) => !skip.has(k))
+      const prefer = [...titleKeys].filter((k) => !KR_DEP_KEYS.has(k))
+      const nextKeys = prefer.length > 0 ? prefer : [...itineraryKeys].filter((k) => !KR_DEP_KEYS.has(k))
       const koName = (k: string) =>
         ({ hanoi: '하노이', halong: '하롱', hochiminh: '호치민', clark: '클락', boracay: '보라카이', danang: '다낭' } as Record<string, string>)[k] ?? k
       if (nextKeys.length > 0) {
@@ -1188,9 +1240,77 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
   const usedUrls = new Set(
     days.map((d) => String(d.imageUrl ?? '')).filter(Boolean),
   )
+  const tryPoolForDay = (d: DayRow, i: number, slotText: string, allowCityOnly: boolean): PhotoPoolPixabayRow | null => {
+    const destText = `${destination ?? ''} ${title ?? ''}`
+    const titlePlace = primaryTitlePlace(d.title)
+    const titleParts = String(d.title ?? '')
+      .split(/[·,]/)
+      .map((s) => s.replace(/엘리베이터|출발|귀국|도착/g, '').trim())
+      .filter((s) => s.length >= 2)
+    const queries = [...titleParts, d.imageKeyword ?? '', titlePlace, slotText, String(destination ?? '')].filter(Boolean) as string[]
+    for (const q of queries) {
+      const hit = findPoolPhoto(pool, q, {
+        excludeUrls: usedUrls,
+        country: input.country ?? input.countryKey ?? null,
+        destText,
+        slotPlaceText: slotText,
+        allowCityOnly,
+      })
+      if (hit) return hit
+    }
+    return null
+  }
+  const applyPoolPhoto = (d: DayRow, i: number, hit: PhotoPoolPixabayRow, note: string) => {
+    if (!hit.filePath) return
+    const from = {
+      imageUrl: d.imageUrl,
+      imageKeyword: d.imageKeyword,
+      imageSource: d.imageSource,
+      imageDisplayName: d.imageDisplayName,
+    }
+    d.imageUrl = hit.filePath
+    d.imageKeyword = hit.attractionName ?? d.imageKeyword
+    d.imageDisplayName = hit.attractionName ?? d.imageDisplayName
+    d.imagePhotographer = hit.photographer ?? d.imagePhotographer
+    d.imageSourcePageUrl = hit.sourceUrl ?? d.imageSourcePageUrl
+    d.imageSource = {
+      sight: hit.attractionName ?? 'Pixabay',
+      source: 'Pixabay',
+      cityMatch: 'pool',
+      externalId: hit.sourcePhotoId ?? undefined,
+      originalLink: hit.sourceUrl ?? undefined,
+      photographer: hit.photographer ?? undefined,
+    }
+    usedUrls.add(hit.filePath)
+    fixes.push({
+      field: `schedule.day${d.day ?? i + 1}.photo`,
+      from,
+      to: { imageUrl: d.imageUrl, imageDisplayName: d.imageDisplayName, imageSource: d.imageSource },
+      reason: 'day_photo_place_mismatch',
+      note,
+    })
+    log.push(`fix(5): day ${d.day ?? i + 1} photo → ${hit.sourcePhotoId} ${hit.attractionName}`)
+  }
+
   for (let i = 0; i < days.length; i++) {
     const d = days[i]
     const place = dayPlaceText(d)
+    const hasPhoto = !!String(d.imageUrl ?? '').trim()
+    if (!hasPhoto) {
+      const slotText = `${d.title ?? ''} ${d.routeText ?? ''} ${d.city ?? ''} ${place} ${destination ?? ''}`
+      const hit = tryPoolForDay(d, i, slotText, true)
+      if (hit?.filePath) {
+        applyPoolPhoto(d, i, hit, `빈 일차 사진을 PhotoPool Pixabay(${hit.sourcePhotoId}) 로 채운다.`)
+      } else {
+        holds.push({
+          reason: 'day_photo_place_mismatch',
+          detail: `day ${d.day ?? i + 1} 사진이 비어 있고 PhotoPool Pixabay 대체 없음(빈 칸은 등록 불가)`,
+          autoFixed: false,
+        })
+        log.push(`hold(5): day ${d.day ?? i + 1} empty photo slot, no Pixabay match`)
+      }
+      continue
+    }
     const photo = sightText(d)
     if (!photo || !place) continue
     const placeKeys = textCityKeys(place)
@@ -1236,15 +1356,20 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
       titleIsOnlyACityName(d.title) &&
       (photoMatchesVisitedKeys(d, textCityKeys(String(d.title ?? ''))) ||
         [...landmarkCityKeys(sightText(d))].some((k) => textCityKeys(String(d.title ?? '')).has(k)))
+    // A photo of the Korean departure/arrival airport on the dep or return day is valid
+    // (CJJ/부산/대구/무안/양양 departure itself must never be a HOLD reason).
     const photoOkForDep =
-      depDay && !capMismatch && !otherCountryPhoto && !krDepPhoto && photoMatchesVisitedKeys(d, firstKeys)
+      depDay && !capMismatch && !otherCountryPhoto && (krDepPhoto || photoMatchesVisitedKeys(d, firstKeys))
     const photoOkForRet =
-      retDay && !capMismatch && !otherCountryPhoto && !krDepPhoto && photoMatchesVisitedKeys(d, lastKeys)
-    const allowedByRelaxation = captionOnRoute || sameCityLandmarkOk || photoOkForDep || photoOkForRet
+      retDay && !capMismatch && !otherCountryPhoto && (krDepPhoto || photoMatchesVisitedKeys(d, lastKeys))
+    const genericForTitle = photoTooGenericForSpecificTitle(d)
+    const allowedByRelaxation =
+      !genericForTitle && (captionOnRoute || sameCityLandmarkOk || photoOkForDep || photoOkForRet)
     const wantReplace =
-      !allowedByRelaxation &&
-      (cityClash || captionMismatch || capMismatch || (titleParts.length > 0 && !onRoute && !!photoSight))
-    if (!wantReplace && !capMismatch && !cityClash) continue
+      genericForTitle ||
+      (!allowedByRelaxation &&
+        (cityClash || captionMismatch || capMismatch || (titleParts.length > 0 && !onRoute && !!photoSight)))
+    if (allowedByRelaxation || (!wantReplace && !capMismatch && !cityClash && !genericForTitle)) continue
     let hit: PhotoPoolPixabayRow | null = null
     const destText = `${destination ?? ''} ${title ?? ''}`
     const slotText = `${d.title ?? ''} ${d.routeText ?? ''} ${d.city ?? ''} ${titlePlace}`
@@ -1325,10 +1450,10 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
 
   // Cover city vs destination (0270 Golden Bridge / Da Nang on Clark)
   if (input.bgImageUrl || input.bgImageCityName || input.bgImagePlaceName) {
-    const fileBase = String(input.bgImageUrl ?? '').split('/').pop() ?? ''
-    const cover = `${fileBase} ${input.bgImageCityName ?? ''} ${input.bgImagePlaceName ?? ''}`
+    const fileBase = fileNameFromUrl(String(input.bgImageUrl ?? ''))
+    const cover = `${fileBase} ${sanitizeFilenamePlace(String(input.bgImageCityName ?? ''))} ${sanitizeFilenamePlace(String(input.bgImagePlaceName ?? ''))}`
     const coverKeys = textCityKeys(cover)
-    const destKeys = textCityKeys(`${destination ?? ''} ${title ?? ''}`)
+    const destKeys = destinationTravelKeys(`${destination ?? ''} ${title ?? ''}`)
     if (coverKeys.size > 0 && destKeys.size > 0 && ![...coverKeys].some((k) => destKeys.has(k))) {
       const query = String(destination ?? title ?? '')
       const hit = findPoolPhoto(pool, query, {
@@ -1338,6 +1463,7 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
         allowCityOnly: true,
       })
       if (hit?.filePath) {
+        bgImageUrl = hit.filePath
         fixes.push({
           field: 'bgImageUrl',
           from: input.bgImageUrl,
@@ -1441,6 +1567,7 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
       citiesCaption: routeFields.citiesCaption,
       itineraries,
       rawMeta: routeFields.rawMetaObj ? JSON.stringify(routeFields.rawMetaObj) : (input.rawMeta ?? null),
+      bgImageUrl,
     },
     wouldAutoFix: fixes.length > 0,
     wouldHold: unresolved.length > 0,
@@ -1455,4 +1582,236 @@ export function formatGateV2Holds(holds: readonly GateV2Hold[]): string {
       return `${h.reason}: ${ko} — ${h.detail}`
     })
     .join(', ')
+}
+
+/** Columns the register job would write when persisting an auto-fix patch. Dry-run safe (no I/O). */
+export type HealPersistColumns = {
+  title?: string | null
+  destination?: string | null
+  primaryDestination?: string | null
+  localDepartureTag?: string[]
+  schedule?: string | null
+  rawMeta?: string | null
+  bgImageUrl?: string | null
+}
+
+/** Prisma updateMany data: title is required so only include it when it is a string. */
+export function healPersistColumnsForPrisma(columns: HealPersistColumns): {
+  title?: string
+  destination?: string | null
+  primaryDestination?: string | null
+  localDepartureTag?: string[]
+  schedule?: string | null
+  rawMeta?: string | null
+  bgImageUrl?: string | null
+} {
+  const data: {
+    title?: string
+    destination?: string | null
+    primaryDestination?: string | null
+    localDepartureTag?: string[]
+    schedule?: string | null
+    rawMeta?: string | null
+    bgImageUrl?: string | null
+  } = {}
+  if (typeof columns.title === 'string') data.title = columns.title
+  if (columns.destination !== undefined) data.destination = columns.destination
+  if (columns.primaryDestination !== undefined) data.primaryDestination = columns.primaryDestination
+  if (columns.localDepartureTag !== undefined) data.localDepartureTag = columns.localDepartureTag
+  if (columns.schedule !== undefined) data.schedule = columns.schedule
+  if (columns.rawMeta !== undefined) data.rawMeta = columns.rawMeta
+  if (columns.bgImageUrl !== undefined) data.bgImageUrl = columns.bgImageUrl
+  return data
+}
+
+export type HealPersistWrite = {
+  table: 'Product'
+  columns: HealPersistColumns
+  from: HealPersistColumns
+  reasons: string[]
+  fixCount: number
+  fields: string[]
+}
+
+function parseJsonObject(raw: string | null | undefined): Record<string, unknown> | null {
+  if (!raw) return null
+  try {
+    const v = JSON.parse(raw) as unknown
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null
+  } catch {
+    return null
+  }
+}
+
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value)
+}
+
+function daysFromSchedule(schedule: string | DayRow[] | null | undefined): DayRow[] {
+  if (!schedule) return []
+  if (Array.isArray(schedule)) return schedule
+  try {
+    const v = JSON.parse(schedule) as unknown
+    return Array.isArray(v) ? (v as DayRow[]) : []
+  } catch {
+    return []
+  }
+}
+
+/** Merge patched flight + route rawMeta into a storeable JSON string. */
+export function mergePatchedRawMeta(inputRawMeta: string | null | undefined, patched: GateV2Result['patched']): string | null {
+  const base = parseJsonObject(patched.rawMeta) ?? parseJsonObject(inputRawMeta) ?? {}
+  if (patched.flightStructured) {
+    const prev = base.structuredSignals
+    const sig =
+      prev && typeof prev === 'object' && !Array.isArray(prev) ? { ...(prev as Record<string, unknown>) } : {}
+    sig.flightStructured = patched.flightStructured
+    base.structuredSignals = sig
+  }
+  if (Object.keys(base).length === 0) return patched.rawMeta ?? inputRawMeta ?? null
+  return JSON.stringify(base)
+}
+
+/**
+ * Pure planner: the Product columns that would be written if the job persists this heal patch.
+ * Returns null when there is nothing to write. Does not touch the DB.
+ */
+export function buildHealPersistWrite(input: GateV2Input, heal: GateV2Result): HealPersistWrite | null {
+  if (heal.fixes.length === 0) return null
+  const columns: HealPersistColumns = {}
+  const from: HealPersistColumns = {}
+  if ((input.title ?? null) !== (heal.patched.title ?? null)) {
+    from.title = input.title ?? null
+    columns.title = heal.patched.title ?? null
+  }
+  if ((input.destination ?? null) !== (heal.patched.destination ?? null)) {
+    from.destination = input.destination ?? null
+    columns.destination = heal.patched.destination ?? null
+  }
+  if ((input.primaryDestination ?? null) !== (heal.patched.primaryDestination ?? null)) {
+    from.primaryDestination = input.primaryDestination ?? null
+    columns.primaryDestination = heal.patched.primaryDestination ?? null
+  }
+  const tagBefore = tagList(input.localDepartureTag)
+  const tagAfter = tagList(heal.patched.localDepartureTag)
+  if (canonicalJson(tagBefore) !== canonicalJson(tagAfter)) {
+    from.localDepartureTag = tagBefore
+    columns.localDepartureTag = tagAfter
+  }
+  const beforeDays = daysFromSchedule(input.schedule)
+  if (canonicalJson(beforeDays) !== canonicalJson(heal.patched.days)) {
+    from.schedule = typeof input.schedule === 'string' ? input.schedule : input.schedule ? JSON.stringify(input.schedule) : null
+    columns.schedule = JSON.stringify(heal.patched.days)
+  }
+  const nextRaw = mergePatchedRawMeta(input.rawMeta, heal.patched)
+  const prevRawObj = parseJsonObject(input.rawMeta)
+  const nextRawObj = parseJsonObject(nextRaw)
+  if (canonicalJson(prevRawObj) !== canonicalJson(nextRawObj)) {
+    from.rawMeta = input.rawMeta ?? null
+    columns.rawMeta = nextRaw
+  }
+  if ((input.bgImageUrl ?? null) !== (heal.patched.bgImageUrl ?? null)) {
+    from.bgImageUrl = input.bgImageUrl ?? null
+    columns.bgImageUrl = heal.patched.bgImageUrl ?? null
+  }
+  const fields = Object.keys(columns)
+  if (fields.length === 0) return null
+  return {
+    table: 'Product',
+    columns,
+    from,
+    reasons: [...new Set(heal.fixes.map((f) => String(f.reason)))],
+    fixCount: heal.fixes.length,
+    fields,
+  }
+}
+
+/** Apply a planned Product patch in memory and mark fixesApplied so heal_fix_unapplied can clear. */
+export function applyHealPatchToInput(input: GateV2Input, heal: GateV2Result): GateV2Input {
+  const write = buildHealPersistWrite(input, heal)
+  return {
+    ...input,
+    title: heal.patched.title,
+    destination: heal.patched.destination,
+    primaryDestination: heal.patched.primaryDestination,
+    localDepartureTag: heal.patched.localDepartureTag,
+    schedule: heal.patched.days,
+    flightStructured: heal.patched.flightStructured,
+    rawMeta: write?.columns.rawMeta ?? heal.patched.rawMeta ?? input.rawMeta,
+    routeSummary: heal.patched.routeSummary,
+    cities: heal.patched.cities,
+    citiesCaption: heal.patched.citiesCaption,
+    itineraries: heal.patched.itineraries,
+    bgImageUrl: heal.patched.bgImageUrl,
+    fixesApplied: true,
+  }
+}
+
+export type HealRollbackRecord = {
+  productId: string
+  atKst: string
+  table: 'Product'
+  from: HealPersistColumns
+  columns: HealPersistColumns
+  reasons: string[]
+  fixCount: number
+  fields: string[]
+}
+
+/** Per-product before-snapshot so a persisted auto-fix can be rolled back. Pure: no I/O. */
+export function buildHealRollbackRecord(productId: string, write: HealPersistWrite, at = new Date()): HealRollbackRecord {
+  const atKst = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(at).replace(' ', 'T') + '+09:00'
+  return {
+    productId,
+    atKst,
+    table: 'Product',
+    from: write.from,
+    columns: write.columns,
+    reasons: write.reasons,
+    fixCount: write.fixCount,
+    fields: write.fields,
+  }
+}
+
+export type OpenPhotoSlot = {
+  day: number
+  query: string
+  kind: 'empty' | 'mismatch'
+  detail: string
+}
+
+/** Slots the worker may search Pixabay for (one query each, cache first, no bulk). Passing photos are not listed. */
+export function collectOpenPhotoSlots(heal: GateV2Result): OpenPhotoSlot[] {
+  const out: OpenPhotoSlot[] = []
+  for (const h of heal.holds) {
+    if (h.reason !== 'day_photo_place_mismatch') continue
+    const m = /day\s+(\d+)/.exec(h.detail)
+    const day = m ? Number(m[1]) : NaN
+    const d = Number.isFinite(day) ? heal.patched.days.find((x) => x.day === day) : undefined
+    const query = [d?.title, d?.routeText, d?.city, d?.imageKeyword].filter(Boolean).join(' ').trim()
+    const kind: OpenPhotoSlot['kind'] = /비어/.test(h.detail) ? 'empty' : 'mismatch'
+    if (query || Number.isFinite(day)) out.push({ day: Number.isFinite(day) ? day : 0, query, kind, detail: h.detail })
+  }
+  return out
+}
+
+/** Passing day photos (URL + caption) must stay identical in the patch. */
+export function passingDayPhotosUntouched(beforeDays: readonly DayRow[], afterDays: readonly DayRow[], fixes: readonly GateV2Fix[]): boolean {
+  const touched = new Set(
+    fixes
+      .map((f) => {
+        const m = /schedule\.day(\d+)\.photo/.exec(f.field)
+        return m ? Number(m[1]) : null
+      })
+      .filter((n): n is number => n != null),
+  )
+  for (const b of beforeDays) {
+    const day = b.day
+    if (day == null || touched.has(day)) continue
+    const a = afterDays.find((d) => d.day === day)
+    if (!a) continue
+    // Only the photo file must stay. Wrong captions (청주시 as a visited place) may still be wording-fixed.
+    if ((b.imageUrl ?? null) !== (a.imageUrl ?? null)) return false
+  }
+  return true
 }
