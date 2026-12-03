@@ -149,17 +149,6 @@ export default async function SimplyurEximbayReturnPage({ params, searchParams }
       <p style={{ color: "#555", lineHeight: 1.5, marginBottom: 16 }}>
         If you completed payment, your eSIM will appear shortly. You can also check My eSIM.
       </p>
-      {rescode ? (
-        <p style={{ fontSize: 14 }}>
-          rescode: <code>{rescode}</code>
-          {orderNumber ? (
-            <>
-              {" "}
-              · order_id: <code>{orderNumber}</code>
-            </>
-          ) : null}
-        </p>
-      ) : null}
       <p style={{ marginTop: 24 }}>
         <Link href={cancelResume || simplyurPath(locale, "/my-esim")}>My eSIM</Link>
       </p>
