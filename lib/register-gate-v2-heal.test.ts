@@ -1055,3 +1055,30 @@ describe('register-gate-v2-heal 23:54–23:56 autofix and 00:02 revise', () => {
     expect(pixabayCandidateMatchesDayPlace(hk, '홍콩 할리우드로드')).toBe(true)
   })
 })
+
+describe('register-gate-v2-heal 00:30 문과장 hardening', () => {
+  const cand = (tags: string, w = 1280) => ({ title: '', altText: tags, tags: tags.split(',').map((s) => s.trim()), pageUrl: 'https://pixabay.com/photos/x-1/', originalLink: 'https://pixabay.com/photos/x-1/', width: w, height: 853 })
+  it('Pixabay candidate must contain the specific sight, not just the same city', () => {
+    const place = '바나힐 테마파크 하나투어 푸드트럭 다낭'
+    expect(pixabayCandidateMatchesDayPlace(cand('da nang, beach, vietnam'), place)).toBe(false)
+    expect(pixabayCandidateMatchesDayPlace(cand('ba na hills, da nang'), place)).toBe(true)
+  })
+  it('Pixabay candidate narrower than 1200px or from another country is rejected', () => {
+    expect(pixabayCandidateMatchesDayPlace(cand('boracay, beach', 800), '보라카이')).toBe(false)
+    expect(pixabayCandidateMatchesDayPlace(cand('paris, eiffel tower'), '홍콩 소호거리')).toBe(false)
+  })
+  it('a 고속열차 왕복 title with a 인천 flight is held, not auto-cleared of its regional departure tag', () => {
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-hn-ktx', title: '[고속열차 왕복] 장가계 5일', destination: '장가계', primaryDestination: '장가계',
+      localDepartureTag: ['cheongju'], departureAirportLabel: 'cheongju', country: '중국', photosReady: true,
+      flightStructured: {
+        outbound: { departureAirport: '인천 국제공항', arrivalAirport: '장가계', departureDate: '2026-11-01', departureTime: '09:00', arrivalDate: '2026-11-01', arrivalTime: '12:00' },
+        inbound: { departureAirport: '장가계', arrivalAirport: '인천 국제공항', departureDate: '2026-11-05', departureTime: '13:00', arrivalDate: '2026-11-05', arrivalTime: '18:00' },
+      },
+      schedule: [{ day: 1, title: '장가계', routeText: '장가계', imageKeyword: 'Zhangjiajie', imageUrl: 'https://example.com/Zhangjiajie.webp' }],
+    })
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(true)
+    expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(false)
+    expect(r.patched.localDepartureTag).toContain('cheongju')
+  })
+})

@@ -1114,7 +1114,7 @@ export type PixabayPlaceCandidate = {
 export function pixabayCandidateMatchesDayPlace(candidate: PixabayPlaceCandidate, placeText: string): boolean {
   const w = Math.floor(Number(candidate.width) || 0)
   const h = Math.floor(Number(candidate.height) || 0)
-  if (w > 0 && h > 0 && w < 1200 && h < 1200) return false
+  if (w > 0 && w < 1200) return false
   const meta = [
     candidate.title ?? '',
     candidate.altText ?? '',
@@ -1129,6 +1129,9 @@ export function pixabayCandidateMatchesDayPlace(candidate: PixabayPlaceCandidate
   const placeCountries = new Set([...placeKeys].map((k) => CITY_COUNTRY[k]).filter((c): c is string => !!c))
   const metaCountries = new Set([...metaKeys].map((k) => CITY_COUNTRY[k]).filter((c): c is string => !!c))
   if (placeCountries.size > 0 && [...metaCountries].some((c) => !placeCountries.has(c))) return false
+  // 그날 장소가 도시보다 구체적(바나힐·오행산 등)이면 그 장소 키가 후보에 있어야 한다. 도시명만 같은 사진은 쓰지 않는다.
+  const specific = [...placeKeys].filter((k) => !BROAD_DEST_CITIES.has(k) && !KR_DEP_KEYS.has(k))
+  if (specific.length > 0 && metaKeys.size > 0) return specific.some((k) => metaKeys.has(k))
   if (placeKeys.size > 0 && metaKeys.size > 0) return [...placeKeys].some((k) => metaKeys.has(k))
   const tokens = String(placeText)
     .split(/[\s·,/\-]+/)
@@ -1183,7 +1186,9 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
     if (mismatch.length > 0 && flightKeys.size > 0) {
       // 사장님 23:56 전달: 제목 출발지를 실제 항공 출발 공항에 맞춰 고친다(이전 HOLD 규칙을 대체). 고치기 전 스냅샷을 남긴다.
       const fixTo = departureFixFromFlightKeys(flightKeys)
-      if (fixTo) {
+      // 고속열차·KTX 왕복 상품은 지방 출발 후 인천 항공이 정상이다. 태그를 지우지 않고 사람이 보게 대기.
+      const trainLeg = /고속열차|KTX|SRT/i.test(String(title ?? ''))
+      if (fixTo && !trainLeg) {
         const from = {
           title,
           localDepartureTag: [...localDepartureTag],
@@ -2224,7 +2229,7 @@ export function collectOpenPhotoSlots(heal: GateV2Result): OpenPhotoSlot[] {
     const m = /day\s+(\d+)/.exec(h.detail)
     const day = m ? Number(m[1]) : NaN
     const d = Number.isFinite(day) ? heal.patched.days.find((x) => x.day === day) : undefined
-    const query = [d?.title, d?.routeText, d?.city, d?.imageKeyword].filter(Boolean).join(' ').trim()
+    const query = [d?.title, d?.routeText, d?.city].filter(Boolean).join(' ').trim()
     const kind: OpenPhotoSlot['kind'] = /비어/.test(h.detail) ? 'empty' : 'mismatch'
     if (query || Number.isFinite(day)) out.push({ day: Number.isFinite(day) ? day : 0, query, kind, detail: h.detail })
   }

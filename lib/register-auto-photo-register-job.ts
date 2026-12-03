@@ -754,11 +754,16 @@ export async function runAutoPhotoRegisterJob(opts?: {
             productType: p.productType,
           })
         }
-        const wroteCount = await writeHealProductWithRollback({
-          id,
-          current: { title: p.title, schedule: p.schedule, rawMeta: p.rawMeta, bgImageUrl: p.bgImageUrl },
-          write: persistWrite,
-        })
+        // 공급사를 모르면 slug 접두어가 xx 가 되어 번호 계산(SLUG_PATTERN)에서 빠지고 매번 -0001 로 충돌한다. 그 상품은 쓰지 않고 대기.
+        const slugUnsafe = !!persistWrite.columns.slug && /^(pkg|fit|otr)-xx-/.test(String(persistWrite.columns.slug))
+        if (slugUnsafe) console.log('[register-gate-v2] slug-skip unknown supplier', { id })
+        const wroteCount = slugUnsafe
+          ? 0
+          : await writeHealProductWithRollback({
+              id,
+              current: { title: p.title, schedule: p.schedule, rawMeta: p.rawMeta, bgImageUrl: p.bgImageUrl },
+              write: persistWrite,
+            })
         if (wroteCount === 1) {
           const appliedInput = applyHealPatchToInput(healInput, heal)
           heal = autoHealRegisterProduct(appliedInput)
@@ -835,7 +840,9 @@ export async function runAutoPhotoRegisterJob(opts?: {
             }
             const buf = Buffer.from(await img.arrayBuffer())
             const city = String(p.primaryDestination ?? p.destination ?? 'unknown')
-            const saved = await savePhotoToPool(prisma, buf, city, slot.query.slice(0, 80), 'pixabay', {
+            // 사진 설명·파일명에는 제목·동선 전체가 아니라 그날 대표 장소만 쓴다.
+            const placeLabel = String(dayRow?.title ?? '').split(/[·,/]/)[0]?.replace(/엘리베이터|출발|귀국|도착/g, '').trim() || slot.query.slice(0, 40)
+            const saved = await savePhotoToPool(prisma, buf, city, placeLabel.slice(0, 40), 'pixabay', {
               attribution: { photographer: pick.photographer, sourceUrl: pick.originalLink ?? pick.pageUrl, sourcePhotoId: pick.id },
             })
             days = days.map((d) =>
