@@ -460,5 +460,183 @@
       "photographer": "betrancam",
       "sourceUrl": "https://pixabay.com/photos/river-bridge-night-evening-5712899/"
     }
-  ]
+  ],
+  "pkg-hn-0304-original": {
+    "slug": "pkg-hn-0304",
+    "title": "[출발확정] [청주출발] 스타투어매니저와 함께하는 다낭 5일 #해변위치 월드체인5성리조트 #바나힐 #호이안 야경투어 #미슐랭맛집 #다낭타워 스테이크 #씨푸드 #푸드트럭",
+    "destination": "다낭",
+    "primaryDestination": "다낭",
+    "localDepartureTag": [
+      "cheongju"
+    ],
+    "departureAirportLabel": "cheongju",
+    "days": [
+      {
+        "day": 1,
+        "title": "청주시 · 다낭",
+        "city": "청주시 - 다낭",
+        "routeText": "청주시 - 다낭",
+        "description": "청주에서 출발해 다낭에 도착합니다. 이어서 청주시도 방문합니다. 숙소는 크라운 플라자 다낭 바이 IHG입니다.",
+        "imageDisplayName": "청주시",
+        "imageKeyword": "Da Nang Dragon Bridge",
+        "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%8B%A4%EB%82%AD_Da_Nang_Dragon_Bridge_Pexels__mwqxkqlo.webp",
+        "imagePhotographer": "Pham Huynh  Tuan Vy",
+        "imageSource": {
+          "sight": "Da Nang Dragon Bridge",
+          "source": "Pexels",
+          "cityMatch": "pool",
+          "externalId": "40158753",
+          "sightMatch": "dragon bridge",
+          "originalLink": "https://www.pexels.com/photo/scenic-view-of-the-dragon-bridge-and-city-skyline-40158753/",
+          "photographer": "Pham Huynh  Tuan Vy"
+        },
+        "imageDisplayName2": "청주시",
+        "supplierOriginal": {
+          "v": 1,
+          "source": "hanatour",
+          "items": [
+            {
+              "name": null,
+              "text": "청주시",
+              "label": null
+            },
+            {
+              "name": null,
+              "text": "청주시 - 다낭",
+              "label": null
+            },
+            {
+              "name": null,
+              "text": "다낭",
+              "label": null
+            }
+          ]
+        }
+      },
+      {
+        "day": 2,
+        "title": "마블 마운틴(오행산) 엘리베이터 · 못 티",
+        "city": null,
+        "routeText": "마블 마운틴(오행산) 엘리베이터 - 호이안 - 내원교 - 광조 회관 - 턴키의 집 - 풍흥의 집 - 못 티",
+        "description": "스페셜포함 [하나팩2.0] 호이안 씨클로 씨클로는 바퀴가 3개 달린 인력거로 베트남만의 독특한 교통수단입니다. 씨클로를 타고 호이안 올드타운을 천천히 둘러보며 베트남 문화의 참다운 매력을 느껴보세요. 이어서 마블 마운틴 엘리베이터, 내원교, 광조 회관도 방문합니다. 숙소는 크라운 플라자 다낭 바이 IHG입니다.",
+        "imageDisplayName": null,
+        "imageKeyword": "Marble Mountains",
+        "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%8B%A4%EB%82%AD_Da_Nang_Japanese_Covered_Bridge_Pexels__mwr682ei.webp",
+        "imagePhotographer": "Pham Huan",
+        "imageSource": {
+          "sight": "Japanese Covered Bridge",
+          "source": "Pexels",
+          "cityMatch": "pool",
+          "externalId": "33757637",
+          "sightMatch": "japanese covered bridge",
+          "originalLink": "https://www.pexels.com/photo/h-i-an-ancient-japanese-covered-bridge-33757637/",
+          "photographer": "Pham Huan"
+        }
+      },
+      {
+        "day": 3,
+        "title": "바나힐 테마파크 · 하나투어 푸드트럭",
+        "city": null,
+        "routeText": "바나힐 테마파크 - 롯데마트 - 하나투어 푸드트럭",
+        "description": "바나힐 테마파크에서 종일 일정을 보냅니다. 이어서 롯데마트, 하나투어 푸드트럭도 방문합니다. 숙소는 크라운 플라자 다낭 바이 IHG입니다.",
+        "imageDisplayName": null,
+        "imageKeyword": "Ba Na Hills",
+        "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%8B%A4%EB%82%AD_Da_Nang_Ba_Na_Hills_PhotoPool__mwruqlaj.webp",
+        "imagePhotographer": "Kirandeep Singh Walia",
+        "imageSource": {
+          "sight": "Ba Na Hills",
+          "source": "Pexels",
+          "cityMatch": "pool",
+          "externalId": "20551073",
+          "sightMatch": "ba na hills",
+          "originalLink": "https://www.pexels.com/photo/ba-na-hills-in-vietnam-20551073/",
+          "photographer": "Kirandeep Singh Walia"
+        }
+      },
+      {
+        "day": 4,
+        "title": "다낭 대성당(핑크 성당) · 손짜 영응사",
+        "city": null,
+        "routeText": "다낭 대성당(핑크 성당) - 한시장 - 미케 비치 - 핑크 비치 - 손짜 영응사",
+        "description": "다낭 대성당과 한시장을 둘러봅니다. 미케 비치와 핑크 비치를 이어서 방문합니다. 이어서 손짜 영응사도 방문합니다.",
+        "imageDisplayName": null,
+        "imageKeyword": "Da Nang Cathedral",
+        "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%8B%A4%EB%82%AD_Da_Nang_My_Khe_Beach_Pexels__mwrurvvk.webp",
+        "imagePhotographer": "nhavantuonglai",
+        "imageSource": {
+          "sight": "My Khe Beach",
+          "source": "Pexels",
+          "cityMatch": "meta",
+          "externalId": "36123464",
+          "sightMatch": "my khe beach",
+          "originalLink": "https://www.pexels.com/photo/serene-sunset-at-my-khe-beach-da-n-ng-36123464/",
+          "photographer": "nhavantuonglai"
+        }
+      },
+      {
+        "day": 5,
+        "title": "다낭 출발 · 귀국",
+        "city": "다낭 - 청주시",
+        "routeText": "숙박 없음(귀국)",
+        "description": "숙박 없음에서 일정을 마무리한 뒤 귀국 이동으로 이어갑니다.",
+        "imageDisplayName": null,
+        "imageKeyword": "Da Nang",
+        "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%8B%A4%EB%82%AD_Da_Nang_My_Khe_Beach_Pexels__mwrurjdq.webp",
+        "imagePhotographer": "Tom Shutkin",
+        "imageSource": {
+          "sight": "My Khe Beach Da Nang",
+          "source": "Pexels",
+          "cityMatch": "pool",
+          "externalId": "40475943",
+          "sightMatch": "my+khe",
+          "originalLink": "https://www.pexels.com/photo/sunny-beach-day-at-my-khe-beach-in-da-nang-40475943/",
+          "photographer": "Tom Shutkin"
+        },
+        "supplierOriginal": {
+          "v": 1,
+          "source": "hanatour",
+          "items": [
+            {
+              "name": null,
+              "text": "다낭",
+              "label": null
+            },
+            {
+              "name": null,
+              "text": "다낭 - 청주시",
+              "label": null
+            },
+            {
+              "name": null,
+              "text": "청주시",
+              "label": null
+            }
+          ]
+        }
+      }
+    ],
+    "routeSummary": "청주시 → 다낭 → 호이안 → 내원교 → 광조 회관 → 턴키의 집",
+    "cities": [
+      "청주시",
+      "다낭",
+      "호이안",
+      "내원교",
+      "광조 회관",
+      "턴키의 집"
+    ],
+    "citiesCaption": "청주시 → 다낭 → 호이안 → 내원교 → 광조 회관 → 턴키의 집",
+    "itineraries": [
+      {
+        "id": 16533,
+        "day": 1,
+        "description": "청주시 · 다낭\n\n청주에서 출발해 다낭에 도착합니다. 이어서 청주시도 방문합니다. 숙소는 크라운 플라자 다낭 바이 IHG입니다."
+      },
+      {
+        "id": 16537,
+        "day": 5,
+        "description": "다낭 출발 · 귀국\n\n다낭에서 출발해 귀국합니다."
+      }
+    ],
+    "rawMeta": "{\"structuredSignals\": {\"flightStructured\": {\"outbound\": {\"departureAirport\": \"청주국제공항\", \"flightNo\": \"RF0531\"}, \"inbound\": {\"arrivalAirport\": \"청주국제공항\", \"flightNo\": \"RF0532\"}}}, \"routeSummary\": \"청주시 → 다낭 → 호이안 → 내원교 → 광조 회관 → 턴키의 집\", \"cities\": [\"청주시\", \"다낭\", \"호이안\", \"내원교\", \"광조 회관\", \"턴키의 집\"], \"citiesCaption\": \"청주시 → 다낭 → 호이안 → 내원교 → 광조 회관 → 턴키의 집\", \"routeRaw\": \"RF0531 청주국제공항 → 다낭 국제공항 / RF0532 다낭 국제공항 → 청주국제공항\"}"
+  }
 }

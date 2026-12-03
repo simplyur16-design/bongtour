@@ -52,6 +52,11 @@ export type DayRow = {
   routeText?: string | null
   description?: string | null
   imageDisplayName?: string | null
+  imageDisplayName2?: string | null
+  supplierOriginal?: {
+    items?: Array<{ text?: string | null; name?: string | null; label?: string | null }>
+    [k: string]: unknown
+  } | null
   imageKeyword?: string | null
   imageUrl?: string | null
   imagePhotographer?: string | null
@@ -79,6 +84,10 @@ export type GateV2Input = {
   schedule?: string | DayRow[] | null
   flightStructured?: FlightStructured | null
   rawMeta?: string | null
+  routeSummary?: string | null
+  cities?: string[] | null
+  citiesCaption?: string | null
+  itineraries?: Array<{ id?: number | string; day?: number | null; description?: string | null }> | null
   bgImageUrl?: string | null
   bgImageCityName?: string | null
   bgImagePlaceName?: string | null
@@ -110,6 +119,11 @@ export type GateV2Result = {
     primaryDestination: string | null
     days: DayRow[]
     flightStructured: FlightStructured | null
+    routeSummary: string | null
+    cities: string[] | null
+    citiesCaption: string | null
+    itineraries: Array<{ id?: number | string; day?: number | null; description?: string | null }>
+    rawMeta: string | null
   }
   /** true if after applying fixes there is no remaining hold */
   wouldRegister: boolean
@@ -187,6 +201,108 @@ function parseDays(schedule: GateV2Input['schedule']): DayRow[] {
     return []
   }
 }
+
+const DEP_SI_RE = /청주시|부산시|대구시|제주시/
+const VISIT_SENTENCE_RE = /이어서\s*(청주|부산|대구|제주)시?도\s*방문합니다\.?\s*/g
+
+function depLabelFromText(text: string): string | null {
+  if (/청주/.test(text)) return '청주'
+  if (/부산/.test(text)) return '부산'
+  if (/대구/.test(text)) return '대구'
+  if (/제주/.test(text)) return '제주'
+  return null
+}
+
+function rewriteDepRouteText(text: string, depLabel: string): string {
+  const si = `${depLabel}시`
+  return text
+    .replace(VISIT_SENTENCE_RE, '')
+    .replace(new RegExp(`([^\\s·\\-–—]+)(\\s*[·\\-–—]\\s*)${si}`, 'g'), `$1 → ${depLabel}`)
+    .replace(new RegExp(`${si}(\\s*[·\\-–—]\\s*)`, 'g'), `${depLabel} → `)
+}
+
+function rewriteStandaloneDepSi(text: string, depLabel: string, destCity: string, asPhoto: boolean): string {
+  const si = `${depLabel}시`
+  const trimmed = text.trim()
+  if (trimmed === si || trimmed === depLabel && asPhoto) return destCity
+  return text.replace(new RegExp(si, 'g'), asPhoto ? destCity : depLabel)
+}
+
+function rewriteSupplierItems(
+  items: Array<{ text?: string | null; name?: string | null; label?: string | null }>,
+  depLabel: string,
+  destCity: string,
+  role: 'outbound' | 'return' | 'other',
+): typeof items {
+  const si = `${depLabel}시`
+  return items.map((it, idx) => {
+    const t = String(it.text ?? '')
+    if (!t) return it
+    if (t === si || t === depLabel && role === 'outbound' && idx === 0) {
+      const next = role === 'return' || (role !== 'outbound' && idx === items.length - 1) ? depLabel : `${depLabel} 출발`
+      return { ...it, text: next }
+    }
+    return { ...it, text: rewriteStandaloneDepSi(rewriteDepRouteText(t, depLabel), depLabel, destCity, false) }
+  })
+}
+
+function dropDepSiFromCities(cities: string[], depLabel: string): string[] {
+  const si = `${depLabel}시`
+  return cities.filter((c) => c !== si)
+}
+
+function rewriteRouteSummary(text: string, depLabel: string): string {
+  const si = `${depLabel}시`
+  return rewriteDepRouteText(text, depLabel)
+    .replace(new RegExp(`^${si}\\s*→\\s*`), '')
+    .replace(new RegExp(`${si}`, 'g'), depLabel)
+}
+
+type RouteCityFields = {
+  routeSummary: string | null
+  cities: string[] | null
+  citiesCaption: string | null
+  rawMetaObj: Record<string, unknown> | null
+}
+
+function extractRouteCityFields(input: GateV2Input): RouteCityFields {
+  let routeSummary = input.routeSummary ?? null
+  let cities = input.cities ?? null
+  let citiesCaption = input.citiesCaption ?? null
+  let rawMetaObj: Record<string, unknown> | null = null
+  if (input.rawMeta) {
+    try {
+      const v = JSON.parse(input.rawMeta) as unknown
+      if (v && typeof v === 'object') rawMetaObj = v as Record<string, unknown>
+    } catch {
+      rawMetaObj = null
+    }
+  }
+  const pick = (obj: unknown) => {
+    if (!obj || typeof obj !== 'object') return
+    const rec = obj as Record<string, unknown>
+    if (typeof rec.routeSummary === 'string' && routeSummary == null) routeSummary = rec.routeSummary
+    if (Array.isArray(rec.cities) && cities == null) cities = rec.cities.map((c) => String(c))
+    if (typeof rec.citiesCaption === 'string' && citiesCaption == null) citiesCaption = rec.citiesCaption
+  }
+  if (rawMetaObj) {
+    pick(rawMetaObj)
+    for (const v of Object.values(rawMetaObj)) pick(v)
+  }
+  return { routeSummary, cities, citiesCaption, rawMetaObj }
+}
+
+function patchRouteFieldsInObj(obj: Record<string, unknown>, routeSummary: string | null, cities: string[] | null, citiesCaption: string | null): void {
+  if ('routeSummary' in obj && routeSummary != null) obj.routeSummary = routeSummary
+  if ('cities' in obj && cities != null) obj.cities = cities
+  if ('citiesCaption' in obj && citiesCaption != null) obj.citiesCaption = citiesCaption
+  for (const v of Object.values(obj)) {
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      patchRouteFieldsInObj(v as Record<string, unknown>, routeSummary, cities, citiesCaption)
+    }
+  }
+}
+
 
 export function parseFlightStructured(
   flight: FlightStructured | null | undefined,
@@ -449,38 +565,96 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
     }
   }
 
-  // (4) departure city used as a visited place in captions/summaries
+  // (4) departure city injected as a visited place (titles, visit lists, cities, photo names, route)
+  let routeFields = extractRouteCityFields(input)
+  let itineraries = (input.itineraries ?? []).map((it) => ({ ...it }))
   const depCityRe =
     /청주시|부산시|대구시|제주시|이어서\s*(청주|부산|대구|제주)시?도\s*방문/
+  const destCityDefault = String(destination ?? input.destination ?? '').split('/')[0]?.trim() || '도착지'
+
   for (let i = 0; i < days.length; i++) {
     const d = days[i]
-    const blob = `${d.title ?? ''} ${d.routeText ?? ''} ${d.description ?? ''} ${d.city ?? ''} ${d.imageDisplayName ?? ''}`
+    const itemsText = (d.supplierOriginal?.items ?? []).map((it) => it.text ?? '').join(' ')
+    const blob = `${d.title ?? ''} ${d.routeText ?? ''} ${d.description ?? ''} ${d.city ?? ''} ${d.imageDisplayName ?? ''} ${d.imageDisplayName2 ?? ''} ${itemsText}`
     if (!depCityRe.test(blob)) continue
-    const destHint = input.destination || primaryTitlePlace(d.title) || '도착지'
-    const from = { title: d.title, routeText: d.routeText, description: d.description, imageDisplayName: d.imageDisplayName, city: d.city }
-    const isArrivalDay = i === 0 || /출발|도착/.test(String(d.title ?? '') + String(d.description ?? ''))
-    if (isArrivalDay) {
-      const destCity = String(destination ?? destHint).split('/')[0]?.trim() || '도착지'
-      const depLabel = /청주/.test(blob) ? '청주' : /부산/.test(blob) ? '부산' : /대구/.test(blob) ? '대구' : '제주'
-      d.title = `${depLabel} → ${destCity}`
-      d.routeText = `${depLabel}공항 → ${destCity}`
-      if (d.description) {
-        d.description = d.description
-          .replace(/이어서\s*(청주|부산|대구|제주)시?도\s*방문합니다\.?\s*/g, '')
-          .replace(/청주시|부산시|대구시|제주시/g, depLabel)
+    const destHint = input.destination || primaryTitlePlace(d.title) || destCityDefault
+    const destCity = String(destination ?? destHint).split('/')[0]?.trim() || destCityDefault
+    const depLabel = depLabelFromText(blob) ?? '청주'
+    const from = {
+      title: d.title,
+      routeText: d.routeText,
+      description: d.description,
+      imageDisplayName: d.imageDisplayName,
+      imageDisplayName2: d.imageDisplayName2,
+      city: d.city,
+      supplierOriginal: d.supplierOriginal,
+    }
+    const isReturnDay =
+      i === days.length - 1 &&
+      (/귀국/.test(`${d.title ?? ''} ${d.description ?? ''} ${d.routeText ?? ''}`) ||
+        depCityRe.test(`${d.city ?? ''} ${itemsText}`))
+    const isOutboundDay = i === 0 || (/도착/.test(`${d.title ?? ''} ${d.description ?? ''}`) && !isReturnDay)
+
+    if (isReturnDay) {
+      if (d.city && depCityRe.test(d.city)) d.city = `${destCity} → ${depLabel}`
+      if (d.title && depCityRe.test(d.title)) d.title = rewriteDepRouteText(d.title, depLabel)
+      if (d.routeText && depCityRe.test(d.routeText)) d.routeText = rewriteDepRouteText(d.routeText, depLabel)
+      if (d.description) d.description = rewriteDepRouteText(d.description, depLabel)
+      if (d.imageDisplayName && depCityRe.test(d.imageDisplayName)) d.imageDisplayName = destCity
+      if (d.imageDisplayName2 && depCityRe.test(d.imageDisplayName2)) d.imageDisplayName2 = destCity
+      if (d.supplierOriginal?.items) {
+        d.supplierOriginal = {
+          ...d.supplierOriginal,
+          items: rewriteSupplierItems(d.supplierOriginal.items, depLabel, destCity, 'return'),
+        }
       }
-      if (!d.imageDisplayName || depCityRe.test(d.imageDisplayName)) d.imageDisplayName = destCity
-      if (d.city && depCityRe.test(d.city)) d.city = destCity
       fixes.push({
         field: `schedule.day${d.day ?? i + 1}`,
         from,
-        to: { title: d.title, routeText: d.routeText, description: d.description, imageDisplayName: d.imageDisplayName, city: d.city },
+        to: {
+          title: d.title,
+          routeText: d.routeText,
+          description: d.description,
+          imageDisplayName: d.imageDisplayName,
+          imageDisplayName2: d.imageDisplayName2,
+          city: d.city,
+          supplierOriginal: d.supplierOriginal,
+        },
+        reason: 'departure_city_as_visited',
+        note: '귀국 구간은 도착 도시로만 표기하고 출발 도시를 방문지처럼 쓰지 않는다.',
+      })
+      log.push(`fix(4): day ${d.day ?? i + 1} return leg is ${destCity} → ${depLabel}, not a visited ${depLabel}시`)
+    } else if (isOutboundDay) {
+      d.title = `${depLabel} → ${destCity}`
+      d.routeText = `${depLabel}공항 → ${destCity}`
+      if (d.description) d.description = rewriteDepRouteText(d.description, depLabel)
+      if (!d.imageDisplayName || depCityRe.test(d.imageDisplayName)) d.imageDisplayName = destCity
+      if (d.imageDisplayName2 && depCityRe.test(d.imageDisplayName2)) d.imageDisplayName2 = destCity
+      if (d.city && depCityRe.test(d.city)) d.city = `${depLabel} → ${destCity}`
+      if (d.supplierOriginal?.items) {
+        d.supplierOriginal = {
+          ...d.supplierOriginal,
+          items: rewriteSupplierItems(d.supplierOriginal.items, depLabel, destCity, 'outbound'),
+        }
+      }
+      fixes.push({
+        field: `schedule.day${d.day ?? i + 1}`,
+        from,
+        to: {
+          title: d.title,
+          routeText: d.routeText,
+          description: d.description,
+          imageDisplayName: d.imageDisplayName,
+          imageDisplayName2: d.imageDisplayName2,
+          city: d.city,
+          supplierOriginal: d.supplierOriginal,
+        },
         reason: 'departure_city_as_visited',
         note: '출발 도시가 방문지처럼 쓰여 출발→도착 문구로 고친다.',
       })
       log.push(`fix(4): day ${d.day ?? i + 1} caption no longer treats ${depLabel} as a visited city`)
     } else if (d.description && /이어서\s*(청주|부산|대구|제주)시?도\s*방문/.test(d.description)) {
-      d.description = d.description.replace(/이어서\s*(청주|부산|대구|제주)시?도\s*방문합니다\.?\s*/g, '')
+      d.description = d.description.replace(VISIT_SENTENCE_RE, '')
       fixes.push({
         field: `schedule.day${d.day ?? i + 1}.description`,
         from,
@@ -490,12 +664,80 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
       })
       log.push(`fix(4): stripped departure-city visit sentence on day ${d.day ?? i + 1}`)
     } else {
-      holds.push({
+      // Generic cleanup of 시 names in city/title/photo/route/supplier without inventing a new day title
+      if (d.title) d.title = rewriteDepRouteText(d.title, depLabel)
+      if (d.routeText) d.routeText = rewriteDepRouteText(d.routeText, depLabel)
+      if (d.description) d.description = rewriteDepRouteText(d.description, depLabel)
+      if (d.city && depCityRe.test(d.city)) d.city = rewriteDepRouteText(d.city, depLabel)
+      if (d.imageDisplayName && depCityRe.test(d.imageDisplayName)) d.imageDisplayName = destCity
+      if (d.imageDisplayName2 && depCityRe.test(d.imageDisplayName2)) d.imageDisplayName2 = destCity
+      if (d.supplierOriginal?.items) {
+        d.supplierOriginal = {
+          ...d.supplierOriginal,
+          items: rewriteSupplierItems(d.supplierOriginal.items, depLabel, destCity, 'other'),
+        }
+      }
+      fixes.push({
+        field: `schedule.day${d.day ?? i + 1}`,
+        from,
+        to: {
+          title: d.title,
+          routeText: d.routeText,
+          description: d.description,
+          imageDisplayName: d.imageDisplayName,
+          city: d.city,
+          supplierOriginal: d.supplierOriginal,
+        },
         reason: 'departure_city_as_visited',
-        detail: `day ${d.day ?? i + 1} 문구에 출발 도시가 방문지처럼 남음`,
-        autoFixed: false,
+        note: '출발 도시 시 표기를 방문지가 아닌 출발/도착 표기로 고친다.',
       })
+      log.push(`fix(4): day ${d.day ?? i + 1} dropped visited-place ${depLabel}시 wording`)
     }
+  }
+
+  // Product-level cities / routeSummary / photo-route lists / itinerary descriptions
+  const routeBlob = `${routeFields.routeSummary ?? ''} ${(routeFields.cities ?? []).join(' ')} ${routeFields.citiesCaption ?? ''} ${itineraries.map((it) => it.description ?? '').join(' ')}`
+  const routeDep = depLabelFromText(routeBlob) ?? depLabelFromText(`${title ?? ''} ${days.map((d) => d.title ?? '').join(' ')}`)
+  if (routeDep && DEP_SI_RE.test(routeBlob)) {
+    const destCity = destCityDefault === '도착지'
+      ? (days[0]?.title?.split('→')[1]?.trim() || destCityDefault)
+      : destCityDefault
+    const fromRoute = {
+      routeSummary: routeFields.routeSummary,
+      cities: routeFields.cities,
+      citiesCaption: routeFields.citiesCaption,
+    }
+    if (routeFields.routeSummary) routeFields.routeSummary = rewriteRouteSummary(routeFields.routeSummary, routeDep)
+    if (routeFields.citiesCaption) routeFields.citiesCaption = rewriteRouteSummary(routeFields.citiesCaption, routeDep)
+    if (routeFields.cities) routeFields.cities = dropDepSiFromCities(routeFields.cities, routeDep)
+    for (const it of itineraries) {
+      if (it.description && depCityRe.test(it.description)) {
+        const parts = it.description.split(/\n+/)
+        const dayIdx = Math.max(0, (it.day ?? 1) - 1)
+        const isReturn = it.day != null && days.length > 0 && it.day === days.length
+        if (isReturn) it.description = rewriteDepRouteText(it.description, routeDep)
+        else if (dayIdx === 0) {
+          const body = rewriteDepRouteText(parts.slice(1).join('\n\n') || it.description, routeDep)
+          it.description = `${routeDep} → ${destCity}${body ? `\n\n${body.replace(/^\s+/, '')}` : ''}`
+        } else it.description = rewriteDepRouteText(it.description, routeDep)
+      }
+    }
+    if (routeFields.rawMetaObj) {
+      patchRouteFieldsInObj(routeFields.rawMetaObj, routeFields.routeSummary, routeFields.cities, routeFields.citiesCaption)
+    }
+    fixes.push({
+      field: 'route.cities',
+      from: fromRoute,
+      to: {
+        routeSummary: routeFields.routeSummary,
+        cities: routeFields.cities,
+        citiesCaption: routeFields.citiesCaption,
+        itineraries,
+      },
+      reason: 'departure_city_as_visited',
+      note: '경로·방문 도시 목록에서 출발 도시를 방문지처럼 쓰지 않는다.',
+    })
+    log.push(`fix(4): routeSummary/cities no longer list ${routeDep}시 as a visited place`)
   }
 
   // Destination vs itinerary/title (0271-style). Auto-fix when the title clearly names a different destination.
@@ -669,6 +911,11 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
       primaryDestination,
       days,
       flightStructured: patchedFlight,
+      routeSummary: routeFields.routeSummary,
+      cities: routeFields.cities,
+      citiesCaption: routeFields.citiesCaption,
+      itineraries,
+      rawMeta: routeFields.rawMetaObj ? JSON.stringify(routeFields.rawMetaObj) : (input.rawMeta ?? null),
     },
     wouldAutoFix: fixes.length > 0,
     wouldHold: unresolved.length > 0,

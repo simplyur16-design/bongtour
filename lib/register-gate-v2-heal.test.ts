@@ -15,6 +15,19 @@ const fx = JSON.parse(
 ) as {
   'pkg-hn-0303': { title: string; destination: string; primaryDestination: string; localDepartureTag: string[]; flightStructured: FlightStructured; days: DayRow[] }
   'pkg-hn-0304': { title: string; destination: string; primaryDestination: string; localDepartureTag: string[]; departureAirportLabel: string; days: DayRow[] }
+  'pkg-hn-0304-original': {
+    title: string
+    destination: string
+    primaryDestination: string
+    localDepartureTag: string[]
+    departureAirportLabel: string
+    days: DayRow[]
+    routeSummary: string
+    cities: string[]
+    citiesCaption: string
+    itineraries: Array<{ id?: number; day?: number; description?: string }>
+    rawMeta: string
+  }
   'pkg-yb-0198': { title: string; destination: string; primaryDestination: string; bgImageUrl: string; days: DayRow[] }
   'pkg-hn-0270': { title: string; destination: string; primaryDestination: string; localDepartureTag: string[]; departureAirportLabel: string; bgImageUrl: string; bgImagePlaceName: string; days: DayRow[]; flightStructured: FlightStructured }
   'pkg-hn-0271': { title: string; destination: string; primaryDestination: string; bgImageUrl: string; days: DayRow[] }
@@ -102,6 +115,57 @@ describe('register-gate-v2-heal fixtures', () => {
     expect(r.patched.destination).not.toMatch(/호치민/)
     expect(r.wouldHold).toBe(false)
     expect(r.wouldRegister).toBe(true)
+  })
+
+
+  it("pkg-hn-0304 original: strips departure city from day titles, visit lists, cities, photo names, route, return leg and itinerary", () => {
+    const p = fx['pkg-hn-0304-original']
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-hn-0304',
+      title: p.title,
+      destination: p.destination,
+      primaryDestination: p.primaryDestination,
+      localDepartureTag: p.localDepartureTag,
+      departureAirportLabel: p.departureAirportLabel,
+      schedule: p.days,
+      routeSummary: p.routeSummary,
+      cities: p.cities,
+      citiesCaption: p.citiesCaption,
+      itineraries: p.itineraries,
+      rawMeta: p.rawMeta,
+      photoPool: fx.photoPool,
+    })
+    expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.departure_city_as_visited)).toBe(true)
+    expect(r.wouldHold).toBe(false)
+    const day1 = r.patched.days.find((d) => d.day === 1)
+    expect(day1?.title).toMatch(/청주\s*→\s*다낭/)
+    expect(day1?.title ?? '').not.toMatch(/청주시/)
+    expect(day1?.city ?? '').toMatch(/청주\s*→\s*다낭/)
+    expect(day1?.city ?? '').not.toMatch(/청주시/)
+    expect(day1?.description ?? '').not.toMatch(/청주시도 방문/)
+    expect(day1?.imageDisplayName ?? '').not.toMatch(/청주시/)
+    expect(day1?.imageDisplayName2 ?? '').not.toMatch(/청주시/)
+    expect(day1?.imageDisplayName).toBeTruthy()
+    const d1items = (day1?.supplierOriginal?.items ?? []).map((it) => it.text)
+    expect(d1items).toEqual(['청주 출발', '청주 → 다낭', '다낭'])
+    const day5 = r.patched.days.find((d) => d.day === 5)
+    expect(day5?.title).toMatch(/다낭 출발/)
+    expect(day5?.city).toMatch(/다낭\s*→\s*청주/)
+    expect(day5?.city ?? '').not.toMatch(/청주시/)
+    const d5items = (day5?.supplierOriginal?.items ?? []).map((it) => it.text)
+    expect(d5items).toEqual(['다낭', '다낭 → 청주', '청주'])
+    expect(r.patched.cities ?? []).not.toContain('청주시')
+    expect(r.patched.cities ?? []).toContain('다낭')
+    expect(r.patched.routeSummary ?? '').not.toMatch(/청주시/)
+    expect(r.patched.routeSummary ?? '').toMatch(/^다낭/)
+    expect(r.patched.citiesCaption ?? '').not.toMatch(/청주시/)
+    const itin1 = r.patched.itineraries.find((it) => it.day === 1)
+    expect(itin1?.description ?? '').not.toMatch(/청주시/)
+    expect(itin1?.description ?? '').not.toMatch(/방문합니다/)
+    expect(r.patched.rawMeta ?? '').toMatch(/청주국제공항/)
+    expect(r.patched.rawMeta ?? '').not.toMatch(/청주시/)
+    expect(p.title).toMatch(/\[청주출발\]/)
+    expect(r.patched.title).toMatch(/\[청주출발\]/)
   })
 
   it('pkg-yb-0198: Boracay title/cover/day match — v2 does not false-hold', () => {
