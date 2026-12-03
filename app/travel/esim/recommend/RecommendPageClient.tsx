@@ -21,6 +21,7 @@ import {
   esimCountryPickerBackAction,
   navigateToEsimCountryPicker,
   shouldRedirectRecommendToLandingPickerNow,
+  shouldShowRecommendQueryBootShell,
 } from "@/lib/bongsim/recommend/country-picker-landing";
 import type { CountryCatalogMeta } from "@/lib/bongsim/data/list-country-catalog-meta";
 import type { CountryOption } from "@/lib/bongsim/types";
@@ -287,7 +288,14 @@ export default function RecommendPageClient({
     viewStep,
   });
 
-  if (!clientReady || (fromCheckout && !funnelHydrated)) {
+  if (
+    shouldShowRecommendQueryBootShell({
+      clientReady,
+      countryCode: countryFromQuery,
+      fromCheckout,
+      funnelHydrated,
+    })
+  ) {
     return (
       <div className="min-h-screen bg-bt-page">
         <Header />

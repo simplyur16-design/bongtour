@@ -34,6 +34,23 @@ export function shouldRedirectRecommendToLandingPickerNow(opts: {
   });
 }
 
+/**
+ * 「불러오는 중…」 셸을 그릴지.
+ * 랜딩에서 ?country=로 들어온 클라 전환은 이미 쿼리를 읽었으므로 즉시 페인트한다.
+ * hydration 직후처럼 쿼리가 아직 null일 때만 한 틱 가린다. 모든 진입을 clientReady에 묶으면
+ * 일반 진입이 「불러오는 중…」으로 한 번 깜빡인다.
+ */
+export function shouldShowRecommendQueryBootShell(opts: {
+  clientReady: boolean;
+  countryCode: string | null;
+  fromCheckout: boolean;
+  funnelHydrated: boolean;
+}): boolean {
+  if (opts.fromCheckout && !opts.funnelHydrated) return true;
+  if (!opts.clientReady && !opts.countryCode && !opts.fromCheckout) return true;
+  return false;
+}
+
 export function esimCountryPickerBackAction(opts: {
   referrer: string;
   currentOrigin: string;

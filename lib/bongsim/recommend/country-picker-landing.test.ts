@@ -3,6 +3,7 @@ import {
   esimCountryPickerBackAction,
   shouldRedirectRecommendToLandingPicker,
   shouldRedirectRecommendToLandingPickerNow,
+  shouldShowRecommendQueryBootShell,
 } from "@/lib/bongsim/recommend/country-picker-landing";
 import { bongsimCountryPickerHref, ESIM_COUNTRY_PICKER_HASH } from "@/lib/bongsim/constants";
 
@@ -60,6 +61,49 @@ describe("country-picker-landing", () => {
         fromCheckout: false,
         countryCode: null,
         viewStep: 2,
+      }),
+    ).toBe(false);
+  });
+
+  it("shows boot shell only while the query is unread, not on client nav with ?country=", () => {
+    expect(
+      shouldShowRecommendQueryBootShell({
+        clientReady: false,
+        countryCode: null,
+        fromCheckout: false,
+        funnelHydrated: true,
+      }),
+    ).toBe(true);
+    expect(
+      shouldShowRecommendQueryBootShell({
+        clientReady: false,
+        countryCode: "jp",
+        fromCheckout: false,
+        funnelHydrated: true,
+      }),
+    ).toBe(false);
+    expect(
+      shouldShowRecommendQueryBootShell({
+        clientReady: true,
+        countryCode: null,
+        fromCheckout: false,
+        funnelHydrated: true,
+      }),
+    ).toBe(false);
+    expect(
+      shouldShowRecommendQueryBootShell({
+        clientReady: false,
+        countryCode: null,
+        fromCheckout: true,
+        funnelHydrated: false,
+      }),
+    ).toBe(true);
+    expect(
+      shouldShowRecommendQueryBootShell({
+        clientReady: true,
+        countryCode: null,
+        fromCheckout: true,
+        funnelHydrated: true,
       }),
     ).toBe(false);
   });
