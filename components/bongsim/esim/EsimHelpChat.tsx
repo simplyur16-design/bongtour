@@ -21,7 +21,7 @@ import {
   esimHelpCategoriesForContext,
   esimHelpCategory,
   esimHelpTranscript,
-  splitHelpAnswer,
+  splitHelpQuestion,
   type ChatMood,
   type EsimHelpChatContext,
 } from '@/lib/esim-help-chat'
@@ -74,14 +74,14 @@ export default function EsimHelpChat() {
   const category = categoryId ? esimHelpCategory(categoryId, chatContext) : null
   const isContact = categoryId === ESIM_HELP_CONTACT_CATEGORY.id
   const question = category && questionId ? category.questions.find((item) => item.id === questionId) ?? null : null
-  const parts = question ? splitHelpAnswer(question.answer) : null
+  const parts = question ? splitHelpQuestion(question) : null
   const picked = orders ? orders.find((o) => o.order_number === pickedNo) ?? (orders.length === 1 ? orders[0] : null) : null
   const orderLine = picked && isContact ? helpOrderStatusLine(picked) : null
   const mood: ChatMood = orderLine ? 'sorry' : question ? 'help' : isContact ? 'think' : 'hello'
   const inquiry = [category?.label, question?.question].filter(Boolean).join(' > ')
   const summary = buildAgentHandoffSummary({ order: picked, email: email || emailRef.current, inquiry })
   const transcript = esimHelpTranscript(
-    [category?.label, question?.question, question?.answer, picked ? summary : null].filter((item): item is string => Boolean(item)),
+    [category?.label, question?.question, question?.preview, question?.answer, picked ? summary : null].filter((item): item is string => Boolean(item)),
   )
 
   function goHome() {
@@ -233,7 +233,7 @@ export default function EsimHelpChat() {
                       onClick={() => setExpanded((value) => !value)}
                       aria-expanded={expanded}
                     >
-                      {expanded ? '접기' : '더 보기'}
+                      {expanded ? '접기' : parts.expandLabel || '더 보기'}
                     </button>
                   ) : null}
                 </div>

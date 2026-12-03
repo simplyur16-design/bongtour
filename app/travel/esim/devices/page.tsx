@@ -136,7 +136,7 @@ export default function EsimDevicesPage() {
               문제가 있으신가요?
             </h2>
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600 lg:text-base">
-              설치·사용 문의는 24시간 고객센터로 연결됩니다.
+              챗봇·고객센터 24시간 운영
             </p>
             <div className="mt-4 flex justify-center">
               <EsimMypageUsimsaCsLinks

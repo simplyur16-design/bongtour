@@ -101,7 +101,7 @@ describe('buildTalktalkDraft', () => {
     expect(blob).toContain('해당 상품은 1인실 금액 확인 후 안내')
     expect(blob).toContain('항공사 규약에 따릅니다')
     expect(blob).not.toContain('가능, 무료')
-    expect(blob).toContain('상품별로 다름')
+    expect(blob).toContain('충전은 되지 않아요')
     expect(blob).toContain('상품별 고지 내용을 확인해 주세요')
     expect(blob).not.toMatch(/무비자\s*:\s*[가-힣]{2,}(?:,|·)/)
   })

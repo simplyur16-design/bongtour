@@ -9,9 +9,10 @@ type TopupUi = {
   qr_code_img_url: string | null;
   smdp: string | null;
   activate_code: string | null;
+  iccid: string | null;
 };
 
-type OrderRow = {
+export type OrderRow = {
   order_id: string;
   order_number: string;
   status: string;
@@ -102,12 +103,42 @@ function ManualInstallField({ label, value, copyLabel }: { label: string; value:
   );
 }
 
+function MaskedInstallField({ label, value, copyLabel }: { label: string; value: string; copyLabel: string }) {
+  const [revealed, setRevealed] = useState(false);
+  return (
+    <div className="mt-3 text-left">
+      <p className="text-xs font-medium text-slate-600">{label}</p>
+      <p className="mt-1 break-all rounded-lg bg-slate-50 p-3 font-mono text-[11px] leading-relaxed text-slate-800">
+        {revealed ? value : "••••••••"}
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          onClick={() => setRevealed((v) => !v)}
+        >
+          {revealed ? "숨기기" : "코드 보기"}
+        </button>
+        {revealed ? <CopyButton text={value} label={copyLabel} /> : null}
+      </div>
+    </div>
+  );
+}
+
+function orderIccids(order: OrderRow): string[] {
+  const values = order.topups.map((t) => t.iccid?.trim() ?? "").filter(Boolean);
+  if (order.traveler_verification_iccid?.trim() && !values.includes(order.traveler_verification_iccid.trim())) {
+    values.push(order.traveler_verification_iccid.trim());
+  }
+  return [...new Set(values)];
+}
+
 import MypagePageHeading from '@/components/mypage/MypagePageHeading'
 import { EsimTravelerVerificationCallout } from "@/components/bongsim/esim/EsimTravelerVerificationCallout";
 import { EsimMypageUsimsaCsLinks } from "@/components/bongsim/EsimMypageUsimsaCsLinks";
 import { OrderCompleteRefundActions } from "@/components/bongsim/order-complete/OrderCompleteRefundActions";
 
-export default function MyEsimOrdersClient() {
+export default function MyEsimOrdersClient({ previewOrders }: { previewOrders?: OrderRow[] } = {}) {
   const [rows, setRows] = useState<OrderRow[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [qrModal, setQrModal] = useState<OrderRow | null>(null);
@@ -139,8 +170,12 @@ export default function MyEsimOrdersClient() {
   }, []);
 
   useEffect(() => {
+    if (previewOrders) {
+      setRows(previewOrders);
+      return;
+    }
     void load();
-  }, [load]);
+  }, [load, previewOrders]);
 
   const maxDaily = useMemo(() => {
     if (!usage?.history?.length) return 1;
@@ -174,7 +209,7 @@ export default function MyEsimOrdersClient() {
     <div className="text-[#1F1B2D]">
       <MypagePageHeading
         title="내 eSIM 주문내역"
-        description="결제 완료 주문은 데이터를 사용하지 않았을 때 아래에서 주문 취소·환불할 수 있습니다."
+        description="eSIM 설치 전이면 환불되며, 처리는 고객센터에서 합니다"
       />
 
       {err ? <p className="text-sm text-red-600">{err}</p> : null}
@@ -228,15 +263,36 @@ export default function MyEsimOrdersClient() {
               </div>
             </dl>
 
+            {o.can_show_qr && o.qr_code_img_url ? (
+              <div className="mt-4 flex justify-center rounded-xl border border-teal-100 bg-white p-3">
+                {/* eslint-disable-next-line @next/next/no-img-element -- 외부 eSIM QR URL 동적 도메인 */}
+                <img
+                  src={o.qr_code_img_url}
+                  alt="eSIM QR"
+                  className="h-44 w-44 object-contain"
+                />
+              </div>
+            ) : null}
+            {orderIccids(o).length ? (
+              <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left">
+                <p className="text-xs font-medium text-slate-600">ICCID</p>
+                {orderIccids(o).map((id) => (
+                  <p key={id} className="mt-1 break-all font-mono text-xs text-slate-800">
+                    {id}
+                  </p>
+                ))}
+              </div>
+            ) : null}
+
             <div className="mt-4 flex flex-wrap gap-2">
-              {o.can_show_qr && (o.qr_code_img_url || o.topups.some((t) => t.qr_code_img_url)) ? (
+              {o.can_show_qr ? (
                 <button
                   type="button"
                   className="rounded-xl bg-gradient-to-r from-teal-500 to-cyan-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:from-teal-600 hover:to-cyan-700"
                   onClick={() => setQrModal(o)}
                 >
-                  {o.topups.filter((t) => t.qr_code_img_url).length > 1
-                    ? `QR코드 ${o.topups.filter((t) => t.qr_code_img_url).length}개 보기`
+                  {o.topups.filter((t) => t.qr_code_img_url || t.smdp || t.activate_code).length > 1
+                    ? "QR·설치정보 보기"
                     : "QR코드 보기"}
                 </button>
               ) : null}
@@ -285,8 +341,7 @@ export default function MyEsimOrdersClient() {
           고객센터
         </h2>
         <p className="mt-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
-          eSIM 설치·사용 중 문제가 있으면 아래 고객센터를 이용해 주세요. 구매·결제 등 일반 문의는
-          봉투어 고객센터(09:00-18:00 KST)를 이용해 주세요.
+          챗봇·고객센터 24시간 운영. eSIM 설치·사용 중 문제가 있으면 아래 고객센터를 이용해 주세요.
         </p>
         <EsimMypageUsimsaCsLinks className="mt-4" showHeading={false} />
       </section>
@@ -314,11 +369,11 @@ export default function MyEsimOrdersClient() {
             </div>
             {(() => {
               const units =
-                qrModal.topups?.filter((t) => t.qr_code_img_url || t.smdp || t.activate_code) ?? [];
+                qrModal.topups?.filter((t) => t.qr_code_img_url || t.smdp || t.activate_code || t.iccid) ?? [];
               const list =
                 units.length > 0
                   ? units
-                  : qrModal.qr_code_img_url || qrModal.sm_dp_plus_address || qrModal.activation_code
+                  : qrModal.qr_code_img_url || qrModal.sm_dp_plus_address || qrModal.activation_code || qrModal.traveler_verification_iccid
                     ? [
                         {
                           topup_id: "primary",
@@ -326,6 +381,7 @@ export default function MyEsimOrdersClient() {
                           qr_code_img_url: qrModal.qr_code_img_url,
                           smdp: qrModal.sm_dp_plus_address,
                           activate_code: qrModal.activation_code,
+                          iccid: qrModal.traveler_verification_iccid,
                         },
                       ]
                     : [];
@@ -358,11 +414,14 @@ export default function MyEsimOrdersClient() {
                             <ManualInstallField label="SM-DP+ 주소" value={u.smdp} copyLabel="주소 복사" />
                           ) : null}
                           {u.activate_code ? (
-                            <ManualInstallField
+                            <MaskedInstallField
                               label="활성화 코드"
                               value={u.activate_code}
                               copyLabel="코드 복사"
                             />
+                          ) : null}
+                          {u.iccid ? (
+                            <ManualInstallField label="ICCID" value={u.iccid} copyLabel="ICCID 복사" />
                           ) : null}
                         </div>
                       ) : null}

@@ -845,7 +845,7 @@ export const ADMIN_DRAFT_FAQ: readonly TalktalkDraftFaqItem[] = [
   esim(
     'esim-move',
     '다른 휴대폰으로 옮길 수 있나요?',
-    guideFaq('eSIM을 다른 휴대폰으로 옮길 수 있나요?', PRECHECK_FAQ),
+    'eSIM QR코드는 1회만 사용 가능하며, 삭제 시 재설치가 불가합니다. 같은 QR을 여러 기기에 반복 설치할 수 없습니다.',
     'lib/bongsim/esim-guide-content.ts',
   ),
   esim(
@@ -853,6 +853,12 @@ export const ADMIN_DRAFT_FAQ: readonly TalktalkDraftFaqItem[] = [
     '유심과 eSIM을 같이 쓰면 데이터는 어디로 가나요?',
     guideFaq('듀얼심(유심+eSIM)인데 데이터만 eSIM으로 쓰려면?', PRECHECK_FAQ),
     'lib/bongsim/esim-guide-content.ts',
+  ),
+  esim(
+    'esim-qr-resend',
+    'QR을 다시 받을 수 있나요?',
+    '홈페이지 내 eSIM에서 다시 볼 수 있어요.',
+    'app/mypage/esim/MyEsimOrdersClient.tsx',
   ),
   esim(
     'esim-qr-missing',
@@ -863,7 +869,7 @@ export const ADMIN_DRAFT_FAQ: readonly TalktalkDraftFaqItem[] = [
   esim(
     'esim-refund',
     'eSIM 환불은 언제 되나요?',
-    'QR코드 미사용(미활성화) 시 전액 환불 가능합니다. QR코드 사용(활성화) 후에는 환불되지 않습니다. 제품 결함 시에는 전액 환불 또는 재발급입니다. 환불·이용 문의는 고객센터에서 24시간 접수합니다.',
+    'eSIM 설치 전이면 환불되며, 처리는 고객센터에서 합니다',
     'app/travel/esim/policy/page.tsx',
     ['esim', 'refund'],
   ),
@@ -882,7 +888,7 @@ export const ADMIN_DRAFT_FAQ: readonly TalktalkDraftFaqItem[] = [
   officialEsim(
     'esim-reg-wifi',
     '등록이 안 될 때 Wi-Fi는 무엇을 확인하나요?',
-    'Wi-Fi 신호를 확인하세요. 보안되지 않은 네트워크 같은 보안 경고가 있는 Wi-Fi에서는 등록이 되지 않을 수 있고, 핫스팟으로 등록하는 것도 되지 않을 수 있습니다.',
+    '신호가 강한 Wi-Fi에서 하세요. ‘보안되지 않은 네트워크’, ‘네트워크 취약함’ 표시가 뜨는 Wi-Fi나 핫스팟에서는 등록이 안 될 수 있습니다.',
   ),
   officialEsim(
     'esim-reg-manual-ios',
@@ -1075,8 +1081,8 @@ export const ADMIN_DRAFT_FAQ: readonly TalktalkDraftFaqItem[] = [
   ),
   inquiry(
     'boss-esim-topup',
-    '데이터가 떨어지면 고객이 어떻게 충전하나요?',
-    '충전 가능 여부는 상품별로 다름에 유의해 주세요. 이용 중인 상품명을 알려 주시면 고객센터에서 확인해 안내해 드려요.',
+    '데이터가 떨어지면 충전할 수 있나요?',
+    '충전은 되지 않아요. 더 필요하면 새 상품을 구매해 주세요.',
     'docs/talktalk-faq-inventory-1116.md',
     ['esim'],
     'esim',
@@ -1190,7 +1196,7 @@ const TOPIC_SUBGROUP_LABEL: Record<TalktalkFaqTopic, string> = {
 const ESIM_SUBGROUP_IDS: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['설치·개통', ['esim-iphone', 'esim-android', 'esim-when', 'esim-reg-wifi', 'esim-reg-manual-ios', 'esim-reg-manual-android', 'esim-reg-reset', 'esim-carrier-popup', 'esim-add-ios', 'esim-add-android', 'esim-install-window', 'esim-local-install-error', 'esim-early-install']],
   ['데이터·핫스팟', ['esim-roaming', 'esim-offline', 'esim-data-roaming', 'esim-airplane', 'esim-apn', 'esim-hotspot', 'esim-usage-phone', 'esim-usage-mypage', 'boss-esim-topup', 'boss-esim-speed']],
-  ['구매·결제', ['esim-qr-sent', 'esim-qr-missing', 'esim-activate']],
+  ['구매·결제', ['esim-qr-sent', 'esim-qr-missing', 'esim-activate', 'esim-qr-resend']],
   ['취소·환불', ['esim-refund', 'esim-exchange', 'esim-reinstall', 'esim-remove-steps', 'esim-move']],
   ['기기 호환', ['esim-device-check', 'esim-models', 'esim-lock', 'esim-dual', 'esim-voice']],
 ]

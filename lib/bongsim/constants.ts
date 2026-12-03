@@ -14,7 +14,7 @@ export const BONGSIM_KAKAO_CHANNEL_URL = process.env.NEXT_PUBLIC_KAKAO_OPEN_CHAT
 
 /** eSIM 결제·가이드·체크아웃 하단 — 1차 문의 안내 카피 */
 export const BONGSIM_ESIM_USIM_SUPPORT_COPY =
-  '봉투어 고객센터(09:00-18:00 KST)로 문의해 주세요. 시간 외 긴급 문의는 마이페이지 → eSIM 구매내역 → 고객지원센터를 이용해 주세요.'
+  '챗봇·고객센터 24시간 운영. 문의는 마이페이지 → 내 eSIM에서도 할 수 있어요.'
 
 /** eSIM 메인 랜딩 「안심 고객센터」 카드 부제 — 설치·사용=유심사 고객센터 페이지 */
 // REGRESSION-FREEZE[bongsim-esim-web-install-usimsa-cs]: 랜딩 카드 부제 — manifest

@@ -1,7 +1,7 @@
 import { USIMSA_CX_CONTACT_URL } from "@/lib/bongsim/constants";
 import { CMLINK_TRAVELER_VERIFICATION_URL } from "@/lib/bongsim/esim/iccid-verification";
 
-export const ESIM_VERIFICATION_GUIDE_HOURS = "09:00-18:00 KST" as const;
+export const ESIM_VERIFICATION_GUIDE_HOURS = "챗봇·고객센터 24시간 운영" as const;
 
 const STEPS = [
   "결제 완료 후 ICCID 번호가 발급됩니다.",

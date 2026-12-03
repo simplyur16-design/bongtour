@@ -9,7 +9,7 @@ import { bongsimPath } from "@/lib/bongsim/constants";
 export const metadata: Metadata = {
   ...buildEsimSearchMetadata({
     title: esimSearchTitle("eSIM 고객센터"),
-    description: "Bong투어 eSIM(여행용) 고객센터 상담 시간과 문의 방법을 안내합니다.",
+    description: "Bong투어 eSIM(여행용) 챗봇·고객센터 24시간 운영과 문의 방법을 안내합니다.",
     path: "/travel/esim/help/customer-support",
   }),
 };
@@ -21,7 +21,7 @@ export default function EsimCustomerSupportPage() {
       <HelpSupportDetailLayout
         currentPath={bongsimPath("/help/customer-support")}
         title="고객지원 / 운영 안내"
-        intro="eSIM 설치·사용 문의는 아래 고객센터로 연결됩니다."
+        intro="챗봇·고객센터 24시간 운영. eSIM 설치·사용 문의는 아래 고객센터로 연결됩니다."
       >
         <div className="space-y-6">
           <EsimMypageUsimsaCsLinks />

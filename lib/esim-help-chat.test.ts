@@ -9,6 +9,7 @@ import {
   esimHelpTopic,
   esimHelpTranscript,
   splitHelpAnswer,
+  splitHelpQuestion,
   esimHelpCategoriesForContext,
 } from '@/lib/esim-help-chat'
 import { talktalkFaqAdminGroups } from '@/lib/talktalk-draft/faq'
@@ -40,13 +41,13 @@ describe('esim help chat', () => {
     expect(esimHelpTranscript(['QR'])).toContain('고객센터')
   })
 
-  it('처음엔 중분류 6개, 분류마다 질문 3~5개, 답은 짧게 + 더 보기', () => {
+  it('처음엔 중분류 6개, 분류마다 질문 3~6개, 답은 짧게 + 더 보기', () => {
     const labels = [...ESIM_HELP_CATEGORIES.map((c) => c.label), ESIM_HELP_CONTACT_CATEGORY.label]
     expect(labels).toEqual(['설치·개통', '데이터·핫스팟', '구매·결제', '취소·환불', '기기 호환', '상담 연결'])
     const stored = new Set(ADMIN_DRAFT_FAQ.map((item) => item.answer.trim()))
     for (const c of ESIM_HELP_CATEGORIES) {
       expect(c.questions.length).toBeGreaterThanOrEqual(3)
-      expect(c.questions.length).toBeLessThanOrEqual(5)
+      expect(c.questions.length).toBeLessThanOrEqual(6)
       for (const item of c.questions) {
         expect(item.answer).not.toMatch(/유심사|usimsa/i)
         expect(item.question).not.toMatch(/유심사|usimsa/i)
@@ -89,7 +90,7 @@ describe('esim help chat', () => {
     expect(hiddenIds).toContain('auth')
     expect(shownIds).toContain('auth')
     expect(hiddenIds.length).toBeGreaterThanOrEqual(3)
-    expect(hiddenIds.length).toBeLessThanOrEqual(5)
+    expect(hiddenIds.length).toBeLessThanOrEqual(6)
     const auth = shown.find((c) => c.id === 'install')?.questions.find((q) => q.id === 'auth')
     expect(auth?.answer).toMatch(/1\. /)
     expect(auth?.answer).toMatch(/ICCID 쉽게 확인하는 법/)
@@ -102,6 +103,37 @@ describe('esim help chat', () => {
     expect(auth?.answer).toMatch(/날짜 차감/)
     expect(auth?.answer).not.toMatch(/유심사|usimsa/i)
     expect(auth?.answer).not.toMatch(/마카오/)
+    const split = splitHelpQuestion(auth!)
+    expect(split.short).toBe(
+      "대만·홍콩에서 쓸 때 ICCID가 8985234로 시작하면 여행자 인증이 필요해요. ICCID는 바우처 하단 '구매정보'에서 확인할 수 있어요.",
+    )
+    expect(split.short.split(/\n/).length).toBeLessThanOrEqual(3)
+    expect(split.expandLabel).toBe('인증 방법 보기')
+    expect(split.rest).toMatch(/1\. /)
+    expect(split.rest).toMatch(/5\. /)
+    expect(split.rest).toMatch(/ICCID 쉽게 확인하는 법/)
+  })
+
+  it('환불·상담시간·추가 5문항 초안 문장을 쓴다', () => {
+    const refund = ESIM_HELP_CATEGORIES.flatMap((c) => c.questions).find((q) => q.id === 'refund')
+    expect(refund?.answer).toBe('eSIM 설치 전이면 환불되며, 처리는 고객센터에서 합니다')
+    const added = Object.fromEntries(
+      ESIM_HELP_CATEGORIES.flatMap((c) => c.questions)
+        .filter((q) => ['qr-resend', 'topup', 'wifi', 'move', 'speed'].includes(q.id))
+        .map((q) => [q.id, q]),
+    )
+    expect(added['qr-resend']?.question).toBe('QR을 다시 받을 수 있나요?')
+    expect(added['qr-resend']?.answer).toBe('홈페이지 내 eSIM에서 다시 볼 수 있어요.')
+    expect(added['topup']?.answer).toBe('충전은 되지 않아요. 더 필요하면 새 상품을 구매해 주세요.')
+    expect(added['wifi']?.answer).toMatch(/보안되지 않은 네트워크/)
+    expect(added['move']?.answer).toMatch(/같은 QR을 여러 기기에 반복 설치할 수 없습니다/)
+    expect(added['speed']?.answer).toMatch(/상품별 고지 내용을 확인해 주세요/)
+    for (const item of Object.values(added)) {
+      expect(item.answer).not.toMatch(/유심사|usimsa/i)
+      expect(item.answer).not.toMatch(/마카오/)
+    }
+    const widget = readFileSync('components/bongsim/esim/EsimHelpChat.tsx', 'utf8')
+    expect(widget).toContain('parts.expandLabel')
   })
 })
 

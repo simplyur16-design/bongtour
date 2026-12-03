@@ -3,7 +3,7 @@
  * REGRESSION-FREEZE[esim-help-chat-1121]: 저장 문장만·고객센터 — manifest
  */
 import { ANDROID_STEPS, IOS_STEPS, type GuideStep } from '@/lib/bongsim/esim-guide-content'
-import { ESIM_TRAVELER_AUTH_BULLETS } from '@/lib/bongsim/esim-install-guide'
+import { ESIM_TRAVELER_AUTH_BULLETS, ESIM_TRAVELER_AUTH_SUMMARY } from '@/lib/bongsim/esim-install-guide'
 import { ESIM_AGENT_CHAT_LABEL, ESIM_AGENT_CHAT_URL, esimAgentChatLine } from '@/lib/talktalk-draft/esim-agent-chat'
 import { ADMIN_DRAFT_FAQ } from '@/lib/talktalk-draft/faq'
 
@@ -54,11 +54,22 @@ export const ESIM_HELP_TOPICS: readonly ChatTopic[] = [
  * REGRESSION-FREEZE[esim-help-chat-categories-1122]: 처음엔 인사+중분류 버튼 6개, 분류를 누르면 그 안 질문 3~5개, 답은 짧게+더 보기 — manifest
  * 질문 문장은 화면용, 답은 저장 FAQ·인증 문장 그대로.
  */
-export type HelpQuestion = { id: string; question: string; answer: string }
+export type HelpQuestion = { id: string; question: string; answer: string; preview?: string; expandLabel?: string }
 export type HelpCategory = { id: string; label: string; questions: HelpQuestion[] }
 
-function q(id: string, question: string, answer: string): HelpQuestion {
-  return { id, question, answer: answer.trim() }
+function q(
+  id: string,
+  question: string,
+  answer: string,
+  opts?: { preview?: string; expandLabel?: string },
+): HelpQuestion {
+  return {
+    id,
+    question,
+    answer: answer.trim(),
+    ...(opts?.preview?.trim() ? { preview: opts.preview.trim() } : {}),
+    ...(opts?.expandLabel?.trim() ? { expandLabel: opts.expandLabel.trim() } : {}),
+  }
 }
 
 function category(id: string, label: string, questions: HelpQuestion[]): HelpCategory {
@@ -73,24 +84,32 @@ export const ESIM_HELP_CATEGORIES: readonly HelpCategory[] = [
     q('galaxy', '갤럭시에는 어떻게 설치하나요?', faqAnswer('esim-android')),
     q('manual', 'QR이 안 읽혀요', [faqAnswer('esim-reg-manual-ios'), faqAnswer('esim-reg-manual-android')].join('\n')),
     q('window', '국내에서 미리 설치해도 되나요?', faqAnswer('esim-install-window')),
-    q('auth', '여행자 인증은 어떻게 하나요?', ESIM_TRAVELER_AUTH_BULLETS.join('\n')),
+    q('auth', '여행자 인증은 어떻게 하나요?', ESIM_TRAVELER_AUTH_BULLETS.join('\n'), {
+      preview: ESIM_TRAVELER_AUTH_SUMMARY,
+      expandLabel: '인증 방법 보기',
+    }),
+    q('wifi', '등록이 안 될 때 Wi-Fi는 무엇을 보나요?', faqAnswer('esim-reg-wifi')),
   ]),
   category('data', '데이터·핫스팟', [
     q('roaming', '데이터가 안 돼요', [faqAnswer('esim-data-roaming'), faqAnswer('esim-airplane')].join('\n')),
     q('apn', 'APN은 어디서 바꾸나요?', faqAnswer('esim-apn')),
     q('hotspot', '핫스팟·테더링이 되나요?', faqAnswer('esim-hotspot')),
     q('usage', '사용량은 어디서 보나요?', [faqAnswer('esim-usage-phone'), faqAnswer('esim-usage-mypage')].join('\n')),
+    q('speed', '어느 정도 속도가 정상인가요?', faqAnswer('boss-esim-speed')),
   ]),
   category('buy', '구매·결제', [
     q('qr-sent', '결제하면 QR은 언제 오나요?', faqAnswer('esim-qr-sent')),
     q('qr-missing', 'QR이 안 보여요', faqAnswer('esim-qr-missing')),
     q('activate', '사용 기간은 언제부터인가요?', faqAnswer('esim-activate')),
+    q('qr-resend', 'QR을 다시 받을 수 있나요?', faqAnswer('esim-qr-resend')),
+    q('topup', '데이터가 떨어지면 충전할 수 있나요?', faqAnswer('boss-esim-topup')),
   ]),
   category('refund', '취소·환불', [
     q('refund', '환불은 언제 되나요?', faqAnswer('esim-refund')),
     q('exchange', '교환할 수 있나요?', faqAnswer('esim-exchange')),
     q('early', '미리 설치하면 안 되는 상품을 설치했어요', faqAnswer('esim-early-install')),
     q('reinstall', '지웠다가 다시 설치할 수 있나요?', faqAnswer('esim-reinstall')),
+    q('move', '다른 휴대폰으로 옮길 수 있나요?', faqAnswer('esim-move')),
   ]),
   category('device', '기기 호환', [
     q('check', '내 휴대폰이 eSIM을 지원하나요?', faqAnswer('esim-device-check')),
@@ -135,6 +154,19 @@ export function splitHelpAnswer(answer: string, maxShort = 140): { short: string
   }
   if (shortParts.length === 0) return { short: sentences[0] ?? '', rest: sentences.slice(1).join('\n') }
   return { short: shortParts.join(' '), rest: sentences.slice(i).join('\n') }
+}
+
+/** preview가 있으면 그 문장만 기본으로 보여주고, 나머지는 접어 둔다. */
+export function splitHelpQuestion(
+  item: HelpQuestion,
+  maxShort = 140,
+): { short: string; rest: string; expandLabel: string } {
+  const expandLabel = item.expandLabel?.trim() || '더 보기'
+  if (item.preview?.trim()) {
+    return { short: item.preview.trim(), rest: item.answer.trim(), expandLabel }
+  }
+  const parts = splitHelpAnswer(item.answer, maxShort)
+  return { ...parts, expandLabel }
 }
 
 export function esimHelpTopic(id: string): ChatTopic | null {

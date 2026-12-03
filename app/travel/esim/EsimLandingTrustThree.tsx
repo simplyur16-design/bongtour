@@ -4,7 +4,7 @@ import Link from "next/link";
 import { GiftForeignFriendEntry } from "@/components/bongsim/GiftForeignFriendEntry";
 import { BONGSIM_GIFT_CHECKOUT_FLAG_KEY, ESIM_COUNTRY_PICKER_HASH, bongsimPath } from "@/lib/bongsim/constants";
 
-/** 사이트에 이미 있는 안내만 사용(품질보장 전액 환불·1분 설치·평일 08:00~19:00 고객센터) */
+/** 사이트에 이미 있는 안내만 사용(품질보장 전액 환불·1분 설치·챗봇·고객센터 24시간 운영) */
 const TRUST_ITEMS = [
   {
     title: "제품 결함 시 전액 환불",
@@ -18,7 +18,7 @@ const TRUST_ITEMS = [
   },
   {
     title: "설치·사용 문의는 고객센터로",
-    body: "고객센터 평일 08:00 ~ 19:00",
+    body: "챗봇·고객센터 24시간 운영",
     href: null,
   },
 ] as const;

@@ -15,6 +15,10 @@ export const ESIM_INSTALL_FAQ_QUESTION = "eSIM 설치 방법";
  * 출처: https://docs.channel.io/usimsa-cx-guide/ko/articles/usimsa_traveler_verification-633644b8
  * 사장님 12/3 16:29 상품별 배지 내림, 16:32 단계 예시.
  */
+/** 기본으로 보여주는 1~3줄 요약. 단계는 ESIM_TRAVELER_AUTH_BULLETS 그대로. */
+export const ESIM_TRAVELER_AUTH_SUMMARY =
+  "대만·홍콩에서 쓸 때 ICCID가 8985234로 시작하면 여행자 인증이 필요해요. ICCID는 바우처 하단 '구매정보'에서 확인할 수 있어요.";
+
 export const ESIM_TRAVELER_AUTH_BULLETS = [
   "대만·홍콩에서 쓸 때, 받은 바우처의 ICCID가 8985234로 시작하면 여행자 인증이 필요해요. 일부 상품은 인증이 필요하지 않을 수 있으니, 먼저 ICCID를 확인해 주세요.",
   "1. ICCID 쉽게 확인하는 법",

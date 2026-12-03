@@ -100,12 +100,13 @@ export async function GET() {
         allowance_label: row.allowance_label?.trim() || "",
         country_flag: flag,
         country_label: countryLabel,
-        topups: topups.map(({ topup_id, status, qr_code_img_url, smdp, activate_code }) => ({
+        topups: topups.map(({ topup_id, status, qr_code_img_url, smdp, activate_code, iccid }) => ({
           topup_id,
           status,
           qr_code_img_url,
           smdp,
           activate_code,
+          iccid: iccid?.trim() || null,
         })),
         qr_code_img_url: primaryQr,
         sm_dp_plus_address: primarySmdp,

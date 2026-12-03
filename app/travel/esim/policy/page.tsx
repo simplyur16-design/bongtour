@@ -43,12 +43,9 @@ const SECTIONS: Array<{
     title: "환불정책",
     icon: Scale,
     body: (
-      <ul className="ml-4 list-disc space-y-2 pl-1 marker:text-teal-600">
-        <li>QR코드 미사용(미활성화) 시: 전액 환불 가능</li>
-        <li>QR코드 사용(활성화) 후: 환불 불가</li>
-        <li>제품 결함 시: 전액 환불 또는 재발급</li>
-        <li>
-          환불·이용 문의:{" "}
+      <div className="space-y-2 text-sm leading-relaxed text-slate-800 lg:text-base">
+        <p>eSIM 설치 전이면 환불되며, 처리는 고객센터에서 합니다</p>
+        <p>
           <a
             href={USIMSA_CX_CONTACT_URL}
             target="_blank"
@@ -57,10 +54,8 @@ const SECTIONS: Array<{
           >
             고객센터
           </a>
-          {" "}
-          (24시간)
-        </li>
-      </ul>
+        </p>
+      </div>
     ),
   },
   {
@@ -137,7 +132,7 @@ export default function EsimPolicyPage() {
             고객센터 안내
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-700 lg:text-base">
-            eSIM 설치·사용·환불 문의는 고객센터에서 24시간 접수합니다.
+            챗봇·고객센터 24시간 운영. eSIM 설치 전이면 환불되며, 처리는 고객센터에서 합니다
           </p>
           <div className="mt-4 flex justify-center text-left">
             <EsimMypageUsimsaCsLinks />

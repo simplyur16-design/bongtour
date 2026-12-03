@@ -72,13 +72,15 @@ export function EsimBenefitPageShell({
           <BulletList items={introBullets ?? []} />
         </section>
 
+        {countriesHeading.trim() || countriesText.trim() || (countriesBullets?.length ?? 0) > 0 ? (
         <section className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:mt-8 lg:p-6">
-          <h2 className="text-lg font-bold lg:text-xl">{countriesHeading}</h2>
+          {countriesHeading.trim() ? <h2 className="text-lg font-bold lg:text-xl">{countriesHeading}</h2> : null}
           {countriesText.trim() ? (
             <p className="mt-3 text-sm leading-relaxed lg:text-base">{countriesText}</p>
           ) : null}
           <BulletList items={countriesBullets ?? []} />
         </section>
+        ) : null}
 
         {childrenBeforeNotice ? children : null}
 
@@ -118,7 +120,7 @@ export function EsimBenefitPageShell({
             문제가 있으신가요?
           </h2>
           <p className="bt-esim-benefit-muted mx-auto mt-2 max-w-md text-sm leading-relaxed lg:text-base">
-            eSIM 설치·사용 문의는 고객센터에서 24시간 접수합니다.
+            챗봇·고객센터 24시간 운영
           </p>
           <div className="mt-4 flex justify-center text-left">
             <EsimMypageUsimsaCsLinks />

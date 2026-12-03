@@ -16,7 +16,7 @@ export function EsimBongsimCsLinks({
     <div className={className}>
       {showHeading ? (
         <p className="w-full text-sm font-semibold text-slate-800">
-          고객센터 ({ESIM_VERIFICATION_GUIDE_HOURS})
+          {ESIM_VERIFICATION_GUIDE_HOURS}
         </p>
       ) : null}
       <a
@@ -28,7 +28,7 @@ export function EsimBongsimCsLinks({
         고객센터
       </a>
       <p className="w-full text-xs leading-relaxed text-slate-500 sm:text-sm">
-        긴급·시간 외 불편사항은 마이페이지 → eSIM 구매내역 → 고객지원센터 이용
+        챗봇·고객센터 24시간 운영. 불편사항은 마이페이지 → 내 eSIM에서도 문의할 수 있어요.
       </p>
     </div>
   );

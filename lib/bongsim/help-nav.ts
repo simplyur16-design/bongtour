@@ -40,7 +40,7 @@ export const HELP_MENU_ITEMS: readonly HelpNavItem[] = [
   {
     href: bongsimPath("/help/customer-support"),
     title: "고객지원 / 운영 안내",
-    sub: "상담 가능 시간과 처리 기준을 안내해요.",
+    sub: "챗봇·고객센터 24시간 운영.",
     shortLabel: "고객지원",
   },
 ] as const;
