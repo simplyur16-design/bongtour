@@ -698,6 +698,45 @@ describe('register-gate-v2-heal 23:30 Cheongju / Korean departure airports', () 
     expect(r.wouldHold).toBe(true)
     expect(r.wouldRegister).toBe(false)
   })
+
+  it('does not replace a real day-1 sight title when 청주시 appears only as a supplier item, and does not invent a caption', () => {
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-hn-cjj-keep-day1-title',
+      title: '[청주출발] 클락 골프 5일',
+      destination: '클락',
+      primaryDestination: '클락',
+      localDepartureTag: ['cheongju'],
+      departureAirportLabel: 'cheongju',
+      country: '필리핀',
+      photosReady: true,
+      flightStructured: {
+        outbound: { departureAirport: '청주국제공항', departureAirportCode: 'CJJ', arrivalAirport: '클락', departureDate: '2026-11-01', departureTime: '09:00', arrivalDate: '2026-11-01', arrivalTime: '12:00' },
+        inbound: { departureAirport: '클락', arrivalAirport: '청주국제공항', arrivalAirportCode: 'CJJ', departureDate: '2026-11-05', departureTime: '13:00', arrivalDate: '2026-11-05', arrivalTime: '18:00' },
+      },
+      schedule: [
+        {
+          day: 1,
+          title: '클락 주요 골프장 지도',
+          routeText: '클락 주요 골프장 지도',
+          description: '클락 주요 골프장 지도를 둘러봅니다.',
+          imageKeyword: 'Clark golf course map',
+          imageUrl: 'https://example.com/Clark_Golf_Course_Map.webp',
+          imageSource: { sight: 'Clark golf course map' },
+          supplierOriginal: { v: 1, items: [{ text: '청주시' }, { text: '클락' }, { name: '클락 주요 골프장 지도' }] },
+        },
+        { day: 2, title: '레이크우드CC', routeText: '레이크우드CC', description: '라운드', imageDisplayName: '레이크우드', imageKeyword: 'Lakewood Clark', imageUrl: 'https://example.com/Lakewood_Clark.webp', imageSource: { sight: 'Lakewood' } },
+        { day: 3, title: '클락 출발 · 귀국', routeText: '숙박 없음(귀국)', description: '귀국', imageDisplayName: '클락', imageKeyword: 'Clark', imageUrl: 'https://example.com/Clark.webp', imageSource: { sight: 'Clark' } },
+      ],
+    })
+    const day1 = r.patched.days.find((d) => d.day === 1)
+    expect(day1?.title).toBe('클락 주요 골프장 지도')
+    expect(day1?.routeText).toBe('클락 주요 골프장 지도')
+    expect(day1?.imageDisplayName ?? null).toBeFalsy()
+    const texts = (day1?.supplierOriginal?.items ?? []).map((it) => it.text).filter(Boolean)
+    expect(texts.some((t) => t === '청주시')).toBe(false)
+    expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.departure_city_as_visited)).toBe(true)
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(false)
+  })
 })
 
 describe('register-gate-v2-heal persist patch and generic-beach tightening', () => {

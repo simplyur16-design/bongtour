@@ -1080,10 +1080,15 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
       })
       log.push(`fix(4): day ${d.day ?? i + 1} return leg is ${destCity} → ${depLabel}, not a visited ${depLabel}시`)
     } else if (isOutboundDay) {
-      d.title = `${depLabel} → ${destCity}`
-      d.routeText = `${depLabel}공항 → ${destCity}`
+      // Title/route are rewritten only when they themselves treat the departure city as a visit place.
+      // A lone supplier item "청주시" must not wipe a real first-day sight (두만강 강변공원, 클락 골프장 지도).
+      if (d.title && depCityRe.test(d.title)) d.title = `${depLabel} → ${destCity}`
+      else if (d.title) d.title = rewriteDepRouteText(d.title, depLabel)
+      if (d.routeText && depCityRe.test(d.routeText)) d.routeText = `${depLabel}공항 → ${destCity}`
+      else if (d.routeText) d.routeText = rewriteDepRouteText(d.routeText, depLabel)
       if (d.description) d.description = rewriteDepRouteText(d.description, depLabel)
-      if (!d.imageDisplayName || depCityRe.test(d.imageDisplayName)) d.imageDisplayName = destCity
+      // Do not invent a caption; filling an empty slot with the destination caused false caption holds.
+      if (d.imageDisplayName && depCityRe.test(d.imageDisplayName)) d.imageDisplayName = destCity
       if (d.imageDisplayName2 && depCityRe.test(d.imageDisplayName2)) d.imageDisplayName2 = destCity
       if (d.city && depCityRe.test(d.city)) d.city = `${depLabel} → ${destCity}`
       if (d.supplierOriginal?.items) {
