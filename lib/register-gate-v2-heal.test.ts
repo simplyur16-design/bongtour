@@ -125,9 +125,15 @@ describe('register-gate-v2-heal fixtures', () => {
       schedule: p.days,
       bgImageUrl: p.bgImageUrl,
       fixesApplied: true,
+      photosReady: true,
+      flightStructured: {
+        outbound: { departureAirport: '인천', arrivalAirport: '하노이', departureDate: '2026-11-01', departureTime: '09:00', arrivalDate: '2026-11-01', arrivalTime: '12:00' },
+        inbound: { departureAirport: '하노이', arrivalAirport: '인천', departureDate: '2026-11-04', departureTime: '13:00', arrivalDate: '2026-11-04', arrivalTime: '18:00' },
+      },
     })
-    expect(applied.wouldHold).toBe(false)
-    expect(applied.wouldRegister).toBe(true)
+    expect(applied.holds.some((h) => h.reason === GATE_V2_REASON.heal_fix_unapplied)).toBe(false)
+    expect(applied.holds.some((h) => h.reason === GATE_V2_REASON.overseas_departure_flights_separate)).toBe(true)
+    expect(applied.wouldRegister).toBe(false)
   })
 
 
@@ -192,6 +198,11 @@ describe('register-gate-v2-heal fixtures', () => {
       primaryDestination: p.primaryDestination,
       schedule: p.days,
       bgImageUrl: p.bgImageUrl,
+      photosReady: true,
+      flightStructured: {
+        outbound: { departureAirport: '인천', arrivalAirport: '칼리보', departureDate: '2026-11-01', departureTime: '09:20', arrivalDate: '2026-11-01', arrivalTime: '12:55' },
+        inbound: { departureAirport: '칼리보', arrivalAirport: '인천', departureDate: '2026-11-04', departureTime: '13:55', arrivalDate: '2026-11-04', arrivalTime: '19:05' },
+      },
     })
     expect(r.holds).toEqual([])
     expect(r.wouldRegister).toBe(true)
@@ -304,5 +315,265 @@ describe('register-gate-v2-heal revise 22:35', () => {
     expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.departure_city_flight_mismatch)).toBe(true)
     expect(r.holds.some((h) => h.reason === GATE_V2_REASON.heal_fix_unapplied)).toBe(true)
     expect(r.wouldRegister).toBe(false)
+  })
+})
+
+describe('register-gate-v2-heal revise 23:03–23:06', () => {
+  const ready = { photosReady: true as const }
+
+  it('holds when slug, schedule, flights, or photos_ready are missing', () => {
+    const p = fx['pkg-yb-0198']
+    const flight = {
+      outbound: { departureAirport: '인천', arrivalAirport: '칼리보', departureDate: '2026-11-01', departureTime: '09:20', arrivalDate: '2026-11-01', arrivalTime: '12:55' },
+    }
+    const base = { title: p.title, destination: p.destination, schedule: p.days, flightStructured: flight, slug: 'pkg-yb-0198', ...ready }
+    expect(autoHealRegisterProduct({ ...base, slug: null }).holds.some((h) => h.reason === GATE_V2_REASON.missing_slug)).toBe(true)
+    expect(autoHealRegisterProduct({ ...base, schedule: [] }).holds.some((h) => h.reason === GATE_V2_REASON.missing_schedule)).toBe(true)
+    expect(autoHealRegisterProduct({ ...base, flightStructured: null }).holds.some((h) => h.reason === GATE_V2_REASON.missing_flights)).toBe(true)
+    expect(autoHealRegisterProduct({ ...base, photosReady: false }).holds.some((h) => h.reason === GATE_V2_REASON.photos_not_ready)).toBe(true)
+    expect(autoHealRegisterProduct(base).holds.some((h) => h.reason === GATE_V2_REASON.missing_slug || h.reason === GATE_V2_REASON.missing_schedule || h.reason === GATE_V2_REASON.missing_flights || h.reason === GATE_V2_REASON.photos_not_ready)).toBe(false)
+  })
+
+  it('flags ICN 20:45 → Clark next-day 23:50 (27h) as an impossible outbound gap', () => {
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-vg-0195',
+      title: '클락 골프 5일_54홀',
+      destination: '클락',
+      country: '필리핀',
+      schedule: [
+        { day: 1, title: '클락' },
+        { day: 2, title: '클락 · FA코리아C.C' },
+        { day: 5, title: '클락 출발 · 귀국' },
+      ],
+      flightStructured: {
+        outbound: {
+          departureAirport: '인천',
+          arrivalAirport: '클락',
+          departureDate: '2026-11-29',
+          departureTime: '20:45',
+          arrivalDate: '2026-11-30',
+          arrivalTime: '23:50',
+        },
+        inbound: {
+          departureAirport: '클락',
+          arrivalAirport: '인천',
+          departureDate: '2026-12-03',
+          departureTime: '00:50',
+          arrivalDate: '2026-12-03',
+          arrivalTime: '05:55',
+        },
+      },
+      ...ready,
+    })
+    expect(r.fixes.some((f) => f.reason === GATE_V2_REASON.flight_times_inconsistent && /outbound/.test(f.field))).toBe(true)
+    expect(r.wouldRegister).toBe(false)
+  })
+
+  it('holds ferry departure (부산항 → 대마도)', () => {
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-hn-0337',
+      title: '[2030전용] 대마도 2일 #트레일러닝',
+      destination: '대마도',
+      country: '일본',
+      schedule: [
+        { day: 1, title: '노바호 · 시라타케 트레일러닝' },
+        { day: 2, title: '히타카츠 · 미우다 해수욕장' },
+      ],
+      flightStructured: {
+        outbound: { departureAirport: '부산항 국제여객터미널', arrivalAirport: '쓰시마 공항', departureDate: '2026-12-14', departureTime: '09:10', arrivalDate: '2026-12-14', arrivalTime: '10:40' },
+        inbound: { departureAirport: '쓰시마 공항', arrivalAirport: '부산항 국제여객터미널', departureDate: '2026-12-15', departureTime: '16:10', arrivalDate: '2026-12-15', arrivalTime: '17:40' },
+      },
+      ...ready,
+    })
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.ferry_departure)).toBe(true)
+    expect(r.wouldRegister).toBe(false)
+  })
+
+  it('holds overseas departure / flights sold separately ([LA출발] 항공권별도)', () => {
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-hn-0279',
+      title: '[LA출발] 조슈아트리 국립공원 1일투어 #항공권별도',
+      destination: '조슈아트리',
+      country: '미국',
+      schedule: [{ day: 1, title: '팜스프링 윈드밀 · 조슈아트리 국립공원' }],
+      ...ready,
+    })
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.overseas_departure_flights_separate)).toBe(true)
+    expect(r.wouldRegister).toBe(false)
+  })
+
+  it('holds domestic day trips (철원 당일)', () => {
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-hn-0369',
+      title: '[연합상품]철원 당일 #한탄강물윗길트레킹 #고석정',
+      destination: '한탄강 물윗길 · 고석정 외',
+      schedule: [{ day: 1, title: '한탄강 물윗길 · 백마고지 전적지' }],
+      ...ready,
+    })
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.domestic_day_trip)).toBe(true)
+    expect(r.wouldRegister).toBe(false)
+  })
+
+  it('treats verified aliases 소운쿄/Sounkyo and 빈펄/Vinpearl as the same place', () => {
+    const sounkyo = autoHealRegisterProduct({
+      slug: 'pkg-yb-0205',
+      title: '홋카이도 4일',
+      destination: '삿포로',
+      country: '일본',
+      schedule: [{ day: 1, title: '소운쿄', routeText: '소운쿄 온천가', imageDisplayName: '소운쿄', imageKeyword: 'Sounkyo', imageUrl: 'https://example.com/Sounkyo_Onsen.webp' }],
+      flightStructured: { outbound: { departureAirport: '인천', arrivalAirport: '삿포로', departureDate: '2026-11-01', departureTime: '09:00', arrivalDate: '2026-11-01', arrivalTime: '12:00' } },
+      ...ready,
+      fixesApplied: true,
+    })
+    expect(sounkyo.holds.some((h) => h.reason === GATE_V2_REASON.day_photo_place_mismatch && /day 1/.test(h.detail))).toBe(false)
+    const vin = autoHealRegisterProduct({
+      slug: 'pkg-hn-0252',
+      title: '나트랑 4일',
+      destination: '나트랑',
+      country: '베트남',
+      schedule: [{ day: 1, title: '빈펄 사파리', routeText: '빈펄 사파리', imageDisplayName: '빈펄 사파리', imageKeyword: 'Vinpearl Safari', imageUrl: 'https://example.com/Vinpearl_Safari_rhino.webp' }],
+      flightStructured: { outbound: { departureAirport: '인천', arrivalAirport: '나트랑', departureDate: '2026-11-01', departureTime: '09:00', arrivalDate: '2026-11-01', arrivalTime: '13:00' } },
+      ...ready,
+      fixesApplied: true,
+    })
+    expect(vin.holds.some((h) => h.reason === GATE_V2_REASON.day_photo_place_mismatch && /day 1/.test(h.detail))).toBe(false)
+  })
+
+  it('passes when caption matches the photo and is in routeText even if the day title differs', () => {
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-vg-0151',
+      title: '타이베이 4일',
+      destination: '타이베이',
+      country: '대만',
+      schedule: [{
+        day: 1,
+        title: '서문정',
+        routeText: '서문정 - 고궁박물관 - 야시장',
+        imageDisplayName: '고궁박물관',
+        imageKeyword: 'National Palace Museum',
+        imageUrl: 'https://example.com/National_Palace_Museum_taipei.webp',
+      }],
+      flightStructured: { outbound: { departureAirport: '인천', arrivalAirport: '타이베이', departureDate: '2026-11-01', departureTime: '09:00', arrivalDate: '2026-11-01', arrivalTime: '11:00' } },
+      ...ready,
+      fixesApplied: true,
+    })
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.day_photo_place_mismatch && /day 1/.test(h.detail))).toBe(false)
+  })
+
+  it('keeps 0304 day 2 오행산 caption vs 내원교 photo as HOLD (caption does not equal photo)', () => {
+    const p = fx['pkg-hn-0304']
+    const days = p.days.map((d) =>
+      d.day === 2
+        ? {
+            ...d,
+            imageDisplayName: '마블 마운틴 엘리베이터',
+            imageKeyword: 'Marble Mountains',
+            imageUrl: 'https://kr.object.ncloudstorage.com/bongtour/photo-pool/다낭_Da_Nang_Japanese_Covered_Bridge_Pexels__mwr682ei.webp',
+          }
+        : d,
+    )
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-hn-0304',
+      title: p.title,
+      destination: p.destination,
+      schedule: days,
+      country: '베트남',
+      ...ready,
+    })
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.day_photo_place_mismatch && /day 2/.test(h.detail))).toBe(true)
+    expect(r.log.some((l) => /day 2 caption vs photo mismatch/.test(l))).toBe(true)
+  })
+
+  it('allows a same-city landmark when the day title is only a city name and the caption matches the photo', () => {
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-yb-0231',
+      title: '싱가포르 4일',
+      destination: '싱가포르',
+      country: '싱가포르',
+      schedule: [{
+        day: 2,
+        title: '싱가포르',
+        routeText: '머라이언 파크 - 마리나베이',
+        imageDisplayName: '머라이언 파크',
+        imageKeyword: 'Merlion Park',
+        imageUrl: 'https://example.com/Merlion_Park_singapore.webp',
+      }],
+      flightStructured: { outbound: { departureAirport: '인천', arrivalAirport: '싱가포르', departureDate: '2026-11-01', departureTime: '09:00', arrivalDate: '2026-11-01', arrivalTime: '14:00' } },
+      ...ready,
+      fixesApplied: true,
+    })
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.day_photo_place_mismatch && /day 2/.test(h.detail))).toBe(false)
+  })
+
+  it('0304 return-day Dragon Bridge passes because Da Nang is the last stop', () => {
+    const p = fx['pkg-hn-0304']
+    const days = p.days.map((d) =>
+      d.day === 5
+        ? {
+            ...d,
+            title: '다낭 출발 · 귀국',
+            routeText: '숙박 없음(귀국)',
+            imageDisplayName: '다낭 드래곤브리지',
+            imageKeyword: 'Dragon Bridge',
+            imageUrl: 'https://kr.object.ncloudstorage.com/bongtour/photo-pool/다낭_Da_Nang_Dragon_Bridge_Pexels__mx1sdlgk.webp',
+          }
+        : d,
+    )
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-hn-0304',
+      title: p.title,
+      destination: p.destination,
+      country: '베트남',
+      schedule: days,
+      ...ready,
+    })
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.day_photo_place_mismatch && /day 5/.test(h.detail))).toBe(false)
+  })
+
+  it('still HOLDs a return-day or departure-day photo of another country or a Korean departure city', () => {
+    const p = fx['pkg-hn-0304']
+    const other = autoHealRegisterProduct({
+      slug: 'pkg-hn-0304',
+      title: p.title,
+      destination: p.destination,
+      country: '베트남',
+      schedule: p.days.map((d) =>
+        d.day === 5
+          ? { ...d, title: '다낭 출발 · 귀국', imageDisplayName: '마드리드', imageKeyword: 'Madrid', imageUrl: 'https://example.com/Madrid_Plaza_Mayor.webp', imageSource: { sight: 'Madrid' } }
+          : d,
+      ),
+      ...ready,
+    })
+    expect(other.holds.some((h) => h.reason === GATE_V2_REASON.day_photo_place_mismatch && /day 5/.test(h.detail))).toBe(true)
+    const kr = autoHealRegisterProduct({
+      slug: 'pkg-hn-0304',
+      title: p.title,
+      destination: p.destination,
+      country: '베트남',
+      schedule: p.days.map((d) =>
+        d.day === 5
+          ? { ...d, title: '다낭 출발 · 귀국', imageDisplayName: '청주공항', imageKeyword: 'Cheongju Airport', imageUrl: 'https://example.com/Cheongju_Airport_CJJ.webp', imageSource: { sight: '청주공항' } }
+          : d,
+      ),
+      ...ready,
+    })
+    expect(kr.holds.some((h) => h.reason === GATE_V2_REASON.day_photo_place_mismatch && /day 5/.test(h.detail))).toBe(true)
+  })
+
+  it('HOLDs when the day-1 caption names a white cable-stayed bridge but the file is Dragon Bridge', () => {
+    const p = fx['pkg-hn-0304']
+    const r = autoHealRegisterProduct({
+      slug: 'pkg-hn-0304',
+      title: p.title,
+      destination: p.destination,
+      country: '베트남',
+      schedule: p.days.map((d) =>
+        d.day === 1
+          ? { ...d, imageDisplayName: '다낭 흰 사장교', imageKeyword: '흰 사장교', imageUrl: 'https://kr.object.ncloudstorage.com/bongtour/photo-pool/다낭_Da_Nang_Dragon_Bridge_Pexels__mwqxkqlo.webp' }
+          : d,
+      ),
+      ...ready,
+    })
+    expect(r.holds.some((h) => h.reason === GATE_V2_REASON.day_photo_place_mismatch && /day 1/.test(h.detail))).toBe(true)
   })
 })

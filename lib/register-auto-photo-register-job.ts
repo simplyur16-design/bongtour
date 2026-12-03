@@ -632,9 +632,11 @@ export async function runAutoPhotoRegisterJob(opts?: {
         country: true,
         bgImagePlaceName: true,
         bgImageRehostSearchLabel: true,
+        slug: true,
         localDepartureTag: true,
         departureAirportLabel: true,
         hasBookableDepartures: true,
+        registerPhotosReady: true,
         _count: { select: { departures: true, itineraryDays: true } },
       },
     })
@@ -654,6 +656,8 @@ export async function runAutoPhotoRegisterJob(opts?: {
     }
     const { autoHealRegisterProduct } = await import('@/lib/register-gate-v2-heal')
     const heal = autoHealRegisterProduct({
+      slug: p.slug,
+      photosReady: p.registerPhotosReady,
       title: p.title,
       destination: p.destination,
       primaryDestination: p.primaryDestination,
@@ -674,6 +678,8 @@ export async function runAutoPhotoRegisterJob(opts?: {
     }
     const gate = evaluateAutoRegisterGate({
       ...p,
+      slug: p.slug,
+      photosReady: p.registerPhotosReady,
       registrationStatus: p.registrationStatus === 'pre_photo_blocked' ? 'pending' : p.registrationStatus,
       sportsThemeTag: p.sportsThemeTag ?? null,
       departureCount: p._count.departures,

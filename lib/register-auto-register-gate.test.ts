@@ -23,8 +23,15 @@ const sched = JSON.stringify([
 ])
 const ok = (bytes: number, width = 1920) => ({ bytes, width })
 
+const icnDadFlight = {
+  outbound: { departureAirport: '인천', arrivalAirport: '다낭', departureDate: '2026-11-01', departureTime: '09:00', arrivalDate: '2026-11-01', arrivalTime: '12:30' },
+}
+
 function base(over: Partial<AutoRegisterGateInput> = {}): AutoRegisterGateInput {
   return {
+    slug: 'pkg-hn-test-happy',
+    photosReady: true,
+    flightStructured: icnDadFlight,
     registrationStatus: 'pending',
     listingKind: null,
     productType: null,

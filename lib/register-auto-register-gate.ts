@@ -60,6 +60,8 @@ export type AutoRegisterGateInput = {
   country?: string | null
   photoPool?: import('@/lib/register-gate-v2-heal').PhotoPoolPixabayRow[] | null
   fixesApplied?: boolean
+  slug?: string | null
+  photosReady?: boolean | null
 }
 
 export type AutoRegisterBlockReason =
@@ -94,6 +96,13 @@ export type AutoRegisterBlockReason =
   | 'day_photo_place_mismatch'
   | 'destination_itinerary_mismatch'
   | 'heal_fix_unapplied'
+  | 'missing_slug'
+  | 'missing_schedule'
+  | 'missing_flights'
+  | 'photos_not_ready'
+  | 'ferry_departure'
+  | 'overseas_departure_flights_separate'
+  | 'domestic_day_trip'
 
 export const AUTO_REGISTER_BLOCK_REASON_KO: Record<AutoRegisterBlockReason, string> = {
   status_out_of_scope: '등록대기 상태 아님',
@@ -128,6 +137,13 @@ export const AUTO_REGISTER_BLOCK_REASON_KO: Record<AutoRegisterBlockReason, stri
   day_photo_place_mismatch: '일차·대표 사진 장소가 그날 제목·목적지와 안 맞음',
   destination_itinerary_mismatch: 'destination 이 제목·일정과 다름',
   heal_fix_unapplied: '자동 수정이 확인 적용되기 전까지 등록 보류',
+  missing_slug: '상품 slug 없음',
+  missing_schedule: '일정(schedule) 없음',
+  missing_flights: '항공 정보 없음',
+  photos_not_ready: 'photos_ready 가 아직 true 가 아님',
+  ferry_departure: '선박·페리 출발(항공 패키지가 아님)',
+  overseas_departure_flights_separate: '현지·해외 출발이거나 항공권 별도 판매',
+  domestic_day_trip: '국내 당일 상품',
 }
 
 /**
@@ -311,6 +327,7 @@ export function evaluateAutoRegisterGate(p: AutoRegisterGateInput): AutoRegister
     }
   }
   const heal = autoHealRegisterProduct({
+    slug: p.slug,
     title: p.title,
     destination: p.destination,
     primaryDestination: p.primaryDestination,
@@ -326,6 +343,7 @@ export function evaluateAutoRegisterGate(p: AutoRegisterGateInput): AutoRegister
     countryKey: p.countryKey,
     photoPool: p.photoPool,
     fixesApplied: p.fixesApplied,
+    photosReady: p.photosReady,
   })
   for (const h of heal.holds) {
     reasons.add(h.reason as AutoRegisterBlockReason)
