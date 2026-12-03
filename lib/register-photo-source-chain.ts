@@ -1,5 +1,5 @@
 /**
- * 사진 자동 채움의 소싱 순서는 photo-autofill-acquire: 풀 → Pexels → Unsplash 무료 → CC0(Wikimedia) → 생성.
+ * 사진 자동 채움의 소싱 순서는 photo-autofill-acquire: 풀 → Pexels → CC0(Wikimedia) → 생성.
  * 이 파일의 findStockPhotoByChain 은 process-images v2 의 스톡 검색만 한다.
  * - Pexels, 그다음 Unsplash 무료. Unsplash 는 핫링크(재호스팅 안 함)이고, 고를 때 download_location 을 부르며 작가·프로필을 남긴다.
  * - 이 함수의 cc0 칸은 검색하지 않고 tried 에 'cc0:no-provider' 만 남긴다. Wikimedia CC0 검색은 photo-autofill-cc0 가 획득 경로에서 한다.
@@ -8,11 +8,6 @@
  * REGRESSION-FREEZE[register-photo-source-chain]: v2 스톡 검색은 Pexels → Unsplash 무료, 이 함수의 cc0 칸은 건너뜀 — manifest
  */
 import { searchPexelsHeroCandidates, type PexelsHeroCandidateMeta } from '@/lib/pexels-service'
-import {
-  searchUnsplashHeroCandidates,
-  triggerUnsplashDownload,
-  type UnsplashHeroCandidate,
-} from '@/lib/unsplash-service'
 import { IMAGE_MIN_WIDTH } from '@/lib/product-image-source-policy'
 import { altSaysMonochrome, isMonochromePhotoUrl } from '@/lib/register-photo-monochrome'
 
@@ -20,18 +15,15 @@ import { altSaysMonochrome, isMonochromePhotoUrl } from '@/lib/register-photo-mo
 export const PHOTO_CHAIN_STOCK_ORDER = ['pexels', 'cc0'] as const
 export type PhotoChainStockTier = (typeof PHOTO_CHAIN_STOCK_ORDER)[number]
 
-/** Unsplash 핫링크 가로폭 — 1200px 이상을 지키면서 상세 400,000B 안쪽을 노린다 */
-export const PHOTO_CHAIN_UNSPLASH_WIDTH = 1600
-export const PHOTO_CHAIN_UNSPLASH_QUALITY = 72
 /** Pexels 검색 1회 후보 수 — searchPexelsHeroCandidates 상한 15 */
 export const PHOTO_CHAIN_PEXELS_PER_QUERY = 15
 
 export type ChainCandidate = {
-  tier: 'pexels' | 'unsplash'
+  tier: 'pexels'
   url: string
-  source: 'Pexels' | 'Unsplash'
+  source: 'Pexels'
   photographer: string
-  /** Pexels: 사진 페이지 / Unsplash: 작가 프로필(크레딧) */
+  /** Pexels: 사진 페이지 */
   originalLink: string
   externalId: string
   width: number
@@ -67,8 +59,6 @@ export async function chainMainNotMonochrome(c: Pick<ChainCandidate, 'url'>): Pr
 export type ChainDeps = {
   env?: Record<string, string | undefined>
   searchPexels?: (q: string, n: number, used: string) => Promise<PexelsHeroCandidateMeta[]>
-  searchUnsplash?: (q: string, n: number, used: string) => Promise<UnsplashHeroCandidate[]>
-  triggerDownload?: (downloadLocation: string) => Promise<unknown>
 }
 
 /** v2 경로 켜짐: 요청 본문 photoChain:'v2'(자동 채움 작업이 보냄) 또는 BONGTOUR_PHOTO_SOURCE_CHAIN=1. 기본 꺼짐. */
@@ -78,19 +68,6 @@ export function isPhotoChainV2Enabled(
 ): boolean {
   const b = body && typeof body === 'object' ? (body as Record<string, unknown>) : {}
   return b.photoChain === 'v2' || String(env.BONGTOUR_PHOTO_SOURCE_CHAIN ?? '').trim() === '1'
-}
-
-export function unsplashSizedHotlink(url: string, width = PHOTO_CHAIN_UNSPLASH_WIDTH): string {
-  try {
-    const u = new URL(url)
-    u.searchParams.set('w', String(width))
-    u.searchParams.set('q', String(PHOTO_CHAIN_UNSPLASH_QUALITY))
-    u.searchParams.set('fm', 'jpg')
-    u.searchParams.set('fit', 'max')
-    return u.toString()
-  } catch {
-    return url
-  }
 }
 
 function fromPexels(p: PexelsHeroCandidateMeta): ChainCandidate {
@@ -110,33 +87,9 @@ function fromPexels(p: PexelsHeroCandidateMeta): ChainCandidate {
   }
 }
 
-function fromUnsplash(u: UnsplashHeroCandidate): ChainCandidate | null {
-  // 크레딧(작가 이름·프로필) 없는 후보는 정책(L1-UNSPLASH-NO-CREDIT) 탈락 → 아예 만들지 않음
-  if (!u.authorName || !u.authorProfileUrl) return null
-  const w = u.width > 0 ? Math.min(u.width, PHOTO_CHAIN_UNSPLASH_WIDTH) : 0
-  const h = u.width > 0 ? Math.round((u.height * w) / u.width) : 0
-  return {
-    tier: 'unsplash',
-    url: unsplashSizedHotlink(u.imageUrl, w || PHOTO_CHAIN_UNSPLASH_WIDTH),
-    source: 'Unsplash',
-    photographer: u.authorName,
-    originalLink: u.authorProfileUrl,
-    externalId: u.unsplashId,
-    width: w,
-    height: h,
-    altText: u.altText,
-    ...(u.description ? { description: u.description } : {}),
-    ...(u.tags ? { tags: u.tags } : {}),
-    pageUrl: null,
-    downloadLocation: u.downloadLocation,
-    queryUsed: u.queryUsed,
-    avgColor: u.avgColor ?? null,
-  }
-}
-
 export async function collectChainCandidates(
   query: string,
-  tier: 'pexels' | 'unsplash',
+  tier: 'pexels',
   deps: ChainDeps = {}
 ): Promise<ChainCandidate[]> {
   const q = query.trim()
@@ -194,19 +147,6 @@ export async function findStockPhotoByChain(
         tried.push(`${tier}:verify-reject`)
         ok = ok.filter((x) => x !== chosen)
         continue
-      }
-      if (chosen.tier === 'unsplash') {
-        // 가이드라인: 쓰는 사진마다 download_location — 못 부르면(예산·멈춤·실패) 그 사진은 쓰지 않는다
-        if (!chosen.downloadLocation) {
-          ok = ok.filter((x) => x !== chosen)
-          continue
-        }
-        const trig = opts.deps?.triggerDownload ?? ((d: string) => triggerUnsplashDownload(d, { env: opts.deps?.env }))
-        const fired = await trig(chosen.downloadLocation)
-        if (fired === false) {
-          tried.push('unsplash:download-location-failed')
-          break
-        }
       }
       return { photo: chosen, tried }
     }

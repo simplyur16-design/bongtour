@@ -48,7 +48,6 @@ import {
 } from '../lib/product-image-backfill-plan'
 import { publicProductWhereClause } from '../lib/product-sales-policy'
 import { OVERSEAS_TRAINING_LISTING_KIND } from '../lib/overseas-training-program-query'
-import { isUnsplashConfigured, searchUnsplashHeroCandidates, triggerUnsplashDownload } from '../lib/unsplash-service'
 import { evaluateImageCandidatePolicy, IMAGE_MIN_WIDTH } from '../lib/product-image-source-policy'
 import { probeImageDimensions } from '../lib/image-dimension-probe'
 import { toHeroStorageSourceTypeSegment } from '../lib/product-hero-image-source-type'
@@ -134,7 +133,7 @@ async function dryRun() {
       measuredWidth: measured,
       sourceOrder: BACKFILL_SOURCE_ORDER,
       candidates: [],
-      unsplash: isUnsplashConfigured() ? (has('--search-unsplash') ? 'searched' : 'not_searched') : 'disabled_no_env',
+      unsplash: 'disabled_no_env',
       ai: 'plan_only_no_auto_generate',
       approved: false,
       chosen: null,
@@ -149,17 +148,6 @@ async function dryRun() {
           const ok = evaluateImageCandidatePolicy({ source: 'pexels', url: g.imageUrl, width: g.width }).pass
           if (ok && g.width >= IMAGE_MIN_WIDTH) {
             item.candidates.push({ tier: 'pexels', url: g.imageUrl, width: g.width, height: g.height, pexelsId: g.pexelsId, query: q })
-          }
-        }
-      }
-    }
-    if (has('--search-unsplash') && isUnsplashConfigured() && isBackfillPhotoTarget(c.action) && item.candidates.length === 0) {
-      const q = (r.destination ?? '').split(',')[0]?.trim() || (r.title ?? '').slice(0, 40)
-      if (q) {
-        await polite()
-        for (const g of await searchUnsplashHeroCandidates(`${q} landmark`, 5, q)) {
-          if (evaluateImageCandidatePolicy({ source: 'unsplash', url: g.imageUrl, width: g.width, photographer: g.authorName, authorProfileUrl: g.authorProfileUrl }).pass) {
-            item.candidates.push({ tier: 'unsplash', url: g.imageUrl, width: g.width, height: g.height, query: q, downloadLocation: g.downloadLocation, unsplashId: g.unsplashId, authorName: g.authorName, authorProfileUrl: g.authorProfileUrl })
           }
         }
       }
@@ -226,11 +214,6 @@ async function apply() {
 
 /** Pexels → Ncloud 재호스팅(기존 경로). Unsplash → 가이드라인대로 API 주소 핫링크 + download_location 호출. */
 async function hostChosenCover(tier: string, url: string, query: string | null, downloadLocation: string | null): Promise<string | null> {
-  if (tier === 'unsplash') {
-    if (!downloadLocation) return null
-    const ok = await triggerUnsplashDownload(downloadLocation)
-    return ok ? url : null
-  }
   if (tier !== 'pexels') return null
   const { internalizeProductCoverImageUrl } = await import('../lib/travel-product-image-internalize')
   return internalizeProductCoverImageUrl(prisma, {
@@ -312,25 +295,6 @@ async function proposeFor(
     if (!used.has(g.imageUrl) && evaluateImageCandidatePolicy({ source: 'pexels', url: g.imageUrl, width: g.width }).pass) {
       used.add(g.imageUrl)
       return { source: 'pexels', url: g.imageUrl, width: g.width, height: g.height, query: q }
-    }
-  }
-  if (isUnsplashConfigured()) {
-    await polite()
-    for (const g of await searchUnsplashHeroCandidates(`${q} landmark`, 5, q)) {
-      if (!used.has(g.imageUrl) && evaluateImageCandidatePolicy({ source: 'unsplash', url: g.imageUrl, width: g.width, photographer: g.authorName, authorProfileUrl: g.authorProfileUrl }).pass) {
-        used.add(g.imageUrl)
-        return {
-          source: 'unsplash',
-          url: g.imageUrl,
-          width: g.width,
-          height: g.height,
-          unsplashDownloadLocation: g.downloadLocation,
-          unsplashId: g.unsplashId,
-          unsplashAuthorName: g.authorName,
-          unsplashAuthorProfileUrl: g.authorProfileUrl,
-          query: q,
-        }
-      }
     }
   }
   return { source: 'none', url: null, width: null, height: null, query: q }

@@ -25,7 +25,6 @@
  * REGRESSION-FREEZE[unsplash-credit-1030]: Unsplash=작가+프로필 필수·creditRequired는 Unsplash만 — manifest
  */
 import { inferSourceKeyFromImageUrl } from '@/lib/product-image-source-attribution'
-import { isUnsplashProfileUrl } from '@/lib/unsplash-credit'
 
 export type ImageSourceTier = 'pexels' | 'unsplash' | 'pixabay' | 'cc0' | 'generated'
 
@@ -59,7 +58,7 @@ export type ImagePolicyFailCode =
   | 'T1-RES-UNKNOWN'
   | 'T4-LINK'
   /** Unsplash 사진인데 작가 이름 또는 작가 프로필 주소가 없음 → 크레딧을 못 달아 불합격 */
-  | 'L1-UNSPLASH-NO-CREDIT'
+  | 'L1-UNSPLASH-BANNED'
 
 export type ImagePolicyResult = {
   /** 'istock_existing' = 허용 목록에 있는 기존 iStock(유지만, 새 후보로 고르지 않음) */
@@ -178,13 +177,8 @@ export function evaluateImageCandidatePolicy(c: ImageCandidate): ImagePolicyResu
   else if (tier === null && !owned) fails.push('L2-OTHER-SOURCE')
   if (!ownerKept && isAttributionRequiredLicense(c.license)) fails.push('L2-CC-BY')
   // Pexels·CC0: 출처 기록(ID·원본링크·작가) 없어도 불합격 아님 (사장님 2026-10-30)
-  // Unsplash: 작가 이름 + 작가 프로필 주소 둘 다 있어야 통과 (크레딧 표시용, 사장님 10/30 ①)
-  const isUnsplash = !ownerKept && tier === 'unsplash'
-  if (isUnsplash) {
-    const name = String(c.photographer ?? '').trim()
-    const profile = String(c.authorProfileUrl ?? c.originalLink ?? '').trim()
-    if (!name || !isUnsplashProfileUrl(profile)) fails.push('L1-UNSPLASH-NO-CREDIT')
-  }
+  // Unsplash 사진은 전면 금지(사장님 12/03 19:53) — 연동 코드·크레딧 삭제
+  if (!ownerKept && tier === 'unsplash') fails.push('L1-UNSPLASH-BANNED')
   // 생성 이미지: 생성 표시 + prompt 기록 둘 다 있어야 통과 (사장님 2026-10-30 19:34 "AI 표시 칸 추가해")
   if (!owned && tier === 'generated') {
     if (!String(c.prompt ?? '').trim()) fails.push('L3-GEN-NO-RECORD')
@@ -200,13 +194,13 @@ export function evaluateImageCandidatePolicy(c: ImageCandidate): ImagePolicyResu
     fails.push('T1-RES-UNKNOWN')
   }
   if (!String(c.url ?? '').trim()) fails.push('T4-LINK')
-  const okTier = tier === 'pexels' || tier === 'unsplash' || tier === 'cc0' || tier === 'generated'
+  const okTier = tier === 'pexels' || tier === 'cc0' || tier === 'generated'
   return {
     tier: istockExisting ? 'istock_existing' : owned ? 'owned' : okTier ? (tier as ImageSourceTier) : null,
     pass: fails.length === 0,
     ownerKeptLowRes,
     fails,
-    creditRequired: isUnsplash,
+    creditRequired: false,
     aiLabelRequired: !owned && tier === 'generated',
   }
 }

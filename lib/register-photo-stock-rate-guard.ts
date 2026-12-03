@@ -1,12 +1,11 @@
 /**
  * 사진 검색 호출 속도·멈춤 (사장님 11/01 자동 사진 규칙).
  * - Pexels: 호출 사이 최소 3.5초. 403·429 를 받으면 1시간 동안 더 부르지 않는다(재시도 없음).
- * - Unsplash: 공용 예산 한 시간 900번(사장님 11/28 08:08 한도 1000 미만, 검색 + download_location 모두 셈), 헤더 remaining 0·403·429 면 1시간 멈춤(재시도 없음).
+ * - (Unsplash 예산은 12/03 삭제) 공용 예산 한 시간 900번(사장님 11/28 08:08 한도 1000 미만, 검색 + download_location 모두 셈), 헤더 remaining 0·403·429 면 1시간 멈춤(재시도 없음).
  * - Pixabay: 60초 60번(공식 100), 헤더 0 이면 reset 까지 멈춤.
  * 프로세스(web·worker) 안 메모리 기준 — 키·응답 본문은 기록하지 않는다.
  */
 export const PEXELS_MIN_INTERVAL_MS = 3500
-export const UNSPLASH_MAX_CALLS_PER_HOUR = 45
 export const STOCK_STOP_AFTER_LIMIT_MS = 60 * 60 * 1000
 const HOUR_MS = 60 * 60 * 1000
 
@@ -73,55 +72,11 @@ export class PexelsCallGuard {
 /** 헤더 reset 이 이상하게 먼 값이어도 이 기간을 넘겨 멈추지 않는다(월 한도 주기 + 여유) */
 export const PEXELS_QUOTA_STOP_MAX_MS = 35 * 24 * 60 * 60 * 1000
 
-export class UnsplashCallBudget {
-  private calls: number[] = []
-  private stoppedUntil = 0
-  constructor(private readonly clock: StockGuardClock = realStockGuardClock, private readonly maxPerHour = UNSPLASH_MAX_CALLS_PER_HOUR) {}
-  isStopped(): boolean {
-    return this.clock.now() < this.stoppedUntil
-  }
-  remaining(): number {
-    const now = this.clock.now()
-    this.calls = this.calls.filter((t) => now - t < HOUR_MS)
-    return Math.max(0, this.maxPerHour - this.calls.length)
-  }
-  /** 호출 1번을 쓴다. 예산이 없거나 멈춤이면 false(호출하지 말 것). */
-  tryAcquire(): boolean {
-    if (this.isStopped()) return false
-    if (this.remaining() <= 0) return false
-    this.calls.push(this.clock.now())
-    return true
-  }
-  onStatus(status: number): void {
-    if (isStockStopStatus(status)) this.stoppedUntil = Math.max(this.stoppedUntil, this.clock.now() + STOCK_STOP_AFTER_LIMIT_MS)
-  }
-  /**
-   * REGRESSION-FREEZE[free-src-1128]: 응답 헤더 X-Ratelimit-Remaining 이 0 이면 1시간(Unsplash 시간 창) 부르지 않는다.
-   * 헤더 한도가 우리 예산보다 작으면(데모 키 50) 헤더가 먼저 멈춘다 — manifest
-   */
-  onQuotaHeaders(remaining: number | null): void {
-    if (remaining == null || !Number.isFinite(remaining) || remaining > 0) return
-    this.stoppedUntil = Math.max(this.stoppedUntil, this.clock.now() + HOUR_MS)
-  }
-  stoppedUntilMs(): number {
-    return this.stoppedUntil
-  }
-  /** 다음 호출이 가능해지는 시각(ms). 지금 가능하면 현재 시각. 자가치유가 한도 창이 풀릴 때까지 기다린 뒤 이어서 처리하는 데 쓴다. */
-  nextAvailableAtMs(): number {
-    const now = this.clock.now()
-    if (this.stoppedUntil > now) return this.stoppedUntil
-    if (this.remaining() > 0) return now
-    const oldest = Math.min(...this.calls)
-    return Number.isFinite(oldest) ? oldest + HOUR_MS : now
-  }
-}
-
 /**
  * 사장님 11/28 08:08 'unsplash는 시간당 1000회 한도' — 운영 키 한도 1000 미만으로 여유를 두고 시간당 900번(검색 + download_location).
  * 클래스 기본값(45)은 예전 데모 키 기준 시험용으로 그대로 두고, 실제 공용 예산만 이 값을 쓴다.
  * REGRESSION-FREEZE[free-src-1128]: 공용 Unsplash 예산 시간당 900(<1000) — manifest
  */
-export const UNSPLASH_PROD_MAX_CALLS_PER_HOUR = 900
 
 /**
  * Pixabay 공식 한도 60초 100번(https://pixabay.com/api/docs/) — 여유를 두고 60초 60번.
@@ -166,10 +121,8 @@ export class PixabayCallGuard {
   }
 }
 
-/** 사진 풀 보충(썸네일 top-up)이 쓸 수 있는 Unsplash 시간당 몫 — 나머지는 칸 검색 몫(사장님 11/27 21:31 한도 몫 분리) */
-export const UNSPLASH_TOPUP_SHARE_PER_HOUR = 15
 
-const g = globalThis as unknown as { __btPexelsGuard?: PexelsCallGuard; __btUnsplashBudget?: UnsplashCallBudget; __btUnsplashTopUpShare?: UnsplashCallBudget; __btPixabayGuard?: PixabayCallGuard }
+const g = globalThis as unknown as { __btPexelsGuard?: PexelsCallGuard; __btPixabayGuard?: PixabayCallGuard }
 export function sharedPexelsCallGuard(): PexelsCallGuard {
   return (g.__btPexelsGuard ??= new PexelsCallGuard(realStockGuardClock, PEXELS_MIN_INTERVAL_MS, (untilMs, nowMs) => {
     // 실제 한도로 멈춘 순간 저장 — 재배포·재시작·다른 프로세스(web·worker)도 그 시각까지 건너뛴다(저장 실패는 삼킨다)
@@ -186,17 +139,9 @@ export async function hydrateSharedPexelsStop(): Promise<void> {
     /* 복원 실패 — 프로세스 메모리 기준 */
   }
 }
-export function sharedUnsplashCallBudget(): UnsplashCallBudget {
-  return (g.__btUnsplashBudget ??= new UnsplashCallBudget(realStockGuardClock, UNSPLASH_PROD_MAX_CALLS_PER_HOUR))
-}
 
 export function sharedPixabayCallGuard(): PixabayCallGuard {
   return (g.__btPixabayGuard ??= new PixabayCallGuard())
-}
-
-/** 풀 보충용 Unsplash 몫(시간당 15). 전체 예산(900)은 실제 호출에서 따로 센다. */
-export function sharedUnsplashTopUpShare(): UnsplashCallBudget {
-  return (g.__btUnsplashTopUpShare ??= new UnsplashCallBudget(realStockGuardClock, UNSPLASH_TOPUP_SHARE_PER_HOUR))
 }
 
 /**
@@ -206,6 +151,6 @@ export function sharedUnsplashTopUpShare(): UnsplashCallBudget {
  */
 export function stockQuotaResumeAtMs(): number | null {
   const now = realStockGuardClock.now()
-  const at = [sharedUnsplashCallBudget().nextAvailableAtMs(), sharedPixabayCallGuard().nextAvailableAtMs()].filter((t) => t > now)
+  const at = [sharedPixabayCallGuard().nextAvailableAtMs()].filter((t) => t > now)
   return at.length > 0 ? Math.min(...at) : null
 }

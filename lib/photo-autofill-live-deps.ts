@@ -5,8 +5,7 @@
  */
 import type { PrismaClient } from '@prisma/client'
 import { collectChainCandidates, type ChainCandidate } from '@/lib/register-photo-source-chain'
-import { triggerUnsplashDownload } from '@/lib/unsplash-service'
-import { sharedPexelsCallGuard, sharedUnsplashCallBudget } from '@/lib/register-photo-stock-rate-guard'
+import { sharedPexelsCallGuard } from '@/lib/register-photo-stock-rate-guard'
 import { findPhotoPoolByPlaceName, savePhotoFromUrl, savePhotoToPool } from '@/lib/photo-pool'
 import { parseImageDimensions, probeImageDimensions } from '@/lib/image-dimension-probe'
 import { searchNoAttributionCc0 } from '@/lib/photo-autofill-openverse'
@@ -86,9 +85,7 @@ export function createLiveAcquireDeps(opts: LiveDepsOptions): AcquireDeps {
     stockStopped: (tier: StockTier) => {
       if (tier === 'pexels') return sharedPexelsCallGuard().isStopped()
       if (tier === 'pixabay') return isPixabayStopped() != null
-      // Unsplash+·프리미엄·스폰서는 searchUnsplashHeroCandidates 가 후보에서 이미 뺀다
-      const b = sharedUnsplashCallBudget()
-      return b.isStopped() || b.remaining() <= 0
+      return false
     },
     // REGRESSION-FREEZE[photo-openverse-cc0-1127]: CC0·PD 단계는 Openverse(cc0·pdm, wikimedia 제외). Wikimedia 검색 없음(R03-25) — manifest
     searchCc0: (query, perPage) => searchNoAttributionCc0(query, perPage),
@@ -263,22 +260,6 @@ export function createLiveAcquireDeps(opts: LiveDepsOptions): AcquireDeps {
           bytes: c.storedBytes ?? null,
           width: c.width || null,
           source: origin,
-          photographer: String(c.photographer ?? ''),
-          originalLink: String(c.originalLink ?? ''),
-          externalId: c.id,
-        }
-      }
-      if (c.source === 'Unsplash') {
-        if (!c.downloadLocation) return { ok: false, reason: 'unsplash_no_download_location' }
-        const fired = await triggerUnsplashDownload(c.downloadLocation)
-        if (fired === false) return { ok: false, reason: 'unsplash_download_failed' }
-        const m = await opts.probe(c.url)
-        return {
-          ok: true,
-          url: c.url,
-          bytes: m.bytes,
-          width: m.width ?? c.width,
-          source: 'Unsplash',
           photographer: String(c.photographer ?? ''),
           originalLink: String(c.originalLink ?? ''),
           externalId: c.id,

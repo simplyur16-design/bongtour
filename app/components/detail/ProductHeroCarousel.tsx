@@ -7,8 +7,6 @@ import SafeImage from '@/app/components/SafeImage'
 import { warnLegacyGeminiUploadPath } from '@/lib/legacy-gemini-upload-path'
 import { resolvePublicImageSourceUserLabel } from '@/lib/public-image-overlay-ssot'
 import { resolveCarouselDaySlideLeftLabel } from '@/lib/public-product-carousel-day-slide-left-label'
-import UnsplashPhotoCredit from '@/app/components/ui/UnsplashPhotoCredit'
-import { resolveUnsplashCredit } from '@/lib/unsplash-credit'
 
 type DaySlide = {
   day: number
@@ -70,17 +68,6 @@ export default function ProductHeroCarousel({
   destination,
   fillParent = false,
 }: Props) {
-  // REGRESSION-FREEZE[unsplash-credit-1030]: 대표 사진이 Unsplash일 때만 아주 작은 크레딧 — manifest
-  const heroUnsplashCredit = useMemo(
-    () =>
-      resolveUnsplashCredit({
-        source: heroImageSourceType,
-        photographer: heroImagePhotographer,
-        profileUrl: heroImageAuthorProfileUrl,
-        imageUrl: heroUrl,
-      }),
-    [heroImageSourceType, heroImagePhotographer, heroImageAuthorProfileUrl, heroUrl]
-  )
   const heroSeoLeft = (heroImageSeoKeywordOverlay ?? '').trim() || null
 
   const slides = useMemo((): Slide[] => {
@@ -212,7 +199,6 @@ export default function ProductHeroCarousel({
           rightLabel={current.rightLabel}
           className={fillParent ? 'z-[40] [&>div:last-child]:px-11 sm:[&>div:last-child]:px-12' : undefined}
         />
-        {current.isHero ? <UnsplashPhotoCredit credit={heroUnsplashCredit} /> : null}
       </div>
       {len > 1 && (
         <>

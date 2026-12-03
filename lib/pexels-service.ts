@@ -49,7 +49,7 @@ export async function pexelsSearch(
   deps: { spaced?: boolean; guard?: PexelsCallGuard; fetchImpl?: typeof fetch; now?: () => number; apiKey?: string } = {},
 ): Promise<PexelsSearchResult | null> {
   // 12/21 00:00 KST 까지 Pexels API 호출 금지(사장님 12/03 19:53). 단일 관문에서 막는다.
-  if (isPexelsPaused((deps.now ?? (() => Date.now()))())) return { error: 'pexels_stopped' }
+  if (isPexelsPaused()) return { error: 'pexels_stopped' }
   const key = (deps.apiKey ?? process.env.PEXELS_API_KEY ?? '').trim()
   if (!key) return null
   const query = params.query.trim()

@@ -1,3 +1,4 @@
+import { isPexelsPaused } from '@/lib/pexels-pause'
 /**
  * 사진 자동 채움·자가 힐·야간 점검이 같이 쓰는 후보 찾기(외부 호출은 주입).
  * 순서(R03-06·R03-17): 풀 → Pexels → 출처불필요 CC0·PD → Unsplash → (Pixabay는 Pexels 멈춤 때 R03-17). iStock 신규 연동 없음(기존 구매분만). 공공누리 연동 없음. Gemini·AI 금지, 못 찾으면 비움.
@@ -354,9 +355,13 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
     // Pexels 멈춤(잔여 0) 중: 풀 → Pixabay → Openverse. iStock·공공누리 연동 없음. AI 없음(R03-07). Unsplash·Wikimedia 검색 호출 없음 — manifest
     const pexelsOff = deps.stockStopped('pexels')
     if (pexelsOff) limitNotes.add('pexels_limit')
-    const order: Array<'pexels' | 'pixabay' | 'cc0'> = pexelsOff
-      ? ['pixabay', 'cc0']
-      : ['pexels', 'pixabay', 'cc0']
+    // 사장님 12/03 19:58: 21일까지 Pixabay 가 유일한 외부 출처. Pexels 일시중지(lib/pexels-pause.ts), Unsplash 삭제, Openverse(cc0) 제외(출처 표기 필요 가능성).
+    if (isPexelsPaused()) limitNotes.add('pexels_paused')
+    const order: Array<'pexels' | 'pixabay' | 'cc0'> = isPexelsPaused()
+      ? ['pixabay']
+      : pexelsOff
+        ? ['pixabay', 'cc0']
+        : ['pexels', 'pixabay', 'cc0']
     let capped = false
     for (const step of order) {
       let hit: AcquireOk | 'cap' | null = null

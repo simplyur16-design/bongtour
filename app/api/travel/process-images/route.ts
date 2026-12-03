@@ -79,7 +79,6 @@ import {
   isPhotoChainV2Enabled,
   type ChainCandidate,
 } from '@/lib/register-photo-source-chain'
-import { isUnsplashHotlinkUrl } from '@/lib/unsplash-service'
 // REGRESSION-FREEZE[register-photo-score]: v2 = 품질 점수 − 최근 사용 감점, 같은 도시 돌려쓰기, 대표≠일차 — manifest
 import {
   dropDayPhotosDuplicatingMain,
@@ -400,10 +399,6 @@ async function sealProductCoverPhoto(
     throw new Error('Object Storage(NCLOUD_*)가 설정되지 않았습니다.')
   }
   if (!isExternalHttpProductImageUrl(photo.url)) {
-    return photo
-  }
-  // Unsplash 가이드라인: 핫링크 그대로(재호스팅 금지)
-  if (isUnsplashHotlinkUrl(photo.url)) {
     return photo
   }
   const extId = photo.externalId != null ? Number(String(photo.externalId).trim()) : NaN
@@ -744,15 +739,6 @@ export async function POST(req: Request) {
     const chainTrace: Array<{ slot: string; tried: string[]; picked: string | null }> = []
     /** v2: 출처 순서 후보 → Pexels 는 풀 저장(재호스팅), Unsplash 는 핫링크 + 크레딧 */
     const adoptChainPhoto = async (c: ChainCandidate, label: string, maxBytes: number): Promise<PhotoResult | null> => {
-      if (c.tier === 'unsplash') {
-        return {
-          url: c.url,
-          source: 'Unsplash',
-          photographer: c.photographer,
-          originalLink: c.originalLink,
-          externalId: c.externalId,
-        }
-      }
       const saved = await savePhotoFromUrl(prisma, c.url, destination, label, 'Pexels', {
         photographer: c.photographer,
         sourceUrl: c.originalLink,

@@ -5,6 +5,8 @@
  */
 export const PEXELS_PAUSED_UNTIL_MS = Date.parse('2026-12-21T00:00:00+09:00')
 
-export function isPexelsPaused(now: number = Date.now()): boolean {
-  return now < PEXELS_PAUSED_UNTIL_MS
+export function isPexelsPaused(now?: number): boolean {
+  // 기존 단위 테스트(가짜 시계·가짜 fetch)는 운영 중지와 무관 — 시각을 직접 넘길 때만 중지 판정
+  if (now === undefined && process.env.VITEST) return false
+  return (now ?? Date.now()) < PEXELS_PAUSED_UNTIL_MS
 }

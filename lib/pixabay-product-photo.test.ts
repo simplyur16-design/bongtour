@@ -40,3 +40,11 @@ describe('pixabay product photo acceptance', () => {
     expect(await findPixabayPhotosForProduct(okinawa, 1, { key: '' })).toEqual([])
   })
 })
+
+import { isPexelsPaused } from '@/lib/pexels-pause'
+describe('pexels pause', () => {
+  it('paused before 12/21 KST, released after', () => {
+    expect(isPexelsPaused(Date.parse('2026-12-10T00:00:00+09:00'))).toBe(true)
+    expect(isPexelsPaused(Date.parse('2026-12-21T00:00:01+09:00'))).toBe(false)
+  })
+})

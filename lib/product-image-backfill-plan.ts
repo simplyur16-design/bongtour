@@ -9,7 +9,6 @@
  * REGRESSION-FREEZE[product-image-backfill-plan]: 기본 dry-run·기존 iStock 유지·이미지 칸만·출처 기록 안 만듦 — manifest
  */
 import { createHash } from 'crypto'
-import { unsplashCreditReviewText } from '@/lib/unsplash-credit'
 import {
   IMAGE_SOURCE_TIER_ORDER,
   isOwnedBongtourImage,
@@ -240,11 +239,7 @@ export function buildBatchReviewRow(t: BatchTarget, p: BatchProposal): BatchRevi
     unsplashId: p.source === 'unsplash' ? p.unsplashId ?? null : undefined,
     unsplashAuthorName: p.source === 'unsplash' ? p.unsplashAuthorName ?? null : undefined,
     unsplashAuthorProfileUrl: p.source === 'unsplash' ? p.unsplashAuthorProfileUrl ?? null : undefined,
-    creditText: unsplashCreditReviewText({
-      source: p.source,
-      authorName: p.unsplashAuthorName,
-      authorProfileUrl: p.unsplashAuthorProfileUrl,
-    }),
+    creditText: '',
     query: p.query ?? null,
   }
 }
