@@ -32,6 +32,7 @@ type Target = { slug: string; landmarks?: string[]; extraCities?: string[]; citi
 type PexelsPhoto = { id: number; width: number; height: number; url: string; alt: string; photographer: string; src: { original: string } }
 
 async function pexelsSearch(q: string, page = 1): Promise<PexelsPhoto[]> {
+  if (Date.now() < Date.parse('2026-12-21T00:00:00+09:00')) throw new Error('pexels paused until 2026-12-21')
   const u = `https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&per_page=40&page=${page}&orientation=landscape`
   const r = await fetch(u, { headers: { Authorization: process.env.PEXELS_API_KEY ?? '' } })
   if (!r.ok) throw new Error(`pexels ${r.status}`)

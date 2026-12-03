@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { isPexelsPaused } from '@/lib/pexels-pause'
 import { createClient } from 'pexels'
 import { requireAdmin } from '@/lib/require-admin'
 
@@ -51,6 +52,9 @@ export async function GET(req: NextRequest) {
   if (!admin) {
     console.warn('[api/admin/pexels/search] rejected: not admin')
     return NextResponse.json({ ok: false, error: '인증이 필요합니다.' } satisfies PexelsSearchResponse, { status: 401 })
+  }
+  if (isPexelsPaused()) {
+    return NextResponse.json({ ok: false, error: 'Pexels 호출은 12/21까지 중지되었습니다.' } satisfies PexelsSearchResponse, { status: 503 })
   }
   const apiKey = process.env.PEXELS_API_KEY?.trim()
   const hasApiKey = Boolean(apiKey)

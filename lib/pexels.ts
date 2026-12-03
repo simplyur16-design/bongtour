@@ -1,3 +1,4 @@
+import { isPexelsPaused } from '@/lib/pexels-pause'
 const PEXELS_API = 'https://api.pexels.com/v1/search'
 
 /**
@@ -7,6 +8,7 @@ export async function fetchOnePhotoUrl(
   keyword: string,
   apiKey: string | undefined
 ): Promise<string | null> {
+  if (isPexelsPaused()) return null
   if (!apiKey?.trim() || !keyword?.trim()) return null
   try {
     const res = await fetch(
