@@ -6,6 +6,7 @@ import SafeImage from '@/app/components/SafeImage'
 import Header from '@/app/components/Header'
 import TrainingInquiryForm, { TRAINING_SERVICE_OPTIONS } from '@/components/inquiry/TrainingInquiryForm'
 import TrainingServiceScopeCarousel from '@/components/training/TrainingServiceScopeCarousel'
+import { TRUST_BADGE_VARIANT_A, TRUST_CASES } from '@/lib/training-trust-cases'
 
 type ServiceType = (typeof TRAINING_SERVICE_OPTIONS)[number]
 
@@ -52,15 +53,6 @@ type TrainingHubProps = {
   programsSlot?: ReactNode
 }
 
-const TRUST_CASES = [
-  '수원시의회 보건복지위원회 · 국외연수',
-  '경기도의회 ODA 에티오피아 · 국외연수',
-  '경기도의회 미래과학위원회 · 국외연수',
-  '경기도의회 교육행정위원회 · 국외연수',
-  '경기도청 세정과 · 국외연수',
-  '경기도청 조세정의과 · 국외연수',
-  '언론사 특별취재 · 동행 순차통역',
-] as const
 
 const SERVICE_MODAL_HINT: Record<ServiceType, { hint: string }> = {
   '연수기관 섭외만': {
@@ -321,7 +313,7 @@ export default function TrainingHub({ heroImageUrl, programsSlot }: TrainingHubP
             <h2 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-[38px]">실제 수행기관명을 기준으로 신뢰를 쌓아왔습니다.</h2>
             <p className="mt-3 text-[18px] leading-relaxed text-slate-700">Bong투어는 기관명을 흐리게 감추는 방식보다 실제 수행 경험을 정확하게 드러내는 방식을 택합니다. 국외연수는 추상적인 소개보다 누가, 어떤 목적으로, 어떤 방식의 수행을 맡았는지가 더 중요하기 때문입니다.</p>
             <p className="mt-4 flex justify-center">
-              <span className="inline-flex rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white">2025 수행기관</span>
+              <span className="inline-flex rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white">{TRUST_BADGE_VARIANT_A}</span>
             </p>
             <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {TRUST_CASES.map((t) => (

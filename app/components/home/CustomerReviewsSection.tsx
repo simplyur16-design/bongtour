@@ -1,20 +1,14 @@
 import HomeReviewsGridClient from '@/app/components/home/HomeReviewsGridClient'
-import { getCachedOverseasHomeReviewSections } from '@/lib/home-page-data-cached'
-import { sampleReviewsForDisplay } from '@/lib/group-meeting-reviews-display'
+import { getHomeFirstPageDraftReviews } from '@/lib/home-first-page-reviews-draft'
 import { SITE_CONTENT_CLASS } from '@/lib/site-content-layout'
 
+/**
+ * 시안 브랜치: 첫 화면 후기는 로컬 드래프트(신규 10 + 다듬은 유지 6)를 쓴다.
+ * DB에 쓰지 않으며, 숨긴 기존 후기는 이 목록에 포함하지 않는다.
+ */
 export default async function CustomerReviewsSection({ oceanWarm = false }: { oceanWarm?: boolean }) {
-  let packageReviews: Awaited<ReturnType<typeof getCachedOverseasHomeReviewSections>>['packageReviews'] = []
-  let groupPool: Awaited<ReturnType<typeof getCachedOverseasHomeReviewSections>>['groupReviews'] = []
-  try {
-    const sections = await getCachedOverseasHomeReviewSections()
-    packageReviews = sections.packageReviews
-    groupPool = sections.groupReviews
-  } catch (e) {
-    console.error('[CustomerReviewsSection]', e)
-    return null
-  }
-  const groupReviews = sampleReviewsForDisplay(groupPool)
+  const packageReviews = getHomeFirstPageDraftReviews()
+  const groupReviews: typeof packageReviews = []
   if (packageReviews.length === 0 && groupReviews.length === 0) return null
 
   return (
