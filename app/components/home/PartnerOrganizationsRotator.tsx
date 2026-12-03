@@ -130,8 +130,11 @@ function PartnerOrgMarqueeRow({
   trackStyle?: CSSProperties
   edgeFadeClass: { left: string; right: string }
 }) {
+  // Fade width (w-8 / sm:w-12 / md:w-16) is reserved as horizontal padding so the
+  // first/last logos are not parked under the edge wash. py-6 keeps scale-boosted
+  // marks (시흥·군포 등) inside the overflow-hidden row instead of cropping them.
   return (
-    <div className="relative overflow-hidden">
+    <div className="relative overflow-hidden px-8 py-6 sm:px-12 md:px-16">
       <div
         className={`pointer-events-none absolute inset-y-0 left-0 z-[1] w-8 bg-gradient-to-r sm:w-12 md:w-16 ${edgeFadeClass.left}`}
         aria-hidden
