@@ -263,8 +263,8 @@ export default function SiteFooter() {
             }}
           >
             <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="text-[11px] font-medium text-bt-brand-gold-strong sm:text-xs">상담 시간</span>
-              <span className="text-xs font-medium text-bt-trust-beige sm:text-sm">챗봇·고객센터 24시간 운영</span>
+              <span className="text-[11px] font-medium text-bt-brand-gold-strong sm:text-xs">상담 가능 시간</span>
+              <span className="text-xs font-medium text-bt-trust-beige sm:text-sm">평일 08:00 ~ 19:00</span>
             </p>
             <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
               <KakaoChannelConsultLink className="w-full text-xs sm:w-auto" />
