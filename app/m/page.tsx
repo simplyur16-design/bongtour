@@ -7,6 +7,7 @@ import EsimCoralStrip from '@/app/components/EsimCoralStrip'
 import HomeEsimProductSection from '@/app/components/home/HomeEsimProductSection'
 import HomeTrustSection from '@/app/components/home/HomeTrustSection'
 import CustomerReviewsSection from '@/app/components/home/CustomerReviewsSection'
+import HomeWorkCasesSection from '@/app/components/home/HomeWorkCasesSection'
 import MobileDestinationSearch from '@/app/components/home/MobileDestinationSearch'
 import HomeOceanWarmShell from '@/app/components/home/ocean-warm/HomeOceanWarmShell'
 import SiteJsonLd from '@/app/components/seo/SiteJsonLd'
@@ -61,6 +62,7 @@ export default async function HomeMobile() {
             </Suspense>
             <HomeEsimProductSection />
             <HomeTrustSection />
+            <HomeWorkCasesSection oceanWarm />
             <Suspense fallback={<div className="min-h-[10rem]" aria-hidden />}>
               <CustomerReviewsSection oceanWarm />
             </Suspense>
@@ -94,6 +96,7 @@ export default async function HomeMobile() {
           </Suspense>
           <HomeEsimProductSection />
           <HomeTrustSection />
+          <HomeWorkCasesSection />
           <Suspense fallback={<div className="min-h-[10rem]" aria-hidden />}>
             <CustomerReviewsSection />
           </Suspense>

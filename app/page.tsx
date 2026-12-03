@@ -15,6 +15,7 @@ import PersonaCuratedDestinations from './components/home/PersonaCuratedDestinat
 import AirHotelProductGrid from './components/home/AirHotelProductGrid'
 import ServiceInfoCards from './components/home/ServiceInfoCards'
 import CustomerReviewsSection from './components/home/CustomerReviewsSection'
+import HomeWorkCasesSection from './components/home/HomeWorkCasesSection'
 import HomeOceanWarmShell from './components/home/ocean-warm/HomeOceanWarmShell'
 import HomeWhyBongtourSection from './components/home/ocean-warm/HomeWhyBongtourSection'
 import SiteJsonLd from '@/app/components/seo/SiteJsonLd'
@@ -111,6 +112,7 @@ export default async function Home() {
             <AirHotelProductGrid oceanWarm />
             <ServiceInfoCards oceanWarm />
             <HomeTrustSection />
+            <HomeWorkCasesSection oceanWarm />
             <Suspense fallback={<div className="min-h-[10rem]" aria-hidden />}>
               <CustomerReviewsSection oceanWarm />
             </Suspense>
@@ -164,6 +166,7 @@ export default async function Home() {
         <AirHotelProductGrid />
         <ServiceInfoCards />
         <HomeTrustSection />
+        <HomeWorkCasesSection />
         <Suspense fallback={<div className="min-h-[10rem]" aria-hidden />}>
           <CustomerReviewsSection />
         </Suspense>
