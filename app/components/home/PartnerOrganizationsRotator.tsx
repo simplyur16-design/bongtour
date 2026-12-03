@@ -97,7 +97,7 @@ function PartnerOrgRailItems({
       {organizations.map((org) => (
         <li
           key={`${org.src}-${idSuffix}`}
-          className="box-border flex w-[min(12.5rem,46vw)] shrink-0 list-none items-center justify-center px-3 sm:w-[13.75rem] md:w-[14.75rem]"
+          className="box-border flex w-[min(12.5rem,calc((100vw-8rem)/2))] shrink-0 list-none items-center justify-center px-3 sm:w-[13.75rem] md:w-[14.75rem]"
         >
           <PartnerOrgLogoCell
             name={org.name}
@@ -131,8 +131,10 @@ function PartnerOrgMarqueeRow({
   edgeFadeClass: { left: string; right: string }
 }) {
   // Fade width (w-8 / sm:w-12 / md:w-16) is reserved as horizontal padding so the
-  // first/last logos are not parked under the edge wash. py-6 keeps scale-boosted
-  // marks (시흥·군포 등) inside the overflow-hidden row instead of cropping them.
+  // first/last logos are not parked under the edge wash. Mobile item width is
+  // calc((100vw-8rem)/2) so two logos plus gap-x-8 still fit inside the padded
+  // rail (page px-4 + rail px-8 + gap). py-6 keeps scale-boosted marks
+  // (시흥·군포 등) inside the overflow-hidden row instead of cropping them.
   return (
     <div className="relative overflow-hidden px-8 py-6 sm:px-12 md:px-16">
       <div
