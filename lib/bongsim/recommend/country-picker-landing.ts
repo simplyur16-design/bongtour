@@ -15,6 +15,25 @@ export function shouldRedirectRecommendToLandingPicker(opts: {
   return true;
 }
 
+/**
+ * 실제 리다이렉트 여부. SSR/hydration 때 country 쿼리 스냅샷은 항상 null이라
+ * 이 가드 없이 쓰면 `/recommend?country=jp` 직접 접속·새로고침이 랜딩으로 떨어진다.
+ * 클라에서 쿼리를 읽은 뒤에만 빈 `/recommend`를 랜딩 피커로 보낸다.
+ */
+export function shouldRedirectRecommendToLandingPickerNow(opts: {
+  clientReady: boolean;
+  fromCheckout: boolean;
+  countryCode: string | null;
+  viewStep: 1 | 2;
+}): boolean {
+  if (!opts.clientReady) return false;
+  if (opts.viewStep === 2) return false;
+  return shouldRedirectRecommendToLandingPicker({
+    fromCheckout: opts.fromCheckout,
+    countryCode: opts.countryCode,
+  });
+}
+
 export function esimCountryPickerBackAction(opts: {
   referrer: string;
   currentOrigin: string;

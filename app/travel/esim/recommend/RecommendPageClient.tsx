@@ -20,7 +20,7 @@ import { parseRecommendCountryQuery } from "@/lib/bongsim/recommend/parse-recomm
 import {
   esimCountryPickerBackAction,
   navigateToEsimCountryPicker,
-  shouldRedirectRecommendToLandingPicker,
+  shouldRedirectRecommendToLandingPickerNow,
 } from "@/lib/bongsim/recommend/country-picker-landing";
 import type { CountryCatalogMeta } from "@/lib/bongsim/data/list-country-catalog-meta";
 import type { CountryOption } from "@/lib/bongsim/types";
@@ -122,10 +122,20 @@ export default function RecommendPageClient({
     bootstrapError ? "국가 목록을 불러오지 못했습니다." : null,
   );
   const [heroMap, setHeroMap] = useState<Record<string, string>>(() => initialHeroMap ?? {});
+  // ISR hydration uses getCountryQueryServerSnapshot()===null. Wait one client tick
+  // so ?country=jp direct load / refresh is not treated as a bare /recommend.
+  const [clientReady, setClientReady] = useState(false);
+  useEffect(() => {
+    setClientReady(true);
+  }, []);
 
   useEffect(() => {
+    if (!clientReady) return;
+    const countryCode = parseRecommendCountryQuery(window.location.search);
+    const returningFromCheckout =
+      new URLSearchParams(window.location.search).get("fromCheckout") === "1";
     const snap = loadRecommendFunnelSnapshot();
-    if (fromCheckout) {
+    if (returningFromCheckout || fromCheckout) {
       if (snap) {
         setSelectedCodes(snap.selectedCodes);
         setStoredCompleted(snap.completed ?? {});
@@ -135,9 +145,10 @@ export default function RecommendPageClient({
       return;
     }
 
-    if (countryFromQuery) {
+    if (countryCode || countryFromQuery) {
+      const code = countryCode ?? countryFromQuery;
       clearRecommendFunnelSnapshot();
-      setSelectedCodes([countryFromQuery]);
+      setSelectedCodes([code!]);
       setStoredCompleted({});
       setCurrentStep(2);
       clearRecommendCheckoutDispatched();
@@ -153,7 +164,7 @@ export default function RecommendPageClient({
       clearRecommendCheckoutDispatched();
     }
     setCheckoutRestoreDone(true);
-  }, [fromCheckout, countryFromQuery]);
+  }, [clientReady, fromCheckout, countryFromQuery]);
 
   const entryCountry = fromCheckout ? null : countryFromQuery;
   const skipPickerToProducts =
@@ -163,13 +174,23 @@ export default function RecommendPageClient({
 
   // REGRESSION-FREEZE[bongsim-esim-hero-country-picker-landing]: 빈 /recommend → 랜딩 피커 — manifest
   useEffect(() => {
-    if (!funnelHydrated) return;
-    if (!shouldRedirectRecommendToLandingPicker({ fromCheckout, countryCode: countryFromQuery })) {
+    if (!clientReady || !funnelHydrated) return;
+    // 쿼리는 이 effect에서 직접 읽음(hydration 스냅샷 null과 무관).
+    const countryCode = parseRecommendCountryQuery(window.location.search);
+    const returningFromCheckout =
+      new URLSearchParams(window.location.search).get("fromCheckout") === "1";
+    if (
+      !shouldRedirectRecommendToLandingPickerNow({
+        clientReady: true,
+        fromCheckout: returningFromCheckout || fromCheckout,
+        countryCode: countryCode ?? countryFromQuery,
+        viewStep,
+      })
+    ) {
       return;
     }
-    if (viewStep === 2) return;
     navigateToEsimCountryPicker("replace");
-  }, [funnelHydrated, fromCheckout, countryFromQuery, viewStep]);
+  }, [funnelHydrated, clientReady, fromCheckout, countryFromQuery, viewStep]);
 
   useEffect(() => {
     if (!funnelHydrated) return;
@@ -259,12 +280,14 @@ export default function RecommendPageClient({
   };
 
   const isSingleCountryRecommend = viewStep === 2 && viewCodes.length === 1;
-  const redirectingToLanding =
-    funnelHydrated &&
-    shouldRedirectRecommendToLandingPicker({ fromCheckout, countryCode: countryFromQuery }) &&
-    viewStep === 1;
+  const redirectingToLanding = shouldRedirectRecommendToLandingPickerNow({
+    clientReady,
+    fromCheckout,
+    countryCode: countryFromQuery,
+    viewStep,
+  });
 
-  if (fromCheckout && !funnelHydrated) {
+  if (!clientReady || (fromCheckout && !funnelHydrated)) {
     return (
       <div className="min-h-screen bg-bt-page">
         <Header />

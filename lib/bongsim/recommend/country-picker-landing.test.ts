@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   esimCountryPickerBackAction,
   shouldRedirectRecommendToLandingPicker,
+  shouldRedirectRecommendToLandingPickerNow,
 } from "@/lib/bongsim/recommend/country-picker-landing";
 import { bongsimCountryPickerHref, ESIM_COUNTRY_PICKER_HASH } from "@/lib/bongsim/constants";
 
@@ -25,6 +26,41 @@ describe("country-picker-landing", () => {
     ).toBe(false);
     expect(
       shouldRedirectRecommendToLandingPicker({ fromCheckout: true, countryCode: null }),
+    ).toBe(false);
+  });
+
+  it("does not redirect until the client has read the query (direct ?country= load)", () => {
+    expect(
+      shouldRedirectRecommendToLandingPickerNow({
+        clientReady: false,
+        fromCheckout: false,
+        countryCode: null,
+        viewStep: 1,
+      }),
+    ).toBe(false);
+    expect(
+      shouldRedirectRecommendToLandingPickerNow({
+        clientReady: true,
+        fromCheckout: false,
+        countryCode: "jp",
+        viewStep: 1,
+      }),
+    ).toBe(false);
+    expect(
+      shouldRedirectRecommendToLandingPickerNow({
+        clientReady: true,
+        fromCheckout: false,
+        countryCode: null,
+        viewStep: 1,
+      }),
+    ).toBe(true);
+    expect(
+      shouldRedirectRecommendToLandingPickerNow({
+        clientReady: true,
+        fromCheckout: false,
+        countryCode: null,
+        viewStep: 2,
+      }),
     ).toBe(false);
   });
 
