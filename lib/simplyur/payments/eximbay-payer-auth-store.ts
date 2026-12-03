@@ -16,9 +16,12 @@ export type EximbayPayerAuthLastError = {
 export function parseEximbayPayerAuthFromLastError(raw: unknown): string | null {
   if (!raw || typeof raw !== "object") return null;
   const o = raw as Record<string, unknown>;
-  if (o.kind !== EXIMBAY_PAYER_AUTH_LAST_ERROR_KIND) return null;
   const id = typeof o.payer_auth_id === "string" ? o.payer_auth_id.trim() : "";
-  return id || null;
+  if (!id) return null;
+  // Confirm-reject last_error keeps payer_auth_id so complete-pa can retry.
+  if (o.kind === EXIMBAY_PAYER_AUTH_LAST_ERROR_KIND) return id;
+  if (o.kind === "eximbay_confirm_reject") return id;
+  return null;
 }
 
 export async function storeEximbayPayerAuthId(input: {

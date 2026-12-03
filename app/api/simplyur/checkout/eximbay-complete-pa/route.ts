@@ -6,6 +6,11 @@ import {
   buildEximbayConfirmPaBody,
   callEximbayPaymentsConfirmPa,
 } from "@/lib/simplyur/payments/eximbay-confirm-pa";
+import {
+  buildEximbayConfirmRejectLastError,
+  eximbayConfirmRejectLogFields,
+  recordEximbayConfirmRejectLastError,
+} from "@/lib/simplyur/payments/eximbay-pg-reject-log";
 import { resolveEximbayEnv } from "@/lib/simplyur/payments/eximbay-env";
 import {
   loadEximbayPayerAuthIdForAttempt,
@@ -139,6 +144,28 @@ export async function POST(req: Request) {
 
     const confirmed = await callEximbayPaymentsConfirmPa(confirmBody);
     if (!confirmed.ok) {
+      const rejectPayload = buildEximbayConfirmRejectLastError({
+        reason: confirmed.reason,
+        rescode: confirmed.rescode,
+        resmsg: confirmed.resmsg,
+        httpStatus: confirmed.status,
+        raw: confirmed.raw,
+        payerAuthId,
+      });
+      console.warn("[simplyur:eximbay-complete-pa] confirm_rejected", {
+        payment_attempt_id: paymentAttemptId,
+        ...eximbayConfirmRejectLogFields(rejectPayload),
+      });
+      const recorded = await recordEximbayConfirmRejectLastError(
+        paymentAttemptId,
+        rejectPayload,
+      );
+      if (!recorded.ok) {
+        console.warn("[simplyur:eximbay-complete-pa] confirm_reject_not_persisted", {
+          payment_attempt_id: paymentAttemptId,
+          reason: recorded.reason,
+        });
+      }
       return jsonWithLeakGuard(
         {
           ok: false,

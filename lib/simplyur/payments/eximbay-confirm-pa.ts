@@ -40,6 +40,8 @@ export type CallEximbayConfirmPaResult =
       resmsg?: string;
       missing?: string[];
       detail?: string;
+      /** Sanitized by the complete-pa logger before last_error / console. */
+      raw?: Record<string, unknown>;
     };
 
 export function buildEximbayConfirmPaBody(input: {
@@ -119,6 +121,7 @@ export async function callEximbayPaymentsConfirmPa(
       status: res.status,
       rescode: rescode || undefined,
       resmsg: resmsg || undefined,
+      raw: json,
     };
   }
 

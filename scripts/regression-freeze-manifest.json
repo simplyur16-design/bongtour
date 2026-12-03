@@ -22653,6 +22653,7 @@
       ],
       "vitestSuites": [
         "lib/simplyur/payments/eximbay-confirm-pa.test.ts",
+        "lib/simplyur/payments/eximbay-pg-reject-log.test.ts",
         "lib/simplyur/payments/eximbay-env.test.ts",
         "apps/simplyur-mobile/src/lib/checkout-webview-nav.test.ts"
       ]
