@@ -119,6 +119,10 @@ export const COUNTRY_MARKERS: Record<string, string[]> = {
   taiwan: ['taipei', 'taiwan'],
   czech: ['prague', 'czech'],
   korea: ['seoul', 'busan', 'jeju', 'korea'],
+  // 문과장 12/03 22:00: 다낭 칸에 라오스 빠뚜사이·홍콩 칸에 빅토리아 폭포가 매칭된 사례 → 나라 표지 추가
+  laos: ['patuxai', 'vientiane', 'luang prabang', 'laos', 'that luang'],
+  cambodia: ['angkor', 'siem reap', 'tonle sap', 'cambodia'],
+  zambia: ['victoria falls', 'zambia', 'zimbabwe'],
 }
 
 function words(s: string): string {

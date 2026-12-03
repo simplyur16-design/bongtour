@@ -23,4 +23,8 @@ describe('pixabay pool match', () => {
   it('excluded ids are not reused', () => {
     expect(matchPoolForSlot(rows, { keyword: 'Kinkakuji', destination: null, countryKey: 'japan', excludePoolIds: new Set(['1']) })).toBeNull()
   })
+  it('Laos Patuxai never matches a Vietnam slot (문과장 12/03)', () => {
+    const r = [row('9', '루앙프라방', 'Patuxai', 'patuxai-monument-vientiane-laos')]
+    expect(matchPoolForSlot(r, { keyword: 'Patuxai', destination: null, countryKey: 'vietnam' })).toBeNull()
+  })
 })
