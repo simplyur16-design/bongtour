@@ -66,6 +66,7 @@ import {
 } from '@/lib/register-auto-register-gate'
 import { generateProductSlug } from '@/lib/product-slug'
 import { HealPhotoFillRun, healPhotoProductCap, isPixabayRateLimitStatus } from '@/lib/heal-photo-fill-budget'
+import { photoSlotQueryCityFallbackEnabled, photoSlotQueryV2Enabled } from '@/lib/photo-slot-query-1204'
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -827,7 +828,13 @@ export async function runAutoPhotoRegisterJob(opts?: {
         }
       }
       // Pixabay fill for empty/mismatch slots: cache first, one query per slot, no bulk. Live save only when FLIP=1.
-      const stillOpen = collectOpenPhotoSlots(heal)
+      // 영문 명소 검색어(photo-slot-query-1204): 한글 제목·동선 전체를 검색해 hits 0 이 되던 것을 명소 단위 영문 검색으로. BONGTOUR_PHOTO_SLOT_QUERY_V2=0 으로 끈다.
+      const slotQueryV2 = photoSlotQueryV2Enabled()
+      const stillOpen = collectOpenPhotoSlots(heal, {
+        slotQueryV2,
+        cityFallback: photoSlotQueryCityFallbackEnabled(),
+        destinationText: [p.destination, p.primaryDestination, p.country].filter(Boolean).join(' '),
+      })
       // 원문 일정표(ItineraryDay)가 없으면 no_itinerary_days로 보류되므로 Pixabay 호출·저장을 하지 않는다.
       if (stillOpen.length > 0 && sw.flip && p._count.itineraryDays > 0) {
         if (!pixabayFillRun.canStartProduct()) {
@@ -838,6 +845,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
         try {
           const { searchPixabayCandidates, loadPixabayQueryCacheFromFile, defaultPixabayQueryCachePath, isPixabayStopped } = await import('@/lib/pixabay-service')
           const { pixabayCandidateMatchesDayPlace, buildHealPersistWrite: planPhotoWrite } = await import('@/lib/register-gate-v2-heal')
+          const { pickPixabayForSlotQuery } = await import('@/lib/photo-slot-pick-1204')
           const { savePhotoToPool } = await import('@/lib/photo-pool')
           loadPixabayQueryCacheFromFile(defaultPixabayQueryCachePath())
           let days = Array.isArray(gateProduct.schedule)
@@ -852,19 +860,36 @@ export async function runAutoPhotoRegisterJob(opts?: {
               })()
           let filled = 0
           for (const slot of stillOpen) {
-            if (!slot.query) continue
-            // 슬롯 도중에도 채움 마감을 확인해 한 상품이 예산을 몇 분씩 넘기지 않게 한다.
-            if (shouldSkipStageForOverallCap(nowMs(), fillDeadlineAtMs)) break
-            if (!(await pixabayFillRun.waitForNextCall())) break
-            const rows = await searchPixabayCandidates(slot.query, 10)
-            if (isPixabayStopped() === 'pixabay_limit') {
-              pixabayFillRun.noteStopped()
-              console.log('[register-gate-v2] pixabay-defer', { id, reason: 'rate_limited', remainingSlots: stillOpen.length - filled })
-              break
-            }
+            // 검색할 명소가 없는 칸(searchQueries=[])은 호출하지 않는다. undefined 면 옛 한글 query 한 번.
+            const attempts: Array<{ q: string; sight: string | null; v2?: import('@/lib/photo-slot-query-1204').SlotSearchQuery }> = slot.searchQueries
+              ? slot.searchQueries.map((x) => ({ q: x.q, sight: x.sight, v2: x }))
+              : slot.query
+                ? [{ q: slot.query, sight: null }]
+                : []
+            if (attempts.length === 0) continue
             const dayRow = days.find((d) => d.day === slot.day)
             const placeText = slot.query || [dayRow?.title, dayRow?.routeText, dayRow?.city].filter(Boolean).join(' ')
-            const pick = rows.find((c) => pixabayCandidateMatchesDayPlace(c, placeText))
+            let pick: import('@/lib/photo-autofill-gate').AutofillCandidate | undefined
+            let attemptsDone = 0
+            for (const attempt of attempts) {
+              // 슬롯 도중에도 채움 마감을 확인해 한 상품이 예산을 몇 분씩 넘기지 않게 한다.
+              if (shouldSkipStageForOverallCap(nowMs(), fillDeadlineAtMs)) break
+              if (!(await pixabayFillRun.waitForNextCall())) break
+              const rows = await searchPixabayCandidates(attempt.q, 10)
+              attemptsDone++
+              if (isPixabayStopped() === 'pixabay_limit') {
+                pixabayFillRun.noteStopped()
+                console.log('[register-gate-v2] pixabay-defer', { id, reason: 'rate_limited', remainingSlots: stillOpen.length - filled })
+                attemptsDone = -1
+                break
+              }
+              pick = attempt.v2
+                ? pickPixabayForSlotQuery(rows, attempt.v2, { productId: id, slotText: `${placeText} ${p.destination ?? ''} ${p.country ?? ''}` }).pick ?? undefined
+                : rows.find((c) => pixabayCandidateMatchesDayPlace(c, placeText))
+              if (pick?.url) break
+            }
+            // 마감·한도로 검색어를 다 못 불렀고 고른 사진도 없으면 이 상품의 남은 칸도 멈춘다.
+            if (!pick?.url && attemptsDone < attempts.length) break
             if (!pick?.url) continue
             const img = await f(pick.url, { signal: AbortSignal.timeout(20000) })
             if (!img.ok) {

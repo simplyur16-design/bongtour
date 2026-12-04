@@ -35,7 +35,7 @@ describe('작업 소스: Pixabay 페이스는 동시 확인과 분리', () => {
     expect(HEAL_PIXABAY_PACE_PER_MINUTE).toBe(80)
     expect(job).toContain('new HealPhotoFillRun(')
     expect(job).toContain('if (!(await pixabayFillRun.waitForNextCall())) break')
-    expect(job).toContain('await searchPixabayCandidates(slot.query, 10)')
+    expect(job).toContain('await searchPixabayCandidates(attempt.q, 10)')
     expect(job).toContain('p._count.itineraryDays > 0')
     expect(job).toContain('await probeManyInto(probes,')
     expect(job).toContain('shouldSkipStageForOverallCap(nowMs(), fillDeadlineAtMs)')
@@ -45,6 +45,8 @@ describe('작업 소스: Pixabay 페이스는 동시 확인과 분리', () => {
     const pixabayBlock = job.slice(pixabayStart, job.indexOf('if (filled > 0)', pixabayStart))
     expect(pixabayBlock).toContain('await pixabayFillRun.waitForNextCall()')
     expect(pixabayBlock).toContain('await searchPixabayCandidates')
+    // 검색어가 칸마다 최대 2개여도 호출 직전마다 페이스(waitForNextCall)를 먼저 기다린다.
+    expect(pixabayBlock.indexOf('await pixabayFillRun.waitForNextCall()')).toBeLessThan(pixabayBlock.indexOf('await searchPixabayCandidates'))
     expect(pixabayBlock).not.toContain('Promise.all')
     expect(pixabayBlock).not.toContain('mapWithConcurrency')
     expect(pixabayBlock).not.toContain('probeManyInto')

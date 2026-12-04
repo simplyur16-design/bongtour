@@ -18,6 +18,7 @@ import { parseFlightSectionHanjintour, parseHanjintourFlightsFromDays } from '@/
 import { isRegisterPendingPhotosReady, scheduleDayPhotoNotRequired } from '@/lib/register-pending-photos-ready'
 import { sightMatchInText, sightProfile } from '@/lib/photo-autofill-sight'
 import { firstMatchingScheduleSpotEn } from '@/lib/schedule-poi-regex-ssot'
+import { buildPixabaySlotQueries, type SlotSearchQuery } from '@/lib/photo-slot-query-1204'
 
 export const GATE_V2_REASON = {
   departure_city_flight_mismatch: 'departure_city_flight_mismatch',
@@ -1234,6 +1235,30 @@ export function pixabayCandidateMatchesDayPlace(candidate: PixabayPlaceCandidate
   return tokens.some((tok) => metaN.includes(norm(tok)) || norm(tok).includes(metaN))
 }
 
+/**
+ * 영문 명소 검색어(photo-slot-query-1204)로 받은 후보 판정. 도시명만 같은 사진은 통과시키지 않는다 — 검색한 명소가 후보 글(제목·태그·주소 slug)에 있어야 한다.
+ * contextText(일차 제목·동선·상품 목적지)에서 알려진 도시의 나라와 후보 글의 나라가 다르면 거절한다.
+ */
+export function pixabayCandidateMatchesSight(candidate: PixabayPlaceCandidate, sight: string, contextText: string): boolean {
+  const w = Math.floor(Number(candidate.width) || 0)
+  if (w > 0 && w < 1200) return false
+  const meta = [
+    candidate.title ?? '',
+    candidate.altText ?? '',
+    ...(candidate.tags ?? []),
+    pathnameWordsFromUrl(candidate.pageUrl),
+    pathnameWordsFromUrl(candidate.originalLink),
+  ].join(' ')
+  if (!norm(meta)) return false
+  const prof = sightProfile(sight)
+  if (prof.kind !== 'sight') return false
+  if (!sightMatchInText(prof, meta)) return false
+  const ctxCountries = new Set([...textCityKeys(contextText)].map((k) => CITY_COUNTRY[k]).filter((c): c is string => !!c))
+  const metaCountries = new Set([...textCityKeys(meta)].map((k) => CITY_COUNTRY[k]).filter((c): c is string => !!c))
+  if (ctxCountries.size > 0 && [...metaCountries].some((c) => !ctxCountries.has(c))) return false
+  return true
+}
+
 function primaryTitlePlace(title: string | null | undefined): string {
   const t = String(title ?? '').trim()
   if (!t) return ''
@@ -2430,11 +2455,16 @@ export type OpenPhotoSlot = {
   query: string
   kind: 'empty' | 'mismatch'
   detail: string
+  /**
+   * 영문 명소 검색어(최대 2, photo-slot-query-1204). undefined = 계산 안 함(옛 한글 query 로 검색), [] = 검색할 명소 없음(호출하지 않음).
+   */
+  searchQueries?: SlotSearchQuery[]
 }
 
 /** Slots the worker may search Pixabay for (one query each, cache first, no bulk). Passing photos are not listed. */
-export function collectOpenPhotoSlots(heal: GateV2Result): OpenPhotoSlot[] {
+export function collectOpenPhotoSlots(heal: GateV2Result, opts: { slotQueryV2?: boolean; cityFallback?: boolean; destinationText?: string | null } = {}): OpenPhotoSlot[] {
   const out: OpenPhotoSlot[] = []
+  const maxDay = Math.max(1, ...heal.patched.days.map((x, i) => (Math.floor(Number(x.day)) > 0 ? Math.floor(Number(x.day)) : i + 1)))
   for (const h of heal.holds) {
     if (h.reason !== 'day_photo_place_mismatch') continue
     const m = /day\s+(\d+)/.exec(h.detail)
@@ -2442,7 +2472,16 @@ export function collectOpenPhotoSlots(heal: GateV2Result): OpenPhotoSlot[] {
     const d = Number.isFinite(day) ? heal.patched.days.find((x) => x.day === day) : undefined
     const query = [d?.title, d?.routeText, d?.city].filter(Boolean).join(' ').trim()
     const kind: OpenPhotoSlot['kind'] = /비어/.test(h.detail) ? 'empty' : 'mismatch'
-    if (query || Number.isFinite(day)) out.push({ day: Number.isFinite(day) ? day : 0, query, kind, detail: h.detail })
+    const searchQueries =
+      opts.slotQueryV2 && d
+        ? buildPixabaySlotQueries(d as never, {
+            destinationText: opts.destinationText ?? [heal.patched.destination, heal.patched.primaryDestination].filter(Boolean).join(' '),
+            maxDay,
+            allRows: heal.patched.days as never,
+            cityFallback: opts.cityFallback === true,
+          }).queries
+        : undefined
+    if (query || Number.isFinite(day)) out.push({ day: Number.isFinite(day) ? day : 0, query, kind, detail: h.detail, ...(searchQueries ? { searchQueries } : {}) })
   }
   return out
 }
