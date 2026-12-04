@@ -135,3 +135,76 @@ describe('pixabay slot guard 1204 — 채움 루프 연결(소스 확인)', () =
     expect(src.match(/pixabaySlotFilledLog\(/g)?.length).toBeGreaterThanOrEqual(2)
   })
 })
+
+describe('pixabay slot guard 1204 — 한글 도시 부분 일치 오탐', () => {
+  it("사파리는 파리/프랑스로 읽지 않는다(괌 제목의 사파리에 파리 사진이 나라 일치로 통과하면 안 됨)", () => {
+    const r = evaluatePixabaySlotGuard({
+      productId: 'x',
+      productText: '괌 사파리 체험이 있는 5일',
+      primaryPlace: '투몬',
+      sight: 'Tumon Bay',
+      query: 'Tumon Bay Guam',
+      candidate: { id: 'pb-400001', title: 'Eiffel Tower Paris', tags: ['paris', 'france'] },
+    })
+    expect(r).toEqual({ ok: false, reason: 'country_mismatch' })
+  })
+  it("사진 제목의 사파리는 프랑스 단서가 되면 안 된다(스페인 태그가 있으면 파리 상품에서 거절)", () => {
+    const r = evaluatePixabaySlotGuard({
+      productId: 'x',
+      productText: '프랑스 파리 5일',
+      primaryPlace: '파리',
+      sight: 'Eiffel Tower',
+      query: 'Paris Eiffel Tower',
+      candidate: { id: 'pb-400002', title: '세렝게티 사파리', tags: ['barcelona', 'spain'] },
+    })
+    expect(r).toEqual({ ok: false, reason: 'country_mismatch' })
+  })
+  it('실제 파리 상품·파리 사진은 그대로 통과한다', () => {
+    const r = evaluatePixabaySlotGuard({
+      productId: 'x',
+      productText: '프랑스 파리 5일',
+      primaryPlace: '파리',
+      sight: 'Eiffel Tower',
+      query: 'Paris Eiffel Tower',
+      candidate: { id: 'pb-400003', title: 'Eiffel Tower Paris', tags: ['paris', 'france'] },
+    })
+    expect(r).toEqual({ ok: true })
+  })
+  it('제목의 세부일정은 세부(필리핀)로 읽지 않아 유럽 칸을 비우지 않는다', () => {
+    const r = evaluatePixabaySlotGuard({
+      productId: 'x',
+      productText: '유럽 일주 9일 세부일정 공개',
+      primaryPlace: '',
+      sight: 'Barcelona',
+      query: 'Barcelona skyline',
+      candidate: { id: 'pb-400004', title: 'Sagrada Familia Barcelona', tags: ['barcelona', 'spain'] },
+    })
+    expect(r).toEqual({ ok: true })
+  })
+  it('스페인 제목의 세부일정은 필리핀 사진(도시 단서 없음)을 나라 일치로 통과시키지 않는다', () => {
+    const r = evaluatePixabaySlotGuard({
+      productId: 'x',
+      productText: '스페인 일주 9일 세부일정 공개',
+      primaryPlace: '바르셀로나',
+      sight: 'Barcelona',
+      query: 'Barcelona skyline',
+      candidate: { id: 'pb-400005', title: 'Philippines countryside', tags: ['philippines', 'countryside'] },
+    })
+    expect(r).toEqual({ ok: false, reason: 'country_mismatch' })
+  })
+  it('실제 세부 상품·세부 사진은 그대로 통과한다', () => {
+    const r = evaluatePixabaySlotGuard({
+      ...CEBU_A,
+      productId: 'x',
+      sight: 'Cebu',
+      query: 'Cebu beach',
+      candidate: { id: 'pb-400006', title: 'Cebu beach', tags: ['cebu', 'philippines'] },
+    })
+    expect(r).toEqual({ ok: true })
+  })
+  it("시장·거리 같은 흔한 한글 낱말은 인물·도시 단서에 없다", () => {
+    const src = readFileSync(resolve(__dirname, 'pixabay-slot-guard-1204.ts'), 'utf8')
+    expect(src).not.toMatch(/시장/)
+    expect(src).not.toMatch(/거리/)
+  })
+})
