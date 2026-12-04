@@ -57,7 +57,6 @@ import { kstTodayYmd } from '@/lib/calendar-ymd'
 import { departureDateToYmd } from '@/lib/modetour-urgent-deal'
 import { storedUrgentDealYmdIsStillPublic, urgentDealPricePairForDisplay } from '@/lib/supplier-urgent-deal'
 import { publicProductWhereClause } from '@/lib/product-sales-policy'
-import { matchProductToOverseasNode } from '@/lib/match-overseas-product'
 import { resolveProductListDestinationLabel } from '@/lib/verygoodtour-listing-title-from-paste'
 import { normalizeSupplierRegisterListingTitle } from '@/lib/supplier-product-title-display'
 import { resolvePublicBrowseCardTitle } from '@/lib/bongtour-product-display-title-ssot'
@@ -78,16 +77,7 @@ import {
   sportsThemeTagForBrowseRegion,
 } from '@/lib/browse-master-geo-continents'
 import { SPORTS_THEME_TAG_VALUES, type SportsThemeTag } from '@/lib/product-listing-kind'
-import {
-  resolveOverseasCountryRowLabelForBrowse,
-  resolveOverseasDisplayBucketForBrowse,
-} from '@/lib/overseas-display-buckets'
-import {
-  isMegaMenuRegionCityGroupTabId,
-  resolveOverseasMegaMenuSubgroupLabelForBrowse,
-  resolveOverseasMegaMenuSubgroupLabelFromCountryRow,
-} from '@/lib/overseas-mega-region-city-group'
-import { resolveBrowseMegaRegionTabIdForBrowse } from '@/lib/browse-mega-region-tab-id'
+import { createOverseasBrowseGeoResolver } from '@/lib/overseas-browse-geo-fields'
 import { buildBrowseItemFilterMeta } from '@/lib/products-browse-client-sidebar'
 import { isOverseasHubFullCatalogQueryKey } from '@/lib/products-browse-hub-query'
 import {
@@ -768,14 +758,8 @@ export async function productsBrowseBuildPayload(queryKey: string) {
       ? new Map<string, string>()
       : await buildCaptionLookupMapFromPublicUrls(urlsForCaptionBatch)
 
-    const overseasGeoFieldCache = new Map<
-      string,
-      {
-        overseasBucket: ReturnType<typeof resolveOverseasDisplayBucketForBrowse>
-        countryRowLabel: string
-        browseMegaRegionTabId: string | null
-      }
-    >()
+    // 분류 필드 계산은 lib/overseas-browse-geo-fields.ts (같은 입력=같은 분류, 처리 순서 무관)
+    const resolveOverseasGeoFields = createOverseasBrowseGeoResolver()
 
     // REGRESSION-FREEZE[browse-price-product-price-fallback]: 출발행·priceFrom 없을 때 ProductPrice 폴백 — manifest
     const provisionalCardPriceById = new Map<string, number | null>()
@@ -1015,64 +999,8 @@ export async function productsBrowseBuildPayload(queryKey: string) {
               cityTags: p.cityTags,
             }
             const sportsThemeTags = normalizeSportsThemeTagsForBrowse(p.sportsThemeTag)
-            const geoCacheKey = [
-              p.cityKey ?? '',
-              p.countryKey ?? '',
-              p.nodeKey ?? '',
-              p.primaryDestination ?? '',
-              sportsThemeTags.join(','),
-              (p.countryTags ?? []).map((t) => t.countryKey).sort().join(','),
-              !p.cityKey?.trim() && !p.countryKey?.trim() ? p.title : '',
-            ].join('\0')
-            const canReuseGeoCache = Boolean(p.cityKey?.trim() || p.countryKey?.trim())
-            const cachedGeo = canReuseGeoCache ? overseasGeoFieldCache.get(geoCacheKey) : undefined
-            if (cachedGeo) {
-              const hubSubgroupRegionId =
-                isHubFullCatalog &&
-                cachedGeo.browseMegaRegionTabId &&
-                isMegaMenuRegionCityGroupTabId(cachedGeo.browseMegaRegionTabId)
-                  ? cachedGeo.browseMegaRegionTabId
-                  : null
-              return {
-                overseasBucket: cachedGeo.overseasBucket,
-                countryRowLabel: cachedGeo.countryRowLabel,
-                browseMegaSubgroupLabel: hubSubgroupRegionId
-                  ? resolveOverseasMegaMenuSubgroupLabelFromCountryRow(
-                      hubSubgroupRegionId,
-                      cachedGeo.countryRowLabel,
-                    )
-                  : null,
-                browseCountry: (p.country ?? '').trim() || null,
-                browseMegaRegionTabId: cachedGeo.browseMegaRegionTabId,
-              }
-            }
-            const match = matchProductToOverseasNode(matchInput)
-            const overseasBucket = resolveOverseasDisplayBucketForBrowse(matchInput, match)
-            const countryRowLabel = resolveOverseasCountryRowLabelForBrowse(matchInput, match)
-            const browseMegaRegionTabId = resolveBrowseMegaRegionTabIdForBrowse(
-              matchInput,
-              match,
-              overseasBucket,
-              sportsThemeTags,
-            )
-            overseasGeoFieldCache.set(geoCacheKey, {
-              overseasBucket,
-              countryRowLabel,
-              browseMegaRegionTabId,
-            })
-            const regionForSubgroup =
-              (region ?? '').trim() ||
-              (browseMegaRegionTabId && isMegaMenuRegionCityGroupTabId(browseMegaRegionTabId)
-                ? browseMegaRegionTabId
-                : '')
-            const browseMegaSubgroupLabel = regionForSubgroup
-              ? resolveOverseasMegaMenuSubgroupLabelForBrowse(
-                  matchInput,
-                  match,
-                  regionForSubgroup,
-                  countryRowLabel,
-                )
-              : null
+            const { overseasBucket, countryRowLabel, browseMegaSubgroupLabel, browseMegaRegionTabId } =
+              resolveOverseasGeoFields(matchInput, sportsThemeTags, region)
             const browseCountry = (p.country ?? '').trim() || null
             return {
               overseasBucket,

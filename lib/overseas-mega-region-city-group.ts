@@ -23,6 +23,7 @@ import {
 } from '@/lib/match-overseas-product'
 import { searchParamsRecordToUrlSearchParams } from '@/lib/products-browse-hub-query'
 import { parseBrowseQuery } from '@/lib/products-browse-query'
+import { OVERSEAS_LOCATION_TREE_CLEAN } from '@/lib/overseas-location-tree'
 
 /** 메가메뉴 대분류 탭 — 하위 지역(그룹)별 목록 그룹 대상 */
 export const MEGA_MENU_REGION_CITY_GROUP_TAB_IDS = [
@@ -1272,6 +1273,56 @@ export function resolveOverseasMegaMenuSubgroupLabelForBrowse(
   return '기타'
 }
 
+/**
+ * 지역분류 12/04: countryRowLabel 이 위치 트리 leaf 라벨(오키나와 본섬·시드니·코트다쥐르 등)인데 메가메뉴 도시 라벨과
+ * 이름이 달라 하위분류가 null → 허브가 row 라벨(=메뉴에 없는 이름)로 섹션을 따로 만들던 문제.
+ * 트리 leaf 의 별칭·nodeKey, 소속 국가 라벨·별칭으로 메가메뉴 그룹을 "정확히 일치"로만 찾는다.
+ * 후보가 서로 다른 그룹 둘 이상이면 모호하므로 null(옛 동작 유지).
+ */
+function findMegaMenuGroupForTreeLeafLabel(
+  tab: MegaMenuTabDef,
+  rowLabel: string,
+  stopTerms?: Set<string>,
+): MegaMenuCountryGroupDef | null {
+  const norm = rowLabel.trim()
+  if (!norm) return null
+  const stop = (t: string) => stopTerms?.has(t.trim().toLowerCase()) ?? false
+  const leafHits: Array<{ leafTokens: string[]; countryTokens: string[] }> = []
+  for (const g of OVERSEAS_LOCATION_TREE_CLEAN) {
+    for (const c of g.countries) {
+      for (const l of c.children) {
+        if (l.nodeLabel.trim() !== norm) continue
+        leafHits.push({
+          leafTokens: [l.nodeKey, ...(l.aliases ?? []), ...(l.supplierKeywords ?? [])],
+          countryTokens: [c.countryLabel, ...(c.aliases ?? [])],
+        })
+      }
+    }
+  }
+  if (leafHits.length === 0) return null
+  const pick = (tokens: string[], viaCountryLabel: boolean): MegaMenuCountryGroupDef | null => {
+    const found = new Map<string, MegaMenuCountryGroupDef>()
+    for (const raw of tokens) {
+      const t = raw.trim()
+      if (t.length < 2 || stop(t)) continue
+      const grp = viaCountryLabel
+        ? (findMegaMenuGroupForCountryLabel(tab, t) ?? findMegaMenuGroupForLeafLabel(tab, t))
+        : findMegaMenuGroupForLeafLabel(tab, t)
+      if (grp) found.set(grp.countryLabel, grp)
+    }
+    return found.size === 1 ? [...found.values()][0]! : null
+  }
+  for (const h of leafHits) {
+    const byLeaf = pick(h.leafTokens, false)
+    if (byLeaf) return byLeaf
+  }
+  for (const h of leafHits) {
+    const byCountry = pick(h.countryTokens, true)
+    if (byCountry) return byCountry
+  }
+  return null
+}
+
 /** 허브·메가메뉴 섹션 — API `browseMegaSubgroupLabel` 없을 때 빠른 countryRow·메가메뉴 매칭만 */
 export function resolveOverseasHubMegaSubgroupDisplayLabel(
   item: { browseMegaSubgroupLabel?: string | null; countryRowLabel?: string | null },
@@ -1318,6 +1369,8 @@ export function resolveOverseasMegaMenuSubgroupLabelFromCountryRow(
   if (fromPartialRow) return megaMenuGroupToDisplayLabel(regionId, fromPartialRow.countryLabel)
   const fromCountryGroup = findMegaMenuGroupForCountryLabel(tab, countryRow)
   if (fromCountryGroup) return megaMenuGroupToDisplayLabel(regionId, fromCountryGroup.countryLabel)
+  const fromTreeLeaf = findMegaMenuGroupForTreeLeafLabel(tab, countryRow, subgroupStopTerms)
+  if (fromTreeLeaf) return megaMenuGroupToDisplayLabel(regionId, fromTreeLeaf.countryLabel)
 
   return null
 }
