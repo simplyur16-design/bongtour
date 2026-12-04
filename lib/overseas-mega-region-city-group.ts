@@ -1108,7 +1108,21 @@ function resolveEuropeMeGreeceTurkeyMideastHint(
   if (found.size === 1) return [...found][0]!
   // 이집트+요르단처럼 이집트가 낀 2군데 일주는 이집트(기존 배치 유지)
   if (found.size === 2 && found.has('이집트') && found.has('중동')) return '이집트'
-  return pdGroup && found.has(pdGroup) ? pdGroup : null
+  if (pdGroup && found.has(pdGroup)) return pdGroup
+  // 목적지(pd)가 비었거나 다른 곳이면: 제목에 먼저 나온 나라(그리스/튀르키예 → 그리스) — 서유럽 폴백으로 되돌아가지 않게 결정적 규칙
+  let best: '그리스' | '튀르키예' | '이집트' | '중동' | null = null
+  let bestAt = Number.POSITIVE_INFINITY
+  for (const g of found) {
+    for (const t of GTM_GROUP_TEXT[g]) {
+      if (!termAppearsInHaystack(t, titleText)) continue
+      const at = titleText.indexOf(t.toLowerCase())
+      if (at >= 0 && at < bestAt) {
+        bestAt = at
+        best = g
+      }
+    }
+  }
+  return best
 }
 
 function resolveEuropeMeCaucasusHint(

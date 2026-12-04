@@ -99,6 +99,15 @@ describe('허브 하위분류 — 실제 상품 재현', () => {
     expect(section(F[slug]!)).toEqual({ tab, label })
   })
 
+  it('그리스+튀르키예 복합인데 목적지(pd)가 비어도 서유럽으로 되돌아가지 않고 제목에 먼저 나온 나라로 간다', () => {
+    const base = F['pkg-lt-0103']!
+    const mk = (title: string, pd: string): Fx => ({ ...base, slug: 'mun-synth', title, pd, dr: pd, dest: pd, ck: '', cik: '', nk: '', ct: '', cit: '' })
+    expect(section(mk('그리스/튀르키예(터키) 2개국 일주 10일', ''))).toEqual({ tab: 'europe-me', label: '그리스' })
+    expect(section(mk('튀르키예/그리스 2개국 일주 10일', ''))).toEqual({ tab: 'europe-me', label: '튀르키예' })
+    // pd가 있으면 기존대로 pd 우선(그리스/튀르키예 pd=카파도키아 → 튀르키예)
+    expect(section(mk('그리스/튀르키예(터키) 2개국 일주 9일', '카파도키아'))).toEqual({ tab: 'europe-me', label: '튀르키예' })
+  })
+
   it('바뀌면 안 되는 상품은 그대로다(시칠리아·남프랑스스페인·이집트+요르단)', () => {
     expect(section(F['pkg-lt-0058']!)).toEqual({ tab: 'europe-me', label: '서유럽' })
     expect(section(F['pkg-ky-0012']!)).toEqual({ tab: 'europe-me', label: '스페인/포르투갈' })
