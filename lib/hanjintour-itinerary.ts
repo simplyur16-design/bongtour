@@ -227,17 +227,33 @@ function isEmptyValue(v: unknown): boolean {
   return false
 }
 
+/** 힐·이전 수집이 상품명·귀국 문구를 일차 title/route 에 넣은 값. 비어 있는 칸으로 보고 새 원문을 받는다. */
+const PLACEHOLDER_DAY_TEXT_RE = /숙박\s*없음|(?:^|\s)귀국\s*$/u
+const MARKETING_DAY_TEXT_RE = /#|\[(?:NEW|좌석확보|추석연휴|출발확정|예약마감)/u
+
+export function hanjintourScheduleTextIsPlaceholder(v: unknown): boolean {
+  if (typeof v !== 'string') return false
+  const t = v.trim()
+  if (!t) return true
+  return PLACEHOLDER_DAY_TEXT_RE.test(t) || MARKETING_DAY_TEXT_RE.test(t)
+}
+
+function isFillable(key: string, current: unknown): boolean {
+  if (key === 'title' || key === 'routeText') return isEmptyValue(current) || hanjintourScheduleTextIsPlaceholder(current)
+  return isEmptyValue(current)
+}
+
+function rowHasPhotoOrKeyword(o: StoredDay): boolean {
+  return ['imageUrl', 'imageUrl2', 'imageKeyword', 'imageKeyword2'].some((k) => !isEmptyValue(o[k]))
+}
+
 /** 일차 사진·키워드가 하나라도 들어 있는가(셀프힐·사진 채움이 넣은 값). */
 export function hanjintourScheduleHasPhotoOrKeyword(scheduleJson: string | null | undefined): boolean {
   if (!scheduleJson) return false
   try {
     const v = JSON.parse(scheduleJson) as unknown
     if (!Array.isArray(v)) return false
-    return v.some((r) => {
-      if (!r || typeof r !== 'object') return false
-      const o = r as StoredDay
-      return ['imageUrl', 'imageUrl2', 'imageKeyword', 'imageKeyword2'].some((k) => !isEmptyValue(o[k]))
-    })
+    return v.some((r) => !!r && typeof r === 'object' && !Array.isArray(r) && rowHasPhotoOrKeyword(r as StoredDay))
   } catch {
     return false
   }
@@ -246,7 +262,9 @@ export function hanjintourScheduleHasPhotoOrKeyword(scheduleJson: string | null 
 /**
  * 재수집 병합: 이미 사진·키워드가 있는 대기 상품의 schedule 은 덮어쓰지 않는다.
  * 기존 일차 행은 그대로 두고 비어 있는 칸(null·''·[])만 새 원문 값으로 채운다. 기존에 없던 일차는 덧붙인다.
- * 사진·키워드(image*)는 새 행에 없으므로 어떤 경로로도 바뀌지 않는다.
+ * title·routeText 가 상품명·해시태그·「숙박 없음(귀국)」이면 비어 있는 칸으로 보고 새 원문을 받는다.
+ * 새 원문에 없고 사진·키워드도 없는 기존 일자는 버린다(사진·키워드가 있으면 유지).
+ * 사진·키워드(image*)는 새 행에서 무시하므로 바뀌지 않는다.
  */
 export function mergeHanjintourScheduleKeepingExisting(
   existingJson: string,
@@ -266,11 +284,15 @@ export function mergeHanjintourScheduleKeepingExisting(
     if (Number.isInteger(n) && n >= 1 && !freshByDay.has(n)) freshByDay.set(n, r)
   }
   const usedDays = new Set<number>()
-  const rows: StoredDay[] = existing.map((e) => {
+  const rows: StoredDay[] = []
+  for (const e of existing) {
     const n = Number(e.day)
     usedDays.add(n)
     const f = freshByDay.get(n)
-    if (!f) return e
+    if (!f) {
+      if (rowHasPhotoOrKeyword(e)) rows.push(e)
+      continue
+    }
     const out: StoredDay = { ...e }
     for (const [k, val] of Object.entries(f)) {
       if (/^image/i.test(k)) continue
@@ -282,11 +304,11 @@ export function mergeHanjintourScheduleKeepingExisting(
         out.meals = merged
         continue
       }
-      if (isEmptyValue(out[k]) && !isEmptyValue(val)) out[k] = val
+      if (isFillable(k, out[k]) && !isEmptyValue(val)) out[k] = val
       else if (!(k in out)) out[k] = val
     }
-    return out
-  })
+    rows.push(out)
+  }
   for (const [n, f] of freshByDay) if (!usedDays.has(n)) rows.push(f)
   rows.sort((a, b) => (Number(a.day) || 0) - (Number(b.day) || 0))
   return { rows, schedule: JSON.stringify(rows) }

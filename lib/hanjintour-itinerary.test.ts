@@ -10,6 +10,7 @@ import {
   hanjintourItineraryDayInputs,
   hanjintourScheduleHasPhotoOrKeyword,
   hanjintourScheduleRow,
+  hanjintourScheduleTextIsPlaceholder,
   mergeHanjintourScheduleKeepingExisting,
   planHanjintourStoredScheduleBackfill,
   stripHanjintourSourceLineMarks,
@@ -277,6 +278,7 @@ describe('재수집·보강 시 사진 보존 / 공개 상품 미접촉', () => 
       productDeparture: { upsert: async () => ({}) },
       itineraryDay: {
         count: async () => opts.count,
+        findMany: async () => Array.from({ length: opts.count }, (_, i) => ({ day: i + 1 })),
         deleteMany: async () => { log.push('deleteMany') },
         createMany: async ({ data }: { data: typeof created }) => { log.push('createMany'); created = data },
       },
@@ -299,8 +301,9 @@ describe('재수집·보강 시 사진 보존 / 공개 상품 미접촉', () => 
     // 기존에 없던 일차는 덧붙임
     expect(sched.map((r) => r.day)).toEqual([1, 2, 3])
     expect(sched[2]).toMatchObject({ title: '마르크트 광장' })
-    // ItineraryDay 삭제·재적재 없음(이미 행이 있음)
-    expect(f.log).toEqual([])
+    // 기존 ItineraryDay 는 삭제하지 않고, 없는 3일차만 추가
+    expect(f.log).toEqual(['createMany'])
+    expect(f.created().map((d) => d.day)).toEqual([3])
     // 대표 사진·상태 등 다른 열은 쓰지 않는다
     expect(Object.keys(f.updates[0]!).filter((k) => /^bgImage|registerPhotosReady/.test(k))).toEqual([])
   })
@@ -362,5 +365,48 @@ describe('재수집·보강 시 사진 보존 / 공개 상품 미접촉', () => 
     const m = mergeHanjintourScheduleKeepingExisting(healed, [{ day: 1, imageUrl: 'https://new/x.webp', imageKeyword: 'NEW', title: 'T' }])!
     expect(m.rows[0]).toMatchObject({ imageUrl: 'https://x/day1.webp', imageKeyword: 'Marienplatz Square', title: 'T' })
     expect(mergeHanjintourScheduleKeepingExisting('not json', [])).toBeNull()
+  })
+
+  it('상품명·숙박 없음(귀국) title/route 는 새 원문으로 바꾸고, 실제 방문지 문구는 유지한다', () => {
+    expect(hanjintourScheduleTextIsPlaceholder('숙박 없음(귀국)')).toBe(true)
+    expect(hanjintourScheduleTextIsPlaceholder('[좌석확보] 독일 9일 #베를린2박')).toBe(true)
+    expect(hanjintourScheduleTextIsPlaceholder('뮌헨 - 뮌헨 레지덴츠')).toBe(false)
+    const m = mergeHanjintourScheduleKeepingExisting(
+      JSON.stringify([
+        { day: 1, title: '[NEW] 스위스 9일 #골든패스', routeText: '[NEW] 스위스 9일 #골든패스', imageKeyword: 'X', imageUrl: null },
+        { day: 2, title: '기존 제목', routeText: '기존 경로', imageKeyword: 'Y', imageUrl: null },
+        { day: 9, title: '숙박 없음(귀국)', routeText: '숙박 없음(귀국)', imageKeyword: '', imageUrl: null },
+      ]),
+      [
+        { day: 1, title: '취리히', routeText: '인천 - 취리히' },
+        { day: 2, title: '루체른', routeText: '취리히 - 루체른' },
+        { day: 9, title: '인천', routeText: '인천' },
+      ],
+    )!
+    expect(m.rows[0]).toMatchObject({ title: '취리히', routeText: '인천 - 취리히', imageKeyword: 'X' })
+    expect(m.rows[1]).toMatchObject({ title: '기존 제목', routeText: '기존 경로', imageKeyword: 'Y' })
+    expect(m.rows[2]).toMatchObject({ title: '인천', routeText: '인천' })
+  })
+
+  it('새 원문에 없는 일자는 사진·키워드가 있을 때만 남기고, 없으면 버린다', () => {
+    const m = mergeHanjintourScheduleKeepingExisting(
+      JSON.stringify([
+        { day: 1, title: '파리', imageUrl: 'https://x/1.webp', imageKeyword: 'Paris' },
+        { day: 2, title: '오래된 일정', imageKeyword: '', imageUrl: null },
+      ]),
+      [{ day: 1, title: '파리 시내', routeText: '파리' }],
+    )!
+    expect(m.rows.map((r) => r.day)).toEqual([1])
+    expect(m.rows[0]).toMatchObject({ title: '파리', imageUrl: 'https://x/1.webp', imageKeyword: 'Paris', routeText: '파리' })
+
+    const kept = mergeHanjintourScheduleKeepingExisting(
+      JSON.stringify([
+        { day: 1, title: '파리', imageKeyword: 'Paris' },
+        { day: 2, title: '오래된 일정', imageKeyword: 'Old Town', imageUrl: null },
+      ]),
+      [{ day: 1, title: '파리 시내' }],
+    )!
+    expect(kept.rows.map((r) => r.day)).toEqual([1, 2])
+    expect(kept.rows[1]).toMatchObject({ title: '오래된 일정', imageKeyword: 'Old Town' })
   })
 })

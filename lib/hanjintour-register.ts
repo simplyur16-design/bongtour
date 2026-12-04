@@ -19,7 +19,7 @@ import {
   hanjintourScheduleRow,
   mergeHanjintourScheduleKeepingExisting,
 } from '@/lib/hanjintour-itinerary'
-import { upsertItineraryDays, type ItineraryDayInput } from '@/lib/upsert-itinerary-days-hanatour'
+import { insertMissingItineraryDays, upsertItineraryDays, type ItineraryDayInput } from '@/lib/upsert-itinerary-days-hanatour'
 import { ensureBrandIdForKey } from '@/lib/ensure-product-brand'
 import { computeDepartureSlotKeyFromDate } from '@/lib/departure-slot-key'
 import { recomputeProductDepartureCacheSafe } from '@/lib/product-departure-cache'
@@ -348,7 +348,8 @@ export async function applyHanjintourPendingPlan(
   }
 
   // 원문 일정표(ItineraryDay): 게이트 no_itinerary_days 의 근거. 일정이 없으면 건드리지 않는다.
-  // 일반: 같은 수집 한 번 안에서 삭제 후 재적재. 사진·키워드 보존 병합 상품: 삭제·재적재 없이 행이 0일 때만 만든다.
+  // 일반: 같은 수집 한 번 안에서 삭제 후 재적재.
+  // 사진·키워드 보존 병합 상품: 기존 행은 삭제하지 않는다. 0행이면 생성, 있으면 빠진 일차만 추가(heroImageBundle 보존).
   // 실패해도 pending 적재는 막지 않는다.
   const itineraryDays = keepExisting ? hanjintourItineraryDayInputs(keepExisting.rows) : plan.itineraryDays
   if (itineraryDays.length > 0) {
@@ -356,6 +357,7 @@ export async function applyHanjintourPendingPlan(
       if (keepExisting) {
         const have = await prisma.itineraryDay.count({ where: { productId: product.id } })
         if (have === 0) await upsertItineraryDays(prisma, product.id, itineraryDays)
+        else await insertMissingItineraryDays(prisma, product.id, itineraryDays)
       } else {
         await upsertItineraryDays(prisma, product.id, itineraryDays)
       }

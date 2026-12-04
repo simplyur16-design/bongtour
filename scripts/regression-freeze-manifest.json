@@ -36677,7 +36677,9 @@
             "export function hanjintourDayTitleRoute",
             "export function planHanjintourStoredScheduleBackfill",
             "export function hanjintourItineraryDayInputs",
-            "MEAL_CODE_RE"
+            "MEAL_CODE_RE",
+            "hanjintourScheduleTextIsPlaceholder",
+            "mergeHanjintourScheduleKeepingExisting"
           ]
         },
         {
@@ -36697,7 +36699,8 @@
             "upsertItineraryDays(prisma, product.id, itineraryDays)",
             "mergeHanjintourScheduleKeepingExisting(",
             "hanjintourScheduleHasPhotoOrKeyword(",
-            "itineraryDays: hanjintourItineraryDayInputs("
+            "itineraryDays: hanjintourItineraryDayInputs(",
+            "insertMissingItineraryDays("
           ]
         },
         {
