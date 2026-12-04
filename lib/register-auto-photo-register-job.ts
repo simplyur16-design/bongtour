@@ -37,6 +37,7 @@ import { loadRegisterPublishFacts } from '@/lib/register-publish-facts'
 import { loadPublicPhotoUsageCached } from '@/lib/photo-autofill-public-usage'
 import { rotatePublicMissingDayPicks, scheduleApplyingTravelDayKeywords } from '@/lib/register-day-photo-travel-day'
 import { hydrateSharedPexelsStop } from '@/lib/register-photo-stock-rate-guard'
+import { pixabaySlotFilledLog, pixabaySlotsPersistedLog } from '@/lib/pixabay-slot-filled-log-1204'
 import { buildRegistrationPhotoInput, runPendingWrongPhotoReplaceLive, runPhotoHealForProduct, runPublicPhotoNightlyAuditLive, runPublicWrongPhotoReplaceLive } from '@/lib/photo-gate-runner'
 import {
   autoPhotoFillStageBudgetMs,
@@ -933,6 +934,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
                 : d,
             )
             filled++
+            console.log(JSON.stringify(pixabaySlotFilledLog({ productId: id, day: slot.day, sourcePhotoId: pick.id })))
             const usedId = normalizePixabaySourceId(pick.id)
             if (usedId) usedSourceIds.add(usedId)
           }
@@ -956,6 +958,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
               },
               write: photoWrite,
             })
+            console.log(JSON.stringify(pixabaySlotsPersistedLog({ productId: id, filled, wrote: wrotePhotos.count === 1 })))
             if (wrotePhotos.count === 1) {
             if (wrotePhotos.persistedRawMeta) gateProduct = { ...gateProduct, rawMeta: wrotePhotos.persistedRawMeta }
             const appliedInput = {
