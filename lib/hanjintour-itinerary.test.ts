@@ -264,10 +264,11 @@ describe('재수집·보강 시 사진 보존 / 공개 상품 미접촉', () => 
     { day: 2, title: '기존 제목', routeText: '기존 경로', description: '', cities: ['첼암제'], spots: [], imageKeyword: '', imageUrl: null },
   ])
 
-  function fake(opts: { status: string; schedule: string | null; count: number; hero?: boolean }) {
+  function fake(opts: { status: string; schedule: string | null; count: number; hero?: boolean; heroDays?: number[] }) {
     const log: string[] = []
     const updates: Array<Record<string, unknown>> = []
     let created: Array<{ day: number }> = []
+    let deletedDays: number[] = []
     const db = {
       brand: { upsert: async () => ({ id: 'b', brandKey: 'hanjintour', displayName: '한진관광' }) },
       product: {
@@ -278,12 +279,20 @@ describe('재수집·보강 시 사진 보존 / 공개 상품 미접촉', () => 
       productDeparture: { upsert: async () => ({}) },
       itineraryDay: {
         count: async () => opts.count,
-        findMany: async () => Array.from({ length: opts.count }, (_, i) => ({ day: i + 1, heroImageBundle: opts.hero ? '{"picked":1}' : null })),
-        deleteMany: async () => { log.push('deleteMany') },
+        findMany: async () =>
+          Array.from({ length: opts.count }, (_, i) => {
+            const day = i + 1
+            const hero = opts.heroDays ? opts.heroDays.includes(day) : !!opts.hero
+            return { day, heroImageBundle: hero ? '{"picked":1}' : null }
+          }),
+        deleteMany: async ({ where }: { where?: { day?: { in?: number[] } } } = {}) => {
+          log.push('deleteMany')
+          deletedDays = where?.day?.in ?? []
+        },
         createMany: async ({ data }: { data: typeof created }) => { log.push('createMany'); created = data },
       },
     }
-    return { db, log, updates, created: () => created }
+    return { db, log, updates, created: () => created, deletedDays: () => deletedDays }
   }
 
   it('힐 사진·키워드가 있는 대기 상품: 일정을 덮어쓰지 않고 빈 칸만 채우며 ItineraryDay 는 지우지 않는다', async () => {
@@ -334,6 +343,17 @@ describe('재수집·보강 시 사진 보존 / 공개 상품 미접촉', () => 
     const f = fake({ status: 'pending', schedule: bare, count: 1, hero: true })
     await applyHanjintourPendingPlan(f.db as never, plan)
     expect(f.log).not.toContain('deleteMany')
+    expect(f.created().every((d) => d.day !== 1)).toBe(true)
+  })
+
+  it('일차가 줄면 hero 없는 낡은 ItineraryDay 만 지우고, 번들 있는 행은 남긴다', async () => {
+    const plan = planHanjintourPendingEnqueue(input)
+    if (!plan.ok) throw new Error('plan')
+    const bare = JSON.stringify([{ day: 1, title: null, routeText: null, description: 'old', imageKeyword: '', imageUrl: null }])
+    const f = fake({ status: 'pending', schedule: bare, count: 5, heroDays: [1] })
+    await applyHanjintourPendingPlan(f.db as never, plan)
+    expect(f.log.filter((x) => x === 'deleteMany')).toEqual(['deleteMany'])
+    expect(f.deletedDays()).toEqual([4, 5])
     expect(f.created().every((d) => d.day !== 1)).toBe(true)
   })
 

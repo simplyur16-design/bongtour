@@ -19,7 +19,7 @@ import {
   hanjintourScheduleRow,
   mergeHanjintourScheduleKeepingExisting,
 } from '@/lib/hanjintour-itinerary'
-import { insertMissingItineraryDays, upsertItineraryDays, type ItineraryDayInput } from '@/lib/upsert-itinerary-days-hanatour'
+import { deleteStaleItineraryDaysWithoutHero, insertMissingItineraryDays, upsertItineraryDays, type ItineraryDayInput } from '@/lib/upsert-itinerary-days-hanatour'
 import { ensureBrandIdForKey } from '@/lib/ensure-product-brand'
 import { computeDepartureSlotKeyFromDate } from '@/lib/departure-slot-key'
 import { recomputeProductDepartureCacheSafe } from '@/lib/product-departure-cache'
@@ -357,9 +357,13 @@ export async function applyHanjintourPendingPlan(
       if (keepExisting) {
         const have = await prisma.itineraryDay.count({ where: { productId: product.id } })
         if (have === 0) await upsertItineraryDays(prisma, product.id, itineraryDays)
-        else await insertMissingItineraryDays(prisma, product.id, itineraryDays)
+        else {
+          await insertMissingItineraryDays(prisma, product.id, itineraryDays)
+          await deleteStaleItineraryDaysWithoutHero(prisma, product.id, itineraryDays)
+        }
       } else {
         // 일차 대표 이미지(heroImageBundle)가 이미 들어 있는 행이 하나라도 있으면 삭제·재적재하지 않고 빠진 일차만 추가한다.
+        // 새 원문에 없고 번들도 없는 낡은 일차만 제거(schedule 병합과 같은 규칙).
         const withHero = existing
           ? await prisma.itineraryDay.findMany({
               where: { productId: product.id, heroImageBundle: { not: null } },
@@ -368,6 +372,7 @@ export async function applyHanjintourPendingPlan(
           : []
         if (withHero.some((r) => typeof r.heroImageBundle === 'string' && r.heroImageBundle.trim() !== '')) {
           await insertMissingItineraryDays(prisma, product.id, itineraryDays)
+          await deleteStaleItineraryDaysWithoutHero(prisma, product.id, itineraryDays)
         } else {
           await upsertItineraryDays(prisma, product.id, itineraryDays)
         }

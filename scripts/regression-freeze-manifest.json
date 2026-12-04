@@ -36701,7 +36701,8 @@
             "hanjintourScheduleHasPhotoOrKeyword(",
             "itineraryDays: hanjintourItineraryDayInputs(",
             "insertMissingItineraryDays(",
-            "heroImageBundle: { not: null }"
+            "heroImageBundle: { not: null }",
+            "deleteStaleItineraryDaysWithoutHero("
           ]
         },
         {
