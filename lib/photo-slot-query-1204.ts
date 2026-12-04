@@ -58,6 +58,32 @@ export function slotQueryIsUsable(q: string): boolean {
   return sightProfile(s).kind === 'sight'
 }
 
+/**
+ * 출발 항구(부산항 국제여객터미널 등)가 동선에 들어 있어 명소 판정이 한국 항구 도시의 명소(Busan Gamcheon Village)를 고른 경우,
+ * 그날 제목에 그 항구 도시가 없으면(대마도 · 에보시타케 전망대) 그 명소는 그날 방문지가 아니다 — 검색하지 않는다(틀린 사진보다 빈칸).
+ * 제목에 항구 도시가 있는 날(부산항)은 그대로 둔다. 마크 문구가 없는 일반 일차에는 적용하지 않는다.
+ * 문과장 1204 검수: pkg-vg-0146 d1 에서 대마도 일차에 감천문화마을(부산) 사진이 채택됨.
+ */
+const PORT_MARKER_RE = /여객\s*터미널|국제\s*여객|연안\s*여객|부두|출항|입항|승선|페리|훼리|선착장/u
+const KOREA_PORT_CITIES: ReadonlyArray<{ ko: RegExp; en: RegExp }> = [
+  { ko: /부산/u, en: /\bbusan\b/i },
+  { ko: /인천/u, en: /\bincheon\b/i },
+  { ko: /제주/u, en: /\bjeju\b/i },
+  { ko: /목포/u, en: /\bmokpo\b/i },
+  { ko: /포항/u, en: /\bpohang\b/i },
+  { ko: /속초/u, en: /\bsokcho\b/i },
+  { ko: /동해/u, en: /\bdonghae\b/u },
+  { ko: /군산/u, en: /\bgunsan\b/i },
+  { ko: /여수/u, en: /\byeosu\b/i },
+  { ko: /통영/u, en: /\btongyeong\b/i },
+]
+export function sightIsDeparturePortCityNotOnDay(sight: string, row: { title?: string | null; routeText?: string | null }): boolean {
+  const text = `${row.title ?? ''} ${row.routeText ?? ''}`
+  if (!PORT_MARKER_RE.test(text)) return false
+  const title = String(row.title ?? '')
+  return KOREA_PORT_CITIES.some((c) => c.en.test(sight) && !c.ko.test(title))
+}
+
 /** 일차 하나의 Pixabay 검색어(영문 명소). rows 는 그 상품의 전체 일정(다른 일차 명소 제외·원문 판정용). */
 export function buildPixabaySlotQueries(
   row: DaySaveRow,
@@ -78,6 +104,7 @@ export function buildPixabaySlotQueries(
   }
   const queries: SlotSearchQuery[] = []
   for (const sight of plan.sights) {
+    if (sightIsDeparturePortCityNotOnDay(sight, row)) continue
     const q = sightSearchQueries(sight)[0]
     if (!q || !slotQueryIsUsable(q)) continue
     if (queries.some((x) => x.q.toLowerCase() === q.toLowerCase())) continue

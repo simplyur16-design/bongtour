@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PHOTO_SLOT_MAX_QUERIES, buildPixabaySlotQueries, photoSlotQueryCityFallbackEnabled, photoSlotQueryV2Enabled, slotQueryIsUsable } from '@/lib/photo-slot-query-1204'
+import { PHOTO_SLOT_MAX_QUERIES, buildPixabaySlotQueries, photoSlotQueryCityFallbackEnabled, photoSlotQueryV2Enabled, sightIsDeparturePortCityNotOnDay, slotQueryIsUsable } from '@/lib/photo-slot-query-1204'
 import { pickPixabayForSlotQuery } from '@/lib/photo-slot-pick-1204'
 import { collectOpenPhotoSlots, pixabayCandidateMatchesSight, autoHealRegisterProduct } from '@/lib/register-gate-v2-heal'
 
@@ -69,5 +69,17 @@ describe('photo-slot-query-1204', () => {
     expect(pickPixabayForSlotQuery([train, ok], q, { productId: 'p', slotText: '장사 장가계 중국' }).pick?.id).toBe('pb-2')
     const cn = { ...ok, id: 'pb-3', title: 'chinatown asia city', tags: ['chinatown'] }
     expect(pickPixabayForSlotQuery([cn], { q: 'Chinatown', sight: 'Chinatown', cityTerms: ['yokohama'] }, { productId: 'p', slotText: '요코하마 차이나타운 일본' }).pick).toBeNull()
+  })
+  it('출발 항구(부산항 국제여객터미널) 때문에 고른 부산 명소는 대마도 일차에 쓰지 않고, 부산항 일차는 그대로 둔다', () => {
+    const tsu = { day: 1, title: '대마도 · 에보시타케 전망대', routeText: '대마도 - 부산항 - 국제여객터미널 - 슈시편백(단풍)나무숲 - 와타즈미 신사 - 에보시타케 전망대', description: '' }
+    const busan = { day: 2, title: '부산항', routeText: '부산항', description: '' }
+    expect(sightIsDeparturePortCityNotOnDay('Busan Gamcheon Village', tsu)).toBe(true)
+    expect(sightIsDeparturePortCityNotOnDay('Busan Gamcheon Village', busan)).toBe(false)
+    // 항구 문구가 없는 일차·다른 나라 명소는 건드리지 않는다
+    expect(sightIsDeparturePortCityNotOnDay('Busan Gamcheon Village', { title: '부산 · 감천문화마을', routeText: '부산 - 감천문화마을' })).toBe(false)
+    expect(sightIsDeparturePortCityNotOnDay('Tsushima Kaneda Castle', tsu)).toBe(false)
+    const allRows = [tsu, busan]
+    const r = buildPixabaySlotQueries(tsu, { destinationText: '부산항 출발 · 소아루리조트', maxDay: 2, allRows })
+    expect(r.queries.every((x) => !/busan/i.test(x.sight))).toBe(true)
   })
 })
