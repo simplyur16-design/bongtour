@@ -110,7 +110,7 @@ describe('429면 그 칸만 건너뛰고 폭주하지 않는다', () => {
     expect(t.sleeps).toEqual([PIXABAY_IMAGE_429_COOLDOWN_MS])
   })
 
-  it('429가 연속 3번이면 회차를 멈추고, 성공이 끼면 연속 횟수를 0으로 돌린다', () => {
+  it('429가 연속 3번이면 회차를 멈추고, 내려받기 성공이 끼면 연속 횟수를 0으로 돌린다', () => {
     const a = new HealPhotoFillRun()
     expect(PIXABAY_IMAGE_429_CONSECUTIVE_STOP).toBe(3)
     expect(a.noteImage429()).toBe('skip_slot')
@@ -125,6 +125,19 @@ describe('429면 그 칸만 건너뛰고 폭주하지 않는다', () => {
     b.noteImageNot429()
     expect(b.noteImage429()).toBe('skip_slot')
     expect(b.deferred).toBeNull()
+  })
+
+  it('연속 429 카운터는 내려받기 성공 시에만 초기화한다(403/404/5xx에는 초기화 안 함, 문과장 16:43)', () => {
+    const run = new HealPhotoFillRun()
+    expect(run.noteImage429()).toBe('skip_slot')
+    expect(run.noteImage429()).toBe('skip_slot')
+    // 403/404/5xx 는 noteImageNot429를 부르지 않은 것과 같다 — 카운터 유지
+    expect(run.noteImage429()).toBe('stop_run')
+    expect(run.deferred).toBe('rate_limited')
+
+    const jobSrc = readFileSync(resolve(__dirname, 'register-auto-photo-register-job.ts'), 'utf8')
+    expect(jobSrc).toMatch(/if \(img\.ok\) pixabayFillRun\.noteImageNot429\(\)/)
+    expect(jobSrc).not.toMatch(/if \(img\.status !== 429\) pixabayFillRun\.noteImageNot429\(\)/)
   })
 
   it('멈춘 회차는 더 기다리지도 요청하지도 않는다', async () => {

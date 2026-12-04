@@ -893,7 +893,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
             if (shouldSkipStageForOverallCap(nowMs(), fillDeadlineAtMs)) break
             if (!(await pixabayFillRun.waitForImageDownload())) break
             const img = await f(pick.url, { signal: AbortSignal.timeout(20000) })
-            if (img.status !== 429) pixabayFillRun.noteImageNot429()
+            if (img.ok) pixabayFillRun.noteImageNot429()
             if (!img.ok) {
               // 검색 API 429/403만 한도 중단. 이미지 CDN 404/403은 그 칸만 건너뛴다.
               // 이미지 429도 그 칸만 건너뛰고(보류 유지) 다음 칸·다음 회차에서 처리한다. 429 뒤에는 쿨다운을 더 두고,

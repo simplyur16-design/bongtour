@@ -129,7 +129,7 @@ export class HealPhotoFillRun {
     return 'skip_slot'
   }
 
-  /** 사진 내려받기가 성공(또는 429가 아닌 다른 응답)하면 연속 429 횟수를 0으로. */
+  /** 사진 내려받기가 성공했을 때만 연속 429 횟수를 0으로(문과장 16:43). 403/404/5xx에는 호출하지 않는다. */
   noteImageNot429(): void {
     this.consecutiveImage429 = 0
   }

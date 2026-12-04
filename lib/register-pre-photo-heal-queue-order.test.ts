@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest'
 import {
   HEAL_QUEUE_OPEN_NO_ITINERARY_WHERE,
   HEAL_QUEUE_OPEN_WITH_ITINERARY_WHERE,
-  HEAL_QUEUE_REGISTERED_WHERE,
   selectHealQueueOpenFirst,
   type HealQueueFindManyArgs,
 } from '@/lib/register-pre-photo-heal-queue-order'
@@ -19,7 +18,6 @@ function fakeDb(rows: Row[]) {
     const filtered = rows.filter((r) => {
       if (args.where === HEAL_QUEUE_OPEN_NO_ITINERARY_WHERE) return OPEN.includes(r.registrationStatus) && (r.iday ?? 5) === 0
       if (args.where === HEAL_QUEUE_OPEN_WITH_ITINERARY_WHERE) return OPEN.includes(r.registrationStatus) && (r.iday ?? 5) > 0
-      if (args.where === HEAL_QUEUE_REGISTERED_WHERE) return r.registrationStatus === 'registered'
       throw new Error('unexpected where')
     })
     return [...filtered].sort((a, b) => a.updatedAt - b.updatedAt).slice(0, args.take)
@@ -35,7 +33,6 @@ function oldQueue(rows: Row[], limit: number): Row[] {
 const hanjinPending = Array.from({ length: 32 }, (_, i): Row => ({ id: `hn-p${i}`, registrationStatus: 'pending', updatedAt: 5000 + i, originSource: 'hanjintour', iday: 0 }))
 const hanjinBlocked = Array.from({ length: 21 }, (_, i): Row => ({ id: `hn-b${i}`, registrationStatus: 'pre_photo_blocked', updatedAt: 5100 + i, originSource: 'hanjintour', iday: 0 }))
 const registered = Array.from({ length: 300 }, (_, i): Row => ({ id: `reg${i}`, registrationStatus: 'registered', updatedAt: 100 + i }))
-// 오래 안 바뀐 다른 대기 상품 — 일정표는 있다(2026-12-04 실측: 대기·차단 447건 중 한진트래블 53건만 ItineraryDay 0행이 대부분)
 const otherPending = Array.from({ length: 200 }, (_, i): Row => ({ id: `op${i}`, registrationStatus: 'pending', updatedAt: 1000 + i, iday: 5 }))
 
 describe('셀프힐 큐: 대기·차단 먼저', () => {
@@ -47,42 +44,52 @@ describe('셀프힐 큐: 대기·차단 먼저', () => {
 
   it('한진트래블 대기·차단 53건(일정표 0행)이 오래된 다른 대기 200건보다 앞서 전부 들어가고 나머지 27자리는 다른 대기로 채운다', async () => {
     const db = fakeDb([...registered, ...otherPending, ...hanjinPending, ...hanjinBlocked])
-    const { rows, noItineraryCount, openCount, registeredCount } = await selectHealQueueOpenFirst(db.findMany, 80)
+    const { rows, noItineraryCount, openCount } = await selectHealQueueOpenFirst(db.findMany, 80)
     expect(rows.length).toBe(80)
     expect(noItineraryCount).toBe(53)
     expect(openCount).toBe(80)
-    expect(registeredCount).toBe(0)
     expect(rows.slice(0, 53).every((r) => r.id.startsWith('hn-'))).toBe(true)
     expect(rows.slice(53).map((r) => r.id)).toEqual(otherPending.slice(0, 27).map((r) => r.id))
     const first = rows.slice(0, 53).map((r) => r.updatedAt)
     expect(first).toEqual([...first].sort((a, b) => a - b))
   })
 
-  it('대기·차단이 limit 보다 적으면 남는 자리만 공개 상품(오래된 순)으로 채운다', async () => {
+  it('대기·차단이 limit 보다 적어도 공개 상품으로 자리를 채우지 않는다', async () => {
     const db = fakeDb([...registered, ...hanjinPending, ...hanjinBlocked])
-    const { rows, openCount, registeredCount } = await selectHealQueueOpenFirst(db.findMany, 80)
+    const { rows, openCount } = await selectHealQueueOpenFirst(db.findMany, 80)
     expect(openCount).toBe(53)
-    expect(registeredCount).toBe(27)
-    expect(rows.slice(53).map((r) => r.id)).toEqual(registered.slice(0, 27).map((r) => r.id))
+    expect(rows.length).toBe(53)
+    expect(rows.every((r) => r.id.startsWith('hn-'))).toBe(true)
   })
 
-  it('대기·차단이 limit 이상이면 공개 상품은 조회하지 않는다', async () => {
+  it('공개 상품은 큐에 절대 안 들어간다(사장님 16:44)', async () => {
+    const db = fakeDb([...registered, ...otherPending, ...hanjinPending, ...hanjinBlocked])
+    const { rows } = await selectHealQueueOpenFirst(db.findMany, 80)
+    expect(rows.some((r) => r.registrationStatus === 'registered')).toBe(false)
+    const wide = await selectHealQueueOpenFirst(db.findMany, 1000)
+    expect(wide.rows.some((r) => r.registrationStatus === 'registered')).toBe(false)
+    expect(wide.rows.map((r) => r.id)).not.toEqual(expect.arrayContaining(registered.map((r) => r.id)))
+    const src = readFileSync(resolve(__dirname, 'register-pre-photo-heal-queue-order.ts'), 'utf8')
+    expect(src).not.toMatch(/registrationStatus: 'registered'/)
+    expect(src).not.toMatch(/HEAL_QUEUE_REGISTERED_WHERE/)
+  })
+
+  it('대기·차단이 limit 이상이면 두 단계만 조회한다', async () => {
     const db = fakeDb([...registered, ...otherPending])
-    const { rows, registeredCount } = await selectHealQueueOpenFirst(db.findMany, 80)
+    const { rows } = await selectHealQueueOpenFirst(db.findMany, 80)
     expect(rows.length).toBe(80)
-    expect(registeredCount).toBe(0)
     expect(rows.every((r) => r.registrationStatus !== 'registered')).toBe(true)
-    expect(db.calls.some((c) => c.where === HEAL_QUEUE_REGISTERED_WHERE)).toBe(false)
+    expect(db.calls.length).toBe(2)
   })
 
-  it('세 단계는 겹치지 않아 같은 상품이 두 번 들어가지 않는다', async () => {
+  it('두 단계는 겹치지 않아 같은 상품이 두 번 들어가지 않는다', async () => {
     const db = fakeDb([...registered, ...otherPending, ...hanjinPending, ...hanjinBlocked])
     const { rows } = await selectHealQueueOpenFirst(db.findMany, 1000)
     expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length)
-    expect(rows.length).toBe(registered.length + otherPending.length + 53)
+    expect(rows.length).toBe(otherPending.length + 53)
   })
 
-  it('빈 문자열·null 상태도 대기로 보고, 다른 상태(rejected 등)는 큐에 넣지 않는다', async () => {
+  it('빈 문자열·null 상태도 대기로 보고, 다른 상태(rejected·registered)는 큐에 넣지 않는다', async () => {
     const db = fakeDb([
       { id: 'a', registrationStatus: null, updatedAt: 1 },
       { id: 'b', registrationStatus: '', updatedAt: 2 },
@@ -90,13 +97,13 @@ describe('셀프힐 큐: 대기·차단 먼저', () => {
       { id: 'd', registrationStatus: 'registered', updatedAt: 3 },
     ])
     const { rows } = await selectHealQueueOpenFirst(db.findMany, 80)
-    expect(rows.map((r) => r.id)).toEqual(['a', 'b', 'd'])
+    expect(rows.map((r) => r.id)).toEqual(['a', 'b'])
   })
 
   it('조회는 읽기뿐이다 — 선택 함수는 쓰기 호출을 하지 않는다', async () => {
     const db = fakeDb([...registered, ...hanjinPending])
     await selectHealQueueOpenFirst(db.findMany, 80)
-    expect(db.calls.length).toBe(3)
+    expect(db.calls.length).toBe(2)
     for (const c of db.calls) expect(Object.keys(c).sort()).toEqual(['orderBy', 'take', 'where'])
     const src = readFileSync(resolve(__dirname, 'register-pre-photo-heal-queue-order.ts'), 'utf8')
     expect(src).not.toMatch(/\.(update|updateMany|create|createMany|upsert|delete|deleteMany)\(/)

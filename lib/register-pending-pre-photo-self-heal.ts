@@ -190,7 +190,7 @@ export async function healPendingRegisterPrePhoto(
   }
 
   // REGRESSION-FREEZE[register-schedule-terms-penalty-not-place]: registered도 일정 scrub — manifest
-  // 대기·차단을 먼저, 남는 자리만 공개(registrationStatus: 'registered', 일정 scrub 대상)로 채운다 — lib/register-pre-photo-heal-queue-order.ts
+  // 대기·차단만 넣는다(사장님 16:44). 공개(registrationStatus: 'registered')는 큐에 넣지 않는다 — lib/register-pre-photo-heal-queue-order.ts
   const products = await withPrismaRetry(
     'heal-pending-scan',
     async () => {
