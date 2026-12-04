@@ -66,7 +66,7 @@ const COUNTRIES = [
   ['greece', '그리스'], ['france', '프랑스'], ['italy', '이탈리아'], ['egypt', '이집트'], ['tunisia', '튀니지'],
   ['vietnam', '베트남'], ['indonesia', '인도네시아'], ['turkey', '튀르키예'], ['singapore', '싱가포르'],
   ['thailand', '태국'], ['malaysia', '말레이시아'], ['chile', '칠레'], ['netherlands', '네덜란드'], ['spain', '스페인'],
-  ['switzerland', '스위스'], ['mexico', '멕시코'], ['peru', '페루'], ['argentina', '아르헨티나'], ['bolivia', '볼리비아'], ['brazil', '브라질'],
+  ['switzerland', '스위스'], ['mexico', '멕시코'], ['peru', '페루'], ['argentina', '아르헨티나'], ['bolivia', '볼리비아'], ['brazil', '브라질'], ['czech', '체코'],
 ].map(([countryKey, koreanLabel]) => ({ countryKey, koreanLabel, isActive: true }))
 
 function fakeDb() {
@@ -118,5 +118,44 @@ describe('삭제한 오염 태그 13건 — 같은 원문이 다시 들어와도
       'latin-caribbean',
     )
     expect(sa.kind === 'multi' ? sa.countryKeys : []).toEqual(expect.arrayContaining(['mexico', 'peru', 'bolivia', 'argentina']))
+  })
+})
+
+/**
+ * 오늘 삭제한 turkey 국가 태그 6건(+ istanbul 도시 태그 4건) — 전부 인천↔유럽 터키항공 경유(이스탄불 환승)가 원문에 적힌 상품.
+ * 원문(ItineraryDay 도시·요약) 그대로 다시 들어와도 turkey 가 방문국으로 감지되면 안 되고, 실제 방문국은 유지돼야 한다.
+ * (백업: region-tree/tags-backup-turkey-1204.json — fit-nl-0007/0009, pkg-lt-0058, pkg-nl-0005/0018, pkg-vg-0116)
+ */
+const TURKEY_TRANSIT: Array<{ slug: string; title: string; pd: string; ck: string; text: string; keep: string[] }> = [
+  { slug: 'fit-nl-0007', title: '이태리', pd: '이탈리아', ck: 'italy', keep: ['italy'], text: '이스탄불 · 로마\n로마와 피렌체를 둘러봅니다.\n로마 · 라스페치아\n라스페치아 · 피렌체\n피렌체 · 베니스\n베니스 · 밀라노\n밀라노 · 이스탄불\n밀라노와 이스탄불을 둘러봅니다. 이스탄불에서 주변을 이어서 둘러봅니다.' },
+  { slug: 'fit-nl-0009', title: '프라하 | 체스키크룸로프', pd: '체코', ck: 'czech', keep: ['czech'], text: '프라하 구시가지 산책\n프라하 성 비투스 대성당\n체스키크룸로프 성\n터키 항공 카운터는 출발 3시간 전에는 도착해야 여유로운 수속이 가능합니다.' },
+  { slug: 'pkg-lt-0058', title: '[NO옵션&NO쇼핑]『지중해의 숨은 보석』시칠리아 + 몰타 10일', pd: '지중해', ck: 'italy', keep: ['italy'], text: '카타니아 · 타오르미나\n카타니아 · 팔레르모\n팔레르모 · 아그리젠토\n시라쿠사 · 세인트 줄리앙\n세인트 줄리앙 · 이스탄불\n임디나와 이스탄불을 이어서 방문합니다.' },
+  { slug: 'pkg-nl-0005', title: '스위스 일주', pd: '스위스', ck: 'switzerland', keep: ['switzerland'], text: '이스탄불 · 베른\n인천에서 출발해 이스탄불을 거쳐 취리히와 베른으로 이동\n루체른 · 인터라켄\n취리히 · 이스탄불\n23:40 이스탄불 공항 도착 후 환승\n02:20 이스탄불 공항 출발' },
+  { slug: 'pkg-nl-0018', title: '[부산출발] [아테네+산토리니+미코노스 ] #산토리니미코노스항공 #에게해2대섬', pd: '산토리니', ck: 'greece', keep: ['greece'], text: '이스탄불 · 아테네\n인천에서 출발해 이스탄불에서 도착합니다.\n아테네 · 산토리니\n산토리니 · 미코노스\n이스탄불에서 일정을 마무리한 뒤 귀국 이동' },
+  { slug: 'pkg-vg-0116', title: '향기로 물든 여름, 프로방스에서 토스카나까지 9일 #단2회한정 #발랑솔라벤더', pd: '단2회한정 · 발랑솔라벤더', ck: 'france', keep: ['france'], text: '인천에서 출발해 이스탄불에 도착합니다.\n이스탄불 - 마르세유 - 엑상프로방스\n엑상프로방스 - 고르드 - 루시옹\n그라스 - 투레트쉬르루 - 산레모\n산레모 - 라스페치아 - 루카\n시에나 - 볼로냐 - 이스탄불\n이스탄불에서 출발해 귀국합니다.' },
+]
+
+describe('삭제한 turkey 태그 6건 — 경유지 이스탄불만 있는 원문은 turkey 로 감지되지 않는다', () => {
+  it.each(TURKEY_TRANSIT.map((c) => [c.slug, c] as const))('%s', async (_slug, c) => {
+    resetMegaMenuSsotCityKeysCache()
+    const plan = await detectMultiCountryAutoPlan(
+      fakeDb(),
+      { title: c.title, primaryDestination: c.pd, destinationRaw: null, scheduleHaystack: c.text },
+      c.ck,
+    )
+    const keys = plan.kind === 'multi' ? plan.countryKeys : [c.ck]
+    expect(keys).not.toContain('turkey')
+    for (const k of c.keep) expect(keys).toContain(k)
+  })
+
+  it('튀르키예 일주(제목·목적지에 튀르키예)는 turkey 가 그대로 유지된다', async () => {
+    resetMegaMenuSsotCityKeysCache()
+    const plan = await detectMultiCountryAutoPlan(
+      fakeDb(),
+      { title: '[터키항공직항]튀르키예 일주 10일', primaryDestination: '이스탄불', destinationRaw: null, scheduleHaystack: '이스탄불 시내관광\n카파도키아 열기구\n파묵칼레' },
+      'turkey',
+    )
+    const keys = plan.kind === 'multi' ? plan.countryKeys : ['turkey']
+    expect(keys).toContain('turkey')
   })
 })
