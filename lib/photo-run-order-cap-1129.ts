@@ -19,6 +19,15 @@ export const PENDING_WRONG_STAGE_BUDGET_MS = 8 * 60 * 1000
 export const PENDING_WRONG_CONTINUED_STAGE_BUDGET_MS = 5 * 60 * 1000
 export const PUBLIC_WRONG_CONTINUED_STAGE_BUDGET_MS = 12 * 60 * 1000
 export const FILL_STAGE_BUDGET_MS = 5 * 60 * 1000
+/** 채움 단계 예산을 분 단위로 조절. 없거나 비정상이면 기본 5분. 1~40분만 허용(회차 50분 상한은 clipDeadlineAtMs가 지킴). */
+export const AUTO_PHOTO_FILL_STAGE_MIN_ENV = 'BONGTOUR_AUTO_PHOTO_FILL_STAGE_MIN'
+export const FILL_STAGE_BUDGET_MAX_MIN = 40
+
+export function autoPhotoFillStageBudgetMs(env: Record<string, string | undefined> = {}): number {
+  const raw = Number(env[AUTO_PHOTO_FILL_STAGE_MIN_ENV])
+  if (!Number.isFinite(raw) || raw <= 0) return FILL_STAGE_BUDGET_MS
+  return Math.min(FILL_STAGE_BUDGET_MAX_MIN, Math.max(1, raw)) * 60_000
+}
 
 export function overallDeadlineAtMs(runStartedAtMs: number): number {
   return runStartedAtMs + PHOTO_RUN_TOTAL_BUDGET_MS
@@ -116,5 +125,21 @@ export function prioritizePublicWrongIds(ids: readonly string[], isPriority: (id
   for (const id of resumeIds) push(id)
   for (const id of ids) if (isPriority(id)) push(id)
   for (const id of ids) push(id)
+  return out
+}
+
+/** 저장된 사진 확인만 동시에 한다(기본 6개). Pixabay 검색에는 쓰지 않는다. */
+export const PROBE_STORED_IMAGE_CONCURRENCY = 6
+
+export async function mapWithConcurrency<T, R>(
+  items: T[],
+  fn: (item: T) => Promise<R>,
+  concurrency = PROBE_STORED_IMAGE_CONCURRENCY,
+): Promise<R[]> {
+  const out: R[] = []
+  for (let i = 0; i < items.length; i += concurrency) {
+    const chunk = items.slice(i, i + concurrency)
+    out.push(...(await Promise.all(chunk.map((item) => fn(item)))))
+  }
   return out
 }

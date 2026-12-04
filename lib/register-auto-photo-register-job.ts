@@ -39,7 +39,9 @@ import { rotatePublicMissingDayPicks, scheduleApplyingTravelDayKeywords } from '
 import { hydrateSharedPexelsStop } from '@/lib/register-photo-stock-rate-guard'
 import { buildRegistrationPhotoInput, runPendingWrongPhotoReplaceLive, runPhotoHealForProduct, runPublicPhotoNightlyAuditLive, runPublicWrongPhotoReplaceLive } from '@/lib/photo-gate-runner'
 import {
-  FILL_STAGE_BUDGET_MS,
+  autoPhotoFillStageBudgetMs,
+  mapWithConcurrency,
+  PROBE_STORED_IMAGE_CONCURRENCY,
   PENDING_WRONG_CONTINUED_STAGE_BUDGET_MS,
   PENDING_WRONG_STAGE_BUDGET_MS,
   PUBLIC_WRONG_CONTINUED_STAGE_BUDGET_MS,
@@ -194,6 +196,18 @@ export type AutoPhotoRegisterRunResult = {
   wrongPhotoReplace?: { scanned: number; targets: number; replaced: number; kept: number; deferred: number; rounds: number; waitedMs: number; stopReason: string; continued?: { replaced: number; deferred: number } } | null
   /** 매시 자동 점검(사진·SEO·AEO) 합계. 점검을 안 돌린 실행은 null */
   siteHealth: { found: number; fixed: number; codeIssues: number } | null
+}
+
+async function probeManyInto(
+  out: Record<string, ProbedImage>,
+  urls: string[],
+  f: typeof fetch,
+  concurrency = PROBE_STORED_IMAGE_CONCURRENCY,
+): Promise<void> {
+  const got = await mapWithConcurrency(urls, (u) => probeStoredImage(u, f), concurrency)
+  urls.forEach((u, k) => {
+    out[u] = got[k]!
+  })
 }
 
 export async function runAutoPhotoRegisterJob(opts?: {
@@ -463,7 +477,9 @@ export async function runAutoPhotoRegisterJob(opts?: {
   const queue: Array<(typeof ids)[number] & { publicRow: boolean }> = orderQueueClearedSlotsFirst(ids, picked.rows, picked.frontIds)
 
   const fillStartedAtMs = nowMs()
-  const fillDeadlineAtMs = Math.min(clipDeadlineAtMs(fillStartedAtMs, FILL_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline)
+  // 채움 단계 예산은 env로 조절(기본 5분, 최대 40분). 회차 50분 상한·workDeadline은 그대로 적용.
+  const fillStageBudgetMs = autoPhotoFillStageBudgetMs(env)
+  const fillDeadlineAtMs = Math.min(clipDeadlineAtMs(fillStartedAtMs, fillStageBudgetMs, runDeadlineAtMs), workDeadline)
   const fillResume = await loadRunCursor(runStateStore, 'fill')
   let fillStop: 'done' | 'time_budget' = 'done'
   const fillRemaining: string[] = []
@@ -684,7 +700,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
     const priceRows = await prisma.product.count({ where: { id, minBookableAdultPrice: { not: null } } })
     const urls = [String(p.bgImageUrl ?? '').trim(), ...scheduleImageUrls(p.schedule)].filter(Boolean)
     const probes: Record<string, ProbedImage> = {}
-    for (const u of [...new Set(urls)]) probes[u] = await probeStoredImage(u, f)
+    await probeManyInto(probes, [...new Set(urls)], f)
     let flightStructured: import('@/lib/register-gate-v2-heal').FlightStructured | null = null
     try {
       const { parseFlightStructured } = await import('@/lib/register-gate-v2-heal')
@@ -806,14 +822,13 @@ export async function runAutoPhotoRegisterJob(opts?: {
             flightStructured: appliedInput.flightStructured ?? null,
           }
           const newUrls = [String(gateProduct.bgImageUrl ?? '').trim(), ...scheduleImageUrls(gateProduct.schedule)].filter(Boolean)
-          for (const u of [...new Set(newUrls)]) {
-            if (!probes[u]) probes[u] = await probeStoredImage(u, f)
-          }
+          await probeManyInto(probes, [...new Set(newUrls)].filter((u) => !probes[u]), f)
         }
       }
       // Pixabay fill for empty/mismatch slots: cache first, one query per slot, no bulk. Live save only when FLIP=1.
       const stillOpen = collectOpenPhotoSlots(heal)
-      if (stillOpen.length > 0 && sw.flip) {
+      // 원문 일정표(ItineraryDay)가 없으면 no_itinerary_days로 보류되므로 Pixabay 호출·저장을 하지 않는다.
+      if (stillOpen.length > 0 && sw.flip && p._count.itineraryDays > 0) {
         if (!pixabayFillRun.canStartProduct()) {
           if (!pixabayFillRun.deferred) pixabayFillRun.noteDeferred('product_cap')
           console.log('[register-gate-v2] pixabay-defer', { id, reason: pixabayFillRun.deferred, slots: stillOpen.length })
@@ -837,6 +852,8 @@ export async function runAutoPhotoRegisterJob(opts?: {
           let filled = 0
           for (const slot of stillOpen) {
             if (!slot.query) continue
+            // 슬롯 도중에도 채움 마감을 확인해 한 상품이 예산을 몇 분씩 넘기지 않게 한다.
+            if (shouldSkipStageForOverallCap(nowMs(), fillDeadlineAtMs)) break
             if (!(await pixabayFillRun.waitForNextCall())) break
             const rows = await searchPixabayCandidates(slot.query, 10)
             if (isPixabayStopped() === 'pixabay_limit') {

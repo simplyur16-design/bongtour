@@ -7,7 +7,10 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { runWrongPhotoRounds } from '@/lib/photo-replace-wrong-1128'
 import {
+  AUTO_PHOTO_FILL_STAGE_MIN_ENV,
+  FILL_STAGE_BUDGET_MAX_MIN,
   FILL_STAGE_BUDGET_MS,
+  autoPhotoFillStageBudgetMs,
   PENDING_WRONG_CONTINUED_STAGE_BUDGET_MS,
   PENDING_WRONG_STAGE_BUDGET_MS,
   PHOTO_RUN_TOTAL_BUDGET_MS,
@@ -259,7 +262,8 @@ describe('작업 소스', () => {
     expect(job).toContain('clipDeadlineAtMs(pendingStartedAtMs, PENDING_WRONG_STAGE_BUDGET_MS, runDeadlineAtMs)')
     expect(job).toContain('clipDeadlineAtMs(pendingContinuedStartedAtMs, PENDING_WRONG_CONTINUED_STAGE_BUDGET_MS, runDeadlineAtMs)')
     expect(job).toContain('clipDeadlineAtMs(publicContinuedStartedAtMs, PUBLIC_WRONG_CONTINUED_STAGE_BUDGET_MS, runDeadlineAtMs)')
-    expect(job).toContain('clipDeadlineAtMs(fillStartedAtMs, FILL_STAGE_BUDGET_MS, runDeadlineAtMs)')
+    expect(job).toContain('const fillStageBudgetMs = autoPhotoFillStageBudgetMs(env)')
+    expect(job).toContain('clipDeadlineAtMs(fillStartedAtMs, fillStageBudgetMs, runDeadlineAtMs)')
     expect(job).toContain("loadRunCursor(runStateStore, 'public-wrong')")
     expect(job).toContain("saveRunCursor(runStateStore, 'public-wrong'")
     expect(job).toContain("loadRunCursor(runStateStore, 'fill')")
@@ -279,5 +283,29 @@ describe('작업 소스', () => {
     expect(job).not.toContain('testTimeout')
     const cron = readFileSync(new URL('./instrumentation-register-pre-photo-self-heal-cron.ts', import.meta.url), 'utf8')
     expect(cron).toContain('if (healOnlyTickRunning || autoPhotoTickRunning) return')
+  })
+})
+
+describe('채움 단계 예산 env', () => {
+  const MIN = 60 * 1000
+  it('env가 없거나 비정상이면 기본 5분(FILL_STAGE_BUDGET_MS)을 유지한다', () => {
+    expect(FILL_STAGE_BUDGET_MS).toBe(5 * MIN)
+    expect(autoPhotoFillStageBudgetMs()).toBe(FILL_STAGE_BUDGET_MS)
+    expect(autoPhotoFillStageBudgetMs({})).toBe(FILL_STAGE_BUDGET_MS)
+    expect(autoPhotoFillStageBudgetMs({ [AUTO_PHOTO_FILL_STAGE_MIN_ENV]: undefined })).toBe(FILL_STAGE_BUDGET_MS)
+    expect(autoPhotoFillStageBudgetMs({ [AUTO_PHOTO_FILL_STAGE_MIN_ENV]: '' })).toBe(FILL_STAGE_BUDGET_MS)
+    expect(autoPhotoFillStageBudgetMs({ [AUTO_PHOTO_FILL_STAGE_MIN_ENV]: '  ' })).toBe(FILL_STAGE_BUDGET_MS)
+    expect(autoPhotoFillStageBudgetMs({ [AUTO_PHOTO_FILL_STAGE_MIN_ENV]: 'nope' })).toBe(FILL_STAGE_BUDGET_MS)
+    expect(autoPhotoFillStageBudgetMs({ [AUTO_PHOTO_FILL_STAGE_MIN_ENV]: '0' })).toBe(FILL_STAGE_BUDGET_MS)
+    expect(autoPhotoFillStageBudgetMs({ [AUTO_PHOTO_FILL_STAGE_MIN_ENV]: '-5' })).toBe(FILL_STAGE_BUDGET_MS)
+  })
+
+  it('분 단위 값을 쓰되 1~40분으로 클램프한다', () => {
+    expect(FILL_STAGE_BUDGET_MAX_MIN).toBe(40)
+    expect(autoPhotoFillStageBudgetMs({ [AUTO_PHOTO_FILL_STAGE_MIN_ENV]: '1' })).toBe(1 * MIN)
+    expect(autoPhotoFillStageBudgetMs({ [AUTO_PHOTO_FILL_STAGE_MIN_ENV]: '20' })).toBe(20 * MIN)
+    expect(autoPhotoFillStageBudgetMs({ [AUTO_PHOTO_FILL_STAGE_MIN_ENV]: '40' })).toBe(40 * MIN)
+    expect(autoPhotoFillStageBudgetMs({ [AUTO_PHOTO_FILL_STAGE_MIN_ENV]: '41' })).toBe(40 * MIN)
+    expect(autoPhotoFillStageBudgetMs({ [AUTO_PHOTO_FILL_STAGE_MIN_ENV]: '999' })).toBe(40 * MIN)
   })
 })
