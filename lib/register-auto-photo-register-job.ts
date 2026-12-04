@@ -64,6 +64,7 @@ import {
   formatAutoRegisterBlockReasons,
   type ProbedImage,
 } from '@/lib/register-auto-register-gate'
+import { evaluateRegionConsistencyForProduct, scheduleJsonToRegionText } from '@/lib/register-region-consistency'
 import { generateProductSlug } from '@/lib/product-slug'
 import { HealPhotoFillRun, healPhotoProductCap, isPixabayRateLimitStatus } from '@/lib/heal-photo-fill-budget'
 import { photoSlotQueryCityFallbackEnabled, photoSlotQueryV2Enabled } from '@/lib/photo-slot-query-1204'
@@ -669,6 +670,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
         rawMeta: true,
         destination: true,
         primaryDestination: true,
+        destinationRaw: true,
         title: true,
         duration: true,
         countryKey: true,
@@ -979,8 +981,18 @@ export async function runAutoPhotoRegisterJob(opts?: {
         }
       }
     }
+    // REGRESSION-FREEZE[ingest-region-guard-1204]: 지역 일관성(시험 모드 — 기록만, 읽기 전용). 실패해도 null 이라 등록 흐름에 영향 없음
+    const regionConsistency = await evaluateRegionConsistencyForProduct(prisma, {
+      id,
+      title: gateProduct.title ?? p.title,
+      primaryDestination: p.primaryDestination ?? null,
+      destinationRaw: p.destinationRaw ?? null,
+      countryKey: p.countryKey ?? null,
+      scheduleText: scheduleJsonToRegionText(gateProduct.schedule ?? p.schedule),
+    })
     const gate = evaluateAutoRegisterGate({
       ...gateProduct,
+      regionConsistency,
       slug: gateProduct.slug,
       photosReady: (gateProduct as { registerPhotosReady?: boolean | null }).registerPhotosReady ?? heal.patched.photosReady ?? p.registerPhotosReady,
       registrationStatus: p.registrationStatus === 'pre_photo_blocked' ? 'pending' : p.registrationStatus,
@@ -1000,6 +1012,10 @@ export async function runAutoPhotoRegisterJob(opts?: {
       countryKey: p.countryKey ?? null,
       fixesApplied,
     })
+
+    if (gate.shadowNotes?.length) {
+      console.log('[region-mismatch-shadow]', { id, notes: gate.shadowNotes })
+    }
 
     // 등록 전 사진 게이트(방문지 불일치·공개 상품과 중복·무관 사진·저화질·용량): 기존 검사에 더하기만 한다.
     try {

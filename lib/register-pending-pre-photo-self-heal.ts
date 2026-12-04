@@ -30,6 +30,11 @@ import {
 } from '@/lib/register-pending-heal-write-guard'
 import { sanitizeHighlightPointsIfNoisy } from '@/lib/highlight-points-supplier-noise'
 import { prisma } from '@/lib/prisma'
+import {
+  evaluateRegionConsistencyForProduct,
+  REGION_MISMATCH_GATE_ENFORCE,
+  scheduleJsonToRegionText,
+} from '@/lib/register-region-consistency'
 import { rematerializeRegisterPrePhotoByLane } from '@/lib/register-pre-photo-lane-rematerialize'
 import { syncScheduleImageKeywordsFromFitMasterDb } from '@/lib/fit-itinerary-sync-schedule-image-keywords'
 import { isScheduleSupplierOriginalLocked } from '@/lib/schedule-supplier-original-lock'
@@ -591,7 +596,24 @@ export async function healPendingRegisterPrePhoto(
           }
           return
         }
+        // REGRESSION-FREEZE[ingest-region-guard-1204]: 지역 태그 불일치(R6 등)도 재계산 대상 — 보류 전환(ENFORCE) 때만. 시험 모드(기본)는 기존 동작 그대로
+        const regionTagsNeedHeal = REGION_MISMATCH_GATE_ENFORCE
+          ? await (async () => {
+              const rc = await evaluateRegionConsistencyForProduct(prisma, {
+                id: product.id,
+                title: titleForInfer,
+                primaryDestination: productDestination || null,
+                destinationRaw: null,
+                countryKey: countryKeyForVerify,
+                scheduleText: scheduleJsonToRegionText(
+                  verifyRows.map((r) => ({ title: r.title, routeText: r.routeText, description: r.description })),
+                ),
+              })
+              return rc != null && !rc.ok && rc.fixable
+            })()
+          : false
         if (
+          !regionTagsNeedHeal &&
           !pendingNeedsCountryScheduleGeoHeal({
             countryKey: countryKeyForVerify,
             productTitle: titleForInfer,

@@ -16,6 +16,7 @@ import { mapDestination } from '@/lib/pexels-keyword'
 // REGRESSION-FREEZE[register-day-photo-policy]: 일차 사진 도시 일치 — manifest
 import { dayPhotoCityVerified } from '@/lib/register-day-photo-policy'
 import { autoHealRegisterProduct, type FlightStructured } from '@/lib/register-gate-v2-heal'
+import { REGION_MISMATCH_GATE_ENFORCE, type RegionConsistencyResult } from '@/lib/register-region-consistency'
 
 /** 카드에도 쓰이는 대표 사진 상한(카드 기준) */
 export const AUTO_REGISTER_CARD_MAX_BYTES = 200_000
@@ -62,6 +63,8 @@ export type AutoRegisterGateInput = {
   fixesApplied?: boolean
   slug?: string | null
   photosReady?: boolean | null
+  /** REGRESSION-FREEZE[ingest-region-guard-1204]: 지역 일관성 판정(호출측이 미리 계산). 시험 모드면 기록만 */
+  regionConsistency?: RegionConsistencyResult | null
 }
 
 export type AutoRegisterBlockReason =
@@ -103,6 +106,7 @@ export type AutoRegisterBlockReason =
   | 'ferry_departure'
   | 'overseas_departure_flights_separate'
   | 'domestic_day_trip'
+  | 'region_mismatch'
 
 export const AUTO_REGISTER_BLOCK_REASON_KO: Record<AutoRegisterBlockReason, string> = {
   status_out_of_scope: '등록대기 상태 아님',
@@ -144,6 +148,7 @@ export const AUTO_REGISTER_BLOCK_REASON_KO: Record<AutoRegisterBlockReason, stri
   ferry_departure: '선박·페리 출발(항공 패키지가 아님)',
   overseas_departure_flights_separate: '현지·해외 출발이거나 항공권 별도 판매',
   domestic_day_trip: '국내 당일 상품',
+  region_mismatch: '지역(나라·도시) 태그가 제목·일정과 안 맞음 — 운영자 확인',
 }
 
 /**
@@ -168,6 +173,8 @@ export type AutoRegisterGateResult = {
   ok: boolean
   reasons: AutoRegisterBlockReason[]
   detail: string[]
+  /** 시험 모드로만 기록한 항목(보류 아님) — 예: region_mismatch(shadow): R6_extra_tag_without_evidence */
+  shadowNotes?: string[]
 }
 
 type DayRow = {
@@ -259,9 +266,22 @@ export function evaluateAutoRegisterGate(p: AutoRegisterGateInput): AutoRegister
     reasons.add('verify_failed')
     detail.push(...(v.issues ?? []).slice(0, 5))
   }
+  // REGRESSION-FREEZE[ingest-region-guard-1204]: region_mismatch — 시험 모드(기본)는 기록만, 보류 전환은 REGION_MISMATCH_GATE_ENFORCE.
+  // 사진 대기(photo_needed)로 일찍 끝나는 상품도 기록되도록 사진 검사보다 앞에서 본다.
+  const shadowNotes: string[] = []
+  const rc = p.regionConsistency
+  if (rc && !rc.ok) {
+    const line = `region_mismatch${REGION_MISMATCH_GATE_ENFORCE ? '' : '(shadow)'}: ${rc.rules.join(',')}${rc.fixable ? ' [fixable]' : ''}`
+    if (REGION_MISMATCH_GATE_ENFORCE) {
+      reasons.add('region_mismatch')
+      detail.push(line)
+    } else {
+      shadowNotes.push(line)
+    }
+  }
   if (!isRegisterPendingPhotosReady(p.bgImageUrl, p.schedule)) {
     reasons.add('photo_needed')
-    return { ok: false, reasons: [...reasons], detail }
+    return { ok: false, reasons: [...reasons], detail, ...(shadowNotes.length ? { shadowNotes } : {}) }
   }
 
   // 대표 사진
@@ -349,7 +369,7 @@ export function evaluateAutoRegisterGate(p: AutoRegisterGateInput): AutoRegister
     reasons.add(h.reason as AutoRegisterBlockReason)
     detail.push(h.detail)
   }
-  return { ok: reasons.size === 0, reasons: [...reasons], detail }
+  return { ok: reasons.size === 0, reasons: [...reasons], detail, ...(shadowNotes.length ? { shadowNotes } : {}) }
 }
 
 /** 관리자 화면용 한 줄 사유 */

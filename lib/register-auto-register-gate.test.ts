@@ -133,3 +133,33 @@ describe('register-auto-register-gate', () => {
     expect(r.reasons).toContain('day_photo_city_unverified')
   })
 })
+
+// REGRESSION-FREEZE[ingest-region-guard-1204]: region_mismatch — 시험 모드는 기록만, 보류하지 않는다
+describe('register-auto-register-gate — region_mismatch (시험 모드)', () => {
+  const mismatch = { ok: false, rules: ['R6_extra_tag_without_evidence' as const], fixable: true, detail: [] }
+  it('시험 모드(기본): 사유로 막지 않고 shadowNotes 에만 남긴다', () => {
+    const g = evaluateAutoRegisterGate({ ...base(), regionConsistency: mismatch })
+    expect(g.reasons).not.toContain('region_mismatch')
+    expect(g.ok).toBe(true)
+    expect(g.shadowNotes?.[0]).toContain('region_mismatch(shadow)')
+    expect(g.shadowNotes?.[0]).toContain('R6_extra_tag_without_evidence')
+  })
+  it('사진 대기(photo_needed)로 일찍 끝나도 shadowNotes 는 남는다', () => {
+    const g = evaluateAutoRegisterGate({ ...base({ bgImageUrl: null }), regionConsistency: mismatch })
+    expect(g.reasons).toContain('photo_needed')
+    expect(g.shadowNotes?.length).toBe(1)
+  })
+  it('regionConsistency 가 없거나 ok 면 아무것도 기록하지 않는다', () => {
+    expect(evaluateAutoRegisterGate(base()).shadowNotes).toBeUndefined()
+    expect(evaluateAutoRegisterGate({ ...base(), regionConsistency: { ok: true, rules: [], fixable: true, detail: [] } }).shadowNotes).toBeUndefined()
+  })
+  it('공개(registered) 상품은 범위 밖 — status_out_of_scope 만', () => {
+    const g = evaluateAutoRegisterGate({ ...base({ registrationStatus: 'registered' }), regionConsistency: mismatch })
+    expect(g.reasons).toContain('status_out_of_scope')
+    expect(g.reasons).not.toContain('region_mismatch')
+  })
+  it('한국어 사유 맵에 region_mismatch 가 있다', async () => {
+    const { AUTO_REGISTER_BLOCK_REASON_KO } = await import('@/lib/register-auto-register-gate')
+    expect(AUTO_REGISTER_BLOCK_REASON_KO.region_mismatch).toContain('지역')
+  })
+})
