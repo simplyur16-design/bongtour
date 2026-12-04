@@ -8,7 +8,9 @@ import {
   hanjintourDayStops,
   hanjintourDayTitleRoute,
   hanjintourItineraryDayInputs,
+  hanjintourScheduleHasPhotoOrKeyword,
   hanjintourScheduleRow,
+  mergeHanjintourScheduleKeepingExisting,
   planHanjintourStoredScheduleBackfill,
   stripHanjintourSourceLineMarks,
 } from '@/lib/hanjintour-itinerary'
@@ -238,5 +240,127 @@ describe('저장된 schedule 보강(재수집을 기다리지 않는 경로)', (
     const r = await backfillHanjintourPendingItinerary(d.db as never, { id: 'p', originSource: 'hanjintour', registrationStatus: 'pending', schedule: stored }, { dryRun: true })
     expect(r).toMatchObject({ scheduleWritten: false, itineraryDaysCreated: 4 })
     expect(d.log).toEqual([])
+  })
+})
+
+describe('재수집·보강 시 사진 보존 / 공개 상품 미접촉', () => {
+  const dep = { evtNo: 'OP1', date: '2027-03-21', rawDate: '20270321', status: '예약가능', adultPrice: 1990000 }
+  const input = {
+    gdsNo: 'KW42727',
+    title: '독일 10일',
+    categoryPaths: [['유럽', '독일']],
+    existingRows: [],
+    todayIso: '2026-11-15',
+    departures: [dep],
+    days: [
+      { day: 1, cities: ['뮌헨'], spots: ['뮌헨 레지덴츠'], descriptions: ['_@@_새 설명'], hotels: ['호텔 A'], meals: { breakfast: '호텔식', lunch: null, dinner: null } },
+      { day: 2, cities: ['첼암제'], spots: [], descriptions: ['둘째 날'], hotels: [], meals: { breakfast: null, lunch: null, dinner: null } },
+      { day: 3, cities: ['로텐부르크'], spots: ['마르크트 광장'], descriptions: ['셋째 날'], hotels: [], meals: { breakfast: null, lunch: null, dinner: null } },
+    ],
+  }
+  const healed = JSON.stringify([
+    { day: 1, title: null, routeText: null, description: '힐이 쓴 설명', cities: [], spots: [], imageKeyword: 'Marienplatz Square', imageUrl: 'https://x/day1.webp', imageSource: { source: 'pixabay' }, imageManualSelected: false },
+    { day: 2, title: '기존 제목', routeText: '기존 경로', description: '', cities: ['첼암제'], spots: [], imageKeyword: '', imageUrl: null },
+  ])
+
+  function fake(opts: { status: string; schedule: string | null; count: number }) {
+    const log: string[] = []
+    const updates: Array<Record<string, unknown>> = []
+    let created: Array<{ day: number }> = []
+    const db = {
+      brand: { upsert: async () => ({ id: 'b', brandKey: 'hanjintour', displayName: '한진관광' }) },
+      product: {
+        findUnique: async () => ({ id: 'p1', registrationStatus: opts.status, schedule: opts.schedule }),
+        update: async ({ data }: { data: Record<string, unknown> }) => { updates.push(data); return { id: 'p1' } },
+        create: async () => { throw new Error('no create') },
+      },
+      productDeparture: { upsert: async () => ({}) },
+      itineraryDay: {
+        count: async () => opts.count,
+        deleteMany: async () => { log.push('deleteMany') },
+        createMany: async ({ data }: { data: typeof created }) => { log.push('createMany'); created = data },
+      },
+    }
+    return { db, log, updates, created: () => created }
+  }
+
+  it('힐 사진·키워드가 있는 대기 상품: 일정을 덮어쓰지 않고 빈 칸만 채우며 ItineraryDay 는 지우지 않는다', async () => {
+    const plan = planHanjintourPendingEnqueue(input)
+    if (!plan.ok) throw new Error('plan')
+    const f = fake({ status: 'pending', schedule: healed, count: 2 })
+    expect(await applyHanjintourPendingPlan(f.db as never, plan)).toMatchObject({ ok: true })
+    const sched = JSON.parse(String(f.updates[0]!.schedule)) as Array<Record<string, unknown>>
+    // 사진·키워드·출처는 그대로
+    expect(sched[0]).toMatchObject({ imageKeyword: 'Marienplatz Square', imageUrl: 'https://x/day1.webp', imageSource: { source: 'pixabay' }, imageManualSelected: false })
+    // 기존 값(힐이 쓴 설명·제목·경로)은 덮어쓰지 않고, 빈 칸만 원문으로 채움
+    expect(sched[0]).toMatchObject({ description: '힐이 쓴 설명', title: '뮌헨 레지덴츠', routeText: '뮌헨 - 뮌헨 레지덴츠', hotelText: '호텔 A' })
+    expect(sched[0]!.cities).toEqual(['뮌헨'])
+    expect(sched[1]).toMatchObject({ title: '기존 제목', routeText: '기존 경로', description: '둘째 날' })
+    // 기존에 없던 일차는 덧붙임
+    expect(sched.map((r) => r.day)).toEqual([1, 2, 3])
+    expect(sched[2]).toMatchObject({ title: '마르크트 광장' })
+    // ItineraryDay 삭제·재적재 없음(이미 행이 있음)
+    expect(f.log).toEqual([])
+    // 대표 사진·상태 등 다른 열은 쓰지 않는다
+    expect(Object.keys(f.updates[0]!).filter((k) => /^bgImage|registerPhotosReady/.test(k))).toEqual([])
+  })
+
+  it('보존 병합 상품이라도 ItineraryDay 가 0행이면 만든다(삭제 없이)', async () => {
+    const plan = planHanjintourPendingEnqueue(input)
+    if (!plan.ok) throw new Error('plan')
+    const f = fake({ status: 'pre_photo_blocked', schedule: healed, count: 0 })
+    await applyHanjintourPendingPlan(f.db as never, plan)
+    expect(f.log).toEqual(['deleteMany', 'createMany'])
+    expect(f.created().map((d) => d.day)).toEqual([1, 2, 3])
+  })
+
+  it('사진·키워드가 없는 대기 상품은 이전처럼 새 원문으로 교체하고 ItineraryDay 를 다시 만든다', async () => {
+    const plan = planHanjintourPendingEnqueue(input)
+    if (!plan.ok) throw new Error('plan')
+    const bare = JSON.stringify([{ day: 1, title: null, routeText: null, description: 'old', imageKeyword: '', imageUrl: null }])
+    const f = fake({ status: 'pending', schedule: bare, count: 5 })
+    await applyHanjintourPendingPlan(f.db as never, plan)
+    expect(f.updates[0]!.schedule).toBe(plan.scheduleJson)
+    expect(f.log).toEqual(['deleteMany', 'createMany'])
+  })
+
+  it('공개(registered) 상품은 일정·ItineraryDay·대표 사진 어느 것도 쓰지 않는다', async () => {
+    const plan = planHanjintourPendingEnqueue(input)
+    if (!plan.ok) throw new Error('plan')
+    const f = fake({ status: 'registered', schedule: healed, count: 0 })
+    expect(await applyHanjintourPendingPlan(f.db as never, plan)).toEqual({ ok: false, reason: 'already_public' })
+    expect(f.updates).toEqual([])
+    expect(f.log).toEqual([])
+  })
+
+  it('저장본 보강: 사진·키워드·대표 사진 열은 쓰지 않고 schedule 열만, 일차 사진 필드는 그대로', async () => {
+    const stored = JSON.stringify([
+      { day: 1, title: null, routeText: null, description: 'd', cities: ['뮌헨'], spots: ['뮌헨 레지덴츠'], hotels: [], meals: {}, imageKeyword: 'Marienplatz Square', imageUrl: 'https://x/d1.webp', imageSource: { source: 'pixabay' } },
+    ])
+    const written: Array<Record<string, unknown>> = []
+    const db = {
+      itineraryDay: { count: async () => 1, deleteMany: async () => { throw new Error('no delete') }, createMany: async () => { throw new Error('no create') } },
+      $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          product: {
+            findUnique: async () => ({ id: 'p', registrationStatus: 'pending', schedule: stored, rawMeta: null }),
+            updateMany: async ({ data }: { data: Record<string, unknown> }) => { written.push(data); return { count: 1 } },
+          },
+        }),
+    }
+    const r = await backfillHanjintourPendingItinerary(db as never, { id: 'p', originSource: 'hanjintour', registrationStatus: 'pending', schedule: stored })
+    expect(r.scheduleWritten).toBe(true)
+    expect(Object.keys(written[0]!)).toEqual(['schedule'])
+    const row = (JSON.parse(String(written[0]!.schedule)) as Array<Record<string, unknown>>)[0]!
+    expect(row).toMatchObject({ imageKeyword: 'Marienplatz Square', imageUrl: 'https://x/d1.webp', imageSource: { source: 'pixabay' }, title: '뮌헨 레지덴츠' })
+  })
+
+  it('병합 함수: 사진 필드 검사·비어 있지 않은 값 보존·image* 키 무시', () => {
+    expect(hanjintourScheduleHasPhotoOrKeyword(healed)).toBe(true)
+    expect(hanjintourScheduleHasPhotoOrKeyword(JSON.stringify([{ day: 1, imageKeyword: '', imageUrl: null }]))).toBe(false)
+    expect(hanjintourScheduleHasPhotoOrKeyword(null)).toBe(false)
+    const m = mergeHanjintourScheduleKeepingExisting(healed, [{ day: 1, imageUrl: 'https://new/x.webp', imageKeyword: 'NEW', title: 'T' }])!
+    expect(m.rows[0]).toMatchObject({ imageUrl: 'https://x/day1.webp', imageKeyword: 'Marienplatz Square', title: 'T' })
+    expect(mergeHanjintourScheduleKeepingExisting('not json', [])).toBeNull()
   })
 })

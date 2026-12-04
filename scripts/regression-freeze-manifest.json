@@ -36694,7 +36694,9 @@
           "file": "lib/hanjintour-register.ts",
           "mustInclude": [
             "hanjintourScheduleRow(",
-            "upsertItineraryDays(prisma, product.id, plan.itineraryDays)",
+            "upsertItineraryDays(prisma, product.id, itineraryDays)",
+            "mergeHanjintourScheduleKeepingExisting(",
+            "hanjintourScheduleHasPhotoOrKeyword(",
             "itineraryDays: hanjintourItineraryDayInputs("
           ]
         },
