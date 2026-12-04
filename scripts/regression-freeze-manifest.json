@@ -36661,6 +36661,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "hanjintour-itinerary-day-rows",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "한진 대기 상품도 ItineraryDay 행과 일차 title/routeText 를 갖는다(게이트 no_itinerary_days·verify_failed 해소). 원문 일정의 cities·spots·hotels·meals 이름만 쓰고 없는 장소는 만들지 않는다. 수집(재수집) 때 schedule 에 title/routeText/호텔·식사 문구를 넣고 ItineraryDay 를 삭제 후 재적재하며, 이미 저장된 대기 상품은 셀프힐이 힐 전에 비어 있는 title/routeText 만 채우고 ItineraryDay 가 0행일 때만 만든다(pending·pre_photo_blocked 한정, 원문 잠금·동시 변경 시 쓰지 않음, registered 불가). 식사 코드(ML_TP_xxx)는 문구로 쓰지 않는다.",
+      "checks": [
+        {
+          "file": "lib/hanjintour-itinerary.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[hanjintour-itinerary-day-rows]",
+            "export function hanjintourDayTitleRoute",
+            "export function planHanjintourStoredScheduleBackfill",
+            "export function hanjintourItineraryDayInputs",
+            "MEAL_CODE_RE"
+          ]
+        },
+        {
+          "file": "lib/hanjintour-itinerary-backfill.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[hanjintour-itinerary-day-rows]",
+            "commitPendingOnlyProductScheduleWrite(",
+            "isScheduleSupplierOriginalLocked(",
+            "existing === 0",
+            "status !== 'pending' && status !== 'pre_photo_blocked'"
+          ]
+        },
+        {
+          "file": "lib/hanjintour-register.ts",
+          "mustInclude": [
+            "hanjintourScheduleRow(",
+            "upsertItineraryDays(prisma, product.id, plan.itineraryDays)",
+            "itineraryDays: hanjintourItineraryDayInputs("
+          ]
+        },
+        {
+          "file": "lib/register-pending-pre-photo-self-heal.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[hanjintour-itinerary-day-rows]",
+            "backfillHanjintourPendingItinerary("
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/hanjintour-itinerary.test.ts"
+      ]
     }
   ],
   "vitestSuites": [
