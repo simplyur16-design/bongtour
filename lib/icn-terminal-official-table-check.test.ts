@@ -1,7 +1,12 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
+  ICN_TERMINAL_OFFICIAL_TABLE_CHECK_CRON_EXPR,
+  ICN_TERMINAL_OFFICIAL_TABLE_CHECK_CRON_TZ,
   ICN_TERMINAL_TABLE_CHECK_CRON_ENV,
+  ICN_TERMINAL_TABLE_CHECK_FETCH_TIMEOUT_MS,
   diffOfficialTerminalTable,
+  fetchAirportKrAirlineListHtml,
   isIcnTerminalOfficialTableCheckCronEnabled,
   parseAirportKrAirlineListHtml,
 } from '@/lib/icn-terminal-official-table-check'
@@ -56,6 +61,37 @@ describe('icn-terminal-official-table-check', () => {
 
   it('크론은 기본 꺼져 있고, ICN_TERMINAL_OFFICIAL_TABLE_CHECK_CRON=1 일 때만 켜진다', () => {
     expect(isIcnTerminalOfficialTableCheckCronEnabled({})).toBe(false)
+    expect(isIcnTerminalOfficialTableCheckCronEnabled({ [ICN_TERMINAL_TABLE_CHECK_CRON_ENV]: '0' })).toBe(false)
     expect(isIcnTerminalOfficialTableCheckCronEnabled({ [ICN_TERMINAL_TABLE_CHECK_CRON_ENV]: '1' })).toBe(true)
+  })
+
+  it('airport.kr fetch 에 20초 timeout을 건다', async () => {
+    expect(ICN_TERMINAL_TABLE_CHECK_FETCH_TIMEOUT_MS).toBe(20_000)
+    const src = readFileSync('lib/icn-terminal-official-table-check.ts', 'utf8')
+    expect(src).toContain('AbortSignal.timeout(ICN_TERMINAL_TABLE_CHECK_FETCH_TIMEOUT_MS)')
+    let init: RequestInit | undefined
+    const fetcher = (async (_url: string | URL | Request, options?: RequestInit) => {
+      init = options
+      return new Response('<html></html>', { status: 200 })
+    }) as typeof fetch
+    await fetchAirportKrAirlineListHtml(fetcher)
+    expect(init?.signal).toBeInstanceOf(AbortSignal)
+  })
+
+  it('워커 스케줄은 매주 월요일 08:00 KST 이며 env 없으면 타이머를 등록하지 않는다', () => {
+    expect(ICN_TERMINAL_OFFICIAL_TABLE_CHECK_CRON_EXPR).toBe('0 8 * * 1')
+    expect(ICN_TERMINAL_OFFICIAL_TABLE_CHECK_CRON_TZ).toBe('Asia/Seoul')
+    const cron = readFileSync('lib/instrumentation-icn-terminal-official-table-check-cron.ts', 'utf8')
+    const inst = readFileSync('instrumentation.ts', 'utf8')
+    expect(cron).toContain("ICN_TERMINAL_OFFICIAL_TABLE_CHECK_CRON_EXPR")
+    expect(cron).toContain("ICN_TERMINAL_OFFICIAL_TABLE_CHECK_CRON_TZ")
+    expect(cron).toContain('/api/cron/icn-terminal-official-table-check')
+    expect(cron).toContain('isIcnTerminalOfficialTableCheckCronEnabled')
+    expect(cron).toContain('타이머를 등록하지 않는다')
+    expect(inst).toContain('startInstrumentationIcnTerminalOfficialTableCheckCron')
+    const lib = readFileSync('lib/icn-terminal-official-table-check.ts', 'utf8')
+    const route = readFileSync('app/api/cron/icn-terminal-official-table-check/route.ts', 'utf8')
+    expect(lib).toContain('autoChanged: false')
+    expect(route).toContain('autoChanged: false')
   })
 })

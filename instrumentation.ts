@@ -189,6 +189,10 @@ export async function register() {
         '@/lib/instrumentation-curation-event-cron'
       )
       startInstrumentationCurationEventCron()
+      const { startInstrumentationIcnTerminalOfficialTableCheckCron } = await import(
+        '@/lib/instrumentation-icn-terminal-official-table-check-cron'
+      )
+      startInstrumentationIcnTerminalOfficialTableCheckCron()
     }
   }
   assertProductionServerEnv()

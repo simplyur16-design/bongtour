@@ -36850,6 +36850,54 @@
         "lib/product-public-detail/icn-terminal-render.test.ts",
         "lib/icn-terminal-claim-audit.test.ts"
       ]
+    },
+    {
+      "id": "icn-terminal-mixed-weekly-1204",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "인천+김포 혼합 출발은 상담 안내(사장님 2026-12-04 18:22). airport.kr 대조는 매주 월요일 08:00 KST 워커 스케줄, AbortSignal.timeout(20000), env(ICN_TERMINAL_OFFICIAL_TABLE_CHECK_CRON=1) 없으면 타이머를 등록하지 않음, 표 자동 변경 없음",
+      "checks": [
+        {
+          "file": "lib/icn-terminal.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[icn-terminal-mixed-weekly-1204]",
+            "사장님 2026-12-04 18:22: 인천+김포 혼합 출발도 상담 안내"
+          ]
+        },
+        {
+          "file": "lib/icn-terminal-official-table-check.ts",
+          "mustInclude": [
+            "ICN_TERMINAL_OFFICIAL_TABLE_CHECK_CRON_EXPR",
+            "'0 8 * * 1'",
+            "AbortSignal.timeout(ICN_TERMINAL_TABLE_CHECK_FETCH_TIMEOUT_MS)",
+            "autoChanged: false"
+          ]
+        },
+        {
+          "file": "lib/instrumentation-icn-terminal-official-table-check-cron.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[icn-terminal-mixed-weekly-1204]",
+            "ICN_TERMINAL_OFFICIAL_TABLE_CHECK_CRON_EXPR",
+            "/api/cron/icn-terminal-official-table-check",
+            "isIcnTerminalOfficialTableCheckCronEnabled",
+            "타이머를 등록하지 않는다"
+          ]
+        },
+        {
+          "file": "instrumentation.ts",
+          "mustInclude": [
+            "startInstrumentationIcnTerminalOfficialTableCheckCron"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/icn-terminal.test.ts",
+        "lib/product-public-detail/icn-terminal-render.test.ts",
+        "lib/icn-terminal-official-table-check.test.ts",
+        "lib/instrumentation-icn-terminal-official-table-check-cron.test.ts"
+      ]
     }
   ],
   "vitestSuites": [
