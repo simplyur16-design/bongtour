@@ -65,7 +65,7 @@ import {
   type ProbedImage,
 } from '@/lib/register-auto-register-gate'
 import { generateProductSlug } from '@/lib/product-slug'
-import { HealPhotoFillRun, healPhotoProductCap, isPixabayRateLimitStatus } from '@/lib/heal-photo-fill-budget'
+import { HealPhotoFillRun, healPhotoProductCap } from '@/lib/heal-photo-fill-budget'
 import { photoSlotQueryCityFallbackEnabled, photoSlotQueryV2Enabled } from '@/lib/photo-slot-query-1204'
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000
@@ -874,10 +874,26 @@ export async function runAutoPhotoRegisterJob(opts?: {
             if (!pick?.url) continue
             const img = await f(pick.url, { signal: AbortSignal.timeout(20000) })
             if (!img.ok) {
-              // 검색 API 429/403만 회차 잔여를 멈춘다. largeImageURL 내려받기 4xx는 칸만 건너뛴다
-              // (12:30 회차: 검색 1회 200·remaining 99 뒤 47상품이 rate_limited로 비었다).
-              if (isPixabayRateLimitStatus(img.status)) {
-                console.log('[register-gate-v2] pixabay-image-skip', { id, day: slot.day, status: img.status })
+              // 검색 API 429/403만 한도 중단. 이미지 CDN 404/403은 그 칸만 건너뛴다.
+              // 이미지 429는 같은 URL을 남은 칸·다음 :30에 계속 때리지 않도록 이 회차만 멈춘다
+              // (12:30은 검색 1회 200·remaining 99 뒤 47상품 defer — 이미지 4xx가 회차 플래그를 세운 경로.
+              //  404까지 회차 중단하면 안 된다).
+              let host: string | undefined
+              try {
+                host = new URL(pick.url).host
+              } catch {
+                host = undefined
+              }
+              console.log('[register-gate-v2] pixabay-image-skip', { id, day: slot.day, status: img.status, host })
+              if (img.status === 429) {
+                pixabayFillRun.noteHttpStatus(429)
+                console.log('[register-gate-v2] pixabay-defer', {
+                  id,
+                  reason: 'rate_limited',
+                  remainingSlots: stillOpen.length - filled,
+                  source: 'image',
+                })
+                break
               }
               continue
             }
