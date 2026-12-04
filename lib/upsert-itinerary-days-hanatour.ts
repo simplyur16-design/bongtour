@@ -48,14 +48,8 @@ export function normalizeDay(day: unknown): number | null {
  * - 기존 해당 productId의 ItineraryDay 전부 삭제 후 createMany로 재적재 (중복/꼬임 방지).
  * - day 정규화 실패한 항목은 스킵.
  */
-export async function upsertItineraryDays(
-  prisma: PrismaClient,
-  productId: string,
-  days: ItineraryDayInput[]
-): Promise<void> {
-  if (!days?.length) return
-
-  const valid = days
+function itineraryDayCreateRows(productId: string, days: ItineraryDayInput[]) {
+  return days
     .map((d) => {
       const day = normalizeDay(d.day)
       if (day == null) return null
@@ -79,11 +73,64 @@ export async function upsertItineraryDays(
       }
     })
     .filter((r): r is NonNullable<typeof r> => r !== null)
+}
+
+export async function upsertItineraryDays(
+  prisma: PrismaClient,
+  productId: string,
+  days: ItineraryDayInput[]
+): Promise<void> {
+  if (!days?.length) return
+
+  const valid = itineraryDayCreateRows(productId, days)
 
   if (valid.length === 0) return
 
   await prisma.itineraryDay.deleteMany({ where: { productId } })
   await prisma.itineraryDay.createMany({ data: valid })
+}
+
+/** 이미 있는 일차는 그대로 두고(heroImageBundle 보존) 없는 일차만 추가한다. 삭제하지 않는다. */
+export async function insertMissingItineraryDays(
+  prisma: PrismaClient,
+  productId: string,
+  days: ItineraryDayInput[]
+): Promise<void> {
+  if (!days?.length) return
+  const valid = itineraryDayCreateRows(productId, days)
+  if (valid.length === 0) return
+  const have = await prisma.itineraryDay.findMany({ where: { productId }, select: { day: true } })
+  const haveSet = new Set(have.map((r) => r.day))
+  const missing = valid.filter((r) => !haveSet.has(r.day))
+  if (missing.length === 0) return
+  await prisma.itineraryDay.createMany({ data: missing })
+}
+
+function itineraryDayHeroPresent(v: unknown): boolean {
+  return typeof v === 'string' && v.trim() !== ''
+}
+
+/**
+ * 새 일정에 없고 heroImageBundle 도 없는 일차만 지운다.
+ * 사진 번들이 있는 행은 남긴다(schedule 병합의 「사진·키워드 없는 낡은 일자만 제거」와 같음).
+ */
+export async function deleteStaleItineraryDaysWithoutHero(
+  prisma: PrismaClient,
+  productId: string,
+  keepDays: Array<{ day: number }> | number[],
+): Promise<void> {
+  const keep = new Set<number>()
+  for (const d of keepDays) {
+    const n = typeof d === 'number' ? d : d.day
+    if (Number.isInteger(n) && n >= 1) keep.add(n)
+  }
+  const rows = await prisma.itineraryDay.findMany({
+    where: { productId },
+    select: { day: true, heroImageBundle: true },
+  })
+  const stale = rows.filter((r) => !keep.has(r.day) && !itineraryDayHeroPresent(r.heroImageBundle)).map((r) => r.day)
+  if (stale.length === 0) return
+  await prisma.itineraryDay.deleteMany({ where: { productId, day: { in: stale } } })
 }
 
 /**

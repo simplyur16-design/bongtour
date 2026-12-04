@@ -222,6 +222,22 @@ export async function healPendingRegisterPrePhoto(
         skippedUnchanged += 1
         continue
       }
+      // REGRESSION-FREEZE[hanjintour-itinerary-day-rows]: 한진 대기 상품은 힐 전에 일차 title·routeText·ItineraryDay 를 저장된 원문(cities·spots)으로 채운다 — manifest
+      if (!dryRun && String(product.originSource ?? '').trim() === 'hanjintour') {
+        try {
+          const { backfillHanjintourPendingItinerary } = await import('@/lib/hanjintour-itinerary-backfill')
+          const bf = await backfillHanjintourPendingItinerary(prisma as never, {
+            id: product.id,
+            originSource: product.originSource,
+            registrationStatus: product.registrationStatus,
+            schedule: product.schedule,
+            rawMeta: product.rawMeta,
+          })
+          if (bf.scheduleWritten) product.schedule = bf.schedule
+        } catch (e) {
+          console.warn('[register-pre-photo-self-heal] hanjintour itinerary backfill skipped', product.id, e)
+        }
+      }
       const lane = resolveRegisterAdminLane({
         listingKind: product.listingKind,
         productType: product.productType,
