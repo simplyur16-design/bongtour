@@ -36700,7 +36700,8 @@
             "mergeHanjintourScheduleKeepingExisting(",
             "hanjintourScheduleHasPhotoOrKeyword(",
             "itineraryDays: hanjintourItineraryDayInputs(",
-            "insertMissingItineraryDays("
+            "insertMissingItineraryDays(",
+            "heroImageBundle: { not: null }"
           ]
         },
         {

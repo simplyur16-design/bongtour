@@ -264,7 +264,7 @@ describe('재수집·보강 시 사진 보존 / 공개 상품 미접촉', () => 
     { day: 2, title: '기존 제목', routeText: '기존 경로', description: '', cities: ['첼암제'], spots: [], imageKeyword: '', imageUrl: null },
   ])
 
-  function fake(opts: { status: string; schedule: string | null; count: number }) {
+  function fake(opts: { status: string; schedule: string | null; count: number; hero?: boolean }) {
     const log: string[] = []
     const updates: Array<Record<string, unknown>> = []
     let created: Array<{ day: number }> = []
@@ -278,7 +278,7 @@ describe('재수집·보강 시 사진 보존 / 공개 상품 미접촉', () => 
       productDeparture: { upsert: async () => ({}) },
       itineraryDay: {
         count: async () => opts.count,
-        findMany: async () => Array.from({ length: opts.count }, (_, i) => ({ day: i + 1 })),
+        findMany: async () => Array.from({ length: opts.count }, (_, i) => ({ day: i + 1, heroImageBundle: opts.hero ? '{"picked":1}' : null })),
         deleteMany: async () => { log.push('deleteMany') },
         createMany: async ({ data }: { data: typeof created }) => { log.push('createMany'); created = data },
       },
@@ -325,6 +325,16 @@ describe('재수집·보강 시 사진 보존 / 공개 상품 미접촉', () => 
     await applyHanjintourPendingPlan(f.db as never, plan)
     expect(f.updates[0]!.schedule).toBe(plan.scheduleJson)
     expect(f.log).toEqual(['deleteMany', 'createMany'])
+  })
+
+  it('사진·키워드가 schedule 에 없어도 ItineraryDay 에 heroImageBundle 이 있으면 행을 삭제하지 않고 빠진 일차만 추가한다', async () => {
+    const plan = planHanjintourPendingEnqueue(input)
+    if (!plan.ok) throw new Error('plan')
+    const bare = JSON.stringify([{ day: 1, title: null, routeText: null, description: 'old', imageKeyword: '', imageUrl: null }])
+    const f = fake({ status: 'pending', schedule: bare, count: 1, hero: true })
+    await applyHanjintourPendingPlan(f.db as never, plan)
+    expect(f.log).not.toContain('deleteMany')
+    expect(f.created().every((d) => d.day !== 1)).toBe(true)
   })
 
   it('공개(registered) 상품은 일정·ItineraryDay·대표 사진 어느 것도 쓰지 않는다', async () => {
