@@ -4,9 +4,10 @@
  *
  * 크론은 기본 꺼짐. 켜는 방법(env 값은 저장소에 넣지 않음):
  *   ICN_TERMINAL_OFFICIAL_TABLE_CHECK_CRON=1
- * 을 운영 환경에만 설정한다. 워커는 매주 월요일 08:00(KST, Asia/Seoul)에
+ * 을 운영 환경에만 설정한다(켜기는 별도 승인, 저장소 env·워크플로에 넣지 않음).
+ * env 가 있을 때만 워커가 매주 월요일 08:00(KST, Asia/Seoul) 타이머를 등록하고
  * POST /api/cron/icn-terminal-official-table-check (헤더 x-bongtour-cron-secret)를 호출한다.
- * env 가 없으면 스케줄은 등록돼 있어도 실행은 건너뛴다. 수동은
+ * env 가 없으면 타이머를 등록하지 않는다. 수동은
  * `npx tsx scripts/icn-terminal-official-table-check.ts`.
  * 표는 자동으로 고치지 않는다.
  */

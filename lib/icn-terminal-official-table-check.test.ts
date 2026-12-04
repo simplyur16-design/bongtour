@@ -78,7 +78,7 @@ describe('icn-terminal-official-table-check', () => {
     expect(init?.signal).toBeInstanceOf(AbortSignal)
   })
 
-  it('워커 스케줄은 매주 월요일 08:00 KST 이며 env 없으면 실행을 건너뛴다', () => {
+  it('워커 스케줄은 매주 월요일 08:00 KST 이며 env 없으면 타이머를 등록하지 않는다', () => {
     expect(ICN_TERMINAL_OFFICIAL_TABLE_CHECK_CRON_EXPR).toBe('0 8 * * 1')
     expect(ICN_TERMINAL_OFFICIAL_TABLE_CHECK_CRON_TZ).toBe('Asia/Seoul')
     const cron = readFileSync('lib/instrumentation-icn-terminal-official-table-check-cron.ts', 'utf8')
@@ -87,6 +87,7 @@ describe('icn-terminal-official-table-check', () => {
     expect(cron).toContain("ICN_TERMINAL_OFFICIAL_TABLE_CHECK_CRON_TZ")
     expect(cron).toContain('/api/cron/icn-terminal-official-table-check')
     expect(cron).toContain('isIcnTerminalOfficialTableCheckCronEnabled')
+    expect(cron).toContain('타이머를 등록하지 않는다')
     expect(inst).toContain('startInstrumentationIcnTerminalOfficialTableCheckCron')
     const lib = readFileSync('lib/icn-terminal-official-table-check.ts', 'utf8')
     const route = readFileSync('app/api/cron/icn-terminal-official-table-check/route.ts', 'utf8')
