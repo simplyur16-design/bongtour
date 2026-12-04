@@ -51,7 +51,7 @@ const COUNTRY_ROWS: readonly CountryRow[] = [
   { country: 'us', re: /미국|하와이|호놀룰루|라스베이거스|뉴욕|로스앤젤레스|\busa\b|\bhawaii\b|\bhonolulu\b|\blas\s*vegas\b|\bnew\s*york\b|\blos\s*angeles\b/i },
   { country: 'es', re: /스페인|바르셀로나|마드리드|세비야|그라나다|톨레도|발렌시아|말라가|몬세라트|\bspain\b|\bespana\b|\bespaña\b|\bbarcelona\b|\bmadrid\b|\bseville\b|\bsevilla\b|\bgranada\b|\btoledo\b|\bvalencia\b|\bandalusia\b|\bcadiz\b|\bmalaga\b|\bmontserrat\b|\bmallorca\b|\bibiza\b/i },
   { country: 'pt', re: /포르투갈|리스본|포르투|오비두스|신트라|\bportugal\b|\blisbon\b|\blisboa\b|\bporto\b|\bobidos\b|\bsintra\b/i },
-  { country: 'it', re: /이탈리아|로마|밀라노|베네치아|피렌체|나폴리|\bitaly\b|\brome\b|\bmilan\b|\bvenice\b|\bflorence\b|\bnaples\b|\btuscany\b/i },
+  { country: 'it', re: /이탈리아|로마|밀라노|베네치아|피렌체|나폴리|아말피|포지타노|소렌토|\bitaly\b|\brome\b|\bmilan\b|\bvenice\b|\bflorence\b|\bnaples\b|\btuscany\b|\bamalfi\b|\bpositano\b|\bsorrento\b/i },
   { country: 'fr', re: /프랑스|(?<![사])파리(?!바게)|\bfrance\b|\bparis\b/i },
   { country: 'de', re: /독일|베를린|뮌헨|프랑크푸르트|\bgermany\b|\bberlin\b|\bmunich\b|\bfrankfurt\b/i },
   { country: 'gb', re: /영국|런던|\bengland\b|\blondon\b|\bunited\s*kingdom\b/i },
@@ -90,6 +90,10 @@ const CITY_ROWS: ReadonlyArray<{ id: string; re: RegExp }> = [
   { id: 'milan', re: /밀라노|\bmilan\b/i },
   { id: 'venice', re: /베네치아|\bvenice\b/i },
   { id: 'florence', re: /피렌체|\bflorence\b/i },
+  { id: 'naples', re: /나폴리|\bnaples\b/i },
+  { id: 'amalfi', re: /아말피|\bamalfi\b/i },
+  { id: 'positano', re: /포지타노|\bpositano\b/i },
+  { id: 'sorrento', re: /소렌토|\bsorrento\b/i },
   { id: 'london', re: /런던|\blondon\b/i },
   { id: 'prague', re: /프라하|\bprague\b/i },
   { id: 'vienna', re: /비엔나|\bvienna\b/i },
@@ -172,7 +176,9 @@ export function evaluatePixabaySlotGuard(input: PixabaySlotGuardInput): { ok: tr
     if (got.size > 0 && ![...got].some((c) => allowedCountries.has(c))) return { ok: false, reason: 'country_mismatch' }
   }
 
-  const allowedCities = rowCities([input.primaryPlace, slotQueryText].join(' '))
+  // 일차 제목 앞자리(대표 도시)가 있으면 그 도시만 허용한다. 동선·검색어에 섞인 다른 도시(아말피 칸 동선의 '로마')는 허용 목록이 아니다.
+  const primaryCities = rowCities(input.primaryPlace)
+  const allowedCities = primaryCities.size > 0 ? primaryCities : rowCities(slotQueryText)
   if (allowedCities.size > 0) {
     const gotCities = rowCities(meta)
     if ([...gotCities].some((c) => !allowedCities.has(c))) return { ok: false, reason: 'off_day_city' }

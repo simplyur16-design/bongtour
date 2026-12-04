@@ -124,6 +124,10 @@ describe('pixabay slot guard 1204 — 채움 루프 연결(소스 확인)', () =
     expect(iReuse).toBeLessThan(iDownload)
     expect(src).toContain("stage: 'search'")
     expect(src).toContain("stage: 'reuse'")
+    // 재사용 직전 가드에 그날 검색 명소·검색어를 넘긴다. sight: null, query: null 이면 나라만 보고 같은 나라 다른 도시 사진을 통과시킨다.
+    expect(src).toContain('sight: pickedAttempt?.sight ?? null')
+    expect(src).toContain('query: pickedAttempt?.q ?? null')
+    expect(src).not.toContain('primaryPlace, sight: null, query: null, candidate: pick')
   })
   it('재사용 경로도 pixabay-slot-filled 로그를 남긴다(다운로드 경로와 같은 함수)', () => {
     const iReuseLog = src.indexOf("'[register-gate-v2] pixabay-slot-reuse'")
@@ -259,5 +263,63 @@ describe('pixabay slot guard 1204 — 케냐·탄자니아 나라 단서', () =>
     const base = { productId: 'x', productText: '탄자니아 세렁게티 사파리 6일', primaryPlace: '세렁게티', sight: 'Serengeti', query: 'Serengeti Tanzania safari' }
     expect(evaluatePixabaySlotGuard({ ...base, candidate: { id: 'pb-500005', title: 'Eiffel Tower Paris', tags: ['paris', 'france'] } })).toEqual({ ok: false, reason: 'country_mismatch' })
     expect(evaluatePixabaySlotGuard({ ...base, candidate: { id: 'pb-500006', title: 'Serengeti sunrise', tags: ['tanzania', 'serengeti'] } })).toEqual({ ok: true })
+  })
+})
+
+describe('pixabay slot guard 1204 — 아말피 칸에 콜로세움 재사용 재현(04:35 pkg-mt-0530 d5)', () => {
+  const ITALY = {
+    productId: 'cmwz2nntz02kak3sne2q0andj',
+    productText: '이탈리아 일주 9일 로마 피렌체 아말피',
+    primaryPlace: '아말피 마을',
+  }
+  const COLOSSEUM = {
+    id: 'pb-5773684',
+    title: 'Colosseum Rome sunset',
+    tags: ['italy', 'rome', 'colosseum', 'sunset', 'ancient architecture'],
+    pageUrl: 'https://pixabay.com/photos/italy-rome-colosseum-sunset-5773684/',
+    originalLink: 'https://pixabay.com/photos/italy-rome-colosseum-sunset-5773684/',
+  }
+  const AMALFI = {
+    id: 'pb-2758794',
+    title: 'Amalfi coastal town with boats',
+    tags: ['amalfi', 'italy', 'summer', 'vacation', 'coast'],
+    pageUrl: 'https://pixabay.com/photos/amalfi-italy-summer-vacation-2758794/',
+    originalLink: 'https://pixabay.com/photos/amalfi-italy-summer-vacation-2758794/',
+  }
+
+  it('이탈리아 상품이라도 아말피 칸에 로마 콜로세움 사진은 거절한다(같은 나라, 다른 도시)', () => {
+    const r = evaluatePixabaySlotGuard({
+      ...ITALY,
+      sight: 'Amalfi village Italy',
+      query: 'Amalfi village Italy',
+      candidate: COLOSSEUM,
+    })
+    expect(r).toEqual({ ok: false, reason: 'off_day_city' })
+  })
+
+  it('재사용 경로처럼 sight·query가 비어도 일차 제목 앞자리 도시로 콜로세움을 거절한다', () => {
+    // 04:30 회차가 재사용 직전 가드에 sight: null, query: null 만 넘겨 나라(이탈리아)만 검사하던 구멍.
+    const r = evaluatePixabaySlotGuard({ ...ITALY, sight: null, query: null, candidate: COLOSSEUM })
+    expect(r).toEqual({ ok: false, reason: 'off_day_city' })
+  })
+
+  it('동선·검색어에 로마가 섞여 있어도 아말피 대표 도시면 콜로세움을 거절한다', () => {
+    const r = evaluatePixabaySlotGuard({
+      ...ITALY,
+      sight: 'Colosseum Rome exterior',
+      query: 'Colosseum Rome exterior',
+      candidate: COLOSSEUM,
+    })
+    expect(r).toEqual({ ok: false, reason: 'off_day_city' })
+  })
+
+  it('아말피 해안 마을 사진은 통과한다', () => {
+    const r = evaluatePixabaySlotGuard({
+      ...ITALY,
+      sight: 'Amalfi village Italy',
+      query: 'Amalfi village Italy',
+      candidate: AMALFI,
+    })
+    expect(r).toEqual({ ok: true })
   })
 })

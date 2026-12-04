@@ -908,7 +908,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
             if (!pick?.url) continue
             // 같은 원본(sourcePhotoId)이 풀에 이미 있으면 다시 내려받지 않고 재사용한다(사장님 18:20). 간격·429 카운터에 안 닿는다.
             // 재사용·내려받기 직전에도 같은 가드를 한 번 더 지난다(재사용 경로 포함).
-            const finalGuard = evaluatePixabaySlotGuard({ productId: id, productText: guardProductText, primaryPlace, sight: null, query: null, candidate: pick })
+            const finalGuard = evaluatePixabaySlotGuard({ productId: id, productText: guardProductText, primaryPlace, sight: pickedAttempt?.sight ?? null, query: pickedAttempt?.q ?? null, candidate: pick })
             if (!finalGuard.ok) {
               console.log(JSON.stringify(pixabaySlotGuardSkipLog({ productId: id, day: slot.day, rejected: { [finalGuard.reason]: 1 }, stage: 'reuse' })))
               continue
