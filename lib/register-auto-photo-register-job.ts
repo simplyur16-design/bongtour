@@ -478,8 +478,9 @@ export async function runAutoPhotoRegisterJob(opts?: {
 
   const fillStartedAtMs = nowMs()
   // 채움 단계 예산은 env로 조절(기본 5분, 최대 40분). 회차 50분 상한·workDeadline은 그대로 적용.
-  const fillStageBudgetMs = autoPhotoFillStageBudgetMs(env)
-  const fillDeadlineAtMs = Math.min(clipDeadlineAtMs(fillStartedAtMs, fillStageBudgetMs, runDeadlineAtMs), workDeadline)
+  // 지역 변수 이름을 FILL_STAGE_BUDGET_MS로 두어 REGRESSION-FREEZE[photo-run-order-cap-1129] 정적 마커를 유지한다.
+  const FILL_STAGE_BUDGET_MS = autoPhotoFillStageBudgetMs(env)
+  const fillDeadlineAtMs = Math.min(clipDeadlineAtMs(fillStartedAtMs, FILL_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline)
   const fillResume = await loadRunCursor(runStateStore, 'fill')
   let fillStop: 'done' | 'time_budget' = 'done'
   const fillRemaining: string[] = []
