@@ -65,6 +65,8 @@ const COUNTRY_ROWS: readonly CountryRow[] = [
   { country: 'ae', re: /두바이|아부다비|\bdubai\b|\babu\s*dhabi\b/i },
   { country: 'mn', re: /몽골|울란바토르|\bmongolia\b|\bulaanbaatar\b/i },
   { country: 'mv', re: /몰디브|\bmaldives\b/i },
+  { country: 'ke', re: /케냐|나이로비|마사이마라|마사이 마라|\bkenya\b|\bnairobi\b|\bmaa?sai\s*mara\b/i },
+  { country: 'tz', re: /탄자니아|세렁게티|세렝게티|키리만자로|킬리만자로|잔지바르|\btanzania\b|\bserengeti\b|\bkilimanjaro\b|\bzanzibar\b/i },
   { country: 'np', re: /네팔|카트만두|\bnepal\b|\bkathmandu\b/i },
   { country: 'in', re: /\bindia\b/i },
 ]

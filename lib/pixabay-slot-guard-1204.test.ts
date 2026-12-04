@@ -208,3 +208,56 @@ describe('pixabay slot guard 1204 — 한글 도시 부분 일치 오탐', () =>
     expect(src).not.toMatch(/거리/)
   })
 })
+
+
+describe('pixabay slot guard 1204 — 케냐·탄자니아 나라 단서', () => {
+  it('케냐 사파리 상품에 파리 사진은 나라 불일치로 막힌다', () => {
+    const r = evaluatePixabaySlotGuard({
+      productId: 'x',
+      productText: '케냐 사파리 5일',
+      primaryPlace: '마사이마라',
+      sight: 'Masai Mara',
+      query: 'Masai Mara Kenya safari',
+      candidate: { id: 'pb-500001', title: 'Eiffel Tower Paris', tags: ['paris', 'france'] },
+    })
+    expect(r).toEqual({ ok: false, reason: 'country_mismatch' })
+  })
+  it('케냐 사파리 상품에 마사이마라 사진은 통과한다', () => {
+    const r = evaluatePixabaySlotGuard({
+      productId: 'x',
+      productText: '케냐 사파리 5일',
+      primaryPlace: '마사이마라',
+      sight: 'Masai Mara',
+      query: 'Masai Mara Kenya safari',
+      candidate: { id: 'pb-500002', title: 'Masai Mara Kenya', tags: ['kenya', 'masai mara', 'wildlife'] },
+    })
+    expect(r).toEqual({ ok: true })
+  })
+  it('괌 사파리 상품에 파리 사진은 나라 불일치로 막힌다(사파리를 파리로 읽지 않음)', () => {
+    const r = evaluatePixabaySlotGuard({
+      productId: 'x',
+      productText: '괌 사파리 체험이 있는 5일',
+      primaryPlace: '투몬',
+      sight: 'Tumon Bay',
+      query: 'Tumon Bay Guam',
+      candidate: { id: 'pb-500003', title: 'Eiffel Tower Paris', tags: ['paris', 'france'] },
+    })
+    expect(r).toEqual({ ok: false, reason: 'country_mismatch' })
+  })
+  it('유럽 세부일정 제목은 세부로 읽지 않아 유럽 사진을 오탐으로 비우지 않는다', () => {
+    const r = evaluatePixabaySlotGuard({
+      productId: 'x',
+      productText: '유럽 일주 9일 세부일정 공개',
+      primaryPlace: '',
+      sight: 'Barcelona',
+      query: 'Barcelona skyline',
+      candidate: { id: 'pb-500004', title: 'Sagrada Familia Barcelona', tags: ['barcelona', 'spain'] },
+    })
+    expect(r).toEqual({ ok: true })
+  })
+  it('탄자니아 세렁게티 상품에 파리 사진은 막히고, 세렁게티 사진은 통과한다', () => {
+    const base = { productId: 'x', productText: '탄자니아 세렁게티 사파리 6일', primaryPlace: '세렁게티', sight: 'Serengeti', query: 'Serengeti Tanzania safari' }
+    expect(evaluatePixabaySlotGuard({ ...base, candidate: { id: 'pb-500005', title: 'Eiffel Tower Paris', tags: ['paris', 'france'] } })).toEqual({ ok: false, reason: 'country_mismatch' })
+    expect(evaluatePixabaySlotGuard({ ...base, candidate: { id: 'pb-500006', title: 'Serengeti sunrise', tags: ['tanzania', 'serengeti'] } })).toEqual({ ok: true })
+  })
+})
