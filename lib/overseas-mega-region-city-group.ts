@@ -957,6 +957,8 @@ function resolveEuropeMeSpainPortugalHint(
   cityKeys: readonly string[],
   match: MatchProductToOverseasNodeResult | null,
 ): '스페인/포르투갈' | null {
+  // 제목이 「서유럽 N개국」이면 스페인이 끼어 있어도 서유럽(스페인/포르투갈 섹션 오분류 방지)
+  if ((product.title ?? '').includes('서유럽')) return null
   if (productHasEuropeSpainPortugalSignal(product, haystack, cityKeys, match)) return '스페인/포르투갈'
   return null
 }
@@ -1065,6 +1067,48 @@ function resolveSoutheastAsiaThailandHint(haystack: string, labels: string[]): '
     if (SOUTHEAST_ASIA_THAILAND_EXTRA_TEXT.some((t) => low.includes(t.toLowerCase()))) return '태국'
   }
   return null
+}
+
+/**
+ * 지역분류 12/04 — 그리스·튀르키예·이집트·중동은 메가메뉴에 자기 중분류가 있는데 허브 하위분류 휴리스틱은
+ * 그리스를 서유럽 신호로 보고(WESTERN 키·텍스트), 튀르키예·두바이 상품도 태그에 italy 등이 섞이면 서유럽으로 보냈다.
+ * 상품에 유럽 핵심 국가(서·동·스페인·북·오스트리아·코카서스) 언급이 제목·목적지에 없을 때만 자기 중분류로 보낸다.
+ */
+const GTM_GROUP_TEXT: Record<'그리스' | '튀르키예' | '이집트' | '중동', string[]> = {
+  그리스: ['그리스', '아테네', '산토리니', '미코노스', 'greece', 'athens', 'santorini', 'mykonos'],
+  튀르키예: ['튀르키예', '터키', '이스탄불', '카파도키아', 'turkey', 'istanbul', 'cappadocia'],
+  이집트: ['이집트', '카이로', '룩소르', 'egypt', 'cairo', 'luxor'],
+  중동: ['두바이', '아부다비', '요르단', '페트라', '이스라엘', '오만', 'dubai', 'abu dhabi', 'jordan', 'petra', 'israel'],
+}
+
+const GTM_CORE_EUROPE_TEXT = [
+  ...EUROPE_ME_WESTERN_TEXT.filter((t) => !['그리스', 'greece', '아테네', 'athens', '산토리니', 'santorini'].includes(t)),
+  ...EUROPE_ME_EASTERN_TEXT,
+  ...EUROPE_ME_SPAIN_PORTUGAL_TEXT,
+  ...EUROPE_ME_NORTHERN_TEXT,
+  ...EUROPE_ME_AUSTRIA_TEXT,
+  ...EUROPE_ME_CAUCASUS_TEXT,
+]
+
+function resolveEuropeMeGreeceTurkeyMideastHint(
+  product: OverseasProductMatchInput,
+): '그리스' | '튀르키예' | '이집트' | '중동' | null {
+  const titleText = `${product.title ?? ''} ${product.primaryDestination ?? ''}`.toLowerCase()
+  if (GTM_CORE_EUROPE_TEXT.some((t) => termAppearsInHaystack(t, titleText))) return null
+
+  const found = new Set<'그리스' | '튀르키예' | '이집트' | '중동'>()
+  // 근거는 제목·목적지 글자만 쓴다(태그는 이탈리아·이집트처럼 엉뚱한 나라가 섞인 사례가 있어 근거로 쓰지 않음)
+  const pd = (product.primaryDestination ?? '').toLowerCase()
+  let pdGroup: '그리스' | '튀르키예' | '이집트' | '중동' | null = null
+  for (const g of Object.keys(GTM_GROUP_TEXT) as Array<keyof typeof GTM_GROUP_TEXT>) {
+    if (GTM_GROUP_TEXT[g].some((t) => termAppearsInHaystack(t, titleText))) found.add(g)
+    if (pd && GTM_GROUP_TEXT[g].some((t) => termAppearsInHaystack(t, pd))) pdGroup = pdGroup ?? g
+  }
+  if (found.size === 0) return null
+  if (found.size === 1) return [...found][0]!
+  // 이집트+요르단처럼 이집트가 낀 2군데 일주는 이집트(기존 배치 유지)
+  if (found.size === 2 && found.has('이집트') && found.has('중동')) return '이집트'
+  return pdGroup && found.has(pdGroup) ? pdGroup : null
 }
 
 function resolveEuropeMeCaucasusHint(
@@ -1189,6 +1233,8 @@ export function resolveOverseasMegaMenuSubgroupLabelForBrowse(
   if (regionId === 'europe-me') {
     const caucasusHint = resolveEuropeMeCaucasusHint(haystack, labelCandidates, cityKeys, match)
     if (caucasusHint) return caucasusHint
+    const gtmHint = resolveEuropeMeGreeceTurkeyMideastHint(product)
+    if (gtmHint) return gtmHint
     const easternHint = resolveEuropeMeEasternWesternHint(product, haystack, cityKeys, match)
     if (easternHint) return easternHint
     const spainPortugalHint = resolveEuropeMeSpainPortugalHint(product, haystack, cityKeys, match)
