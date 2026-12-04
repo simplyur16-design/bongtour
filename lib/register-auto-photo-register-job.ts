@@ -878,7 +878,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
                 break
               }
               // 나라·도시가 칸과 다르거나 사람 사진이거나 비운 6칸 원본이면 후보에서 뺀다. 남는 게 없으면 칸을 비워 둔다(사장님 18:20).
-              const guarded = filterPixabayCandidatesByGuard(rawRows, { productId: id, productText: guardProductText, primaryPlace, sight: attempt.sight, query: attempt.q })
+              const guarded = filterPixabayCandidatesByGuard(rawRows, { productId: id, productText: guardProductText, primaryPlace, dayTitle: dayRow?.title ?? null, dayCity: dayRow?.city ?? null, dayRouteText: dayRow?.routeText ?? null, existingImageUrl: dayRow?.imageUrl ?? null, sight: attempt.sight, query: attempt.q })
               if (Object.keys(guarded.rejected).length > 0) {
                 console.log(JSON.stringify(pixabaySlotGuardSkipLog({ productId: id, day: slot.day, rejected: guarded.rejected, stage: 'search' })))
               }
@@ -908,9 +908,17 @@ export async function runAutoPhotoRegisterJob(opts?: {
             if (!pick?.url) continue
             // 같은 원본(sourcePhotoId)이 풀에 이미 있으면 다시 내려받지 않고 재사용한다(사장님 18:20). 간격·429 카운터에 안 닿는다.
             // 재사용·내려받기 직전에도 같은 가드를 한 번 더 지난다(재사용 경로 포함).
-            const finalGuard = evaluatePixabaySlotGuard({ productId: id, productText: guardProductText, primaryPlace, sight: null, query: null, candidate: pick })
+            // REGRESSION-FREEZE[reuse-city-guard-ext-1205]: 재사용·내려받기 직전 가드에 일차 제목·city·동선과, 이미 있는 사진 URL을 넘긴다(도시 모르면 기존 값 유지).
+            const finalGuard = evaluatePixabaySlotGuard({ productId: id, productText: guardProductText, primaryPlace, dayTitle: dayRow?.title ?? null, dayCity: dayRow?.city ?? null, dayRouteText: dayRow?.routeText ?? null, existingImageUrl: dayRow?.imageUrl ?? null, sight: pickedAttempt?.sight ?? null, query: pickedAttempt?.q ?? null, candidate: pick })
             if (!finalGuard.ok) {
               console.log(JSON.stringify(pixabaySlotGuardSkipLog({ productId: id, day: slot.day, rejected: { [finalGuard.reason]: 1 }, stage: 'reuse' })))
+              continue
+            }
+            // 이미 같은 Pixabay 원본이 칸에 있으면 키워드·표시명을 다시 쓰지 않는다(05:30 pkg-hn-0241 d2·pkg-hn-0242 d3).
+            const existingIds = dayRow ? collectUsedPixabaySourceIds([dayRow]) : new Set<string>()
+            const pickId = normalizePixabaySourceId(pick.id)
+            if (pickId && existingIds.has(pickId)) {
+              console.log(JSON.stringify({ kind: 'pixabay-slot-keep-existing', productId: id, day: slot.day, sourcePhotoId: pickId }))
               continue
             }
             const reused = await findReusablePixabayPoolPhoto(prisma, pick.id)

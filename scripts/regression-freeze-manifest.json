@@ -36958,6 +36958,32 @@
       "vitestSuites": [
         "lib/register-after-photo-1205.test.ts"
       ]
+    },
+    {
+      "id": "reuse-city-guard-ext-1205",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "Pixabay 사진 재사용·내려받기 직전 도시 가드(2026-12-05 문과장): 칸 도시는 제목 전체·city·동선 첫 도시, 검색어는 허용 도시가 아님, 도시를 알 수 없는 칸은 막음(city_unknown), 랜드마크 도시 별칭·국가 행 보강 — 04:30 회차 도시 틀린 칸 덮어쓰기 재발 방지",
+      "checks": [
+        {
+          "file": "lib/pixabay-slot-guard-1204.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[reuse-city-guard-ext-1205]",
+            "'city_unknown'"
+          ]
+        },
+        {
+          "file": "lib/register-auto-photo-register-job.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[reuse-city-guard-ext-1205]"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/reuse-city-guard-ext-1205.test.ts"
+      ]
     }
   ],
   "vitestSuites": [

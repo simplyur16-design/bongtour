@@ -13,6 +13,7 @@ export type PixabaySlotGuardReason =
   | 'query_country_mismatch'
   | 'country_mismatch'
   | 'off_day_city'
+  | 'city_unknown'
   | 'person_photo'
 
 /**
@@ -51,10 +52,11 @@ const COUNTRY_ROWS: readonly CountryRow[] = [
   { country: 'us', re: /미국|하와이|호놀룰루|라스베이거스|뉴욕|로스앤젤레스|\busa\b|\bhawaii\b|\bhonolulu\b|\blas\s*vegas\b|\bnew\s*york\b|\blos\s*angeles\b/i },
   { country: 'es', re: /스페인|바르셀로나|마드리드|세비야|그라나다|톨레도|발렌시아|말라가|몬세라트|\bspain\b|\bespana\b|\bespaña\b|\bbarcelona\b|\bmadrid\b|\bseville\b|\bsevilla\b|\bgranada\b|\btoledo\b|\bvalencia\b|\bandalusia\b|\bcadiz\b|\bmalaga\b|\bmontserrat\b|\bmallorca\b|\bibiza\b/i },
   { country: 'pt', re: /포르투갈|리스본|포르투|오비두스|신트라|\bportugal\b|\blisbon\b|\blisboa\b|\bporto\b|\bobidos\b|\bsintra\b/i },
-  { country: 'it', re: /이탈리아|로마|밀라노|베네치아|피렌체|나폴리|\bitaly\b|\brome\b|\bmilan\b|\bvenice\b|\bflorence\b|\bnaples\b|\btuscany\b/i },
+  { country: 'it', re: /이탈리아|로마|밀라노|베네치아|피렌체|나폴리|아말피|포지타노|소렌토|시칠리아|팔레르모|바티칸|콜로세움|\bitaly\b|\brome\b|\bmilan\b|\bvenice\b|\bflorence\b|\bnaples\b|\btuscany\b|\bamalfi\b|\bpositano\b|\bsorrento\b|\bsicily\b|\bpalermo\b|\bvatican\b|\bcolosseum\b/i },
   { country: 'fr', re: /프랑스|(?<![사])파리(?!바게)|\bfrance\b|\bparis\b/i },
   { country: 'de', re: /독일|베를린|뮌헨|프랑크푸르트|\bgermany\b|\bberlin\b|\bmunich\b|\bfrankfurt\b/i },
-  { country: 'gb', re: /영국|런던|\bengland\b|\blondon\b|\bunited\s*kingdom\b/i },
+  { country: 'gb', re: /영국|런던|글래스고|에든버러|스코틀랜드|\bengland\b|\blondon\b|\bunited\s*kingdom\b|\bglasgow\b|\bedinburgh\b|\bscotland\b/i },
+  { country: 'ca', re: /캐나다|밴쿠버|토론토|몬트리올|퀘벡|\bcanada\b|\bvancouver\b|\btoronto\b|\bmontreal\b|\bquebec\b/i },
   { country: 'ch', re: /스위스|취리히|인터라켄|\bswitzerland\b|\bzurich\b|\binterlaken\b/i },
   { country: 'at', re: /오스트리아|비엔나|잘츠부르크|\baustria\b|\bvienna\b|\bsalzburg\b/i },
   { country: 'cz', re: /체코|프라하|\bczech\b|\bprague\b/i },
@@ -85,12 +87,29 @@ const CITY_ROWS: ReadonlyArray<{ id: string; re: RegExp }> = [
   { id: 'lisbon', re: /리스본|\blisbon\b|\blisboa\b/i },
   { id: 'sintra', re: /신트라|\bsintra\b/i },
   { id: 'obidos', re: /오비두스|\bobidos\b/i },
-  { id: 'paris', re: /(?<![사])파리(?!바게)|\bparis\b/i },
-  { id: 'rome', re: /로마|\brome\b/i },
+  { id: 'paris', re: /(?<![사])파리(?!바게)|\bparis\b|에펠|\beiffel\b|루브르|\blouvre\b|몽마르트르?|\bmontmartre\b|개선문|\barc\s+de\s+triomphe\b/i },
+  { id: 'rome', re: /로마|\brome\b|콜로세움|\bcolosseum\b|바티칸|\bvatican\b|트레비\s*분수|\btrevi\b/i },
   { id: 'milan', re: /밀라노|\bmilan\b/i },
   { id: 'venice', re: /베네치아|\bvenice\b/i },
   { id: 'florence', re: /피렌체|\bflorence\b/i },
-  { id: 'london', re: /런던|\blondon\b/i },
+  { id: 'naples', re: /나폴리|\bnaples\b/i },
+  { id: 'amalfi', re: /아말피|\bamalfi\b/i },
+  { id: 'positano', re: /포지타노|\bpositano\b/i },
+  { id: 'sorrento', re: /소렌토|\bsorrento\b/i },
+  { id: 'london', re: /런던|\blondon\b|타워\s*브릿지|\btower\s+bridge\b|빅벤|\bbig\s+ben\b|버킹엄|\bbuckingham\b|피카딜리|\bpiccadilly\b|노팅힐|\bnotting\s+hill\b|트라팔가|\btrafalgars?\b|대영\s*박물관|\bbritish\s+museum\b|버로우\s*마켓|\bborough\s+market\b|밀레니엄\s*교|\bmillennium\s+bridge\b|세인트\s*폴\s*대성당|\bst\.?\s*paul'?s(?!\s+de\s+vence)\b/i },
+  { id: 'glasgow', re: /글래스고|\bglasgow\b/i },
+  { id: 'edinburgh', re: /에든버러|\bedinburgh\b/i },
+  { id: 'montreal', re: /몬트리올|\bmontreal\b/i },
+  { id: 'sicily', re: /시칠리아|팔레르모|\bsicily\b|\bpalermo\b/i },
+  { id: 'nice', re: /(?<![가-힣])니스(?![가-힣])|\bnice\s+(?:france|promenade|beach|old\s*town|cote|côte)\b|\bpromenade\s+des\s+anglais\b/i },
+  { id: 'marseille', re: /마르세유|\bmarseille\b/i },
+  { id: 'cassis', re: /카시스|\bcassis\b/i },
+  { id: 'antibes', re: /앙티브|\bantibes\b/i },
+  { id: 'aix', re: /엑상프로방스|\baix[-\s]en[-\s]provence\b/i },
+  { id: 'arles', re: /아를|\barles\b/i },
+  { id: 'avignon', re: /아비뇽|\bavignon\b/i },
+  { id: 'orange-fr', re: /오랑주(?!리)|\borange\s+(?:ancient|roman|theat(?:re|er)|arch)/i },
+  { id: 'saint-paul-de-vence', re: /생폴드방스|생\s*폴\s*드\s*방스|\bsaint[-\s]?paul[-\s]?de[-\s]?vence\b/i },
   { id: 'prague', re: /프라하|\bprague\b/i },
   { id: 'vienna', re: /비엔나|\bvienna\b/i },
   { id: 'budapest', re: /부다페스트|\bbudapest\b/i },
@@ -133,6 +152,38 @@ function slugWords(link: string | null | undefined): string {
   return m ? (m[1] ?? '').replace(/-\d+$/, '').replace(/-/g, ' ') : ''
 }
 
+/** 동선 글을 나눠, 알려진 도시가 처음 나오는 조각의 도시들을 돌려준다. */
+export function firstRouteCities(routeText: string | null | undefined): Set<string> {
+  const segs = String(routeText ?? '')
+    .split(/\s+[-–—>→]+\s+|[→]|\s*[·,/]\s*/)
+    .map((x) => x.trim())
+    .filter(Boolean)
+  for (const seg of segs) {
+    const c = rowCities(seg)
+    if (c.size > 0) return c
+  }
+  return new Set<string>()
+}
+
+/**
+ * REGRESSION-FREEZE[reuse-city-guard-ext-1205]
+ * 칸 도시: ①일차 제목 전체(여러 도시 일차)와 제목 앞자리 ②일차 city ③동선에서 처음 나오는 도시.
+ * 검색 명소·검색어는 근거로 쓰지 않는다(04:30 아말피 동선의 로마, 런던→에펠).
+ * 동선에만 있는 다른 도시(아말피 동선의 로마, 런던 일차 동선의 글래스고)는 제목에 도시가 있으면 허용하지 않는다.
+ */
+export function resolveSlotCities(input: {
+  primaryPlace?: string | null
+  dayTitle?: string | null
+  dayCity?: string | null
+  dayRouteText?: string | null
+}): Set<string> {
+  const fromTitle = rowCities([input.primaryPlace ?? '', input.dayTitle ?? ''].join(' '))
+  if (fromTitle.size > 0) return fromTitle
+  const fromCity = rowCities(String(input.dayCity ?? ''))
+  if (fromCity.size > 0) return fromCity
+  return firstRouteCities(input.dayRouteText)
+}
+
 export type PixabayGuardCandidate = {
   id: string
   title?: string | null
@@ -149,6 +200,14 @@ export type PixabaySlotGuardInput = {
   productText: string
   /** 그 칸 일차 제목 앞자리(도시). */
   primaryPlace: string
+  /** 일차 제목 전체. 앞자리에 도시가 없어도 제목 안의 다른 도시를 칸 도시로 본다. */
+  dayTitle?: string | null
+  /** 그 칸 일차의 city 열(있으면). */
+  dayCity?: string | null
+  /** 그 칸 일차 동선 글. 제목·city 에 도시가 없을 때만 동선 첫 도시를 쓴다. */
+  dayRouteText?: string | null
+  /** 이미 사진이 있는 칸을 덮을 때. 칸 도시를 모르면 재사용·덮어쓰기를 거절하고 기존 값을 유지한다. */
+  existingImageUrl?: string | null
   /** 이번 검색 명소(영문 또는 한글). */
   sight?: string | null
   /** 이번 검색어. */
@@ -172,10 +231,19 @@ export function evaluatePixabaySlotGuard(input: PixabaySlotGuardInput): { ok: tr
     if (got.size > 0 && ![...got].some((c) => allowedCountries.has(c))) return { ok: false, reason: 'country_mismatch' }
   }
 
-  const allowedCities = rowCities([input.primaryPlace, slotQueryText].join(' '))
+  // REGRESSION-FREEZE[reuse-city-guard-ext-1205]: 칸 도시는 제목 전체·city·동선 첫 도시. 검색어는 허용 도시가 아니다.
+  const allowedCities = resolveSlotCities({
+    primaryPlace: input.primaryPlace,
+    dayTitle: input.dayTitle,
+    dayCity: input.dayCity,
+    dayRouteText: input.dayRouteText,
+  })
   if (allowedCities.size > 0) {
     const gotCities = rowCities(meta)
     if ([...gotCities].some((c) => !allowedCities.has(c))) return { ok: false, reason: 'off_day_city' }
+  } else if (String(input.existingImageUrl ?? '').trim()) {
+    // 도시를 모르면 이미 있는 사진을 재사용·검색으로 덮지 않는다(이동일·인천 출발일에 니스 사진 등).
+    return { ok: false, reason: 'city_unknown' }
   }
 
   const personText = [input.candidate.title ?? '', input.candidate.altText ?? '', input.candidate.description ?? '', ...(input.candidate.tags ?? []), slugWords(input.candidate.originalLink), slugWords(input.candidate.pageUrl)].join(' ')
