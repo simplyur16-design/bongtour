@@ -21,7 +21,7 @@ export function pickPrimaryAirlineNameForOperationalMeeting(args: {
 /**
  * @param airlineName 대표 항공사명(출발 회차 항공사가 없을 때만 의미 있음)
  * @param opts.carriers 출발 회차별 항공사(+출발일). 있으면 이것을 우선해 상품 전체 터미널을 요약한다.
- * @param opts.localDeparture 부산·대구·청주·제주 등 지방출발 — 인천공항 터미널을 안내하지 않는다.
+ * @param opts.localDeparture 부산·대구·청주·제주 지방출발 또는 김포(GMP) 출발 — 인천공항 터미널을 안내하지 않고 상담 안내.
  */
 export function resolveOperationalMeetingDisplay(
   airlineName: string | null | undefined,

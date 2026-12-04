@@ -31,6 +31,7 @@ import {
 } from '@/lib/register-pending-heal-write-guard'
 import { sanitizeHighlightPointsIfNoisy } from '@/lib/highlight-points-supplier-noise'
 import { prisma } from '@/lib/prisma'
+import { auditIcnTerminalClaims, logIcnTerminalClaimAudit, logIcnTerminalClaimAuditBatch } from '@/lib/icn-terminal-claim-audit'
 import {
   evaluateRegionConsistencyForProduct,
   REGION_MISMATCH_GATE_ENFORCE,
@@ -173,7 +174,7 @@ const HEAL_SCAN_SELECT = {
   registerPrePhotoQueueReady: true,
   registerPhotosReady: true,
   brand: { select: { brandKey: true } },
-  departures: { select: { outboundDepartureAirport: true }, take: 20 },
+  departures: { select: { outboundDepartureAirport: true, carrierName: true }, take: 20 },
 } as const
 
 export async function healPendingRegisterPrePhoto(
@@ -221,9 +222,25 @@ export async function healPendingRegisterPrePhoto(
   let failed = 0
   let rematFailed = 0
   const rematErrorsSample: RegisterPrePhotoHealRematError[] = []
+  const icnTerminalAudits: ReturnType<typeof auditIcnTerminalClaims>[] = []
 
   for (const product of products) {
     try {
+      // 터미널 문구 검사: 로그 전용(DB 본문·rawMeta 불변). 화면은 상세 출력 경로가 자동 판정 값으로 교정.
+      const icnAudit = auditIcnTerminalClaims({
+        id: product.id,
+        title: product.title,
+        airline: product.airline,
+        departureAirportLabel: product.departureAirportLabel,
+        localDepartureTag: product.localDepartureTag,
+        schedule: product.schedule,
+        rawMeta: product.rawMeta,
+        airports: product.departures.map((d) => d.outboundDepartureAirport),
+        carriers: product.departures.map((d) => d.carrierName),
+      })
+      icnTerminalAudits.push(icnAudit)
+      logIcnTerminalClaimAudit(icnAudit, 'register-pre-photo-self-heal')
+
       const currentStatus = String(product.registrationStatus ?? '').trim()
       if (currentStatus && !GATEABLE_STATUSES.has(currentStatus)) {
         skippedUnchanged += 1
@@ -1031,6 +1048,8 @@ export async function healPendingRegisterPrePhoto(
       }
     }
   }
+
+  logIcnTerminalClaimAuditBatch(icnTerminalAudits, 'register-pre-photo-self-heal')
 
   return {
     scanned: products.length,

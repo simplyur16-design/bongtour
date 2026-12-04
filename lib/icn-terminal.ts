@@ -17,7 +17,9 @@
  *   2026-12-17부터 아시아나 편이 대한항공 편명으로 통합 운항되지만 터미널은 T2 그대로(항공사 공지, 공사 발표 없음).
  *
  * 규칙:
- * - 공동운항(코드셰어)·마케팅 운항편은 판매 항공사가 아니라 '실제 운항 항공사' 터미널을 쓴다(공사·항공사 공지).
+ * - 공동운항(코드셰어)로 표기된 상품·구간('(공동운항)'·코드셰어)은 판매 항공사로 터미널을 정하지 않고 '터미널 확인 필요'(사장님 2026-12-04 17:47).
+ * - 체크인 카운터·구역(A~K 등) 문구는 공식 근거가 없어 고객 화면에 내지 않는다.
+ * REGRESSION-FREEZE[icn-terminal-1204]
  * - 목록에 없는 항공사, 날짜상 취항 전, 입력 없음, 둘 이상으로 해석되는 입력은 추측하지 않고 '터미널 확인 필요'를 돌려준다.
  * - 날짜는 한국시간(KST) 기준 YYYY-MM-DD. 변경일 00:00부터 새 터미널.
  * - 항공사 표를 고치면 ICN_TERMINAL_TABLE_VERIFIED_AT 도 같이 갱신한다.
@@ -30,6 +32,81 @@ export const ICN_TERMINAL_TABLE_VERIFIED_AT = '2026-12-04'
 export const ICN_TERMINAL_SOURCE_URL = 'https://www.airport.kr/ap_ko/881/subview.do'
 export const ICN_TERMINAL_NEEDS_CHECK_LABEL = '터미널 확인 필요'
 export const ICN_CODESHARE_NOTE = '공동운항편은 실제 운항 항공사 터미널 기준'
+
+/** 판매 항공사명에 공동운항·코드셰어 표기가 있으면 터미널을 그 항공사로 단정하지 않는다. */
+export function isIcnCodeshareAirlineLabel(name: string | null | undefined): boolean {
+  const s = String(name ?? '').trim()
+  if (!s) return false
+  if (s.includes('(공동운항)') || /공동\s*운항/.test(s)) return true
+  if (/코드\s*[셰쉐]어|codeshare/i.test(s)) return true
+  return false
+}
+
+/** 근거 없는 체크인 구역(A~Z, '체크인 A, B, C 구역') 문구. */
+export const ICN_UNVERIFIED_CHECKIN_ZONE_RE =
+  /(?:\s*[·,.]?\s*)?체크인\s+[A-Z](?:\s*,\s*[A-Z])*(?:\s*구역)?\.?/g
+
+export function hasUnverifiedIcnCheckinZone(text: string | null | undefined): boolean {
+  if (!text) return false
+  ICN_UNVERIFIED_CHECKIN_ZONE_RE.lastIndex = 0
+  return ICN_UNVERIFIED_CHECKIN_ZONE_RE.test(text)
+}
+
+export function stripUnverifiedIcnCheckinZoneText(text: string): string {
+  ICN_UNVERIFIED_CHECKIN_ZONE_RE.lastIndex = 0
+  return text
+    .replace(ICN_UNVERIFIED_CHECKIN_ZONE_RE, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/[·.]\s*$/g, '')
+    .trim()
+}
+
+const STRONG_LOCAL_DEPARTURE_RE =
+  /(?:\[\s*(?:부산|대구|청주|제주)\s*\]|\[\s*(?:부산|대구|청주|제주)\s*출발\s*\]|(?:부산|대구|청주|제주|김해)\s*출발)/u
+const STRONG_GIMPO_DEPARTURE_RE =
+  /(?:\[\s*김포\s*(?:출발|出)\s*\]|<\s*김포출발\s*>|#\s*김포출발|김포출발|\bGMP\s*출발)/u
+const GIMPO_AIRPORT_RE = /(?:김포(?:국제)?\s*공항|\bGMP\b)/iu
+
+/** DB 라벨이 김포(카드에는 안 나오는 'gimpo')이거나 지방(부산·대구·청주·제주)이면 인천 터미널 안내를 내지 않는다. */
+export function isGimpoAirportLabel(label: string | null | undefined): boolean {
+  const t = String(label ?? '').trim().toLowerCase()
+  return t === 'gimpo' || t === 'gmp' || t === '김포' || t === '김포공항'
+}
+
+export function isLocalOrGimpoAirportLabel(label: string | null | undefined): boolean {
+  if (isGimpoAirportLabel(label)) return true
+  const t = String(label ?? '').trim().toLowerCase()
+  return t === 'busan' || t === 'daegu' || t === 'cheongju' || t === 'jeju'
+}
+
+/** 제목의 강한 김포출발 표기. 같은 제목에 부산·대구·청주·제주 출발이 있으면 오탐으로 보지 않는다. */
+export function titleIndicatesGimpoDeparture(title: string | null | undefined): boolean {
+  const t = String(title ?? '')
+  if (!t.trim()) return false
+  if (STRONG_LOCAL_DEPARTURE_RE.test(t)) return false
+  return STRONG_GIMPO_DEPARTURE_RE.test(t)
+}
+
+export function textLooksLikeGimpoAirport(text: string | null | undefined): boolean {
+  return Boolean(text && GIMPO_AIRPORT_RE.test(text))
+}
+
+export function shouldSuppressIcnTerminalGuide(input: {
+  airportLabel?: string | null
+  title?: string | null
+  localDepartureTags?: readonly string[] | null
+  departureAirports?: readonly (string | null | undefined)[]
+}): boolean {
+  if (isLocalOrGimpoAirportLabel(input.airportLabel)) return true
+  if (input.localDepartureTags && input.localDepartureTags.some((t) => String(t ?? '').trim())) return true
+  if (titleIndicatesGimpoDeparture(input.title)) return true
+  const airports = (input.departureAirports ?? []).map((a) => String(a ?? '').trim()).filter(Boolean)
+  if (airports.length === 0) return false
+  const hasGimpo = airports.some((a) => textLooksLikeGimpoAirport(a) || isGimpoAirportLabel(a))
+  const hasIcn = airports.some((a) => /인천|\bICN\b/i.test(a))
+  return hasGimpo && !hasIcn
+}
+
 
 export type IcnTerminalHistoryEntry = {
   /** 이 날(KST, 포함)부터 적용. null = 처음부터(알려진 변경 없음). */
@@ -136,7 +213,7 @@ export const ICN_TERMINAL_TABLE: readonly IcnAirlineRecord[] = [
   { iata: 'HX', nameKo: '홍콩항공', officialName: '홍콩항공', history: [{ from: null, terminal: 'T1' }], aliases: ['홍콩에어라인', 'hong kong airlines'] },
 ]
 
-export type IcnTerminalNeedsCheckReason = 'no_input' | 'unknown_airline' | 'before_service' | 'ambiguous'
+export type IcnTerminalNeedsCheckReason = 'no_input' | 'unknown_airline' | 'before_service' | 'ambiguous' | 'codeshare'
 
 export type IcnTerminalResult =
   | {
@@ -243,6 +320,9 @@ export function resolveIcnTerminal(input: {
 }): IcnTerminalResult {
   const label = ICN_TERMINAL_NEEDS_CHECK_LABEL
   const raw = [input.iata, input.name].filter(Boolean).join(' / ')
+  if (isIcnCodeshareAirlineLabel(input.name)) {
+    return { status: 'needs_check', terminal: null, reason: 'codeshare', label, input: raw }
+  }
   const found = findIcnAirline(input)
   if (!found.record) {
     return { status: 'needs_check', terminal: null, reason: found.reason, label, input: raw }
@@ -311,7 +391,18 @@ export function summarizeIcnTerminals(carriers: readonly IcnCarrierInput[]): Icn
   const byTerminal = { T1: [...T1], T2: [...T2] }
   const needsCheck = [...needs]
   if (!any) return { kind: 'none', text: null, byTerminal, needsCheck }
-  if (T1.size === 0 && T2.size === 0) return { kind: 'unconfirmed', text: null, byTerminal, needsCheck }
+  if (T1.size === 0 && T2.size === 0) {
+    const codeshareOnly = needsCheck.filter((n) => isIcnCodeshareAirlineLabel(n))
+    if (codeshareOnly.length > 0) {
+      return {
+        kind: 'unconfirmed',
+        text: `인천공항 출발 예정 · ${joinNames(needsCheck)}: ${ICN_TERMINAL_NEEDS_CHECK_LABEL}`,
+        byTerminal,
+        needsCheck,
+      }
+    }
+    return { kind: 'unconfirmed', text: null, byTerminal, needsCheck }
+  }
   const tail = needsCheck.length > 0 ? ` · ${joinNames(needsCheck)}: ${ICN_TERMINAL_NEEDS_CHECK_LABEL}` : ''
   if (T1.size > 0 && T2.size > 0) {
     return {

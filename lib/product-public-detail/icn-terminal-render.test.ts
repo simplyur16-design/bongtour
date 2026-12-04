@@ -135,3 +135,88 @@ describe('resolveOperationalMeetingDisplay · buildDepartureTerminalInfo', () =>
     expect(buildDepartureTerminalInfo('ICN', null)).toContain('터미널 확인 필요')
   })
 })
+
+describe('applyIcnTerminalGuideToDetailModel — 김포·공동운항·일정표 구역', () => {
+  it('김포(GMP) 출발은 지방출발과 같이 인천 터미널 문구 대신 상담 안내', () => {
+    const byLabel = applyIcnTerminalGuideToDetailModel(
+      model({
+        meetingInfoRaw: OLD_KE,
+        meetingFallbackText: null,
+        departureAirportLabel: 'gimpo',
+        departureKeyFactsByDate: { '2027-03-01': { airline: '대한항공' } },
+      })
+    )
+    expect(vpOf(byLabel).meetingInfoRaw).toBeNull()
+    expect(vpOf(byLabel).meetingFallbackText).toBe(DEFAULT_MEETING_FALLBACK)
+
+    const byTitle = applyIcnTerminalGuideToDetailModel(
+      model({
+        meetingInfoRaw: '인천공항 제2터미널 출발 예정 · 아시아나항공 체크인 G, H, J 구역.',
+        title: '[김포출발] 상해/디즈니 4일',
+        departureKeyFactsByDate: { '2027-03-01': { airline: '아시아나항공' } },
+      })
+    )
+    expect(vpOf(byTitle).meetingInfoRaw).toBeNull()
+    expect(vpOf(byTitle).meetingFallbackText).toBe(DEFAULT_MEETING_FALLBACK)
+
+    const byAirport = applyIcnTerminalGuideToDetailModel(
+      model({
+        meetingInfoRaw: OLD_KE,
+        departureKeyFactsByDate: {
+          '2027-03-01': { airline: '대한항공', outbound: { departureAirport: 'GMP' } },
+        },
+      })
+    )
+    expect(vpOf(byAirport).meetingInfoRaw).toBeNull()
+  })
+
+  it("공동운항 표기 상품은 판매 항공사 터미널을 쓰지 않고 '터미널 확인 필요'", () => {
+    const m = applyIcnTerminalGuideToDetailModel(
+      model({
+        meetingInfoRaw: OLD_KE,
+        departureKeyFactsByDate: { '2027-03-01': { airline: '대한항공(공동운항)' } },
+      })
+    )
+    expect(vpOf(m).meetingInfoRaw).toContain('터미널 확인 필요')
+    expect(vpOf(m).meetingInfoRaw).toContain('대한항공(공동운항)')
+    expect(vpOf(m).meetingInfoRaw).not.toMatch(/제[12]터미널 출발 예정/)
+    expect(vpOf(m).meetingInfoRaw).not.toMatch(/체크인|구역/)
+  })
+
+  it('상세 미팅 안내와 일정표 meetingSummary 에서 체크인 구역(A~K)이 빠진다', () => {
+    const m = applyIcnTerminalGuideToDetailModel(
+      model({
+        meetingInfoRaw: '인천공항 제1터미널 출발 예정 · 트리니티항공 체크인 E, F, G 구역.',
+        departureKeyFactsByDate: {
+          '2027-03-01': {
+            airline: '트리니티항공',
+            meetingSummary: '인천공항 제1터미널 출발 예정 · 트리니티항공 체크인 E, F, G 구역.',
+          },
+        },
+        departureKeyFactsByDepartureId: {
+          dep1: { airline: '트리니티항공', meetingSummary: '체크인 J, K 구역 앞에서 미팅' },
+        },
+      })
+    )
+    const vp = vpOf(m)
+    expect(vp.meetingInfoRaw).toContain('제1터미널 출발 예정 · 트리니티항공')
+    expect(vp.meetingInfoRaw).not.toMatch(/체크인|구역/)
+    const facts = vp.departureKeyFactsByDate as Record<string, { meetingSummary: string | null }>
+    expect(facts['2027-03-01']?.meetingSummary).toBe('인천공항 제1터미널 출발 예정 · 트리니티항공')
+    const byId = vp.departureKeyFactsByDepartureId as Record<string, { meetingSummary: string | null }>
+    expect(byId.dep1?.meetingSummary).toBe('앞에서 미팅')
+  })
+
+  it('resolveOperationalMeetingDisplay: 김포는 상담 안내, 공동운항은 확인 필요', () => {
+    expect(resolveOperationalMeetingDisplay('대한항공', { localDeparture: true })).toMatchObject({
+      meetingInfoRaw: null,
+      meetingFallbackText: DEFAULT_MEETING_FALLBACK,
+    })
+    const cs = resolveOperationalMeetingDisplay(null, {
+      carriers: [{ name: '대한항공(공동운항)', date: '2027-01-10' }],
+    })
+    expect(cs.meetingInfoRaw).toContain('터미널 확인 필요')
+    expect(buildDepartureTerminalInfo('ICN', '대한항공(공동운항)')).toContain('터미널 확인 필요')
+    expect(buildDepartureTerminalInfo('GMP', '대한항공')).toBeNull()
+  })
+})

@@ -136,6 +136,8 @@ import { absoluteUrl, buildPublicProductDescription } from '@/lib/site-metadata'
 import { publicProductPath } from '@/lib/product-public-path'
 import { resolveProductAirlineFromDeparturesForDisplay } from '@/lib/departure-airline-display'
 import { homeDepartureAirportDisplayText } from '@/lib/infer-home-departure-airport'
+import { shouldSuppressIcnTerminalGuide } from '@/lib/icn-terminal'
+import { resolveDepartureRowAirlineForDisplay } from '@/lib/departure-airline-display'
 import {
   isProductAdultOnly2030,
   stripAdultOnly2030PriceRows,
@@ -822,9 +824,17 @@ export async function buildProductPublicDetailRenderModel(
       carriers: (verygoodtourPublicRowFactsOnly && verygoodPublicRepDeparture
         ? [verygoodPublicRepDeparture]
         : departures
-      ).map((d) => ({ name: d.carrierName ?? null, date: d.departureDate ?? null })),
-      // 지방출발(부산·대구·청주·제주 등)은 인천공항 터미널을 안내하지 않는다.
-      localDeparture: homeDepartureAirportDisplayText(travelProduct.departureAirportLabel) != null,
+      ).map((d) => ({
+        // 공개 표시명(공동운항 접미 포함)으로 판정 — 판매 항공사로 터미널을 단정하지 않음
+        name: resolveDepartureRowAirlineForDisplay(d) ?? d.carrierName ?? null,
+        date: d.departureDate ?? null,
+      })),
+      // 지방출발·김포(GMP)는 인천공항 터미널을 안내하지 않는다(사장님 2026-12-04 17:47).
+      localDeparture: shouldSuppressIcnTerminalGuide({
+        airportLabel: travelProduct.departureAirportLabel,
+        title: travelProduct.title,
+        departureAirports: departures.map((d) => d.outboundDepartureAirport ?? null),
+      }) || homeDepartureAirportDisplayText(travelProduct.departureAirportLabel) != null,
     }
   )
 

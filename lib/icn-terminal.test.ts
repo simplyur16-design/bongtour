@@ -3,9 +3,13 @@ import {
   ICN_TERMINAL_NEEDS_CHECK_LABEL,
   ICN_TERMINAL_TABLE,
   findIcnAirline,
+  isIcnCodeshareAirlineLabel,
   kstTodayYmd,
   resolveIcnTerminal,
+  shouldSuppressIcnTerminalGuide,
+  stripUnverifiedIcnCheckinZoneText,
   summarizeIcnTerminals,
+  titleIndicatesGimpoDeparture,
   toKstYmd,
 } from '@/lib/icn-terminal'
 
@@ -72,8 +76,9 @@ describe('icn-terminal — 공식 취항정보(2026-12-04) 배정', () => {
     expect(term('tw', '2026-12-04')).toBe('T1')
   })
 
-  it('대한항공 대표 표기 "(공동운항)" 접미는 괄호 밖 이름으로 읽는다', () => {
-    expect(term('대한항공(공동운항)', '2026-12-04')).toBe('T2')
+  it('트리니티항공(구)티웨이항공 처럼 이전 상호 괄호는 공동운항이 아니다', () => {
+    expect(isIcnCodeshareAirlineLabel('트리니티항공(구)티웨이항공')).toBe(false)
+    expect(term('트리니티항공(구)티웨이항공', '2026-12-04')).toBe('T1')
   })
 })
 
@@ -197,5 +202,54 @@ describe('summarizeIcnTerminals — 상품 단위 안내문', () => {
       ['제주항공', '이스타항공', '트리니티항공', '에어프레미아', '에어로케이', '파라타항공'].map((name) => ({ name, date: d }))
     )
     expect(s.text).toContain('외 2곳')
+  })
+})
+
+describe('icn-terminal — 공동운항 표기는 판매 항공사로 단정하지 않는다', () => {
+  it("'(공동운항)'·코드셰어 표기는 터미널 확인 필요", () => {
+    expect(term('대한항공(공동운항)', '2026-12-04')).toBe('needs_check')
+    const r = resolveIcnTerminal({ name: '대한항공(공동운항)', date: '2026-12-04' })
+    expect(r).toMatchObject({ status: 'needs_check', reason: 'codeshare', label: ICN_TERMINAL_NEEDS_CHECK_LABEL })
+    expect(term('아시아나항공 코드셰어', '2026-12-04')).toBe('needs_check')
+    expect(term('KE codeshare', '2026-12-04')).toBe('needs_check')
+  })
+
+  it('공동운항만 있는 상품은 터미널을 정하지 않고 확인 필요 문구를 낸다', () => {
+    const s = summarizeIcnTerminals([{ name: '대한항공(공동운항)', date: '2026-12-04' }])
+    expect(s.kind).toBe('unconfirmed')
+    expect(s.text).toContain('대한항공(공동운항)')
+    expect(s.text).toContain(ICN_TERMINAL_NEEDS_CHECK_LABEL)
+    expect(s.text).not.toMatch(/제[12]터미널 출발 예정/)
+    expect(s.text).not.toMatch(/체크인|구역/)
+  })
+
+  it('확정 항공사와 공동운항이 섞이면 확정만 터미널을 적고 공동운항은 확인 필요로 덧붙인다', () => {
+    const s = summarizeIcnTerminals([
+      { name: '제주항공', date: '2026-12-04' },
+      { name: '대한항공(공동운항)', date: '2026-12-04' },
+    ])
+    expect(s.kind).toBe('single')
+    expect(s.text).toContain('제1터미널')
+    expect(s.text).toContain('대한항공(공동운항): 터미널 확인 필요')
+  })
+})
+
+describe('icn-terminal — 김포·지방 출발 억제와 체크인 구역 제거', () => {
+  it('라벨 gimpo·제목 [김포출발]은 인천 터미널 안내를 억제하고, 부산출발+김포出 은 김포로 오인하지 않는다', () => {
+    expect(shouldSuppressIcnTerminalGuide({ airportLabel: 'gimpo' })).toBe(true)
+    expect(shouldSuppressIcnTerminalGuide({ title: '[김포출발] 상해/디즈니 4일' })).toBe(true)
+    expect(shouldSuppressIcnTerminalGuide({ title: '대만 3일 #특식2회 #김포출발 #ZE' })).toBe(true)
+    expect(titleIndicatesGimpoDeparture('[부산출발] [대한항공+김포出] 북경 4일')).toBe(false)
+    expect(shouldSuppressIcnTerminalGuide({ title: '[부산출발] [대한항공+김포出] 북경 4일' })).toBe(false)
+    expect(shouldSuppressIcnTerminalGuide({ airportLabel: 'busan' })).toBe(true)
+    expect(shouldSuppressIcnTerminalGuide({ departureAirports: ['GMP', '김포공항'] })).toBe(true)
+    expect(shouldSuppressIcnTerminalGuide({ departureAirports: ['ICN', 'GMP'] })).toBe(false)
+  })
+
+  it('체크인 A~K 구역 문구를 고객 출력용으로 제거한다', () => {
+    const raw = '인천공항 제2터미널 출발 예정 · 대한항공 체크인 A, B, C, D 구역.'
+    expect(stripUnverifiedIcnCheckinZoneText(raw)).toBe('인천공항 제2터미널 출발 예정 · 대한항공')
+    expect(stripUnverifiedIcnCheckinZoneText('트리니티항공 체크인 E, F, G 구역')).toBe('트리니티항공')
+    expect(stripUnverifiedIcnCheckinZoneText('에어프레미아 체크인 J, K 구역.')).toBe('에어프레미아')
   })
 })

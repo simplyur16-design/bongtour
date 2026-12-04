@@ -20,6 +20,10 @@ vi.mock('@/lib/bongtour-route-map-persist-ssot', () => ({
   ensureBongtourRouteMapPersisted: () => Promise.resolve(null),
 }))
 
+vi.mock('@/lib/prisma', () => ({
+  prisma: { product: { findUnique: async () => null } },
+}))
+
 import { finalizeRegisterConfirmAfterSave } from '@/lib/register-confirm-after-save'
 
 describe('finalizeRegisterConfirmAfterSave', () => {
