@@ -36345,6 +36345,85 @@
       ]
     },
     {
+      "id": "ingest-region-guard-1204",
+      "tier": [
+        "ci"
+      ],
+      "summary": "수집 단계 지역 가드(사장님 12/04 '가져올 때부터 문제가 안 나게'): 국가 판정은 붙여쓰기(glue) 없이(strictGlue — 카이로우안·그리스도 교회·엘 아테네오·러시아워 오매칭 금지, 멕시코시티 등 지명 꼬리는 허용, 허브·메뉴 기본값은 그대로), 비유·수식 표현(작은 X·X식·X풍·X의 낭만·나라+광장/요새)은 패턴으로 일정 본문에서만 지움, 다국가 태그에서 대표 국가(primary)는 트리 groupKey가 없어도 항상 포함. region_mismatch(R1~R6) 판정은 '시험 모드'(REGION_MISMATCH_GATE_ENFORCE=false: 기록만, 보류 안 함, 공개 상품 미적용)가 코드 기본값. 오늘 허브 섹션 이동 22건·버킷 1건·오염 태그 13건 회귀 고정.",
+      "checks": [
+        {
+          "file": "lib/geo-haystack-match.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[ingest-region-guard-1204]",
+            "strictGlue?: boolean",
+            "!opts?.strictGlue && hangulLen >= 3",
+            "STRICT_GEO_TAIL"
+          ]
+        },
+        {
+          "file": "lib/normalize-product-geo-master.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[ingest-region-guard-1204]",
+            "STRICT_COUNTRY_TERM_MATCH"
+          ]
+        },
+        {
+          "file": "lib/geo-country-evidence-sanitize.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[ingest-region-guard-1204]",
+            "export function stripFigurativeGeoPhrases",
+            "stripFigurativeGeoPhrases(stripNonVisitGeoPhrases(raw))"
+          ]
+        },
+        {
+          "file": "lib/sync-product-country-tags.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[ingest-region-guard-1204]",
+            "(countryKey === primary ? geo.groupKey?.trim() || null : null)"
+          ]
+        },
+        {
+          "file": "lib/register-region-consistency.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[ingest-region-guard-1204]",
+            "export const REGION_MISMATCH_GATE_ENFORCE = false",
+            "export function evaluateRegionConsistency"
+          ]
+        },
+        {
+          "file": "lib/register-auto-register-gate.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[ingest-region-guard-1204]",
+            "'region_mismatch'",
+            "REGION_MISMATCH_GATE_ENFORCE"
+          ]
+        },
+        {
+          "file": "lib/register-auto-photo-register-job.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[ingest-region-guard-1204]",
+            "evaluateRegionConsistencyForProduct(prisma",
+            "[region-mismatch-shadow]"
+          ]
+        },
+        {
+          "file": "lib/register-pending-pre-photo-self-heal.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[ingest-region-guard-1204]",
+            "REGION_MISMATCH_GATE_ENFORCE"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/geo-haystack-match.test.ts",
+        "lib/geo-country-evidence-sanitize.test.ts",
+        "lib/sync-product-country-tags.test.ts",
+        "lib/register-region-consistency.test.ts",
+        "lib/register-auto-register-gate.test.ts",
+        "lib/overseas-region-moves-1204.test.ts"
+      ]
+    },
+    {
       "id": "overseas-hub-no-hydration-full-catalog",
       "tier": [
         "ci"
