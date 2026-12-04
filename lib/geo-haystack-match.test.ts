@@ -149,3 +149,27 @@ describe('mega-menu compound geo haystack — 영국일주·유후인', () => {
     ).toBe('japan')
   })
 })
+
+// REGRESSION-FREEZE[ingest-region-guard-1204]: 국가 판정용 strictGlue — 남의 단어 속 지명 오매칭 금지(허브 기본값은 그대로)
+describe('termAppearsInHaystack — strictGlue (국가 판정용)', () => {
+  const strict = { strictGlue: true } as const
+  it('남의 단어 속 지명은 잡지 않는다 (카이로우안·그리스도·아테네오·러시아워)', () => {
+    expect(termAppearsInHaystack('카이로', '튀니스 - 두가 - 카이로우안', strict)).toBe(false)
+    expect(termAppearsInHaystack('그리스', '스타더이스 - 그리스도 교회 - 세인트 폴 성당', strict)).toBe(false)
+    expect(termAppearsInHaystack('그리스', '그리스도교인 마을', strict)).toBe(false)
+    expect(termAppearsInHaystack('아테네', '엘 아테네오 서점', strict)).toBe(false)
+    expect(termAppearsInHaystack('러시아', '러시아워 피해 이동', strict)).toBe(false)
+  })
+  it('독립 표기·조사·허용 꼬리(시티·항·주·섬·공항)는 계속 잡는다', () => {
+    expect(termAppearsInHaystack('카이로', '카이로 - 아스완', strict)).toBe(true)
+    expect(termAppearsInHaystack('그리스', '그리스 일주 9일', strict)).toBe(true)
+    expect(termAppearsInHaystack('멕시코', '아즈텍의 영혼, 멕시코시티로 이동', strict)).toBe(true)
+    expect(termAppearsInHaystack('시드니', '시드니항 크루즈', strict)).toBe(true)
+    expect(termAppearsInHaystack('파리', '파리시 파샤쥬 카페', strict)).toBe(false)
+  })
+  it('기본 모드(허브·메뉴)는 붙여쓰기 상호 매칭을 유지한다 — 유후인노모리·쏙쏙도쿄', () => {
+    expect(termAppearsInHaystack('유후인', '유후인노모리 료칸')).toBe(true)
+    expect(termAppearsInHaystack('도쿄', '쏙쏙도쿄 3일')).toBe(true)
+    expect(termAppearsInHaystack('카이로', '카이로우안')).toBe(true) // 기본값 불변
+  })
+})

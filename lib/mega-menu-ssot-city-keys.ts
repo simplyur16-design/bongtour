@@ -74,6 +74,7 @@ export function resetMegaMenuSsotCityKeysCache(): void {
 export async function matchMegaMenuSsotCityKeysInHaystack(
   db: Prisma.TransactionClient | Prisma.DefaultPrismaClient,
   haystack: string,
+  opts?: { strictGlue?: boolean },
 ): Promise<string[]> {
   const h = haystack.trim()
   if (!h) return []
@@ -86,7 +87,7 @@ export async function matchMegaMenuSsotCityKeysInHaystack(
       if (trimmed.length < 2) continue
       // 2자 라틴 슬러그(es/fr/it) — 영문 일정 부분매칭 오매칭 방지
       if (/^[a-z]{2}$/i.test(trimmed)) continue
-      if (termAppearsInHaystack(trimmed, h)) {
+      if (termAppearsInHaystack(trimmed, h, opts)) {
         out.add(cityKey)
         break
       }

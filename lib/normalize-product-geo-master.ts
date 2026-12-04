@@ -143,6 +143,9 @@ export async function enrichPrismaGeoWithMasterLabels(
   }
 }
 
+/** REGRESSION-FREEZE[ingest-region-guard-1204]: 국가 판정은 붙여쓰기(glue) 매칭 없이 — manifest */
+const STRICT_COUNTRY_TERM_MATCH = { strictGlue: true } as const
+
 export type MultiCountryAutoPlan =
   | { kind: 'none' }
   | {
@@ -176,7 +179,7 @@ function collectMasterCountryKeysFromTreeTokens(hay: string): string[] {
       const tryToken = (term: string, nodeKey: string) => {
         const t = term.trim()
         if (t.length < 2) return
-        if (!termAppearsInHaystack(t, hay)) return
+        if (!termAppearsInHaystack(t, hay, STRICT_COUNTRY_TERM_MATCH)) return
         const mapped = mapTreeKeysToMasterKeys({
           groupKey: group.groupKey,
           countryKey: country.countryKey,
@@ -310,7 +313,7 @@ export async function detectMultiCountryAutoPlan(
     for (const c of sorted) {
       const label = c.koreanLabel.trim()
       if (label.length < 2) continue
-      if (termAppearsInHaystack(label, haystack) && !used.has(c.countryKey)) {
+      if (termAppearsInHaystack(label, haystack, STRICT_COUNTRY_TERM_MATCH) && !used.has(c.countryKey)) {
         foundKeys.push(c.countryKey)
         used.add(c.countryKey)
       }
@@ -387,7 +390,7 @@ export async function detectMultiCountryAutoPlan(
   }
 
   const used = new Set(foundKeys)
-  const megaCityKeys = await matchMegaMenuSsotCityKeysInHaystack(db, hay)
+  const megaCityKeys = await matchMegaMenuSsotCityKeysInHaystack(db, hay, STRICT_COUNTRY_TERM_MATCH)
   if (megaCityKeys.length > 0 && destKeys.length < 2) {
     const cities = await db.city.findMany({
       where: { cityKey: { in: megaCityKeys }, isActive: true },

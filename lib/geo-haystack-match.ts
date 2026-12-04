@@ -11,6 +11,9 @@ export const SINGLE_CHAR_GEO_TERMS = new Set(['괌', '몰', '몽'])
 const KOREAN_GEO_TERM_PARTICLE_SUFFIX =
   '(?:의|에|에서|으로|로|와|과|이|가|을|를|도|만|부터|까지|입성|출발|도착|경유|일주|완전일주|온천|료칸|호텔|여행|투어|패키지|크루즈|직항|왕복|자유여행)?'
 
+/** REGRESSION-FREEZE[ingest-region-guard-1204]: strictGlue 허용 꼬리(멕시코시티 등). 「그리스도」「카이로우안」「아테네오」「러시아워」는 불허 */
+const STRICT_GEO_TAIL = '(?:시티|국제공항|공항|항|주|섬)'
+
 export function buildMultiCountryDetectionHaystack(opts: {
   title: string
   primaryDestination: string | null
@@ -32,13 +35,24 @@ function irelandIslandBleedBlocks(haystack: string): boolean {
   return false
 }
 
+export type TermAppearsOptions = {
+  /**
+   * REGRESSION-FREEZE[ingest-region-guard-1204]: 국가 판정용 엄격 모드 — 붙여쓰기(glue 접미·접두) 매칭 금지.
+   * 「카이로우안」→카이로, 「그리스도 교회」→그리스, 「엘 아테네오」→아테네 같은 남의 단어 속 오매칭을 막는다.
+   * 허브 섹션·메뉴 판정은 기본값(false) 그대로 — 유후인노모리·쏙쏙도쿄 등 상호 붙여쓰기 유지.
+   */
+  strictGlue?: boolean
+}
+
 /** 한글·라틴 토큰이 haystack에 독립적으로 등장하는지 (부분 문자열 오매칭 완화) */
-export function termAppearsInHaystack(term: string, haystack: string): boolean {
+export function termAppearsInHaystack(term: string, haystack: string, opts?: TermAppearsOptions): boolean {
   const t = term.trim()
   const h = haystack.trim()
   if (!t || !h) return false
-  const low = h.toLowerCase()
+  let low = h.toLowerCase()
   const tl = t.toLowerCase()
+  // strictGlue: 「그리스도(교·교회·교인)」의 「도」는 조사가 아니다 — 그리스(국가)로 읽지 않는다
+  if (opts?.strictGlue && tl === '그리스') low = low.replace(/그리스도/g, ' ')
   if (/[\uac00-\ud7a3]/.test(tl)) {
     if (SINGLE_CHAR_GEO_TERMS.has(t)) {
       const re = new RegExp(`(^|[^\\uac00-\\ud7a3])${escapeRegExp(tl)}([^\\uac00-\\ud7a3]|$)`)
@@ -52,7 +66,14 @@ export function termAppearsInHaystack(term: string, haystack: string): boolean {
     // REGRESSION-FREEZE[mega-menu-misc6-geo]: 「쏙쏙도쿄」등 접두 붙여쓰기 — manifest
     // 접미 glue: 3글자+ / 접두 glue: 2글자+(나라·카이 등 일상어 제외)
     const hangulLen = [...t].length
-    if (!hit && hangulLen >= 3 && tl !== '아일랜드') {
+    // strictGlue 에서도 허용하는 지명 꼬리: 「멕시코시티」「시드니항」「뉴욕주」「제주섬」 등 — 라벨 뒤 한글이 이 꼬리뿐일 때만
+    if (!hit && opts?.strictGlue && hangulLen >= 3) {
+      const tailRe = new RegExp(
+        `(^|[^\\uac00-\\ud7a3])${escapeRegExp(tl)}${STRICT_GEO_TAIL}${KOREAN_GEO_TERM_PARTICLE_SUFFIX}([^\\uac00-\\ud7a3]|$)`,
+      )
+      hit = tailRe.test(low)
+    }
+    if (!hit && !opts?.strictGlue && hangulLen >= 3 && tl !== '아일랜드') {
       const glueSuffixRe = new RegExp(
         `(^|[^\\uac00-\\ud7a3])${escapeRegExp(tl)}[\\uac00-\\ud7a3]{1,12}([^\\uac00-\\ud7a3]|$)`,
       )
@@ -60,6 +81,7 @@ export function termAppearsInHaystack(term: string, haystack: string): boolean {
     }
     if (
       !hit &&
+      !opts?.strictGlue &&
       hangulLen >= 2 &&
       tl !== '아일랜드' &&
       tl !== '나라' &&
