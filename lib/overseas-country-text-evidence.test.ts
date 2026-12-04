@@ -88,12 +88,84 @@ describe('computeGeoTextCountryKeys (server side evidence)', () => {
       'atlantis',
     ])
   })
+  it('uses city aliases and group names, not only the country label (서유럽 도시·시칠리아·코카서스)', () => {
+    expect(
+      computeGeoTextCountryKeys(
+        { ...base, title: '[부산출발] [파리+스위스+로마] #TGV', primaryDestination: '프랑스' },
+        ['france', 'italy', 'switzerland'],
+      ),
+    ).toEqual(['france', 'italy', 'switzerland'])
+    expect(
+      computeGeoTextCountryKeys(
+        { ...base, title: '시칠리아 + 몰타 10일', primaryDestination: '지중해' },
+        ['turkey', 'italy'],
+      ),
+    ).toEqual(['italy'])
+    expect(
+      computeGeoTextCountryKeys(
+        { ...base, title: '서유럽 3개국 10일 #융프라우 #나/폼/소', primaryDestination: '스위스' },
+        ['spain', 'france', 'italy', 'switzerland'],
+      ),
+    ).toEqual(['france', 'italy', 'switzerland'])
+    expect(
+      computeGeoTextCountryKeys(
+        { ...base, title: '코카서스 3국 12일', primaryDestination: '아제르바이잔' },
+        ['azerbaijan', 'georgia', 'armenia'],
+      ),
+    ).toEqual(['azerbaijan', 'georgia', 'armenia'])
+  })
+  it('does not treat 사파리 as 파리 (substring)', () => {
+    expect(
+      computeGeoTextCountryKeys(
+        { ...base, title: '발리 5일 #발리사파리,돌고래', primaryDestination: '발리' },
+        ['france', 'indonesia'],
+      ),
+    ).toEqual(['indonesia'])
+  })
+  it('does not treat transit-only or itinerary-only visits as text evidence', () => {
+    expect(
+      computeGeoTextCountryKeys(
+        { ...base, title: '스위스 일주', primaryDestination: '스위스' },
+        ['switzerland', 'turkey'],
+      ),
+    ).toEqual(['switzerland'])
+    expect(
+      computeGeoTextCountryKeys(
+        { ...base, title: '스위스 일주 9일 OZ#인터라켄', primaryDestination: '스위스' },
+        ['switzerland', 'germany'],
+      ),
+    ).toEqual(['switzerland'])
+  })
 })
 
 describe('compound card shows two country names', () => {
   it('returns the pair for a real compound', () => {
     const it2 = item('c', { countryTags: [gr, tr], geoTextCountryKeys: ['greece', 'turkey'] })
     expect(compoundCountryNamePair(it2)).toEqual(['그리스', '튀르키예'])
+  })
+  it('orders the pair by primaryDestination, then first mention in the title (not tag order)', () => {
+    const tags = [tr, gr]
+    const ev = ['greece', 'turkey']
+    expect(
+      compoundCountryNamePair(
+        item('gr-first', {
+          title: '그리스/튀르키예(터키) 2개국 일주 10일',
+          primaryDestination: '아테네',
+          countryTags: tags,
+          geoTextCountryKeys: ev,
+        }),
+      ),
+    ).toEqual(['그리스', '튀르키예'])
+    expect(
+      compoundCountryNamePair(
+        item('tr-pd', {
+          title: '그리스/튀르키예(터키) 2개국 일주 9일',
+          primaryDestination: '카파도키아',
+          countryTags: tags,
+          geoTextCountryKeys: ev,
+        }),
+      ),
+    ).toEqual(['튀르키예', '그리스'])
   })
   it('null for single-country or unevidenced second country', () => {
     expect(compoundCountryNamePair(item('s', { countryTags: [tr] }))).toBeNull()

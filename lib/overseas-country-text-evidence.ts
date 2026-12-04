@@ -1,8 +1,10 @@
 import { koreanCountryLabelFromBrowseSlug } from '@/lib/location-url-slugs'
+import { termAppearsInHaystack } from '@/lib/geo-haystack-match'
 import {
-  productMatchesOverseasDestinationTerms,
+  buildOverseasProductMatchHaystack,
   type OverseasProductMatchInput,
 } from '@/lib/match-overseas-product'
+import { OVERSEAS_LOCATION_TREE_CLEAN } from '@/lib/overseas-location-tree'
 import { TOP_NAV_MEGA_REGIONS } from '@/lib/top-nav-resolve'
 
 /**
@@ -32,16 +34,39 @@ export function countryLabelForTagKey(countryKey: string): string | null {
   return koreanCountryLabelFromBrowseSlug(k) ?? EXTRA_COUNTRY_LABELS[k] ?? null
 }
 
-/** 국가 키 → 근거 문구(나라 이름 + 그 나라 메뉴 그룹 도시 용어). 라벨을 모르는 국가는 null(판정 불가). */
+/**
+ * 국가 키 → 근거 문구(나라 이름 + 도시·별칭 + 소속 메뉴 그룹 이름).
+ * 메가메뉴에서 이탈리아·프랑스 등은 '서유럽' 그룹의 도시라, 그룹 라벨만 보면 로마·파리·시칠리아가 빠진다.
+ * 라벨을 모르는 국가는 null(판정 불가 → 근거 있는 것으로 둔다).
+ */
 export function countryEvidenceTerms(countryKey: string): string[] | null {
-  const label = countryLabelForTagKey(countryKey)
+  const key = countryKey.trim().toLowerCase()
+  const label = countryLabelForTagKey(key)
   if (!label) return null
   const out = new Set<string>([label])
-  for (const t of EXTRA_COUNTRY_TERMS[countryKey.trim().toLowerCase()] ?? []) out.add(t)
+  for (const t of EXTRA_COUNTRY_TERMS[key] ?? []) out.add(t)
   for (const region of TOP_NAV_MEGA_REGIONS) {
     for (const g of region.countryGroups ?? []) {
-      if (g.countryLabel !== label) continue
-      for (const c of g.cities) for (const t of c.terms) out.add(t)
+      const cities = g.cities ?? []
+      const cityIsThis = cities.some((c) => c.label === label)
+      if (g.countryLabel !== label && !cityIsThis) continue
+      // 그룹 이름 자체(서유럽·코카서스 3국·중남미)도 소속 국가의 근거로 쓴다
+      if (g.countryLabel.trim()) out.add(g.countryLabel)
+      for (const c of cities) {
+        if (g.countryLabel === label || c.label === label || c.label === g.countryLabel) {
+          for (const t of c.terms ?? []) if (t.trim()) out.add(t)
+        }
+      }
+    }
+  }
+  for (const g of OVERSEAS_LOCATION_TREE_CLEAN) {
+    for (const c of g.countries) {
+      if (c.countryKey.trim().toLowerCase() !== key) continue
+      for (const a of c.aliases ?? []) if (a.trim()) out.add(a)
+      for (const leaf of c.children ?? []) {
+        if (leaf.nodeLabel.trim()) out.add(leaf.nodeLabel)
+        for (const a of leaf.aliases ?? []) if (a.trim()) out.add(a)
+      }
     }
   }
   return [...out]
@@ -52,6 +77,19 @@ export type CountryTextEvidenceInput = OverseasProductMatchInput & {
   destinationRaw?: string | null
 }
 
+function firstTermIndex(haystack: string, terms: readonly string[]): number {
+  const h = haystack.toLowerCase()
+  if (!h) return Number.POSITIVE_INFINITY
+  let best = Number.POSITIVE_INFINITY
+  for (const raw of terms) {
+    const t = raw.trim()
+    if (t.length < 2 || !termAppearsInHaystack(t, haystack)) continue
+    const at = h.indexOf(t.toLowerCase())
+    if (at >= 0 && at < best) best = at
+  }
+  return best
+}
+
 /**
  * 태그 국가 중 제목·목적지 문구가 뒷받침하는 국가 키(소문자).
  * 근거 문구를 알 수 없는 국가(라벨 없음)는 뒷받침되는 것으로 둔다.
@@ -60,6 +98,7 @@ export function computeGeoTextCountryKeys(
   input: CountryTextEvidenceInput,
   countryTagKeys: readonly string[],
 ): string[] {
+  const haystack = buildOverseasProductMatchHaystack(input)
   const out: string[] = []
   const seen = new Set<string>()
   for (const raw of countryTagKeys) {
@@ -67,12 +106,17 @@ export function computeGeoTextCountryKeys(
     if (!key || seen.has(key)) continue
     seen.add(key)
     const terms = countryEvidenceTerms(key)
-    if (!terms || productMatchesOverseasDestinationTerms(input, terms, undefined)) out.push(key)
+    // termAppearsInHaystack — 「발리사파리」⊃파리, 「터키항공」⊃터키 같은 부분문자열 오탐을 includes로 보지 않는다
+    if (!terms || terms.some((t) => termAppearsInHaystack(t, haystack))) out.push(key)
   }
   return out
 }
 
 type EvidenceItem = {
+  title?: string | null
+  primaryDestination?: string | null
+  destination?: string | null
+  destinationRaw?: string | null
   countryTags?: Array<{ countryKey: string }>
   geoTextCountryKeys?: string[] | null
 }
@@ -108,15 +152,27 @@ export function dropCompoundWithoutCountryTextEvidence<T extends EvidenceItem>(
   return kept.length > 0 ? kept : items
 }
 
-/** 복합 상품 카드의 두 나라 이름(예: 그리스 · 튀르키예). 뒷받침 국가가 2개 미만이면 null. */
+/**
+ * 복합 상품 카드의 두 나라 이름(예: 그리스 · 튀르키예).
+ * 순서는 목적지(pd)에 맞는 나라 우선, 없으면 제목에 먼저 나온 나라, 그다음 태그 순서.
+ * 뒷받침 국가가 2개 미만이면 null.
+ */
 export function compoundCountryNamePair(item: EvidenceItem): [string, string] | null {
   const tagKeys = distinctTagKeys(item)
   if (tagKeys.length < 2) return null
   const evidenced = item.geoTextCountryKeys
     ? tagKeys.filter((k) => item.geoTextCountryKeys!.some((e) => e.trim().toLowerCase() === k))
     : tagKeys
+  const pd = `${item.primaryDestination ?? ''} ${item.destination ?? ''} ${item.destinationRaw ?? ''}`
+  const title = item.title ?? ''
+  const ranked = evidenced
+    .map((k, idx) => {
+      const terms = countryEvidenceTerms(k) ?? [k]
+      return { k, pdAt: firstTermIndex(pd, terms), titleAt: firstTermIndex(title, terms), idx }
+    })
+    .sort((a, b) => a.pdAt - b.pdAt || a.titleAt - b.titleAt || a.idx - b.idx)
   const labels: string[] = []
-  for (const k of evidenced) {
+  for (const { k } of ranked) {
     const label = countryLabelForTagKey(k)
     if (label && !labels.includes(label)) labels.push(label)
     if (labels.length === 2) break
@@ -125,7 +181,9 @@ export function compoundCountryNamePair(item: EvidenceItem): [string, string] | 
 }
 
 /**
- * 대표(히어로) 후보 — 그 나라 페이지의 "자기 나라" 상품(태그가 그 나라 하나뿐이거나, 복합이어도 첫 근거 국가가 그 나라).
+ * 대표(히어로) 후보 — 그 나라 페이지의 "자기 나라" 상품.
+ * 태그(또는 근거 필드로 걸러진 태그)가 그 나라 하나뿐일 때만 true. 그리스+튀르키예처럼 근거가 2개국이면
+ * 어느 쪽 나라 페이지에서도 히어로 우선 대상이 아니다(자기 나라 단독 상품이 있을 때 뒤로 보낸다).
  * 서버 geo 응답처럼 태그가 없는 목록은 모두 자기 나라로 본다.
  */
 export function isOwnCountryProduct(item: EvidenceItem, pageCountryKeys: readonly string[]): boolean {
