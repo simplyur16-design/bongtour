@@ -84,7 +84,7 @@ export async function getOrBuildProductPublicDetailModel(
     if (isProductDetailPerfLogEnabled()) {
       patchProductDetailPerf({ payloadSource: 'payload' })
     }
-    return { model: applyGeoConsistentPlaceLabelsToDetailModel(applyIcnTerminalGuideToDetailModel(normalizeProductPublicDetailModelPlaceNames(cached)), placeGeo), source: 'payload' }
+    return { model: applyIcnTerminalGuideToDetailModel(applyGeoConsistentPlaceLabelsToDetailModel(normalizeProductPublicDetailModelPlaceNames(cached), placeGeo)), source: 'payload' }
   }
 
   const { row: buildRow, canPersistPayload } = await resolveProductDetailRowForLiveBuild(travelProduct)
@@ -100,7 +100,7 @@ export async function getOrBuildProductPublicDetailModel(
   ) {
     const json = finalizeProductPublicDetailPayloadJson(model, bookableYmd)
     if (!json) {
-      return { model: applyGeoConsistentPlaceLabelsToDetailModel(applyIcnTerminalGuideToDetailModel(normalizeProductPublicDetailModelPlaceNames(model)), placeGeo), source: 'computed' }
+      return { model: applyIcnTerminalGuideToDetailModel(applyGeoConsistentPlaceLabelsToDetailModel(normalizeProductPublicDetailModelPlaceNames(model), placeGeo)), source: 'computed' }
     }
     const productId = travelProduct.id
     /** RSC render 중 revalidateTag 금지(Next 15) — payload는 DB에만 저장, 태그 무효화는 admin·야간 cron */
@@ -119,5 +119,5 @@ export async function getOrBuildProductPublicDetailModel(
     })
   }
 
-  return { model: applyGeoConsistentPlaceLabelsToDetailModel(applyIcnTerminalGuideToDetailModel(normalizeProductPublicDetailModelPlaceNames(model)), placeGeo), source: 'computed' }
+  return { model: applyIcnTerminalGuideToDetailModel(applyGeoConsistentPlaceLabelsToDetailModel(normalizeProductPublicDetailModelPlaceNames(model), placeGeo)), source: 'computed' }
 }
