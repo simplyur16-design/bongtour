@@ -45,6 +45,36 @@ const NON_VISIT_GEO_PHRASES: readonly RegExp[] = [
   /(?<=[은는한된난온간본던]|도착|식사|체크인|관광|이동|투숙|휴식|조식|중식|석식|탑승|수속)\s*후에/g,
 ]
 
+/**
+ * REGRESSION-FREEZE[ingest-region-guard-1204]: 비유·수식 표현 — 문구 목록이 아니라 패턴으로 지운다(일정 본문 전용).
+ * 「다낭의 작은 산토리니」「미니 파리」「프랑스식 정원」「이탈리아풍 건물」「이탈리아의 낭만」「유럽 같은 풍경」
+ * 제목·목적지에는 적용하지 않는다(「파리의 낭만 5일」은 실제 파리 상품).
+ */
+const FIGURATIVE_GEO_PATTERNS: readonly RegExp[] = [
+  // 작은/미니/리틀 + 지명(최대 10자) — 「작은 산토리니」「미니 파리」
+  /(?:작은|미니|리틀)\s*[가-힣A-Za-z]{2,10}/g,
+  // 「X식」「X풍」(앞 2자 이상 한글, 뒤는 경계) — 「프랑스식」「이탈리아풍」(한식·일식·조식은 1자라 대상 아님)
+  /[가-힣]{2,10}(?:식|풍)(?=$|[^\uac00-\ud7a3]|의|으로|을|를|이|가)/g,
+  // 「X스타일」「X 같은」「X 처럼」「X 느낌/분위기」
+  /[가-힣]{2,10}\s*(?:스타일|같은|처럼|느낌|분위기)/g,
+  // 「X의 낭만/정취/향기/감성」
+  /[가-힣]{2,10}의\s*(?:낭만|정취|향기|감성)/g,
+  // 「그리스도 교회」(크라이스트처치) — 그리스(국가) 아님. 붙여쓰기 제한과 별개로 띄어쓴 표기도 차단
+  /그리스도(?:\s*교회|교인|교)?/g,
+  // 말라카 「네덜란드 광장」·로마 「스페인 광장」 등 나라 이름이 붙은 광장·요새는 그 나라 방문이 아님
+  /(?:네덜란드|스페인|포르투갈|영국|프랑스|이탈리아)\s*(?:광장|요새)/g,
+  // 말라카 「산티아고 요새」 — 칠레 산티아고 아님
+  /산티아고\s*(?:요새|데\s*콤포스텔라)/g,
+  // 「엘 아테네오」 서점 — 아테네(그리스) 아님
+  /아테네오/g,
+]
+
+export function stripFigurativeGeoPhrases(text: string): string {
+  let out = text
+  for (const re of FIGURATIVE_GEO_PATTERNS) out = out.replace(re, ' ')
+  return out
+}
+
 export function stripNonVisitGeoPhrases(text: string): string {
   let out = text
   for (const re of NON_VISIT_GEO_PHRASES) out = out.replace(re, ' ')
@@ -57,7 +87,7 @@ export function sanitizeScheduleTextForCountryDetection(
 ): string | null {
   const raw = String(text ?? '')
   if (!raw.trim()) return null
-  const out = sanitizeCityVisitText(stripNonVisitGeoPhrases(raw)).trim()
+  const out = sanitizeCityVisitText(stripFigurativeGeoPhrases(stripNonVisitGeoPhrases(raw))).trim()
   return out || null
 }
 

@@ -100,4 +100,24 @@ describe('syncProductCountryTags — ingest-region-guard-1204', () => {
     expect(keys).toContain('malaysia')
     expect(tags.find((t) => t.countryKey === 'malaysia')?.isPrimary).toBe(true)
   })
+  it('말라카 일차(네덜란드 광장·산티아고 요새·그리스도 교회)는 greece·chile·netherlands 태그를 만들지 않는다', async () => {
+    const { db, tags } = fakeDb(MY)
+    await syncProductCountryTags(
+      db as never,
+      'p2',
+      { countryKey: 'malaysia', nodeKey: null, groupKey: 'sea-taiwan-south-asia' } as never,
+      {
+        title: '[에어텔]<시내 5성/더블트리 바이 힐튼>쿠알라룸푸르 3박5일',
+        primaryDestination: '쿠알라룸푸르',
+        destinationRaw: null,
+        scheduleHaystack:
+          '말라카 · 세인트 폴 성당\n쿠알라룸푸르 - 말라카 시티 - 쳉훈텡 사원 - 스타더이스 - 그리스도 교회 - 세인트 폴 성당\n말라카 - 네덜란드 광장 - 산티아고 요새 - 존커 스트리트',
+      },
+    )
+    const keys = tags.map((t) => t.countryKey)
+    expect(keys).toContain('malaysia')
+    expect(keys).not.toContain('greece')
+    expect(keys).not.toContain('chile')
+    expect(keys).not.toContain('netherlands')
+  })
 })

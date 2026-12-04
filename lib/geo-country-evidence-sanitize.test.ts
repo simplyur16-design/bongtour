@@ -3,6 +3,7 @@ import {
   blankTransitHubTerms,
   lineHasHubCityTour,
   sanitizeScheduleTextForCountryDetection,
+  stripFigurativeGeoPhrases,
   stripNonVisitGeoPhrases,
 } from '@/lib/geo-country-evidence-sanitize'
 
@@ -75,5 +76,30 @@ describe('lineHasHubCityTour', () => {
     expect(lineHasHubCityTour('아부다비와 리스본을 둘러봅니다')).toBe(false)
     expect(lineHasHubCityTour('03:40 두바이 - 08:40 두바이 국제공항 출발 *EK139편 - 프라하')).toBe(false)
     expect(lineHasHubCityTour('프라하 시내관광')).toBe(false)
+  })
+})
+
+// REGRESSION-FREEZE[ingest-region-guard-1204]: 비유·수식 표현은 패턴으로(일정 본문 전용)
+describe('stripFigurativeGeoPhrases / sanitizeScheduleTextForCountryDetection — 패턴형 비유', () => {
+  it('작은/미니 + 지명, X식·X풍, X의 낭만을 지운다', () => {
+    const out = stripFigurativeGeoPhrases(
+      '다낭에서 만나는 작은 산토리니 / 미니 파리 / 프랑스식 정원 / 이탈리아풍 건물 / 야생의 신비와 이탈리아의 낭만',
+    )
+    expect(out).not.toMatch(/산토리니|파리|프랑스|이탈리아/)
+  })
+  it('실제 방문 표기(산토리니 2박·파리 시내·로마 콜로세움)는 남긴다', () => {
+    const out = stripFigurativeGeoPhrases('산토리니 2박 / 파리 시내 관광 / 로마 콜로세움 / 한식 / 조식 후')
+    expect(out).toContain('산토리니 2박')
+    expect(out).toContain('파리 시내')
+    expect(out).toContain('로마 콜로세움')
+  })
+  it('나라 이름이 붙은 광장·요새, 그리스도 교회, 산티아고 요새, 아테네오는 방문이 아니다', () => {
+    const out = stripFigurativeGeoPhrases('말라카 - 네덜란드 광장 - 산티아고 요새 - 그리스도 교회 / 엘 아테네오 서점')
+    expect(out).not.toMatch(/네덜란드|산티아고|그리스|아테네/)
+    expect(out).toContain('말라카')
+  })
+  it('제목·목적지에는 적용하지 않는다(stripNonVisitGeoPhrases 는 그대로)', () => {
+    expect(stripNonVisitGeoPhrases('파리의 낭만 5일')).toContain('파리')
+    expect(sanitizeScheduleTextForCountryDetection('다낭의 작은 산토리니와 호이안') ?? '').not.toContain('산토리니')
   })
 })
