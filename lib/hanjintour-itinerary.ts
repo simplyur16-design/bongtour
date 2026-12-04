@@ -219,3 +219,75 @@ export function planHanjintourStoredScheduleBackfill(scheduleJson: string | null
     itineraryDays: hanjintourItineraryDayInputs(next),
   }
 }
+
+function isEmptyValue(v: unknown): boolean {
+  if (v == null) return true
+  if (typeof v === 'string') return v.trim() === ''
+  if (Array.isArray(v)) return v.length === 0
+  return false
+}
+
+/** 일차 사진·키워드가 하나라도 들어 있는가(셀프힐·사진 채움이 넣은 값). */
+export function hanjintourScheduleHasPhotoOrKeyword(scheduleJson: string | null | undefined): boolean {
+  if (!scheduleJson) return false
+  try {
+    const v = JSON.parse(scheduleJson) as unknown
+    if (!Array.isArray(v)) return false
+    return v.some((r) => {
+      if (!r || typeof r !== 'object') return false
+      const o = r as StoredDay
+      return ['imageUrl', 'imageUrl2', 'imageKeyword', 'imageKeyword2'].some((k) => !isEmptyValue(o[k]))
+    })
+  } catch {
+    return false
+  }
+}
+
+/**
+ * 재수집 병합: 이미 사진·키워드가 있는 대기 상품의 schedule 은 덮어쓰지 않는다.
+ * 기존 일차 행은 그대로 두고 비어 있는 칸(null·''·[])만 새 원문 값으로 채운다. 기존에 없던 일차는 덧붙인다.
+ * 사진·키워드(image*)는 새 행에 없으므로 어떤 경로로도 바뀌지 않는다.
+ */
+export function mergeHanjintourScheduleKeepingExisting(
+  existingJson: string,
+  freshRows: StoredDay[],
+): { rows: StoredDay[]; schedule: string } | null {
+  let existing: StoredDay[]
+  try {
+    const v = JSON.parse(existingJson) as unknown
+    if (!Array.isArray(v)) return null
+    existing = v.filter((x): x is StoredDay => !!x && typeof x === 'object' && !Array.isArray(x))
+  } catch {
+    return null
+  }
+  const freshByDay = new Map<number, StoredDay>()
+  for (const r of freshRows) {
+    const n = Number(r.day)
+    if (Number.isInteger(n) && n >= 1 && !freshByDay.has(n)) freshByDay.set(n, r)
+  }
+  const usedDays = new Set<number>()
+  const rows: StoredDay[] = existing.map((e) => {
+    const n = Number(e.day)
+    usedDays.add(n)
+    const f = freshByDay.get(n)
+    if (!f) return e
+    const out: StoredDay = { ...e }
+    for (const [k, val] of Object.entries(f)) {
+      if (/^image/i.test(k)) continue
+      if (k === 'meals') {
+        const em = (e.meals && typeof e.meals === 'object' ? e.meals : {}) as Record<string, unknown>
+        const fm = (val && typeof val === 'object' ? val : {}) as Record<string, unknown>
+        const merged: Record<string, unknown> = { ...em }
+        for (const [mk, mv] of Object.entries(fm)) if (isEmptyValue(merged[mk])) merged[mk] = mv
+        out.meals = merged
+        continue
+      }
+      if (isEmptyValue(out[k]) && !isEmptyValue(val)) out[k] = val
+      else if (!(k in out)) out[k] = val
+    }
+    return out
+  })
+  for (const [n, f] of freshByDay) if (!usedDays.has(n)) rows.push(f)
+  rows.sort((a, b) => (Number(a.day) || 0) - (Number(b.day) || 0))
+  return { rows, schedule: JSON.stringify(rows) }
+}

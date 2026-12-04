@@ -13,7 +13,12 @@ import {
   type HanjintourScheduleDay,
 } from '@/lib/hanjintour-parse'
 import { HANJINTOUR_SUPPLIER_KEY } from '@/lib/hanjintour-supplier-key'
-import { hanjintourItineraryDayInputs, hanjintourScheduleRow } from '@/lib/hanjintour-itinerary'
+import {
+  hanjintourItineraryDayInputs,
+  hanjintourScheduleHasPhotoOrKeyword,
+  hanjintourScheduleRow,
+  mergeHanjintourScheduleKeepingExisting,
+} from '@/lib/hanjintour-itinerary'
 import { upsertItineraryDays, type ItineraryDayInput } from '@/lib/upsert-itinerary-days-hanatour'
 import { ensureBrandIdForKey } from '@/lib/ensure-product-brand'
 import { computeDepartureSlotKeyFromDate } from '@/lib/departure-slot-key'
@@ -247,7 +252,7 @@ export async function applyHanjintourPendingPlan(
 
   const existing = await prisma.product.findUnique({
     where: { originSource_originCode: { originSource: plan.originSource, originCode: plan.originCode } },
-    select: { id: true, registrationStatus: true },
+    select: { id: true, registrationStatus: true, schedule: true },
   })
   if (existing?.registrationStatus === 'registered') return { ok: false, reason: 'already_public' }
 
@@ -262,13 +267,20 @@ export async function applyHanjintourPendingPlan(
     console.info('[hanjintour-register] geo tag skipped', { originCode: plan.originCode, reason: titleGeo.reason })
   }
 
+  // 이미 힐·사진 채움이 넣은 사진·키워드가 있는 대기 상품은 일정을 덮어쓰지 않고 빈 칸만 병합한다(사진·키워드·대표 사진 보존).
+  // 대표 사진(bgImage*)은 이 쓰기 어디에도 없다.
+  const keepExisting =
+    existing != null && existing.schedule != null && hanjintourScheduleHasPhotoOrKeyword(existing.schedule)
+      ? mergeHanjintourScheduleKeepingExisting(existing.schedule, JSON.parse(plan.scheduleJson) as Array<Record<string, unknown>>)
+      : null
+
   const data = {
     originSource: plan.originSource,
     originCode: plan.originCode,
     title: plan.title,
     originalTitle: plan.title,
     registrationStatus: HANJINTOUR_PENDING_STATUS,
-    schedule: plan.scheduleJson,
+    schedule: keepExisting ? keepExisting.schedule : plan.scheduleJson,
     priceFrom: plan.priceFrom,
     priceCurrency: 'KRW',
     airline: plan.airline,
@@ -336,10 +348,17 @@ export async function applyHanjintourPendingPlan(
   }
 
   // 원문 일정표(ItineraryDay): 게이트 no_itinerary_days 의 근거. 일정이 없으면 건드리지 않는다.
-  // 일정 덮어쓰기와 같은 수집 한 번 안에서 행을 맞춘다(삭제 후 재적재). 실패해도 pending 적재는 막지 않는다.
-  if (plan.itineraryDays.length > 0) {
+  // 일반: 같은 수집 한 번 안에서 삭제 후 재적재. 사진·키워드 보존 병합 상품: 삭제·재적재 없이 행이 0일 때만 만든다.
+  // 실패해도 pending 적재는 막지 않는다.
+  const itineraryDays = keepExisting ? hanjintourItineraryDayInputs(keepExisting.rows) : plan.itineraryDays
+  if (itineraryDays.length > 0) {
     try {
-      await upsertItineraryDays(prisma, product.id, plan.itineraryDays)
+      if (keepExisting) {
+        const have = await prisma.itineraryDay.count({ where: { productId: product.id } })
+        if (have === 0) await upsertItineraryDays(prisma, product.id, itineraryDays)
+      } else {
+        await upsertItineraryDays(prisma, product.id, itineraryDays)
+      }
     } catch (e) {
       console.warn('[hanjintour-register] itinerary days skipped', { productId: product.id, error: String(e) })
     }
