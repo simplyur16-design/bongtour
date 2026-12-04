@@ -78,6 +78,7 @@ import {
 } from '@/lib/browse-master-geo-continents'
 import { SPORTS_THEME_TAG_VALUES, type SportsThemeTag } from '@/lib/product-listing-kind'
 import { createOverseasBrowseGeoResolver } from '@/lib/overseas-browse-geo-fields'
+import { computeGeoTextCountryKeys } from '@/lib/overseas-country-text-evidence'
 import { buildBrowseItemFilterMeta } from '@/lib/products-browse-client-sidebar'
 import { isOverseasHubFullCatalogQueryKey } from '@/lib/products-browse-hub-query'
 import {
@@ -923,6 +924,18 @@ export async function productsBrowseBuildPayload(queryKey: string) {
               nodeKey: t.nodeKey ?? null,
             })),
             cityTags: (p.cityTags ?? []).map((t) => ({ cityKey: t.cityKey })),
+            // 복합(2개국+) 상품이 국가 페이지에 들어갈 근거 — 서버 browse 문구 규칙과 클라이언트 태그 필터를 맞춘다
+            geoTextCountryKeys: computeGeoTextCountryKeys(
+              {
+                title: p.title,
+                originSource: p.originSource,
+                primaryDestination: p.primaryDestination,
+                destinationRaw: p.destinationRaw,
+                destination: p.destination,
+                primaryRegion: p.primaryRegion,
+              },
+              (p.countryTags ?? []).map((t) => t.countryKey),
+            ),
           }
         : {}),
       sportsThemeTags: normalizeSportsThemeTagsForBrowse(p.sportsThemeTag),

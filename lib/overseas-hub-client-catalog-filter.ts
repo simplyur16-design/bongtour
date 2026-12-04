@@ -18,6 +18,7 @@ import { filterCatalogByMegaRegionTab } from '@/lib/overseas-hub-mega-region-buc
 import { isMegaMenuRegionCityGroupTabId } from '@/lib/overseas-mega-region-city-group'
 import { parseBrowseQuery } from '@/lib/products-browse-query'
 import { isAirHotelProduct, parseAirHotelBrowseTypeParam } from '@/lib/air-hotel-product-ssot'
+import { dropCompoundWithoutCountryTextEvidence } from '@/lib/overseas-country-text-evidence'
 
 // REGRESSION-FREEZE[overseas-hub-geo-tag-filter]: hub client filter uses ProductCityTag — manifest
 // REGRESSION-FREEZE[mega-menu-mid-leaf-tag-filter]: mid=group tags first, leaf=city narrow — manifest
@@ -229,7 +230,7 @@ function filterOverseasHubCatalogByMenuGroup(
  * 중분류=그룹 태그, 하분류=중분류 풀에서 city 재좁힘.
  * type=travel·기본=패키지, type=air-hotel=자유여행. 혼입(all) 금지.
  */
-export function filterOverseasHubCatalogByUrl(
+function filterOverseasHubCatalogByUrlCore(
   items: ResultItem[],
   searchParams: URLSearchParams,
 ): ResultItem[] {
@@ -307,4 +308,18 @@ export function filterOverseasHubCatalogByUrl(
   }
 
   return typed
+}
+
+/**
+ * 해외 허브 URL 필터(공개 진입점) — 태그 필터 결과에서, URL 국가를 태그만 갖고 제목·목적지 문구 근거가 없는
+ * 복합(2개국+) 상품을 뺀다. 서버 browse 목록과 같은 카드가 남도록 하는 단일 규칙.
+ */
+export function filterOverseasHubCatalogByUrl(
+  items: ResultItem[],
+  searchParams: URLSearchParams,
+): ResultItem[] {
+  const result = filterOverseasHubCatalogByUrlCore(items, searchParams)
+  const country = (searchParams.get('country') ?? '').trim()
+  if (!country) return result
+  return dropCompoundWithoutCountryTextEvidence(result, resolveBrowseCountryParamToCountryKeySlugs(country))
 }

@@ -14,6 +14,8 @@ type Props = {
   interleaveEsim?: boolean
   /** 모바일(lg 미만)만 이 출발지로 거른다. PC 줄은 전체 */
   mobileDeparturePick?: MobileDeparturePick
+  /** 나라 페이지 — 대표 카드는 이 나라 자기 상품 우선 */
+  heroPreferCountryKeys?: readonly string[]
 }
 
 /**
@@ -29,6 +31,7 @@ export default function ProductHubSectionGallery({
   scopeKey,
   interleaveEsim = false,
   mobileDeparturePick,
+  heroPreferCountryKeys,
 }: Props) {
   if (items.length === 0) return null
   const mobileItems = mobileDeparturePick ? selectMobileDepartureItems(items, mobileDeparturePick) : items
@@ -53,6 +56,7 @@ export default function ProductHubSectionGallery({
             rotationSeed={rotationSeed}
             scopeKey={mobileDeparturePick ? `${scopeKey}-${mobileDeparturePick}` : scopeKey}
             interleaveEsim={interleaveEsim}
+            heroPreferCountryKeys={heroPreferCountryKeys}
           />
         )}
       </div>
