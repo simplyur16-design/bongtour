@@ -20,6 +20,7 @@
  * REGRESSION-FREEZE[heal-never-write-product-title]: Product.title 힐 미기록 — manifest
  * REGRESSION-FREEZE[heal-write-guard-registered]: registered inferred 필드 skip·audit — manifest
  */
+import { selectHealQueueOpenFirst } from '@/lib/register-pre-photo-heal-queue-order'
 import { isRegisterIngestDomesticKoreaProduct } from '@/lib/register-ingest-reject-domestic-korea'
 import {
   decideHealFieldWrite,
@@ -141,6 +142,40 @@ function parseScheduleRows(raw: string | null): Array<Record<string, unknown>> {
   }
 }
 
+const HEAL_SCAN_SELECT = {
+  id: true,
+  title: true,
+  originalTitle: true,
+  rawTitle: true,
+  summary: true,
+  highlightPoints: true,
+  highlightPointsRaw: true,
+  hotelSummaryText: true,
+  themeTags: true,
+  destination: true,
+  originSource: true,
+  originUrl: true,
+  countryKey: true,
+  schedule: true,
+  bgImageUrl: true,
+  listingKind: true,
+  productType: true,
+  sportsThemeTag: true,
+  rawMeta: true,
+  registrationStatus: true,
+  localDepartureTag: true,
+  departureAirportLabel: true,
+  airline: true,
+  includedText: true,
+  rejectReason: true,
+  rejectedAt: true,
+  autoRegisterBlockReason: true,
+  registerPrePhotoQueueReady: true,
+  registerPhotosReady: true,
+  brand: { select: { brandKey: true } },
+  departures: { select: { outboundDepartureAirport: true }, take: 20 },
+} as const
+
 export async function healPendingRegisterPrePhoto(
   opts?: HealPendingPrePhotoOpts,
 ): Promise<HealPendingPrePhotoResult> {
@@ -155,57 +190,24 @@ export async function healPendingRegisterPrePhoto(
   }
 
   // REGRESSION-FREEZE[register-schedule-terms-penalty-not-place]: registered도 일정 scrub — manifest
+  // 대기·차단만 넣는다(사장님 16:44). 공개(registrationStatus: 'registered')는 큐에 넣지 않는다 — lib/register-pre-photo-heal-queue-order.ts
   const products = await withPrismaRetry(
     'heal-pending-scan',
-    () =>
-      prisma.product.findMany({
-    where: opts?.productId
-      ? { id: opts.productId }
-      : {
-          OR: [
-            { registrationStatus: null },
-            { registrationStatus: '' },
-            { registrationStatus: 'pending' },
-            { registrationStatus: REGISTER_PRE_PHOTO_BLOCKED_STATUS },
-            { registrationStatus: 'registered' },
-          ],
-        },
-    orderBy: { updatedAt: 'asc' },
-    take: opts?.productId ? 1 : limit,
-    select: {
-      id: true,
-      title: true,
-      originalTitle: true,
-      rawTitle: true,
-      summary: true,
-      highlightPoints: true,
-      highlightPointsRaw: true,
-      hotelSummaryText: true,
-      themeTags: true,
-      destination: true,
-      originSource: true,
-      originUrl: true,
-      countryKey: true,
-      schedule: true,
-      bgImageUrl: true,
-      listingKind: true,
-      productType: true,
-      sportsThemeTag: true,
-      rawMeta: true,
-      registrationStatus: true,
-      localDepartureTag: true,
-      departureAirportLabel: true,
-      airline: true,
-      includedText: true,
-      rejectReason: true,
-      rejectedAt: true,
-      autoRegisterBlockReason: true,
-      registerPrePhotoQueueReady: true,
-      registerPhotosReady: true,
-      brand: { select: { brandKey: true } },
-      departures: { select: { outboundDepartureAirport: true }, take: 20 },
+    async () => {
+      if (opts?.productId) {
+        return prisma.product.findMany({
+          where: { id: opts.productId },
+          orderBy: { updatedAt: 'asc' },
+          take: 1,
+          select: HEAL_SCAN_SELECT,
+        })
+      }
+      const picked = await selectHealQueueOpenFirst(
+        (args) => prisma.product.findMany({ ...args, select: HEAL_SCAN_SELECT }),
+        limit,
+      )
+      return picked.rows
     },
-      }),
     8,
   )
 

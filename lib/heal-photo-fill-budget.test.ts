@@ -27,7 +27,7 @@ describe('heal photo fill budget', () => {
         now += ms
       },
     }
-    const run = new HealPhotoFillRun(clock, 10, HEAL_PIXABAY_PACE_PER_MINUTE)
+    const run = new HealPhotoFillRun(clock, 10, HEAL_PIXABAY_PACE_PER_MINUTE, { gapMinMs: 0, gapMaxMs: 0 })
     for (let i = 0; i < HEAL_PIXABAY_PACE_PER_MINUTE; i++) {
       expect(await run.waitForNextCall()).toBe(true)
       now += 100

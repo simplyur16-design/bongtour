@@ -14,21 +14,22 @@ describe('12:30 pixabay-defer rate_limited after one search', () => {
     expect(isPixabayRateLimitStatus(403)).toBe(true)
   })
 
-  it('image download 429 defers the run; 403/404 skip the slot only and all 4xx are logged', () => {
-    // 12:30: 검색 1회 200·remaining 99 뒤 풀 저장 성공, 이후 47상품이 slots 로그로 rate_limited.
-    // 검색 한도(헤더 0·API 429)가 아니라 largeImageURL 내려받기 상태가 회차 전체를 세운 경로.
-    // 404/403까지 회차를 세우면 안 되지만, 이미지 CDN 429를 칸만 건너뛰면 같은 URL을 폭주한다.
+  it('image download 429 skips only that slot (16:10 policy); 403/404 skip the slot; all 4xx are logged', () => {
+    // 12:30·14:30·15:30: 검색 4회 200 뒤 내려받기 429 하나가 회차 전체를 세웠다.
+    // 사장님 16:10: 요청 사이 1~2초 간격을 두고, 429면 그 칸만 건너뛴다(연속 3번이면 폭주 방지로 회차만 멈춤).
     expect(jobSrc).toMatch(/pixabay-image-skip/)
-    expect(jobSrc).toMatch(/noteHttpStatus\(429\)/)
+    expect(jobSrc).toMatch(/noteImage429\(\)/)
     expect(jobSrc).not.toMatch(/noteHttpStatus\(img\.status\)/)
+    expect(jobSrc).not.toMatch(/noteHttpStatus\(429\)/)
     expect(jobSrc).toMatch(/source: 'image'/)
     const run = new HealPhotoFillRun()
     run.noteHttpStatus(403)
     expect(run.deferred).toBe('rate_limited')
-    // 이미지 403은 잡 소스에서 noteHttpStatus를 호출하지 않는다(위 regex). 429만 회차 중단.
     const fresh = new HealPhotoFillRun()
     expect(fresh.deferred).toBeNull()
     expect(fresh.canStartProduct()).toBe(true)
+    expect(fresh.noteImage429()).toBe('skip_slot')
+    expect(fresh.deferred).toBeNull()
   })
 
   it('keeps waitForNextCall before search and 80/min cap', () => {
