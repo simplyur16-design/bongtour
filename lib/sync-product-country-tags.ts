@@ -128,7 +128,11 @@ function buildMultiCountryTagRows(
   }
 
   const mapped = ordered.map((countryKey, i) => {
-    const groupKey = groupKeyForMasterCountryTag(countryKey) ?? fallbackGroupKey(countryKey)
+    // REGRESSION-FREEZE[ingest-region-guard-1204]: 대표 국가(primary)는 트리 groupKey가 없어도(말레이시아·홍콩 등) 등록 geo의 groupKey로 항상 포함 — 맞는 나라가 빠지고 틀린 나라만 남던 대체 오염 방지
+    const groupKey =
+      groupKeyForMasterCountryTag(countryKey) ??
+      fallbackGroupKey(countryKey) ??
+      (countryKey === primary ? geo.groupKey?.trim() || null : null)
     if (!groupKey) return null
     const defaultNk = defaultNodeKeyForMasterCountryTag(countryKey)
     const nodeKey =

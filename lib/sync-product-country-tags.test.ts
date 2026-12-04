@@ -70,3 +70,34 @@ describe('syncProductCountryTags — 제목 국가 groupKey 보강', () => {
     expect(keys).not.toContain('hong-kong')
   })
 })
+
+// REGRESSION-FREEZE[ingest-region-guard-1204]: 대표 국가(primary)는 트리 groupKey가 없어도 항상 태그에 남는다 + 말라카 일차 오염 방지
+describe('syncProductCountryTags — ingest-region-guard-1204', () => {
+  beforeEach(() => resetMegaMenuSsotCityKeysCache())
+  const MY = [
+    { countryKey: 'malaysia', koreanLabel: '말레이시아' },
+    { countryKey: 'thailand', koreanLabel: '태국' },
+    { countryKey: 'singapore', koreanLabel: '싱가포르' },
+    { countryKey: 'greece', koreanLabel: '그리스' },
+    { countryKey: 'chile', koreanLabel: '칠레' },
+    { countryKey: 'netherlands', koreanLabel: '네덜란드' },
+    { countryKey: 'japan', koreanLabel: '일본' },
+  ]
+  it('primary(malaysia)는 groupKey 가 트리에 없어도 다국가 태그에서 빠지지 않는다', async () => {
+    const { db, tags } = fakeDb(MY)
+    await syncProductCountryTags(
+      db as never,
+      'p1',
+      { countryKey: 'malaysia', nodeKey: null, groupKey: 'sea-taiwan-south-asia' } as never,
+      {
+        title: '쿠알라룸푸르 4일',
+        primaryDestination: '쿠알라룸푸르',
+        destinationRaw: null,
+        scheduleHaystack: '쿠알라룸푸르 시내관광\n방콕 시내관광\n도쿄 시내관광\n싱가포르 시내관광',
+      },
+    )
+    const keys = tags.map((t) => t.countryKey)
+    expect(keys).toContain('malaysia')
+    expect(tags.find((t) => t.countryKey === 'malaysia')?.isPrimary).toBe(true)
+  })
+})
