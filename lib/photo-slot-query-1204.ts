@@ -10,6 +10,7 @@
  */
 import { planDayPhotoSave, type DaySaveRow } from '@/lib/photo-day-save-gate-1128'
 import { foldPhotoText, scheduleOtherDaysText, scheduleRowSupplierText, sightProfile, sightSearchQueries } from '@/lib/photo-autofill-sight'
+import { photoCountryConflictsPrimaryDay, primaryDayPlaceText } from '@/lib/photo-slot-country-1204'
 
 /** 한 칸에서 부르는 검색어 수 상한(첫 검색어로 맞는 사진이 없을 때만 둘째를 부른다). */
 export const PHOTO_SLOT_MAX_QUERIES = 2
@@ -103,8 +104,11 @@ export function buildPixabaySlotQueries(
     return { queries: [], sights: [], reason: plan.action === 'empty' ? `empty:${plan.reason}` : `skip:${plan.reason}` }
   }
   const queries: SlotSearchQuery[] = []
+  const primaryPlace = primaryDayPlaceText(row)
   for (const sight of plan.sights) {
     if (sightIsDeparturePortCityNotOnDay(sight, row)) continue
+    // 제목 앞자리 나라와 다른 명소(리마 일차의 테오티우아칸, 멕시코시티 일차의 이과수)는 검색하지 않는다.
+    if (primaryPlace && photoCountryConflictsPrimaryDay(primaryPlace, sight)) continue
     const q = sightSearchQueries(sight)[0]
     if (!q || !slotQueryIsUsable(q)) continue
     if (queries.some((x) => x.q.toLowerCase() === q.toLowerCase())) continue

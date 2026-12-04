@@ -829,6 +829,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
           const { searchPixabayCandidates, loadPixabayQueryCacheFromFile, defaultPixabayQueryCachePath, isPixabayStopped } = await import('@/lib/pixabay-service')
           const { pixabayCandidateMatchesDayPlace, buildHealPersistWrite: planPhotoWrite } = await import('@/lib/register-gate-v2-heal')
           const { pickPixabayForSlotQuery } = await import('@/lib/photo-slot-pick-1204')
+          const { collectUsedPixabaySourceIds, candidatePhotoMeta, normalizePixabaySourceId, photoCountryConflictsPrimaryDay, photoMetaHasOffDayCity, primaryDayPlaceText } = await import('@/lib/photo-slot-country-1204')
           const { savePhotoToPool } = await import('@/lib/photo-pool')
           loadPixabayQueryCacheFromFile(defaultPixabayQueryCachePath())
           let days = Array.isArray(gateProduct.schedule)
@@ -841,6 +842,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
                   return []
                 }
               })()
+          const usedSourceIds = collectUsedPixabaySourceIds(days)
           let filled = 0
           for (const slot of stillOpen) {
             // 검색할 명소가 없는 칸(searchQueries=[])은 호출하지 않는다. undefined 면 옛 한글 query 한 번.
@@ -852,6 +854,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
             if (attempts.length === 0) continue
             const dayRow = days.find((d) => d.day === slot.day)
             const placeText = slot.query || [dayRow?.title, dayRow?.routeText, dayRow?.city].filter(Boolean).join(' ')
+            const primaryPlace = primaryDayPlaceText({ title: dayRow?.title, city: dayRow?.city })
             let pick: import('@/lib/photo-autofill-gate').AutofillCandidate | undefined
             let attemptsDone = 0
             for (const attempt of attempts) {
@@ -867,8 +870,20 @@ export async function runAutoPhotoRegisterJob(opts?: {
                 break
               }
               pick = attempt.v2
-                ? pickPixabayForSlotQuery(rows, attempt.v2, { productId: id, slotText: `${placeText} ${p.destination ?? ''} ${p.country ?? ''}` }).pick ?? undefined
-                : rows.find((c) => pixabayCandidateMatchesDayPlace(c, placeText))
+                ? pickPixabayForSlotQuery(rows, attempt.v2, {
+                    productId: id,
+                    slotText: `${placeText} ${p.destination ?? ''} ${p.country ?? ''}`,
+                    primaryPlace,
+                    usedSourceIds,
+                  }).pick ?? undefined
+                : rows.find((c) => {
+                    const meta = candidatePhotoMeta(c)
+                    const srcId = normalizePixabaySourceId(c.id)
+                    if (srcId && usedSourceIds.has(srcId)) return false
+                    if (primaryPlace && photoCountryConflictsPrimaryDay(primaryPlace, meta)) return false
+                    if (photoMetaHasOffDayCity([primaryPlace, attempt.sight ?? ''].join(' '), meta)) return false
+                    return pixabayCandidateMatchesDayPlace(c, placeText)
+                  })
               if (pick?.url) break
             }
             // 마감·한도로 검색어를 다 못 불렀고 고른 사진도 없으면 이 상품의 남은 칸도 멈춘다.
@@ -912,6 +927,8 @@ export async function runAutoPhotoRegisterJob(opts?: {
                 : d,
             )
             filled++
+            const usedId = normalizePixabaySourceId(pick.id)
+            if (usedId) usedSourceIds.add(usedId)
           }
           if (filled > 0) {
             const sched = JSON.stringify(days)
