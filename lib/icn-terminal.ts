@@ -20,6 +20,7 @@
  * - 공동운항(코드셰어)로 표기된 상품·구간('(공동운항)'·코드셰어)은 판매 항공사로 터미널을 정하지 않고 '터미널 확인 필요'(사장님 2026-12-04 17:47).
  * - 체크인 카운터·구역(A~K 등) 문구는 공식 근거가 없어 고객 화면에 내지 않는다.
  * REGRESSION-FREEZE[icn-terminal-1204]
+ * REGRESSION-FREEZE[icn-terminal-mixed-weekly-1204]
  * - 목록에 없는 항공사, 날짜상 취항 전, 입력 없음, 둘 이상으로 해석되는 입력은 추측하지 않고 '터미널 확인 필요'를 돌려준다.
  * - 날짜는 한국시간(KST) 기준 YYYY-MM-DD. 변경일 00:00부터 새 터미널.
  * - 항공사 표를 고치면 ICN_TERMINAL_TABLE_VERIFIED_AT 도 같이 갱신한다.
@@ -103,8 +104,8 @@ export function shouldSuppressIcnTerminalGuide(input: {
   const airports = (input.departureAirports ?? []).map((a) => String(a ?? '').trim()).filter(Boolean)
   if (airports.length === 0) return false
   const hasGimpo = airports.some((a) => textLooksLikeGimpoAirport(a) || isGimpoAirportLabel(a))
-  const hasIcn = airports.some((a) => /인천|\bICN\b/i.test(a))
-  return hasGimpo && !hasIcn
+  // 사장님 2026-12-04 18:22: 인천+김포 혼합 출발도 상담 안내(인천 터미널을 단정하지 않음).
+  return hasGimpo
 }
 
 

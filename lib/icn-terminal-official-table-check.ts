@@ -4,8 +4,11 @@
  *
  * 크론은 기본 꺼짐. 켜는 방법(env 값은 저장소에 넣지 않음):
  *   ICN_TERMINAL_OFFICIAL_TABLE_CHECK_CRON=1
- * 을 운영 환경에만 설정한 뒤, 하루 한 번 POST /api/cron/icn-terminal-official-table-check
- * (헤더 x-bongtour-cron-secret) 또는 `npx tsx scripts/icn-terminal-official-table-check.ts`.
+ * 을 운영 환경에만 설정한다. 워커는 매주 월요일 08:00(KST, Asia/Seoul)에
+ * POST /api/cron/icn-terminal-official-table-check (헤더 x-bongtour-cron-secret)를 호출한다.
+ * env 가 없으면 스케줄은 등록돼 있어도 실행은 건너뛴다. 수동은
+ * `npx tsx scripts/icn-terminal-official-table-check.ts`.
+ * 표는 자동으로 고치지 않는다.
  */
 import {
   ICN_TERMINAL_SOURCE_URL,
@@ -18,6 +21,11 @@ import {
 
 export const ICN_TERMINAL_TABLE_CHECK_LOG_KEY = 'icn-terminal-official-table-check'
 export const ICN_TERMINAL_TABLE_CHECK_CRON_ENV = 'ICN_TERMINAL_OFFICIAL_TABLE_CHECK_CRON'
+/** 매주 월요일 08:00 KST. node-cron + timezone Asia/Seoul. */
+export const ICN_TERMINAL_OFFICIAL_TABLE_CHECK_CRON_EXPR = '0 8 * * 1'
+export const ICN_TERMINAL_OFFICIAL_TABLE_CHECK_CRON_TZ = 'Asia/Seoul'
+/** airport.kr fetch 제한(ms). */
+export const ICN_TERMINAL_TABLE_CHECK_FETCH_TIMEOUT_MS = 20_000
 
 export type OfficialAirportKrAirlineRow = {
   name: string
@@ -186,6 +194,7 @@ export async function fetchAirportKrAirlineListHtml(
 ): Promise<string> {
   const res = await fetcher(ICN_TERMINAL_SOURCE_URL, {
     headers: { 'user-agent': 'bongtour-icn-terminal-table-check/1.0' },
+    signal: AbortSignal.timeout(ICN_TERMINAL_TABLE_CHECK_FETCH_TIMEOUT_MS),
   })
   if (!res.ok) throw new Error(`airport.kr HTTP ${res.status}`)
   return res.text()

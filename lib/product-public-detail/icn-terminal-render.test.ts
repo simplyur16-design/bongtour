@@ -168,6 +168,19 @@ describe('applyIcnTerminalGuideToDetailModel — 김포·공동운항·일정표
       })
     )
     expect(vpOf(byAirport).meetingInfoRaw).toBeNull()
+
+    // 사장님 2026-12-04 18:22: 인천+김포 혼합 출발도 상담 안내
+    const mixed = applyIcnTerminalGuideToDetailModel(
+      model({
+        meetingInfoRaw: OLD_KE,
+        departureKeyFactsByDate: {
+          '2027-03-01': { airline: '대한항공', outbound: { departureAirport: 'ICN' } },
+          '2027-03-08': { airline: '아시아나항공', outbound: { departureAirport: 'GMP' } },
+        },
+      })
+    )
+    expect(vpOf(mixed).meetingInfoRaw).toBeNull()
+    expect(vpOf(mixed).meetingFallbackText).toBe(DEFAULT_MEETING_FALLBACK)
   })
 
   it("공동운항 표기 상품은 판매 항공사 터미널을 쓰지 않고 '터미널 확인 필요'", () => {

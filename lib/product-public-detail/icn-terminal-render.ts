@@ -9,6 +9,7 @@
  * - 일정표 key facts meetingSummary 의 체크인 구역 문구는 출력 전에 제거(원문 DB 불변)
  */
 // REGRESSION-FREEZE[icn-terminal-1204]: 지방·김포는 상담 안내, 공동운항은 확인 필요, 체크인 구역 비노출, DB 불변
+// REGRESSION-FREEZE[icn-terminal-mixed-weekly-1204]: 인천+김포 혼합 출발도 상담 안내
 import {
   ICN_CODESHARE_NOTE,
   shouldSuppressIcnTerminalGuide,

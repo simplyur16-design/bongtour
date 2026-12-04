@@ -243,7 +243,9 @@ describe('icn-terminal — 김포·지방 출발 억제와 체크인 구역 제�
     expect(shouldSuppressIcnTerminalGuide({ title: '[부산출발] [대한항공+김포出] 북경 4일' })).toBe(false)
     expect(shouldSuppressIcnTerminalGuide({ airportLabel: 'busan' })).toBe(true)
     expect(shouldSuppressIcnTerminalGuide({ departureAirports: ['GMP', '김포공항'] })).toBe(true)
-    expect(shouldSuppressIcnTerminalGuide({ departureAirports: ['ICN', 'GMP'] })).toBe(false)
+    expect(shouldSuppressIcnTerminalGuide({ departureAirports: ['ICN'] })).toBe(false)
+    // 사장님 2026-12-04 18:22: 인천+김포 혼합 출발도 상담 안내
+    expect(shouldSuppressIcnTerminalGuide({ departureAirports: ['ICN', 'GMP'] })).toBe(true)
   })
 
   it('체크인 A~K 구역 문구를 고객 출력용으로 제거한다', () => {
