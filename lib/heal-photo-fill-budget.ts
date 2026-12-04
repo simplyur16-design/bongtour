@@ -8,6 +8,17 @@
 export const HEAL_PHOTO_PRODUCT_CAP_ENV = 'BONGTOUR_HEAL_PHOTO_PRODUCT_CAP'
 export const DEFAULT_HEAL_PHOTO_PRODUCT_CAP = 100
 export const HEAL_PIXABAY_PACE_PER_MINUTE = 80
+/**
+ * 사장님 16:10 '속도텀을 1초~2초 주면 되잖아?' — Pixabay 검색과 사진(largeImageURL) 내려받기 모두
+ * 요청 사이에 1.2~1.8초 간격을 둔다(14:30·15:30 회차 모두 검색 4회 직후 내려받기가 연달아 나가 429).
+ * 간격은 검색·내려받기가 한 줄로 공유한다. 분당 80회 상한은 두 종류 합산으로 그대로 유지한다.
+ */
+export const PIXABAY_REQUEST_GAP_MIN_MS = 1200
+export const PIXABAY_REQUEST_GAP_MAX_MS = 1800
+/** 사진 내려받기 429 뒤 다음 요청 전 추가 대기(재시도 폭주 금지) */
+export const PIXABAY_IMAGE_429_COOLDOWN_MS = 10_000
+/** 사진 내려받기 429가 이만큼 연속이면 이 회차는 멈춘다(칸 하나만 429면 그 칸만 건너뜀) */
+export const PIXABAY_IMAGE_429_CONSECUTIVE_STOP = 3
 const MINUTE_MS = 60_000
 
 export function healPhotoProductCap(env: Record<string, string | undefined> = process.env): number {
@@ -27,6 +38,18 @@ const realClock: HealPhotoFillClock = {
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
 }
 
+export type HealPhotoFillSpacing = {
+  gapMinMs: number
+  gapMaxMs: number
+  random: () => number
+}
+
+const DEFAULT_SPACING: HealPhotoFillSpacing = {
+  gapMinMs: PIXABAY_REQUEST_GAP_MIN_MS,
+  gapMaxMs: PIXABAY_REQUEST_GAP_MAX_MS,
+  random: Math.random,
+}
+
 export type HealPhotoFillDeferReason = 'product_cap' | 'rate_limited' | null
 
 /**
@@ -38,13 +61,25 @@ export class HealPhotoFillRun {
   private filledProducts = 0
   private callTimes: number[] = []
   private deferReason: HealPhotoFillDeferReason = null
+  private lastRequestAt: number | null = null
+  private cooldownUntil = 0
+  private consecutiveImage429 = 0
+  private imageSkipped429 = 0
+  private readonly spacing: HealPhotoFillSpacing
   constructor(
     private readonly clock: HealPhotoFillClock = realClock,
     cap: number = DEFAULT_HEAL_PHOTO_PRODUCT_CAP,
     pacePerMinute: number = HEAL_PIXABAY_PACE_PER_MINUTE,
+    spacing: Partial<HealPhotoFillSpacing> = {},
   ) {
     this.cap = cap
     this.pacePerMinute = pacePerMinute
+    this.spacing = { ...DEFAULT_SPACING, ...spacing }
+  }
+
+  /** 사진 내려받기 429로 건너뛴 칸 수(이 회차) */
+  get imageSlotsSkippedBy429(): number {
+    return this.imageSkipped429
   }
 
   get deferred(): HealPhotoFillDeferReason {
@@ -79,11 +114,46 @@ export class HealPhotoFillRun {
   }
 
   /**
-   * Wait so the next call stays at or under pacePerMinute (default 80/min).
-   * If already rate-limited, returns false and does not wait.
+   * 사진 내려받기가 429(HTTP)일 때: 그 칸만 건너뛴다(보류 유지). 회차는 멈추지 않는다.
+   * 연속 PIXABAY_IMAGE_429_CONSECUTIVE_STOP 번이면 폭주 방지로 이 회차를 멈춘다.
+   * 다음 요청 전 PIXABAY_IMAGE_429_COOLDOWN_MS 를 더 기다린다.
+   */
+  noteImage429(): 'skip_slot' | 'stop_run' {
+    this.imageSkipped429 += 1
+    this.consecutiveImage429 += 1
+    this.cooldownUntil = this.clock.now() + PIXABAY_IMAGE_429_COOLDOWN_MS
+    if (this.consecutiveImage429 >= PIXABAY_IMAGE_429_CONSECUTIVE_STOP) {
+      this.deferReason = 'rate_limited'
+      return 'stop_run'
+    }
+    return 'skip_slot'
+  }
+
+  /** 사진 내려받기가 성공(또는 429가 아닌 다른 응답)하면 연속 429 횟수를 0으로. */
+  noteImageNot429(): void {
+    this.consecutiveImage429 = 0
+  }
+
+  /** 사진 내려받기 직전 호출. 검색과 같은 간격·분당 상한을 공유한다. */
+  waitForImageDownload(): Promise<boolean> {
+    return this.waitForNextCall()
+  }
+
+  /**
+   * Wait so the next call stays at or under pacePerMinute (default 80/min), with a 1.2~1.8s gap between any two
+   * Pixabay requests (search or image download). If already rate-limited, returns false and does not wait.
    */
   async waitForNextCall(): Promise<boolean> {
     if (this.deferReason) return false
+    {
+      const t = this.clock.now()
+      const span = Math.max(0, this.spacing.gapMaxMs - this.spacing.gapMinMs)
+      const gap = this.spacing.gapMinMs + this.spacing.random() * span
+      const gapWait = this.lastRequestAt == null ? 0 : this.lastRequestAt + gap - t
+      const coolWait = this.cooldownUntil - t
+      const wait = Math.max(gapWait, coolWait)
+      if (wait > 0) await this.clock.sleep(wait)
+    }
     const now = this.clock.now()
     this.callTimes = this.callTimes.filter((t) => now - t < MINUTE_MS)
     if (this.callTimes.length >= this.pacePerMinute) {
@@ -93,7 +163,9 @@ export class HealPhotoFillRun {
       const after = this.clock.now()
       this.callTimes = this.callTimes.filter((t) => after - t < MINUTE_MS)
     }
-    this.callTimes.push(this.clock.now())
+    const at = this.clock.now()
+    this.callTimes.push(at)
+    this.lastRequestAt = at
     return true
   }
 }
