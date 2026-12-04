@@ -13,6 +13,8 @@ import {
   type HanjintourScheduleDay,
 } from '@/lib/hanjintour-parse'
 import { HANJINTOUR_SUPPLIER_KEY } from '@/lib/hanjintour-supplier-key'
+import { hanjintourItineraryDayInputs, hanjintourScheduleRow } from '@/lib/hanjintour-itinerary'
+import { upsertItineraryDays, type ItineraryDayInput } from '@/lib/upsert-itinerary-days-hanatour'
 import { ensureBrandIdForKey } from '@/lib/ensure-product-brand'
 import { computeDepartureSlotKeyFromDate } from '@/lib/departure-slot-key'
 import { recomputeProductDepartureCacheSafe } from '@/lib/product-departure-cache'
@@ -66,6 +68,8 @@ export type HanjintourPendingPlan = {
   title: string
   registrationStatus: typeof HANJINTOUR_PENDING_STATUS
   scheduleJson: string
+  /** 원문 일정에서 만든 ItineraryDay 입력(일차별 원문 보존 계층). 일정이 없으면 빈 배열 */
+  itineraryDays: ItineraryDayInput[]
   priceFrom: number
   airline: string | null
   duration: string | null
@@ -84,16 +88,13 @@ function originalPositiveInt(n: number | null | undefined): number | null | 'bad
   return n
 }
 
+/** 일차 행: 원문 필드(cities·spots·hotels·meals·description)에 일차 title·routeText·호텔·식사 문구를 원문 이름만으로 더한다. */
+function scheduleRows(days: HanjintourScheduleDay[] | undefined) {
+  return (days ?? []).map((d) => hanjintourScheduleRow(d))
+}
+
 function scheduleJson(days: HanjintourScheduleDay[] | undefined): string {
-  const rows = (days ?? []).map((d) => ({
-    day: d.day,
-    description: d.descriptions.join('\n'),
-    cities: d.cities,
-    spots: d.spots,
-    hotels: d.hotels,
-    meals: d.meals,
-  }))
-  return JSON.stringify(rows)
+  return JSON.stringify(scheduleRows(days))
 }
 
 /**
@@ -142,6 +143,7 @@ export function planHanjintourPendingEnqueue(input: HanjintourRegisterInput): Ha
     title,
     registrationStatus: HANJINTOUR_PENDING_STATUS,
     scheduleJson: scheduleJson(input.days),
+    itineraryDays: hanjintourItineraryDayInputs(scheduleRows(input.days)),
     priceFrom,
     airline: departures.find((d) => d.airline)?.airline ?? null,
     duration: input.duration ?? null,
@@ -331,6 +333,16 @@ export async function applyHanjintourPendingPlan(
       create,
       update,
     })
+  }
+
+  // 원문 일정표(ItineraryDay): 게이트 no_itinerary_days 의 근거. 일정이 없으면 건드리지 않는다.
+  // 일정 덮어쓰기와 같은 수집 한 번 안에서 행을 맞춘다(삭제 후 재적재). 실패해도 pending 적재는 막지 않는다.
+  if (plan.itineraryDays.length > 0) {
+    try {
+      await upsertItineraryDays(prisma, product.id, plan.itineraryDays)
+    } catch (e) {
+      console.warn('[hanjintour-register] itinerary days skipped', { productId: product.id, error: String(e) })
+    }
   }
 
   // REGRESSION-FREEZE[departure-cache-from-rows]: 출발 row 쓰기 직후 캐시 재계산 — manifest
