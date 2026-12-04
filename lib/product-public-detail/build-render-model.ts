@@ -816,7 +816,16 @@ export async function buildProductPublicDetailRenderModel(
           : departures[0]?.carrierName ?? null,
       structuredAirlineName: (structured?.airlineName as string | undefined) ?? null,
       productAirline: travelProduct.airline ?? null,
-    })
+    }),
+    {
+      // 인천공항 터미널은 출발 회차 항공사(+출발일)별로 판정 — 대표 1곳만 보여 주면 다른 항공사 출발일 고객이 오안내된다.
+      carriers: (verygoodtourPublicRowFactsOnly && verygoodPublicRepDeparture
+        ? [verygoodPublicRepDeparture]
+        : departures
+      ).map((d) => ({ name: d.carrierName ?? null, date: d.departureDate ?? null })),
+      // 지방출발(부산·대구·청주·제주 등)은 인천공항 터미널을 안내하지 않는다.
+      localDeparture: homeDepartureAirportDisplayText(travelProduct.departureAirportLabel) != null,
+    }
   )
 
   const routeMap = buildPublicRouteMapView(travelProduct.rawMeta ?? null)

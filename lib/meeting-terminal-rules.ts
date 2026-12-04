@@ -8,7 +8,10 @@
  * - 시간/장소 문구는 포함하지 않는다.
  *
  * 매핑: 항공사명 별칭 → 대표 키 → T1/T2·카운터·note.
+ *
+ * 2026-12-04: 터미널 판정 SSOT 는 `lib/icn-terminal.ts`. 이 파일의 맵은 레거시(미러 덤프용)이며 카운터는 공식 근거가 없다.
  */
+import { summarizeIcnTerminals } from '@/lib/icn-terminal'
 
 export type IcnTerminalInfo = {
   terminal: 'T1' | 'T2'
@@ -750,31 +753,25 @@ export function normalizeDepartureAirportCode(code: string | null | undefined): 
 }
 
 const ICN_FALLBACK_MESSAGE =
-  '인천공항 출발 예정입니다. 이용 항공사 기준 터미널은 출발 전 별도 확인 부탁드립니다.'
+  '인천공항 출발 예정입니다. 이용 항공사 기준 터미널은 출발 전 별도 확인 부탁드립니다. (터미널 확인 필요)'
 
 /**
  * @param departureAirportCode 출발편 출발공항 코드(최종 입력·구조화 값 기준; ICN만 터미널 문구 생성).
  * @param airlineName 최종 항공 입력의 항공사명 또는 구조화 항공의 airlineName(비어 있을 때만 상위에서 fallback 주입).
+ * @param departureDate 출발일(KST) — 항공사 이전일 경계 판정. 생략하면 오늘.
+ *
+ * 터미널 판정은 `lib/icn-terminal.ts`(공사 취항정보 기준)가 한다. 위 ICN_TERMINAL_MAP_BY_AIRLINE_KEY 는
+ * 레거시(Python 미러·덤프용)로만 남기고 고객 노출 문구에는 쓰지 않는다 — 체크인 구역은 공식 근거 없음.
  */
 export function buildDepartureTerminalInfo(
   departureAirportCode: string | null | undefined,
-  airlineName: string | null | undefined
+  airlineName: string | null | undefined,
+  departureDate?: string | Date | null
 ): string | null {
   if (normalizeDepartureAirportCode(departureAirportCode) !== 'ICN') return null
-  const n = normalizeAirlineName(airlineName)
-  if (!n) return ICN_FALLBACK_MESSAGE
-  const info = resolveIcnTerminalInfo(airlineName)
-  if (!info) return ICN_FALLBACK_MESSAGE
-  const tLabel = info.terminal === 'T1' ? '제1터미널' : '제2터미널'
-  const parts: string[] = [`인천공항 ${tLabel} 출발 예정입니다.`]
-  const counter = info.checkin_counter.trim()
-  if (counter) {
-    parts.push(`${info.airline_name_kr} 체크인 카운터는 ${counter} 구역입니다.`)
-  } else {
-    parts.push(`${info.airline_name_kr} 이용 고객은 ${tLabel}에서 수속해 주세요.`)
-  }
-  if (info.note.trim()) parts.push(info.note.trim())
-  return parts.join(' ')
+  if (!normalizeAirlineName(airlineName)) return ICN_FALLBACK_MESSAGE
+  const summary = summarizeIcnTerminals([{ name: airlineName, date: departureDate ?? null }])
+  return summary.text ?? ICN_FALLBACK_MESSAGE
 }
 
 export type DepartureRowLike = {
