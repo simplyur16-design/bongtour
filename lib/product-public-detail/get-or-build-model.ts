@@ -21,6 +21,8 @@ import { prisma } from '@/lib/prisma'
 import { withCheapestBookableDateDepartures } from '@/lib/product-detail-cheapest-date-departures'
 // REGRESSION-FREEZE[place-name-spelling-n1]: 화면 출력 시점에만 지명 표준 표기 — 저장 payload·원문 불변
 import { normalizeProductPublicDetailModelPlaceNames } from '@/lib/place-name-spelling-render'
+// 인천공항 터미널 안내 — 캐시 payload 의 옛 문구를 출력 시점에 lib/icn-terminal.ts 기준으로 교정(DB 불변)
+import { applyIcnTerminalGuideToDetailModel } from '@/lib/product-public-detail/icn-terminal-render'
 // REGRESSION-FREEZE[public-place-label-geo-consistent]: 목적지 나라 ↔ 상품 국가 모순 교정(캐시 payload 포함) — manifest
 import {
   applyGeoConsistentPlaceLabelsToDetailModel,
@@ -82,7 +84,7 @@ export async function getOrBuildProductPublicDetailModel(
     if (isProductDetailPerfLogEnabled()) {
       patchProductDetailPerf({ payloadSource: 'payload' })
     }
-    return { model: applyGeoConsistentPlaceLabelsToDetailModel(normalizeProductPublicDetailModelPlaceNames(cached), placeGeo), source: 'payload' }
+    return { model: applyIcnTerminalGuideToDetailModel(applyGeoConsistentPlaceLabelsToDetailModel(normalizeProductPublicDetailModelPlaceNames(cached), placeGeo)), source: 'payload' }
   }
 
   const { row: buildRow, canPersistPayload } = await resolveProductDetailRowForLiveBuild(travelProduct)
@@ -98,7 +100,7 @@ export async function getOrBuildProductPublicDetailModel(
   ) {
     const json = finalizeProductPublicDetailPayloadJson(model, bookableYmd)
     if (!json) {
-      return { model: applyGeoConsistentPlaceLabelsToDetailModel(normalizeProductPublicDetailModelPlaceNames(model), placeGeo), source: 'computed' }
+      return { model: applyIcnTerminalGuideToDetailModel(applyGeoConsistentPlaceLabelsToDetailModel(normalizeProductPublicDetailModelPlaceNames(model), placeGeo)), source: 'computed' }
     }
     const productId = travelProduct.id
     /** RSC render 중 revalidateTag 금지(Next 15) — payload는 DB에만 저장, 태그 무효화는 admin·야간 cron */
@@ -117,5 +119,5 @@ export async function getOrBuildProductPublicDetailModel(
     })
   }
 
-  return { model: applyGeoConsistentPlaceLabelsToDetailModel(normalizeProductPublicDetailModelPlaceNames(model), placeGeo), source: 'computed' }
+  return { model: applyIcnTerminalGuideToDetailModel(applyGeoConsistentPlaceLabelsToDetailModel(normalizeProductPublicDetailModelPlaceNames(model), placeGeo)), source: 'computed' }
 }
