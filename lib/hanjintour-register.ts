@@ -359,7 +359,18 @@ export async function applyHanjintourPendingPlan(
         if (have === 0) await upsertItineraryDays(prisma, product.id, itineraryDays)
         else await insertMissingItineraryDays(prisma, product.id, itineraryDays)
       } else {
-        await upsertItineraryDays(prisma, product.id, itineraryDays)
+        // 일차 대표 이미지(heroImageBundle)가 이미 들어 있는 행이 하나라도 있으면 삭제·재적재하지 않고 빠진 일차만 추가한다.
+        const withHero = existing
+          ? await prisma.itineraryDay.findMany({
+              where: { productId: product.id, heroImageBundle: { not: null } },
+              select: { day: true, heroImageBundle: true },
+            })
+          : []
+        if (withHero.some((r) => typeof r.heroImageBundle === 'string' && r.heroImageBundle.trim() !== '')) {
+          await insertMissingItineraryDays(prisma, product.id, itineraryDays)
+        } else {
+          await upsertItineraryDays(prisma, product.id, itineraryDays)
+        }
       }
     } catch (e) {
       console.warn('[hanjintour-register] itinerary days skipped', { productId: product.id, error: String(e) })
