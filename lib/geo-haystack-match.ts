@@ -64,7 +64,10 @@ export function termAppearsInHaystack(term: string, haystack: string): boolean {
       tl !== '아일랜드' &&
       tl !== '나라' &&
       tl !== '카이' &&
-      tl !== '고베'
+      tl !== '고베' &&
+      // 지역분류 12/04: 「비즈니스」→니스(프랑스), 「사막사파리」→파리 — 접두 붙여쓰기로 남의 단어 속에서 맞던 오분류
+      tl !== '니스' &&
+      tl !== '파리'
     ) {
       const gluePrefixRe = new RegExp(
         `(^|[^\\uac00-\\ud7a3])[\\uac00-\\ud7a3]{2,12}${escapeRegExp(tl)}([^\\uac00-\\ud7a3]|$)`,
