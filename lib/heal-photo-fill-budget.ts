@@ -15,8 +15,15 @@ export const HEAL_PIXABAY_PACE_PER_MINUTE = 80
  */
 export const PIXABAY_REQUEST_GAP_MIN_MS = 1200
 export const PIXABAY_REQUEST_GAP_MAX_MS = 1800
-/** 사진 내려받기 429 뒤 다음 요청 전 추가 대기(재시도 폭주 금지) */
-export const PIXABAY_IMAGE_429_COOLDOWN_MS = 10_000
+/**
+ * 사진(largeImageURL) 내려받기는 검색보다 더 느리게: 직전 요청(검색·내려받기)과 2~3초 간격(사장님 18:20 후속,
+ * 17:30 회차에서 1.2~1.8초 간격으로도 이미지 429 6건).
+ */
+export const PIXABAY_IMAGE_GAP_MIN_MS = 2000
+export const PIXABAY_IMAGE_GAP_MAX_MS = 3000
+/** 사진 내려받기 429 뒤 다음 요청 전 추가 대기 20~30초(재시도 폭주 금지) */
+export const PIXABAY_IMAGE_429_COOLDOWN_MS = 20_000
+export const PIXABAY_IMAGE_429_COOLDOWN_MAX_MS = 30_000
 /** 사진 내려받기 429가 이만큼 연속이면 이 회차는 멈춘다(칸 하나만 429면 그 칸만 건너뜀) */
 export const PIXABAY_IMAGE_429_CONSECUTIVE_STOP = 3
 const MINUTE_MS = 60_000
@@ -121,7 +128,8 @@ export class HealPhotoFillRun {
   noteImage429(): 'skip_slot' | 'stop_run' {
     this.imageSkipped429 += 1
     this.consecutiveImage429 += 1
-    this.cooldownUntil = this.clock.now() + PIXABAY_IMAGE_429_COOLDOWN_MS
+    const coolSpan = PIXABAY_IMAGE_429_COOLDOWN_MAX_MS - PIXABAY_IMAGE_429_COOLDOWN_MS
+    this.cooldownUntil = this.clock.now() + PIXABAY_IMAGE_429_COOLDOWN_MS + this.spacing.random() * coolSpan
     if (this.consecutiveImage429 >= PIXABAY_IMAGE_429_CONSECUTIVE_STOP) {
       this.deferReason = 'rate_limited'
       return 'stop_run'
@@ -134,21 +142,21 @@ export class HealPhotoFillRun {
     this.consecutiveImage429 = 0
   }
 
-  /** 사진 내려받기 직전 호출. 검색과 같은 간격·분당 상한을 공유한다. */
+  /** 사진 내려받기 직전 호출. 직전 요청과 2~3초 간격, 검색과 같은 분당 상한을 공유한다. */
   waitForImageDownload(): Promise<boolean> {
-    return this.waitForNextCall()
+    return this.waitForNextCall(PIXABAY_IMAGE_GAP_MIN_MS, PIXABAY_IMAGE_GAP_MAX_MS)
   }
 
   /**
    * Wait so the next call stays at or under pacePerMinute (default 80/min), with a 1.2~1.8s gap between any two
    * Pixabay requests (search or image download). If already rate-limited, returns false and does not wait.
    */
-  async waitForNextCall(): Promise<boolean> {
+  async waitForNextCall(gapMinMs: number = this.spacing.gapMinMs, gapMaxMs: number = this.spacing.gapMaxMs): Promise<boolean> {
     if (this.deferReason) return false
     {
       const t = this.clock.now()
-      const span = Math.max(0, this.spacing.gapMaxMs - this.spacing.gapMinMs)
-      const gap = this.spacing.gapMinMs + this.spacing.random() * span
+      const span = Math.max(0, gapMaxMs - gapMinMs)
+      const gap = gapMinMs + this.spacing.random() * span
       const gapWait = this.lastRequestAt == null ? 0 : this.lastRequestAt + gap - t
       const coolWait = this.cooldownUntil - t
       const wait = Math.max(gapWait, coolWait)

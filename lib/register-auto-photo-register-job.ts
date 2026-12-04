@@ -37,6 +37,7 @@ import { loadRegisterPublishFacts } from '@/lib/register-publish-facts'
 import { loadPublicPhotoUsageCached } from '@/lib/photo-autofill-public-usage'
 import { rotatePublicMissingDayPicks, scheduleApplyingTravelDayKeywords } from '@/lib/register-day-photo-travel-day'
 import { hydrateSharedPexelsStop } from '@/lib/register-photo-stock-rate-guard'
+import { findReusablePixabayPoolPhoto } from '@/lib/pixabay-pool-reuse-1204'
 import { buildRegistrationPhotoInput, runPendingWrongPhotoReplaceLive, runPhotoHealForProduct, runPublicPhotoNightlyAuditLive, runPublicWrongPhotoReplaceLive } from '@/lib/photo-gate-runner'
 import {
   autoPhotoFillStageBudgetMs,
@@ -889,7 +890,23 @@ export async function runAutoPhotoRegisterJob(opts?: {
             // 마감·한도로 검색어를 다 못 불렀고 고른 사진도 없으면 이 상품의 남은 칸도 멈춘다.
             if (!pick?.url && attemptsDone < attempts.length) break
             if (!pick?.url) continue
-            // 사진 내려받기도 검색과 같은 1.2~1.8초 간격·분당 80회 상한을 지킨다(사장님 16:10).
+            // 같은 원본(sourcePhotoId)이 풀에 이미 있으면 다시 내려받지 않고 재사용한다(사장님 18:20). 간격·429 카운터에 안 닿는다.
+            const reused = await findReusablePixabayPoolPhoto(prisma, pick.id)
+            if (reused) {
+              const reuseLabel = String(dayRow?.title ?? '').split(/[·,/]/)[0]?.replace(/엘리베이터|출발|귀국|도착/g, '').trim() || slot.query.slice(0, 40)
+              const reuseName = reuseLabel.slice(0, 40) || reused.attractionName
+              days = days.map((d) =>
+                d.day === slot.day
+                  ? { ...d, imageUrl: reused.filePath, imageDisplayName: reuseName, imageKeyword: reuseName, imagePhotographer: reused.photographer, imageSourcePageUrl: pick.originalLink ?? pick.pageUrl, imageSource: { sight: reuseName, source: 'Pixabay', originalLink: pick.originalLink ?? pick.pageUrl, externalId: pick.id } }
+                  : d,
+              )
+              filled++
+              console.log('[register-gate-v2] pixabay-slot-reuse', { id, day: slot.day, sourcePhotoId: pick.id })
+              const reusedId = normalizePixabaySourceId(pick.id)
+              if (reusedId) usedSourceIds.add(reusedId)
+              continue
+            }
+            // 사진 내려받기는 직전 요청과 2~3초 간격·분당 80회 상한을 지킨다(사장님 16:10, 18:20).
             if (shouldSkipStageForOverallCap(nowMs(), fillDeadlineAtMs)) break
             if (!(await pixabayFillRun.waitForImageDownload())) break
             const img = await f(pick.url, { signal: AbortSignal.timeout(20000) })
