@@ -23,9 +23,31 @@ const EXTRA_COUNTRY_LABELS: Record<string, string> = {
   newzealand: '뉴질랜드',
 }
 
+/**
+ * 메뉴 데이터에 도시가 적은 나라의 주요 도시·관광지 보강(일정 도시 칸 근거용).
+ * 환승 허브(이스탄불·두바이·아부다비)는 목록에 있어도 환승 위치(첫날·마지막 날 등)는 일정 쪽에서 이미 뺀다.
+ */
 const EXTRA_COUNTRY_TERMS: Record<string, string[]> = {
   'united-arab-emirates': ['두바이', '아부다비', 'uae'],
   turkey: ['터키', 'turkey', 'türkiye'],
+  spain: [
+    '세비야', '그라나다', '톨레도', '발렌시아', '말라가', '론다', '코르도바', '사라고사', '빌바오',
+    '산세바스티안', '팜플로나', '부르고스', '폰페라다', '레온', '산티아고 콤포스텔라', '포르토마린',
+    '팔라스 데 레이', '사리아', '몬세라트', '세고비아', '살라망카', '아빌라', '마요르카', '이비자',
+  ],
+  portugal: ['리스본', '포르투', '파티마', '브라가', '신트라', '코임브라', '에보라', '나자레'],
+  germany: [
+    '하이델베르크', '칼스루에', '함부르크', '쾰른', '드레스덴', '로텐부르크', '퓌센', '슈투트가르트',
+    '바덴바덴', '뒤셀도르프', '라이프치히', '하노버', '브레멘', '밤베르크',
+  ],
+  france: [
+    '파리', '니스', '리옹', '마르세유', '엑상프로방스', '아비뇽', '스트라스부르', '콜마르', '몽생미셸',
+    '보르도', '툴루즈', '벨포트', '칸', '루르드', '생장 피드 포르', '그라스', '고르드',
+  ],
+  italy: [
+    '로마', '피렌체', '베니스', '베네치아', '밀라노', '폼페이', '소렌토', '나폴리', '시에나', '피사',
+    '볼로냐', '베로나', '아말피', '카프리', '친퀘테레', '산레모', '루카', '라스페치아', '몬탈치노',
+  ],
 }
 
 export function countryLabelForTagKey(countryKey: string): string | null {
@@ -97,8 +119,12 @@ function firstTermIndex(haystack: string, terms: readonly string[]): number {
 export function computeGeoTextCountryKeys(
   input: CountryTextEvidenceInput,
   countryTagKeys: readonly string[],
+  /** 일정 도시 칸에서 환승·경유를 뺀 방문지 문구(`itineraryVisitHaystack`). 없으면 제목·목적지만으로 판정 */
+  itineraryVisitText?: string | null,
 ): string[] {
-  const haystack = buildOverseasProductMatchHaystack(input)
+  const haystack = [buildOverseasProductMatchHaystack(input), itineraryVisitText ?? '']
+    .filter((x) => x.trim())
+    .join('\n')
   const out: string[] = []
   const seen = new Set<string>()
   for (const raw of countryTagKeys) {

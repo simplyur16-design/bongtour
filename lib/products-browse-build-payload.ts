@@ -78,7 +78,11 @@ import {
 } from '@/lib/browse-master-geo-continents'
 import { SPORTS_THEME_TAG_VALUES, type SportsThemeTag } from '@/lib/product-listing-kind'
 import { createOverseasBrowseGeoResolver } from '@/lib/overseas-browse-geo-fields'
-import { computeGeoTextCountryKeys } from '@/lib/overseas-country-text-evidence'
+import {
+  computeGeoTextCountryKeys,
+  dropCompoundWithoutCountryTextEvidence,
+} from '@/lib/overseas-country-text-evidence'
+import { itineraryVisitHaystack } from '@/lib/overseas-itinerary-visit-text'
 import { buildBrowseItemFilterMeta } from '@/lib/products-browse-client-sidebar'
 import { isOverseasHubFullCatalogQueryKey } from '@/lib/products-browse-hub-query'
 import {
@@ -211,6 +215,51 @@ function slimHubCatalogBrowseItem(item: HubCatalogSlimBrowseItem): Record<string
   const cover = (coverImageUrl ?? '').trim()
   if (bg && bg !== cover) slimmed.bgImageUrl = bgImageUrl
   return slimmed
+}
+
+/** 나라 근거(geoTextCountryKeys) 계산 — 제목·목적지 + 일정 방문지(환승 제외). 허브 카탈로그와 나라 URL 목록이 같이 쓴다. */
+function computeGeoTextCountryKeysForRow(
+  p: {
+    title: string
+    originSource: string
+    primaryDestination: string | null
+    destinationRaw: string | null
+    destination: string | null
+    primaryRegion: string | null
+    countryTags?: Array<{ countryKey: string }> | null
+  },
+  itineraryVisitText: string,
+): string[] {
+  return computeGeoTextCountryKeys(
+    {
+      title: p.title,
+      originSource: p.originSource,
+      primaryDestination: p.primaryDestination,
+      destinationRaw: p.destinationRaw,
+      destination: p.destination,
+      primaryRegion: p.primaryRegion,
+    },
+    (p.countryTags ?? []).map((t) => t.countryKey),
+    itineraryVisitText,
+  )
+}
+
+/** 상품별 일정 방문지 문구(환승·경유 칸 제외). 일정이 없는 상품은 맵에 넣지 않는다. */
+async function fetchItineraryVisitTextByProductIds(ids: readonly string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>()
+  if (ids.length === 0) return out
+  const rows = await prisma.itineraryDay.findMany({
+    where: { productId: { in: [...ids] } },
+    select: { productId: true, day: true, city: true },
+  })
+  const byProduct = new Map<string, Array<{ day: number; city: string | null }>>()
+  for (const r of rows) {
+    const list = byProduct.get(r.productId) ?? []
+    list.push({ day: r.day, city: r.city })
+    byProduct.set(r.productId, list)
+  }
+  for (const [id, days] of byProduct) out.set(id, itineraryVisitHaystack(days))
+  return out
 }
 
 /** 성공 JSON 본문만 반환 — 실패는 throw (unstable_cache가 500 Response를 캐시하지 않도록). */
@@ -645,6 +694,29 @@ export async function productsBrowseBuildPayload(queryKey: string) {
       tripDays: s.product.tripDays,
       localDepartureTag: s.product.localDepartureTag,
     })
+    // 나라 URL(허브 클라이언트 필터와 같은 규칙): 2개국+ 태그 상품은 제목·목적지·일정(환승 제외) 문구가 그 나라를
+    // 뒷받침할 때만 남긴다. 단일 국가 상품·결과가 비는 경우는 그대로.
+    if (hasOverseasUrlGeo && (country ?? '').trim()) {
+      const compoundIds = scored
+        .filter((s) => new Set((s.product.countryTags ?? []).map((t) => t.countryKey)).size >= 2)
+        .map((s) => s.product.id)
+      if (compoundIds.length > 0) {
+        const visitTextById = await fetchItineraryVisitTextByProductIds(compoundIds)
+        const withEvidence = scored.map((s) => ({
+          s,
+          countryTags: s.product.countryTags ?? [],
+          geoTextCountryKeys: visitTextById.has(s.product.id)
+            ? computeGeoTextCountryKeysForRow(s.product, visitTextById.get(s.product.id) ?? '')
+            : undefined,
+        }))
+        const kept = dropCompoundWithoutCountryTextEvidence(
+          withEvidence,
+          resolveBrowseCountryParamToCountryKeySlugs(country),
+        )
+        if (kept.length !== scored.length) scored = kept.map((k) => k.s)
+      }
+    }
+
     const bookableSummaryById = new Map<string, ProductBookableSummary>()
     let duplicateMembersByKeptId = new Map<string, string[]>()
     if (!isHubFullCatalog) {
@@ -701,6 +773,15 @@ export async function productsBrowseBuildPayload(queryKey: string) {
           fetchProductBrowseScheduleByIds(sliceProductIdsNeedingSchedule),
           airportByProductIdPromise,
         ])
+
+    // 허브 카탈로그: 2개국+ 태그 상품만 일정 도시(환승 제외)를 나라 근거로 쓴다
+    const hubItineraryVisitTextById = isHubFullCatalog
+      ? await fetchItineraryVisitTextByProductIds(
+          slice
+            .filter(({ product }) => new Set((product.countryTags ?? []).map((t) => t.countryKey)).size >= 2)
+            .map(({ product }) => product.id),
+        )
+      : new Map<string, string>()
 
     // REGRESSION-FREEZE[airline-variant-group]: 카드 항공사별 가격·대표가 = 상한 없는 실제 예약가능 회차 — manifest
     if (!isHubFullCatalog) {
@@ -925,17 +1006,7 @@ export async function productsBrowseBuildPayload(queryKey: string) {
             })),
             cityTags: (p.cityTags ?? []).map((t) => ({ cityKey: t.cityKey })),
             // 복합(2개국+) 상품이 국가 페이지에 들어갈 근거 — 서버 browse 문구 규칙과 클라이언트 태그 필터를 맞춘다
-            geoTextCountryKeys: computeGeoTextCountryKeys(
-              {
-                title: p.title,
-                originSource: p.originSource,
-                primaryDestination: p.primaryDestination,
-                destinationRaw: p.destinationRaw,
-                destination: p.destination,
-                primaryRegion: p.primaryRegion,
-              },
-              (p.countryTags ?? []).map((t) => t.countryKey),
-            ),
+            geoTextCountryKeys: computeGeoTextCountryKeysForRow(p, hubItineraryVisitTextById.get(p.id) ?? ''),
           }
         : {}),
       sportsThemeTags: normalizeSportsThemeTagsForBrowse(p.sportsThemeTag),
