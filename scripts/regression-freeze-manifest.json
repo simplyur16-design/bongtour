@@ -36898,6 +36898,66 @@
         "lib/icn-terminal-official-table-check.test.ts",
         "lib/instrumentation-icn-terminal-official-table-check-cron.test.ts"
       ]
+    },
+    {
+      "id": "register-after-photo-1205",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "사진 채운 뒤 등록까지(2026-12-05): 등록·사유 기록 조건은 판정에 쓴 값(방금 저장한 schedule·rawMeta), Pixabay 칸 키워드·명소는 영문 검색 명소+출처 태그, 그날 일정 영문 명소 다리, 짧은 도시 별칭은 낱말 단위, 셀프힐은 대기→대기 사유 보존",
+      "checks": [
+        {
+          "file": "lib/register-after-photo-1205.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[register-after-photo-1205]",
+            "export function evaluatedRowWriteGuard",
+            "export function pixabaySlotImageFields",
+            "export function dropOwnRouteIssuesOnDayPlan"
+          ]
+        },
+        {
+          "file": "lib/register-auto-photo-register-job.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[register-after-photo-1205]",
+            "schedule: writeGuard.schedule",
+            "rawMeta: writeGuard.rawMeta ?? undefined",
+            "pixabaySlotImageFields(",
+            "wroteReady.persistedRawMeta"
+          ]
+        },
+        {
+          "file": "lib/register-auto-register-gate.ts",
+          "mustInclude": [
+            "dropOwnRouteIssuesOnDayPlan(",
+            "dayPhotoLabelMatchesDayPlan("
+          ]
+        },
+        {
+          "file": "lib/register-gate-v2-heal.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[register-after-photo-1205]",
+            "dayPhotoLabelMatchesDayPlan("
+          ]
+        },
+        {
+          "file": "lib/register-photo-registration-gate.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[register-after-photo-1205]",
+            "koreanLabelCopiedFromDayText("
+          ]
+        },
+        {
+          "file": "lib/register-pending-pre-photo-self-heal.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[register-after-photo-1205]",
+            "nextStatus === 'pending' && currentStatus === REGISTER_PRE_PHOTO_BLOCKED_STATUS"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/register-after-photo-1205.test.ts"
+      ]
     }
   ],
   "vitestSuites": [

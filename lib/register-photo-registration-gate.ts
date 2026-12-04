@@ -28,6 +28,7 @@ import {
   sightProfile,
   sightsOverlap,
 } from '@/lib/photo-autofill-sight'
+import { koreanLabelCopiedFromDayText } from '@/lib/register-after-photo-1205'
 import { textHasMonochromeMarker } from '@/lib/photo-monochrome-text-1122'
 import { planDayPhotoSave } from '@/lib/photo-day-save-gate-1128'
 import { photoCandidateText, photoSubjectBlockReason } from '@/lib/register-photo-subject-filter'
@@ -247,7 +248,10 @@ export function evaluateRegistrationPhotos(input: RegistrationPhotoInput): { ok:
       // 정답 명소는 plan(원문 1순위·출국/귀국/이동일 대표명소). 잔여 imageKeyword 가 들어간 derive 만으로는 통과시키지 않는다.
       if (expectedSights.length === 0) continue
       const anchors = [...plan.derived.cityTerms, ...input.destinationTerms]
-      const storedSight = String(src.sight ?? '').trim()
+      // 자동 채움이 그날 제목·동선 글자를 그대로 옮긴 한글 라벨(예: '버드파라다이스')은 다른 일차 키워드라는 증거가 아니다.
+      // 그 라벨은 판정에서 빼고, 출처 메타(원본 페이지 제목·태그)가 그날 명소와 맞는지로만 본다(근거가 없으면 그대로 보류).
+      // REGRESSION-FREEZE[register-after-photo-1205]: 그날 글자 복사 한글 라벨 → 출처 메타 판정 — manifest
+      const storedSight = koreanLabelCopiedFromDayText(String(src.sight ?? '').trim(), raw) ? '' : String(src.sight ?? '').trim()
       const evidenceText = storedSourceEvidenceText(src, raw)
       const slotText = [raw.title, raw.routeText, raw.description].map((x) => (typeof x === 'string' ? x : '')).join(' ')
       const subjectBlock = photoSubjectBlockReason(evidenceText || text, {

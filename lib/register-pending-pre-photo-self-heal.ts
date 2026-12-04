@@ -745,10 +745,11 @@ export async function healPendingRegisterPrePhoto(
           : registrationStatusAfterPrePhotoVerify(verify)
       const statusChanged = currentStatus !== nextStatus
       // REGRESSION-FREEZE[register-pre-photo-blocked-reason]: 차단이면 사유를 남기고, 대기로 돌아오면 비운다 — manifest
+      // REGRESSION-FREEZE[register-after-photo-1205]: 대기→대기는 사유를 건드리지 않는다(자동등록 판정 사유를 지우면 '사유 없는 사진완결 대기'가 생김). 차단→대기로 올릴 때만 비운다 — manifest
       const desiredBlockReason =
         nextStatus === REGISTER_PRE_PHOTO_BLOCKED_STATUS
           ? formatPrePhotoBlockedReason(verify.issues)
-          : nextStatus === 'pending'
+          : nextStatus === 'pending' && currentStatus === REGISTER_PRE_PHOTO_BLOCKED_STATUS
             ? null
             : undefined
       const reasonChanged =

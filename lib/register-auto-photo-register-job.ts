@@ -33,6 +33,7 @@ import { prisma } from '@/lib/prisma'
 import { getAdminServiceBearerSecret } from '@/lib/admin-secrets'
 import { REGISTER_PRE_PHOTO_PENDING_QUEUE_WHERE } from '@/lib/register-pre-photo-pending-queue-query'
 import { refreshRegisterPrePhotoQueueFlagsForProductId } from '@/lib/register-pre-photo-queue-flags'
+import { isRegisterPendingPhotosReady } from '@/lib/register-pending-photos-ready'
 import { loadRegisterPublishFacts } from '@/lib/register-publish-facts'
 import { loadPublicPhotoUsageCached } from '@/lib/photo-autofill-public-usage'
 import { rotatePublicMissingDayPicks, scheduleApplyingTravelDayKeywords } from '@/lib/register-day-photo-travel-day'
@@ -71,6 +72,7 @@ import { evaluateRegionConsistencyForProduct, scheduleJsonToRegionText } from '@
 import { generateProductSlug } from '@/lib/product-slug'
 import { HealPhotoFillRun, healPhotoProductCap } from '@/lib/heal-photo-fill-budget'
 import { photoSlotQueryCityFallbackEnabled, photoSlotQueryV2Enabled } from '@/lib/photo-slot-query-1204'
+import { evaluatedRowWriteGuard, pixabaySlotImageFields } from '@/lib/register-after-photo-1205'
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -800,7 +802,8 @@ export async function runAutoPhotoRegisterJob(opts?: {
             title: appliedInput.title ?? p.title,
             destination: appliedInput.destination ?? p.destination,
             primaryDestination: appliedInput.primaryDestination ?? p.primaryDestination,
-            schedule: appliedSchedule,
+            // REGRESSION-FREEZE[register-after-photo-1205]: DB 에 실제 저장한 schedule 문자열로 판정·조건을 건다 — manifest
+            schedule: typeof persistWrite.columns.schedule === 'string' ? persistWrite.columns.schedule : appliedSchedule,
             // DB에 실제 저장된 스냅샷 rawMeta를 쓴다. 패치 rawMeta만 넣으면 후속 사진 쓰기가 updateMany 0건이 된다.
             rawMeta: healWritten.persistedRawMeta ?? appliedInput.rawMeta ?? p.rawMeta,
             bgImageUrl: appliedInput.bgImageUrl ?? p.bgImageUrl,
@@ -860,6 +863,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
             const placeText = slot.query || [dayRow?.title, dayRow?.routeText, dayRow?.city].filter(Boolean).join(' ')
             const primaryPlace = primaryDayPlaceText({ title: dayRow?.title, city: dayRow?.city })
             let pick: import('@/lib/photo-autofill-gate').AutofillCandidate | undefined
+            let pickedAttempt: (typeof attempts)[number] | undefined
             let attemptsDone = 0
             for (const attempt of attempts) {
               // 슬롯 도중에도 채움 마감을 확인해 한 상품이 예산을 몇 분씩 넘기지 않게 한다.
@@ -894,7 +898,10 @@ export async function runAutoPhotoRegisterJob(opts?: {
                     if (photoMetaHasOffDayCity([primaryPlace, attempt.sight ?? ''].join(' '), meta)) return false
                     return pixabayCandidateMatchesDayPlace(c, placeText)
                   })
-              if (pick?.url) break
+              if (pick?.url) {
+                pickedAttempt = attempt
+                break
+              }
             }
             // 마감·한도로 검색어를 다 못 불렀고 고른 사진도 없으면 이 상품의 남은 칸도 멈춘다.
             if (!pick?.url && attemptsDone < attempts.length) break
@@ -912,7 +919,14 @@ export async function runAutoPhotoRegisterJob(opts?: {
               const reuseName = reuseLabel.slice(0, 40) || reused.attractionName
               days = days.map((d) =>
                 d.day === slot.day
-                  ? { ...d, imageUrl: reused.filePath, imageDisplayName: reuseName, imageKeyword: reuseName, imagePhotographer: reused.photographer, imageSourcePageUrl: pick.originalLink ?? pick.pageUrl, imageSource: { sight: reuseName, source: 'Pixabay', originalLink: pick.originalLink ?? pick.pageUrl, externalId: pick.id } }
+                  ? {
+                      ...d,
+                      imageUrl: reused.filePath,
+                      imagePhotographer: reused.photographer,
+                      imageSourcePageUrl: pick.originalLink ?? pick.pageUrl,
+                      // REGRESSION-FREEZE[register-after-photo-1205]: 표시 이름은 한글, 키워드·명소명은 검색한 영문 명소, 출처 태그·제목은 근거로 저장 — manifest
+                      ...pixabaySlotImageFields({ displayName: reuseName, sight: pickedAttempt?.v2 ? pickedAttempt.sight : null, candidate: pick }),
+                    }
                   : d,
               )
               filled++
@@ -962,7 +976,13 @@ export async function runAutoPhotoRegisterJob(opts?: {
             })
             days = days.map((d) =>
               d.day === slot.day
-                ? { ...d, imageUrl: saved.filePath, imageDisplayName: saved.attractionName, imageKeyword: saved.attractionName, imagePhotographer: saved.photographer, imageSourcePageUrl: pick.originalLink ?? pick.pageUrl, imageSource: { sight: saved.attractionName, source: 'Pixabay', originalLink: pick.originalLink ?? pick.pageUrl, externalId: pick.id } }
+                ? {
+                    ...d,
+                    imageUrl: saved.filePath,
+                    imagePhotographer: saved.photographer,
+                    imageSourcePageUrl: pick.originalLink ?? pick.pageUrl,
+                    ...pixabaySlotImageFields({ displayName: saved.attractionName, sight: pickedAttempt?.v2 ? pickedAttempt.sight : null, candidate: pick }),
+                  }
                 : d,
             )
             filled++
@@ -1012,7 +1032,8 @@ export async function runAutoPhotoRegisterJob(opts?: {
             fixesApplied = true
             gateProduct = { ...gateProduct, schedule: sched, registerPhotosReady: heal.patched.photosReady === true ? true : gateProduct.registerPhotosReady }
             if (heal.patched.photosReady === true && p.registerPhotosReady !== true) {
-              await writeHealProductWithRollback({
+              // REGRESSION-FREEZE[register-after-photo-1205]: 이 쓰기가 rawMeta 에 스냅샷을 붙이므로 저장된 rawMeta 를 이어 받는다(아래 등록 조건용) — manifest
+              const wroteReady = await writeHealProductWithRollback({
                 id,
                 current: {
                   title: gateProduct.title ?? p.title,
@@ -1029,6 +1050,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
                   fields: ['registerPhotosReady'],
                 },
               })
+              if (wroteReady.persistedRawMeta) gateProduct = { ...gateProduct, rawMeta: wroteReady.persistedRawMeta }
             }
             }
           }
@@ -1088,6 +1110,11 @@ export async function runAutoPhotoRegisterJob(opts?: {
     }
 
     // REGRESSION-FREEZE[auto-register-review-pass]: 2026-11-21 16:02 사장님 승인 — 기존 검사(제목·가격·출발·일정)를 통과하고 대표·일차 사진이 있으면 검수 목록 없이 공개. 사진 없음·불일치·중복·사진 전 차단은 gate.ok 가 아니므로 대기 — manifest
+    // REGRESSION-FREEZE[register-after-photo-1205]: 등록·사유 기록 조건은 판정에 쓴 값(이 회차에 방금 저장한 schedule·rawMeta·대표 사진) — 처음 읽은 값이면 사진 저장 뒤 0건으로 버려졌다 — manifest
+    const writeGuard = evaluatedRowWriteGuard(
+      { schedule: p.schedule ?? null, rawMeta: p.rawMeta ?? null, bgImageUrl: p.bgImageUrl ?? null },
+      { schedule: gateProduct.schedule, rawMeta: gateProduct.rawMeta ?? null, bgImageUrl: gateProduct.bgImageUrl ?? null },
+    )
     if (gate.ok) {
       if (sw.flip) {
         {
@@ -1101,7 +1128,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
           fixCount: 1,
           fields: ['registrationStatus'],
         })
-        const stored = await storeHealRollbackSnapshot({ productId: id, currentRawMeta: p.rawMeta, rec })
+        const stored = await storeHealRollbackSnapshot({ productId: id, currentRawMeta: writeGuard.rawMeta, rec })
         if (!stored) {
           console.log('[register-gate-v2] refuse register write: no durable snapshot store (rawMeta or Ncloud)', { id })
         } else {
@@ -1115,10 +1142,10 @@ export async function runAutoPhotoRegisterJob(opts?: {
               { registrationStatus: 'pending' },
               { registrationStatus: 'pre_photo_blocked' },
             ],
-            schedule: p.schedule ?? null,
-            rawMeta: p.rawMeta ?? null,
+            schedule: writeGuard.schedule,
+            rawMeta: writeGuard.rawMeta,
             // v3: 판단 후 대표사진이 바뀌면 전환 금지
-            bgImageUrl: p.bgImageUrl ?? null,
+            bgImageUrl: writeGuard.bgImageUrl,
             bgImageExternalId: p.bgImageExternalId ?? null,
             bgImageStoragePath: p.bgImageStoragePath ?? null,
             bgImageSourceUrl: p.bgImageSourceUrl ?? null,
@@ -1132,6 +1159,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
             ...(stored.rawMeta != null ? { rawMeta: stored.rawMeta } : {}),
           },
         })
+        if (upd.count !== 1) console.log('[register-gate-v2] register-write-skipped', { id, reason: 'row_changed_after_check' })
         if (upd.count === 1) {
           result.registered++
           await refreshRegisterPrePhotoQueueFlagsForProductId(id).catch(() => {})
@@ -1174,12 +1202,12 @@ export async function runAutoPhotoRegisterJob(opts?: {
           fixCount: 0,
           fields: ['autoRegisterBlockReason', 'autoRegisterCheckedAt'],
         })
-        const stored = await storeHealRollbackSnapshot({ productId: id, currentRawMeta: p.rawMeta, rec })
+        const stored = await storeHealRollbackSnapshot({ productId: id, currentRawMeta: writeGuard.rawMeta, rec })
         if (!stored) {
           console.log('[register-gate-v2] refuse record write: no durable snapshot store (rawMeta or Ncloud)', { id })
         } else {
-          await prisma.product.updateMany({
-            where: { id, registrationStatus: p.registrationStatus ?? undefined, rawMeta: p.rawMeta ?? undefined },
+          const recorded = await prisma.product.updateMany({
+            where: { id, registrationStatus: p.registrationStatus ?? undefined, rawMeta: writeGuard.rawMeta ?? undefined },
             data: {
               autoRegisterBlockReason: [formatAutoRegisterBlockReasons(gate.reasons), summarizePhotoExceptions(healExceptions, 200)]
                 .filter(Boolean)
@@ -1190,7 +1218,13 @@ export async function runAutoPhotoRegisterJob(opts?: {
               ...(stored.rawMeta != null ? { rawMeta: stored.rawMeta } : {}),
             },
           })
+          if (recorded.count !== 1) console.log('[register-gate-v2] record-write-skipped', { id, reason: 'row_changed_after_check' })
         }
+      }
+      // REGRESSION-FREEZE[register-after-photo-1205]: 필수 사진 칸이 비었는데 사진완결 표시가 켜져 있으면 다시 계산해 끈다(목록·KPI '사진완결' 숫자 교정, 켜는 쪽은 기존 힐·셀프힐) — manifest
+      const evaluatedSchedule = typeof gateProduct.schedule === 'string' ? gateProduct.schedule : p.schedule
+      if (p.registerPhotosReady === true && !isRegisterPendingPhotosReady(gateProduct.bgImageUrl ?? p.bgImageUrl, evaluatedSchedule)) {
+        await refreshRegisterPrePhotoQueueFlagsForProductId(id).catch(() => {})
       }
     }
   }

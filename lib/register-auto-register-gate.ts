@@ -17,6 +17,7 @@ import { mapDestination } from '@/lib/pexels-keyword'
 import { dayPhotoCityVerified } from '@/lib/register-day-photo-policy'
 import { autoHealRegisterProduct, type FlightStructured } from '@/lib/register-gate-v2-heal'
 import { REGION_MISMATCH_GATE_ENFORCE, type RegionConsistencyResult } from '@/lib/register-region-consistency'
+import { dayPhotoLabelMatchesDayPlan, dropOwnRouteIssuesOnDayPlan } from '@/lib/register-after-photo-1205'
 
 /** 카드에도 쓰이는 대표 사진 상한(카드 기준) */
 export const AUTO_REGISTER_CARD_MAX_BYTES = 200_000
@@ -262,9 +263,11 @@ export function evaluateAutoRegisterGate(p: AutoRegisterGateInput): AutoRegister
     title: p.title,
     countryKey: p.countryKey,
   } as never)
-  if (!v.ok) {
+  // REGRESSION-FREEZE[register-after-photo-1205]: 'dayN_keyword_not_on_own_route' 중 영문 키워드가 그날 일정에서 뽑은 명소(planDayPhotoSave)와 같은 것은 빼고 본다(한글 동선 vs 영문 명소명 오탐) — manifest
+  const verifyIssues = dropOwnRouteIssuesOnDayPlan(v.ok ? [] : (v.issues ?? []), p.schedule, [p.destination, p.primaryDestination].filter(Boolean).join(' '))
+  if (!v.ok && verifyIssues.length > 0) {
     reasons.add('verify_failed')
-    detail.push(...(v.issues ?? []).slice(0, 5))
+    detail.push(...verifyIssues.slice(0, 5))
   }
   // REGRESSION-FREEZE[ingest-region-guard-1204]: region_mismatch — 시험 모드(기본)는 기록만, 보류 전환은 REGION_MISMATCH_GATE_ENFORCE.
   // 사진 대기(photo_needed)로 일찍 끝나는 상품도 기록되도록 사진 검사보다 앞에서 본다.
@@ -308,7 +311,9 @@ export function evaluateAutoRegisterGate(p: AutoRegisterGateInput): AutoRegister
 
   // 일차 사진
   const seen = new Set<string>([cover])
-  for (const d of parseDays(p.schedule)) {
+  const allDays = parseDays(p.schedule)
+  const dayDestText = [p.destination, p.primaryDestination].filter(Boolean).join(' ')
+  for (const d of allDays) {
     const url = String(d.imageUrl ?? '').trim()
     if (!url) continue
     if (seen.has(url)) reasons.add('cover_day_duplicate')
@@ -341,7 +346,11 @@ export function evaluateAutoRegisterGate(p: AutoRegisterGateInput): AutoRegister
       reasons.add('day_photo_policy_failed')
       detail.push(...pol.fails.map((f) => `day${String(d.day ?? '?')}:${f}`))
     }
-    if (!dayPhotoCityVerified(d, { destination: p.destination, title: p.title })) {
+    // REGRESSION-FREEZE[register-after-photo-1205]: 영문 사진 라벨이 그날 일정에서 뽑은 명소·도시(planDayPhotoSave)와 같으면 도시 확인으로 본다 — manifest
+    if (
+      !dayPhotoCityVerified(d, { destination: p.destination, title: p.title }) &&
+      !dayPhotoLabelMatchesDayPlan(d as Record<string, unknown>, allDays as Record<string, unknown>[], dayDestText, { allowCity: true })
+    ) {
       reasons.add('day_photo_city_unverified')
       detail.push(`day${String(d.day ?? '?')}:city`)
     }

@@ -19,6 +19,7 @@ import { isRegisterPendingPhotosReady, scheduleDayPhotoNotRequired } from '@/lib
 import { sightMatchInText, sightProfile } from '@/lib/photo-autofill-sight'
 import { firstMatchingScheduleSpotEn } from '@/lib/schedule-poi-regex-ssot'
 import { buildPixabaySlotQueries, type SlotSearchQuery } from '@/lib/photo-slot-query-1204'
+import { dayPhotoLabelMatchesDayPlan } from '@/lib/register-after-photo-1205'
 
 export const GATE_V2_REASON = {
   departure_city_flight_mismatch: 'departure_city_flight_mismatch',
@@ -562,12 +563,17 @@ function airportKeys(airport: string | null | undefined, code: string | null | u
   return keys
 }
 
-function textCityKeys(text: string | null | undefined): Set<string> {
+// REGRESSION-FREEZE[register-after-photo-1205]: 3글자 이하 영문 별칭(공항 코드 han·mad·sg·opo 등)은 낱말 단위로만 — 'zhangjiajie' 안의 han 을 하노이로 읽어
+// 장가계 사진 전부를 '다른 나라 사진'으로 막던 오탐(2026-12-05) 교정 — manifest
+const SHORT_LATIN_ALIAS_RE = /^[a-z]{1,3}$/
+export function textCityKeys(text: string | null | undefined): Set<string> {
   const n = norm(text)
   const keys = new Set<string>()
   if (!n) return keys
+  let tokens: Set<string> | null = null
+  const tokenSet = () => (tokens ??= new Set(String(text ?? '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)))
   for (const [key, aliases] of Object.entries(CITY_ALIASES)) {
-    if (aliases.some((a) => n.includes(norm(a)))) keys.add(key)
+    if (aliases.some((a) => (SHORT_LATIN_ALIAS_RE.test(a) ? tokenSet().has(a) : n.includes(norm(a))))) keys.add(key)
   }
   return keys
 }
@@ -857,6 +863,15 @@ const LANDMARK_CITY: Record<string, string> = {
 
 function captionPlaceText(day: DayRow): string {
   return `${day.imageDisplayName ?? ''} ${day.imageDisplayName2 ?? ''} ${day.imageKeyword ?? ''}`.trim()
+}
+
+/** 한글 캡션(표시 이름·키워드)이 그날 제목·동선 글자 안에 그대로 있는지 — 자동 채움이 일차 제목 앞부분을 캡션으로 옮긴 경우 */
+function captionCopiedFromDayText(day: DayRow): boolean {
+  const cap = String(day.imageDisplayName ?? '').trim() || String(day.imageKeyword ?? '').trim()
+  const capN = cap.replace(/\s+/g, '')
+  if (capN.length < 2 || !/[가-힣]/.test(capN)) return false
+  const dayText = `${day.title ?? ''} ${day.routeText ?? ''}`.replace(/\s+/g, '')
+  return dayText.includes(capN)
 }
 
 function captionPlaceInRouteText(day: DayRow): boolean {
@@ -1865,8 +1880,16 @@ export function autoHealRegisterProduct(input: GateV2Input): GateV2Result {
     const photoOkForRet =
       retDay && !capMismatch && !otherCountryPhoto && !attrConflict && !krDepPhoto && photoMatchesVisitedKeys(d, lastKeys)
     const genericForTitle = photoTooGenericForSpecificTitle(d)
+    // REGRESSION-FREEZE[register-after-photo-1205]: 저장 영문 명소명이 그날 일정에서 뽑은 명소(planDayPhotoSave)와 같으면 그날 장소 사진.
+    // 한글 캡션은 그날 제목·동선 글자를 그대로 옮긴 경우에만 '사진과 다름'에서 뺀다(언어만 다른 같은 장소). 다른 나라·한국 출발 도시 사진은 그대로 막는다 — manifest
+    const capFromDay = captionCopiedFromDayText(d)
+    const planSightOk =
+      (!capMismatch || capFromDay) &&
+      !otherCountryPhoto &&
+      !krDepPhoto &&
+      dayPhotoLabelMatchesDayPlan(d as Record<string, unknown>, days as Record<string, unknown>[], `${destination ?? ''} ${input.primaryDestination ?? ''}`, { allowCity: false })
     const allowedByRelaxation =
-      !genericForTitle && !attrConflict && (captionOnRoute || sameCityLandmarkOk || photoOkForDep || photoOkForRet)
+      !genericForTitle && !attrConflict && (captionOnRoute || sameCityLandmarkOk || photoOkForDep || photoOkForRet || planSightOk)
     const wantReplace =
       genericForTitle ||
       attrConflict ||
