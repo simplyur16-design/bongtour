@@ -39,6 +39,7 @@ import { rotatePublicMissingDayPicks, scheduleApplyingTravelDayKeywords } from '
 import { hydrateSharedPexelsStop } from '@/lib/register-photo-stock-rate-guard'
 import { findReusablePixabayPoolPhoto } from '@/lib/pixabay-pool-reuse-1204'
 import { pixabaySlotFilledLog, pixabaySlotsPersistedLog } from '@/lib/pixabay-slot-filled-log-1204'
+import { evaluatePixabaySlotGuard, filterPixabayCandidatesByGuard, pixabaySlotGuardSkipLog } from '@/lib/pixabay-slot-guard-1204'
 import { buildRegistrationPhotoInput, runPendingWrongPhotoReplaceLive, runPhotoHealForProduct, runPublicPhotoNightlyAuditLive, runPublicWrongPhotoReplaceLive } from '@/lib/photo-gate-runner'
 import {
   autoPhotoFillStageBudgetMs,
@@ -845,6 +846,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
                 }
               })()
           const usedSourceIds = collectUsedPixabaySourceIds(days)
+          const guardProductText = [p.title, p.country, p.destination, p.primaryDestination].filter(Boolean).join(' ')
           let filled = 0
           for (const slot of stillOpen) {
             // 검색할 명소가 없는 칸(searchQueries=[])은 호출하지 않는다. undefined 면 옛 한글 query 한 번.
@@ -863,7 +865,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
               // 슬롯 도중에도 채움 마감을 확인해 한 상품이 예산을 몇 분씩 넘기지 않게 한다.
               if (shouldSkipStageForOverallCap(nowMs(), fillDeadlineAtMs)) break
               if (!(await pixabayFillRun.waitForNextCall())) break
-              const rows = await searchPixabayCandidates(attempt.q, 10)
+              const rawRows = await searchPixabayCandidates(attempt.q, 10)
               attemptsDone++
               if (isPixabayStopped() === 'pixabay_limit') {
                 pixabayFillRun.noteStopped()
@@ -871,6 +873,12 @@ export async function runAutoPhotoRegisterJob(opts?: {
                 attemptsDone = -1
                 break
               }
+              // 나라·도시가 칸과 다르거나 사람 사진이거나 비운 6칸 원본이면 후보에서 뺀다. 남는 게 없으면 칸을 비워 둔다(사장님 18:20).
+              const guarded = filterPixabayCandidatesByGuard(rawRows, { productId: id, productText: guardProductText, primaryPlace, sight: attempt.sight, query: attempt.q })
+              if (Object.keys(guarded.rejected).length > 0) {
+                console.log(JSON.stringify(pixabaySlotGuardSkipLog({ productId: id, day: slot.day, rejected: guarded.rejected, stage: 'search' })))
+              }
+              const rows = guarded.kept
               pick = attempt.v2
                 ? pickPixabayForSlotQuery(rows, attempt.v2, {
                     productId: id,
@@ -892,6 +900,12 @@ export async function runAutoPhotoRegisterJob(opts?: {
             if (!pick?.url && attemptsDone < attempts.length) break
             if (!pick?.url) continue
             // 같은 원본(sourcePhotoId)이 풀에 이미 있으면 다시 내려받지 않고 재사용한다(사장님 18:20). 간격·429 카운터에 안 닿는다.
+            // 재사용·내려받기 직전에도 같은 가드를 한 번 더 지난다(재사용 경로 포함).
+            const finalGuard = evaluatePixabaySlotGuard({ productId: id, productText: guardProductText, primaryPlace, sight: null, query: null, candidate: pick })
+            if (!finalGuard.ok) {
+              console.log(JSON.stringify(pixabaySlotGuardSkipLog({ productId: id, day: slot.day, rejected: { [finalGuard.reason]: 1 }, stage: 'reuse' })))
+              continue
+            }
             const reused = await findReusablePixabayPoolPhoto(prisma, pick.id)
             if (reused) {
               const reuseLabel = String(dayRow?.title ?? '').split(/[·,/]/)[0]?.replace(/엘리베이터|출발|귀국|도착/g, '').trim() || slot.query.slice(0, 40)
@@ -903,6 +917,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
               )
               filled++
               console.log('[register-gate-v2] pixabay-slot-reuse', { id, day: slot.day, sourcePhotoId: pick.id })
+              console.log(JSON.stringify(pixabaySlotFilledLog({ productId: id, day: slot.day, sourcePhotoId: pick.id })))
               const reusedId = normalizePixabaySourceId(pick.id)
               if (reusedId) usedSourceIds.add(reusedId)
               continue
