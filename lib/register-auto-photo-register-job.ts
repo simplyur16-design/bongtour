@@ -65,7 +65,7 @@ import {
   type ProbedImage,
 } from '@/lib/register-auto-register-gate'
 import { generateProductSlug } from '@/lib/product-slug'
-import { HealPhotoFillRun, healPhotoProductCap, isPixabayRateLimitStatus } from '@/lib/heal-photo-fill-budget'
+import { HealPhotoFillRun, healPhotoProductCap } from '@/lib/heal-photo-fill-budget'
 import { photoSlotQueryCityFallbackEnabled, photoSlotQueryV2Enabled } from '@/lib/photo-slot-query-1204'
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000
@@ -82,29 +82,9 @@ async function writeHealProductWithRollback(opts: {
   id: string
   current: { title?: string | null; schedule?: string | null; rawMeta?: string | null; bgImageUrl?: string | null }
   write: import('@/lib/register-gate-v2-heal').HealPersistWrite
-}): Promise<number> {
-  const { buildHealRollbackRecord, healPersistColumnsForPrisma } = await import('@/lib/register-gate-v2-heal')
-  const { storeHealRollbackSnapshot } = await import('@/lib/heal-rollback-dir')
-  const rec = buildHealRollbackRecord(opts.id, opts.write)
-  // 패치된 rawMeta(항공·healSnapshots 수정분)가 있으면 그 위에 스냅샷을 붙인다. 옛 rawMeta 위에 붙이면 수정분이 덮어써져 사라진다.
-  const stored = await storeHealRollbackSnapshot({ productId: opts.id, currentRawMeta: opts.write.columns.rawMeta ?? opts.current.rawMeta, rec })
-  if (!stored) {
-    console.log('[register-gate-v2] refuse write: no durable snapshot store (rawMeta or Ncloud)', { id: opts.id })
-    return 0
-  }
-  const data = healPersistColumnsForPrisma(opts.write.columns)
-  if (stored.rawMeta != null) data.rawMeta = stored.rawMeta
-  const wrote = await prisma.product.updateMany({
-    where: {
-      id: opts.id,
-      title: opts.current.title ?? undefined,
-      schedule: opts.current.schedule ?? undefined,
-      rawMeta: opts.current.rawMeta ?? undefined,
-      bgImageUrl: opts.current.bgImageUrl ?? undefined,
-    },
-    data,
-  })
-  return wrote.count
+}): Promise<{ count: number; persistedRawMeta: string | null }> {
+  const { persistHealWriteWithRollback } = await import('@/lib/heal-persist-write')
+  return persistHealWriteWithRollback(prisma, opts)
 }
 
 type Env = Record<string, string | undefined>
@@ -793,14 +773,14 @@ export async function runAutoPhotoRegisterJob(opts?: {
         // 공급사를 모르면 slug 접두어가 xx 가 되어 번호 계산(SLUG_PATTERN)에서 빠지고 매번 -0001 로 충돌한다. 그 상품은 쓰지 않고 대기.
         const slugUnsafe = !!persistWrite.columns.slug && /^(pkg|fit|otr)-xx-/.test(String(persistWrite.columns.slug))
         if (slugUnsafe) console.log('[register-gate-v2] slug-skip unknown supplier', { id })
-        const wroteCount = slugUnsafe
-          ? 0
+        const healWritten = slugUnsafe
+          ? { count: 0, persistedRawMeta: null as string | null }
           : await writeHealProductWithRollback({
               id,
               current: { title: p.title, schedule: p.schedule, rawMeta: p.rawMeta, bgImageUrl: p.bgImageUrl },
               write: persistWrite,
             })
-        if (wroteCount === 1) {
+        if (healWritten.count === 1) {
           const appliedInput = applyHealPatchToInput(healInput, heal)
           heal = autoHealRegisterProduct(appliedInput)
           fixesApplied = true
@@ -816,7 +796,8 @@ export async function runAutoPhotoRegisterJob(opts?: {
             destination: appliedInput.destination ?? p.destination,
             primaryDestination: appliedInput.primaryDestination ?? p.primaryDestination,
             schedule: appliedSchedule,
-            rawMeta: appliedInput.rawMeta ?? p.rawMeta,
+            // DB에 실제 저장된 스냅샷 rawMeta를 쓴다. 패치 rawMeta만 넣으면 후속 사진 쓰기가 updateMany 0건이 된다.
+            rawMeta: healWritten.persistedRawMeta ?? appliedInput.rawMeta ?? p.rawMeta,
             bgImageUrl: appliedInput.bgImageUrl ?? p.bgImageUrl,
             localDepartureTag: Array.isArray(appliedInput.localDepartureTag)
               ? [...appliedInput.localDepartureTag]
@@ -893,8 +874,25 @@ export async function runAutoPhotoRegisterJob(opts?: {
             if (!pick?.url) continue
             const img = await f(pick.url, { signal: AbortSignal.timeout(20000) })
             if (!img.ok) {
-              if (isPixabayRateLimitStatus(img.status)) {
-                pixabayFillRun.noteHttpStatus(img.status)
+              // 검색 API 429/403만 한도 중단. 이미지 CDN 404/403은 그 칸만 건너뛴다.
+              // 이미지 429는 같은 URL을 남은 칸·다음 :30에 계속 때리지 않도록 이 회차만 멈춘다
+              // (12:30은 검색 1회 200·remaining 99 뒤 47상품 defer — 이미지 4xx가 회차 플래그를 세운 경로.
+              //  404까지 회차 중단하면 안 된다).
+              let host: string | undefined
+              try {
+                host = new URL(pick.url).host
+              } catch {
+                host = undefined
+              }
+              console.log('[register-gate-v2] pixabay-image-skip', { id, day: slot.day, status: img.status, host })
+              if (img.status === 429) {
+                pixabayFillRun.noteHttpStatus(429)
+                console.log('[register-gate-v2] pixabay-defer', {
+                  id,
+                  reason: 'rate_limited',
+                  remainingSlots: stillOpen.length - filled,
+                  source: 'image',
+                })
                 break
               }
               continue
@@ -933,7 +931,8 @@ export async function runAutoPhotoRegisterJob(opts?: {
               },
               write: photoWrite,
             })
-            if (wrotePhotos === 1) {
+            if (wrotePhotos.count === 1) {
+            if (wrotePhotos.persistedRawMeta) gateProduct = { ...gateProduct, rawMeta: wrotePhotos.persistedRawMeta }
             const appliedInput = {
               ...healInput,
               schedule: days,
