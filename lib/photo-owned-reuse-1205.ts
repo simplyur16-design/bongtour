@@ -3,9 +3,9 @@
  * 다른 상품 일정 칸에 이미 들어가 있는 우리 저장소(NCLOUD) 사진 중, 자동 채움 관문을 통과해 방문지 근거(sight·sightMatch)가
  * 기록된 것만 같은 방문지 빈칸 후보로 돌려준다. 새 외부 호출 없음(저장본 측정만).
  * - 출처 표기 의무 없는 출처만: Pexels·Pixabay·CC0(PDM 포함). Unsplash·Wikimedia·CC BY·AI·공급사 원본은 제외.
- * - 원본 페이지 주소(originalLink)가 없는 사진은 제외(12/05 18:18 '출처하고 내용들 다').
+ * - 원본 페이지 주소(originalLink)가 비어 있어도 가진 사진은 후보다(사장님 12/05 22:47 '누가 원본페이지가 없는 사진을 쓰지않는다고 정했니'). 대신 방문지 근거(sightMatch 또는 title·tags·원본 slug)는 있어야 한다.
  * - 판정은 호출 측 관문(evaluateAutofillCandidate·흑백·용량)을 그대로 거친다 — 여기서 완화하지 않는다.
- * REGRESSION-FREEZE[photo-owned-first-1205]: 다른 상품 일정의 같은 방문지 저장본 재사용(출처 표기 불필요·원본 페이지 있는 것만) — manifest
+ * REGRESSION-FREEZE[photo-owned-first-1205]: 다른 상품 일정의 같은 방문지 저장본 재사용(출처 표기 불필요·방문지 근거 있는 것만, 원본 페이지는 없어도 됨) — manifest
  */
 import type { PrismaClient } from '@prisma/client'
 import type { AutofillCandidate } from '@/lib/photo-autofill-gate'
@@ -13,6 +13,7 @@ import { isBlockedAutoFillOrigin } from '@/lib/photo-autofill-blocked-origin'
 import { isPhotoPageLink } from '@/lib/photo-autofill-acquire'
 import { sightProfile, sightsOverlap } from '@/lib/photo-autofill-sight'
 import { sourcePageEvidenceText } from '@/lib/photo-pool-evidence-1122'
+import { isEyeRejectedPhoto } from '@/lib/photo-pool-eye-verified-1205'
 import { isSupplierPhotoUrl } from '@/lib/thumbnail-pick'
 
 export type OwnedPhotoEntry = {
@@ -25,6 +26,11 @@ export type OwnedPhotoEntry = {
   externalId: string | null
   sight: string
   sightMatch: string
+  /**
+   * 일정에 sightMatch 대신 검색 결과 자체 설명(title·tags)이 기록된 저장본(Pixabay 경로)의 그 설명 글.
+   * 있으면 판정 글에 방문지 이름표(sight)를 넣지 않고 이 설명과 원본 주소 slug 만 쓴다(이름표로 스스로 통과 금지).
+   */
+  evidenceText?: string
 }
 
 const OUR_STORAGE_RE = /^https:\/\/kr\.object\.ncloudstorage\.com\/bongtour\//i
@@ -42,8 +48,9 @@ export function ownedOriginOf(source: unknown, originalLink: string): OwnedPhoto
   } catch {
     host = ''
   }
-  if (s === 'pexels' && host === 'pexels.com') return 'Pexels'
-  if (s === 'pixabay' && host === 'pixabay.com') return 'Pixabay'
+  // 원본 주소가 비어 있으면(가진 사진) 일정에 적힌 출처 이름만으로 정한다. 주소가 있으면 도메인이 맞아야 한다.
+  if (s === 'pexels' && (host === 'pexels.com' || !originalLink)) return 'Pexels'
+  if (s === 'pixabay' && (host === 'pixabay.com' || !originalLink)) return 'Pixabay'
   // CC0 는 Openverse(cc0·pdm, wikimedia 제외) 단계에서만 저장된다. Wikimedia 원본은 아래 차단 판정이 다시 거른다.
   if (s === 'cc0' && host && !/wikimedia|wikipedia/.test(host)) return 'CC0'
   return null
@@ -72,13 +79,17 @@ export function buildOwnedPhotoIndex(rows: ReadonlyArray<{ id: string; schedule:
       if (!isOurStoragePhotoUrl(url) || seen.has(url)) continue
       const src = r.imageSource && typeof r.imageSource === 'object' ? (r.imageSource as Record<string, unknown>) : null
       if (!src) continue
-      const originalLink = str(src.originalLink) || str(r.imageSourcePageUrl)
-      if (!isPhotoPageLink(originalLink)) continue
+      const rawLink = str(src.originalLink) || str(r.imageSourcePageUrl)
+      // 주소가 있는데 페이지 주소가 아닌 값(도메인만 있는 자리 표시)은 빈 값으로 본다 — 가진 사진이라 거부하지 않고 근거로만 쓰지 않는다.
+      const originalLink = isPhotoPageLink(rawLink) ? rawLink : ''
       const sight = str(src.sight)
       const sightMatch = str(src.sightMatch)
-      if (!sight || !sightMatch) continue
+      // REGRESSION-FREEZE[owned-tags-evidence-1205]: sightMatch 가 없어도 검색 결과 자체 설명(title·tags)이 남은 저장본은 그 설명을 근거로 후보가 된다(12/05 22:0x '가진 사진 먼저') — manifest
+      const evidenceText = ownedEvidenceTextOf(src) || sourcePageEvidenceText(originalLink)
+      if (!sight || (!sightMatch && !evidenceText)) continue
       const origin = ownedOriginOf(src.source, originalLink)
       if (!origin) continue
+      if (isEyeRejectedPhoto({ sourceUrl: originalLink, externalId: str(src.externalId) })) continue
       if (isSupplierPhotoUrl(url) || isSupplierPhotoUrl(originalLink)) continue
       if (isBlockedAutoFillOrigin({ source: src.source as string, url, originalLink, poolOriginSource: origin }).blocked) continue
       seen.add(url)
@@ -91,10 +102,18 @@ export function buildOwnedPhotoIndex(rows: ReadonlyArray<{ id: string; schedule:
         externalId: str(src.externalId) || null,
         sight,
         sightMatch,
+        ...(!sightMatch && evidenceText ? { evidenceText } : {}),
       })
     }
   }
   return out
+}
+
+/** imageSource.title·tags(검색 결과 자체 설명) → 한 줄 글. 없으면 ''. */
+export function ownedEvidenceTextOf(src: Record<string, unknown>): string {
+  const title = str(src.title)
+  const tags = Array.isArray(src.tags) ? src.tags.filter((t): t is string => typeof t === 'string').map((t) => t.trim()).filter(Boolean) : []
+  return [title, ...new Set(tags)].filter(Boolean).join(' ').slice(0, 400)
 }
 
 /** 같은 방문지(이름 겹침)로 기록된 저장본 → 자동 채움 후보 모양. 크기는 호출 측이 측정한다. */
@@ -104,7 +123,7 @@ export function ownedCandidatesForSight(index: readonly OwnedPhotoEntry[], sight
   const out: AutofillCandidate[] = []
   for (const e of index) {
     if (out.length >= limit) break
-    if (!sightsOverlap(want, sightProfile(e.sight)) && !sightsOverlap(want, sightProfile(e.sightMatch))) continue
+    if (!sightsOverlap(want, sightProfile(e.sight)) && !(e.sightMatch && sightsOverlap(want, sightProfile(e.sightMatch)))) continue
     out.push({
       id: e.externalId || e.url,
       source: 'PhotoPool',
@@ -114,7 +133,9 @@ export function ownedCandidatesForSight(index: readonly OwnedPhotoEntry[], sight
       height: 0,
       photographer: e.photographer,
       originalLink: e.originalLink,
-      altText: [e.sightMatch, e.sight, sourcePageEvidenceText(e.originalLink)].filter(Boolean).join(' '),
+      altText: e.evidenceText
+        ? [e.evidenceText, sourcePageEvidenceText(e.originalLink)].filter(Boolean).join(' ')
+        : [e.sightMatch, e.sight, sourcePageEvidenceText(e.originalLink)].filter(Boolean).join(' '),
       title: null,
       storedBytes: null,
     })

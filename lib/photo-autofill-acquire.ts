@@ -20,6 +20,7 @@ import {
 } from '@/lib/photo-autofill-gate'
 import {
   deriveDaySights,
+  placeNameOfSightKeyword,
   sightCoreQuery,
   sightProfile,
   sightSearchQueries,
@@ -191,6 +192,7 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
   const rejectCounts: Record<string, number> = {}
   const limitNotes = new Set<string>()
   let evaluated = 0
+  const spent = { reuse: 0, stock: 0 }
   let anyCandidate = false
   let lastSight: string | null = null
   let lastQuery: string | null = null
@@ -216,8 +218,8 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
         bump('excluded')
         continue
       }
-      // 원본 페이지 주소가 없는 사진(풀 재사용 포함)은 쓰지 않는다 — 사장님 2026-12-05 18:18 '출처하고 내용들 다'
-      if (!candidateOriginalLink(c)) {
+      // REGRESSION-FREEZE[owned-no-link-ok-1205]: 새로 가져오는 사진(Pixabay·Pexels·Openverse)은 원본 페이지가 있어야 한다(저장은 사장님 18:18 지시). 이미 가진 사진(풀·다른 상품 저장본)은 원본 주소가 비어 있어도 후보다 — 사장님 22:47 '누가 원본페이지가 없는 사진을 쓰지않는다고 정했니' — manifest
+      if (tier !== 'pool' && tier !== 'owned' && !candidateOriginalLink(c)) {
         bump('no_original_link')
         tried.push({ tier, query, id: c.id, outcome: 'rejected', reasons: ['no_original_link'] })
         continue
@@ -249,10 +251,13 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
           )
         : ranked
     for (const p of ordered) {
-      if (evaluated >= max) {
+      // REGRESSION-FREEZE[reuse-then-pixabay-1205]: 가진 사진(풀·일정 저장본)과 새로 가져오는 사진(Pixabay·Openverse)은 칸당 검사 한도(5장)를 따로 센다 — 가진 사진 5장을 다 보고 떨어져도 Pixabay 단계가 건너뛰어지지 않는다(사장님 12/05 23:44 '재사용만하는게 아니라 없는것은 픽사베이에서가져오는거야') — manifest
+      const bucket = tier === 'pool' || tier === 'owned' ? 'reuse' : 'stock'
+      if (spent[bucket] >= max) {
         limitNotes.add('candidate_cap')
         return 'cap'
       }
+      spent[bucket]++
       evaluated++
       if (deps.isMonochrome && (await deps.isMonochrome(p.candidate).catch(() => false))) {
         bump('monochrome')
@@ -276,7 +281,7 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
       // 저장본이 다른 원본(다른 id)인데 원본 주소가 없으면 후보 주소를 빌려 쓰지 않는다
       const otherOriginal = !!String(res.externalId || '').trim() && !!String(p.candidate.id || '').trim() && String(res.externalId) !== String(p.candidate.id)
       const keptLink = resLink || (otherOriginal ? '' : candidateOriginalLink(p.candidate))
-      if (!keptLink) {
+      if (!keptLink && tier !== 'pool' && tier !== 'owned') {
         bump('stored_no_original_link')
         tried.push({ tier, query, id: p.candidate.id, outcome: 'stored_rejected', reasons: ['no_original_link'] })
         continue
@@ -325,7 +330,8 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
   }
 
   for (const sight of sights.slice(0, MAX_SIGHTS_PER_SLOT)) {
-    const profile = sightProfile(sight)
+    // REGRESSION-FREEZE[photo-query-place-first-1205]: 설명문 imageKeyword('Nha Trang beach Vietnam turquoise sea')는 명소 판정을 장소명('Nha Trang beach')으로 — 설명 낱말(turquoise·sea)을 필수 낱말로 두지 않는다. 풀·검색어는 원문 기준 그대로 — manifest
+    const profile = sightProfile(placeNameOfSightKeyword(sight))
     if (profile.kind !== 'sight' && profile.kind !== 'generic') continue
     lastSight = sight
     if (deps.lookupPool) {
@@ -335,13 +341,16 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
         // REGRESSION-FREEZE[photo-sight-core-1127]: 풀도 고유명 축약 이름으로 한 번 더 찾는다 — manifest
         const core = sightCoreQuery(sight)
         if (core) pool = [...pool, ...(await deps.lookupPool(core, cityTerms))]
+        // REGRESSION-FREEZE[photo-query-place-first-1205]: 설명문 imageKeyword 는 장소명('Nha Trang beach')으로도 풀을 한 번 더 찾는다 — 풀 이름표는 장소명으로 붙어 있다 — manifest
+        const placeName = placeNameOfSightKeyword(sight)
+        if (placeName !== sight && placeName !== core) pool = [...pool, ...(await deps.lookupPool(placeName, cityTerms))]
       } catch {
         limitNotes.add('pool_error')
       }
       lastQuery = sight
       const pooled = await consider(pool, 'pool', sight, profile, sight)
-      if (pooled === 'cap') break
-      if (pooled) return pooled
+      // 가진 사진 한도에 걸려도 break 하지 않는다(새 사진 단계로 계속)
+      if (pooled && pooled !== 'cap') return pooled
     }
     // REGRESSION-FREEZE[photo-owned-first-1205]: ① 가진 사진(풀 → 다른 상품 일정의 같은 방문지 저장본) 먼저, ② 남는 칸만 새 검색(R03-28) — manifest
     if (deps.lookupOwned) {
@@ -353,8 +362,7 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
       }
       lastQuery = sight
       const reused = await consider(owned, 'owned', sight, profile, sight)
-      if (reused === 'cap') break
-      if (reused) return reused
+      if (reused && reused !== 'cap') return reused
     }
     // REGRESSION-FREEZE[photo-source-order-1127]: 사장님 2026-11-28 20:13·20:16(R03-25·R03-26)으로 순서 갱신 — 풀 → Pexels → Pixabay → Openverse(cc0·pdm). AI 생성 없음 — manifest
     const queries = sightSearchQueries(sight)

@@ -955,6 +955,8 @@ export const OFFICIAL_NAMES_WITH_CITY_WORD: readonly string[] = [
   'Fukuoka Tower',
   'Sapporo TV Tower',
   'Nagoya Castle',
+  // 베트남 관광청 공식 표기 'Nha Trang Beach'(vietnam.travel 'Nha Trang' 장소 안내·'A World of Water-Based Wonders', 2026-12-05 20:4x KST 확인). 위키데이터 해변 항목 없음.
+  'Nha Trang Beach',
 ]
 
 function officialNameWithCityWord(sight: string): string | null {
@@ -996,6 +998,38 @@ function withVerifiedNativeQueries(english: string[], sight: string): string[] {
     .map((x) => x.alias)
     .filter((a) => !english.some((e) => foldPhotoText(e) === foldPhotoText(a)))
   return [...english, ...native]
+}
+
+/** 이름 끝에 붙어도 장소가 아닌 나라 이름(사진 설명에 잘 안 붙는다) — 설명문 검색어에서 장소명만 남길 때 뺀다. */
+const TRAILING_COUNTRY_TOKENS = new Set([
+  'switzerland', 'swiss', 'italy', 'france', 'spain', 'portugal', 'croatia', 'czech', 'czechia', 'austria', 'hungary', 'poland', 'germany',
+  'netherlands', 'belgium', 'turkey', 'turkiye', 'greece', 'egypt', 'japan', 'china', 'vietnam', 'thailand', 'laos', 'cambodia', 'malaysia',
+  'indonesia', 'philippines', 'brunei', 'mongolia', 'kazakhstan', 'uzbekistan', 'kenya', 'tanzania', 'iceland', 'denmark', 'norway',
+  'usa', 'canada', 'mexico', 'peru', 'brazil', 'australia', 'korea', 'taiwan', 'india', 'nepal',
+])
+
+/**
+ * 일정 imageKeyword 가 설명문('Nha Trang beach Vietnam turquoise sea')일 때 장소명('Nha Trang beach')만 남긴다.
+ * 끝에 붙은 설명 낱말(turquoise·sea·view 등)·나라 이름·불용어만 떼고, 남은 이름에 장소 종류 낱말이 있고 명소(sight/generic)일 때만 바꾼다. 아니면 원문 그대로.
+ * 한글·현지어 표기는 손대지 않는다(13:45 영어·현지어 기준, 한국어 검색 금지는 PR221 그대로).
+ * REGRESSION-FREEZE[photo-query-place-first-1205]: 설명 낱말이 검색어·명소 판정 필수 낱말이 되어 맞는 사진을 버리지 않게 장소명 먼저 — manifest
+ */
+export function placeNameOfSightKeyword(raw: string): string {
+  const s = String(raw ?? '').replace(/\s+/g, ' ').trim()
+  if (!s || /[^\x20-\x7e]/.test(s)) return s
+  const words = s.split(' ')
+  let end = words.length
+  while (end > 1) {
+    const f = foldPhotoText(words[end - 1])
+    if (!f || DESCRIPTOR_TOKENS.has(f) || STOP_TOKENS.has(f) || TRAILING_COUNTRY_TOKENS.has(f)) end--
+    else break
+  }
+  if (end === words.length) return s
+  const cut = words.slice(0, end).join(' ')
+  // 남은 이름에 장소 종류 낱말(beach·temple·castle 등)이 있어야 한다 — 'Beppu Hot Spring' 을 도시 'Beppu' 로 줄이지 않는다
+  if (!foldPhotoText(cut).split(' ').some((t) => GENERIC_NOUNS.has(t))) return s
+  const kind = sightProfile(cut).kind
+  return kind === 'sight' || kind === 'generic' ? cut : s
 }
 
 export function sightSearchQueries(sight: string): string[] {

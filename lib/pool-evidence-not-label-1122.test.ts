@@ -93,7 +93,9 @@ describe('풀 후보는 이름표가 아니라 원본 주소 설명으로 명소
 
   it('live-deps: 풀 후보 설명은 evidence, 이름표·도시 이름표는 쓰지 않고, 보충 저장도 원본 설명이 그 명소일 때만', () => {
     const src = readFileSync('lib/photo-autofill-live-deps.ts', 'utf8')
-    expect(src).toMatch(/const evidence = poolCandidateEvidence\(row\)\s*\n\s*if \(!evidence\) continue/)
+    // 12/05 22:47 사장님: 가진 풀 사진은 원본 주소가 비어도 후보. 이름표(attractionName)를 증거로 쓰지 않는 원칙은 그대로이고,
+    // 원본 slug 가 없는 행은 눈 확인 표(POOL_EYE_VERIFIED_1205)의 장소 글만 증거로 쓴다 — 아래 poolRowEvidence 가 slug 를 먼저 보고 표를 본다.
+    expect(src).toMatch(/const ev = poolRowEvidence\(\{[^}]*\}\)\s*\n\s*if \(!ev\) continue\s*\n\s*const evidence = ev\.evidence/)
     expect(src).toMatch(/altText: evidence,\s*\n\s*title: null,/)
     expect(src).not.toMatch(/altText: \[row\.attractionName, row\.cityName\]/)
     expect(src).toMatch(/if \(!sightMatchInText\(sightProfile\(sight\), sourcePageEvidenceText\(c\.originalLink\)\)\) return false/)
