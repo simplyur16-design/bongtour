@@ -42,6 +42,7 @@ import { hydrateSharedPexelsStop } from '@/lib/register-photo-stock-rate-guard'
 import { findReusablePixabayPoolPhoto } from '@/lib/pixabay-pool-reuse-1204'
 import { pixabaySlotFilledLog, pixabaySlotsPersistedLog } from '@/lib/pixabay-slot-filled-log-1204'
 import { evaluatePixabaySlotGuard, filterPixabayCandidatesByGuard, pixabaySlotGuardSkipLog } from '@/lib/pixabay-slot-guard-1204'
+import { publicContinuedCapAtMs, publicWrongCapAtMs, siteHealthDeadlineAtMs } from '@/lib/photo-run-pending-share-1206'
 import { buildRegistrationPhotoInput, runPendingWrongPhotoReplaceLive, runPhotoHealForProduct, runPublicPhotoNightlyAuditLive, runPublicWrongPhotoReplaceLive } from '@/lib/photo-gate-runner'
 import {
   autoPhotoFillStageBudgetMs,
@@ -299,7 +300,8 @@ export async function runAutoPhotoRegisterJob(opts?: {
       await runRec.stage('site-health', 'time_budget', nowMs())
     } else {
     try {
-      const h = await runSiteHealthHourly({ origin: appOrigin(env), now: opts?.now, fetchImpl: f, clearBudget: publicLimit, deadlineAtMs: workDeadline, nowMs })
+      // REGRESSION-FREEZE[photo-run-pending-share-1206]: 점검은 최대 3분(12/06 00:30 회차 5.5분) — 등록대기 단계 시간을 먹지 않는다 — manifest
+      const h = await runSiteHealthHourly({ origin: appOrigin(env), now: opts?.now, fetchImpl: f, clearBudget: publicLimit, deadlineAtMs: siteHealthDeadlineAtMs(nowMs(), workDeadline), nowMs })
       result.siteHealth = h.totals
       healthRefillIds = h.refillIds
       await runRec.stage('site-health', 'done', nowMs())
@@ -326,7 +328,8 @@ export async function runAutoPhotoRegisterJob(opts?: {
         now: opts?.now,
         nowMs,
         resumeProductIds: publicResume,
-        deadlineAtMs: Math.min(clipDeadlineAtMs(publicStartedAtMs, PUBLIC_WRONG_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline),
+        // REGRESSION-FREEZE[photo-run-pending-share-1206]: 공개 틀린 칸은 등록대기 단계(틀린 칸+이어하기+채움) 보장 시간을 남기고 멈춘다 — manifest
+        deadlineAtMs: Math.min(clipDeadlineAtMs(publicStartedAtMs, PUBLIC_WRONG_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline, publicWrongCapAtMs(runDeadlineAtMs, autoPhotoFillStageBudgetMs(env))),
       })
       await runRec.stage('public-wrong', w.stopReason, publicStartedAtMs)
       wrongRemainingIds = w.remainingProductIds
@@ -435,7 +438,8 @@ export async function runAutoPhotoRegisterJob(opts?: {
         now: opts?.now,
         nowMs,
         onlyProductIds: wrongRemainingIds,
-        deadlineAtMs: Math.min(clipDeadlineAtMs(publicContinuedStartedAtMs, PUBLIC_WRONG_CONTINUED_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline),
+        // REGRESSION-FREEZE[photo-run-pending-share-1206]: 공개 이어하기는 채움 단계 한도를 남기고 멈춘다 — manifest
+        deadlineAtMs: Math.min(clipDeadlineAtMs(publicContinuedStartedAtMs, PUBLIC_WRONG_CONTINUED_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline, publicContinuedCapAtMs(runDeadlineAtMs, autoPhotoFillStageBudgetMs(env))),
       })
       await runRec.stage('public-wrong-continued', c.stopReason, publicContinuedStartedAtMs)
       await saveRunCursor(runStateStore, 'public-wrong', c.remainingProductIds, nowMs, runDeadlineAtMs)
