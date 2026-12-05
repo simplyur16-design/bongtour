@@ -91,15 +91,18 @@ const ownedRows = [
 ]
 
 describe('가진 사진 목록(다른 상품 일정의 같은 방문지 저장본)', () => {
-  it('우리 저장소·출처 표기 불필요·원본 페이지·방문지 근거가 있는 칸만 넣는다', () => {
+  // 12/05 22:47 사장님 '누가 원본페이지가 없는 사진을 쓰지않는다고 정했니' — 가진 사진은 원본 페이지가 비어도(도메인만 있는 자리 표시 포함) 방문지 근거가 있으면 후보. 표기 불필요 출처·방문지 근거 조건은 그대로.
+  it('우리 저장소·출처 표기 불필요·방문지 근거가 있는 칸만 넣는다(원본 페이지는 비어도 됨)', () => {
     const idx = buildOwnedPhotoIndex(ownedRows)
-    expect(idx.map((e) => e.url).sort()).toEqual([`${NCLOUD}aso.webp`, `${NCLOUD}kumamoto_castle_pixabay__a.webp`].sort())
+    expect(idx.map((e) => e.url).sort()).toEqual([`${NCLOUD}aso.webp`, `${NCLOUD}kumamoto_castle_pixabay__a.webp`, `${NCLOUD}nolink.webp`].sort())
+    expect(idx.find((e) => e.url.endsWith('nolink.webp'))).toMatchObject({ origin: 'Pexels', originalLink: '' })
   })
   it('같은 방문지만 후보로 돌려준다', () => {
     const idx = buildOwnedPhotoIndex(ownedRows)
     const c = ownedCandidatesForSight(idx, 'Kumamoto Castle')
-    expect(c).toHaveLength(1)
+    expect(c).toHaveLength(2)
     expect(c[0]).toMatchObject({ source: 'PhotoPool', poolOriginSource: 'Pixabay', originalLink: 'https://pixabay.com/photos/kumamoto-castle-japan-777/' })
+    expect(c[1]).toMatchObject({ source: 'PhotoPool', poolOriginSource: 'Pexels', originalLink: '' })
     expect(ownedCandidatesForSight(idx, 'Osaka Castle')).toHaveLength(0)
   })
 })
@@ -155,12 +158,21 @@ describe('채움 순서: ① 가진 사진 → ② 새 검색', () => {
       filledAt: '2026-12-05T10:00:00.000Z',
     })
   })
-  it('원본 페이지가 없는 풀 사진은 쓰지 않고 다음 단계로 간다', async () => {
+  it('원본 페이지가 없는 가진 풀 사진도 쓴다(출처 이름·작가는 기록, 원본 주소는 빈 값) — 22:47 사장님', async () => {
     const calls: string[] = []
     const noLink: AutofillCandidate = { id: 'pool-x', source: 'PhotoPool', poolOriginSource: 'Pexels', url: `${NCLOUD}kumamoto_castle_x.webp`, width: 1800, height: 1200, photographer: 'Pexels 스톡이미지', originalLink: '', altText: 'kumamoto castle', storedBytes: 150_000 }
     const r = await acquireVerifiedPhoto(input, baseDeps({ lookupPool: async () => [noLink], lookupOwned: async () => [] }, calls))
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.photo).toMatchObject({ via: 'pool', source: 'Pexels', originalLink: '', photographer: 'Pexels 스톡이미지', license: 'Pexels License' })
+    expect(calls).toEqual([])
+  })
+  it('새로 가져오는 사진(Pixabay)은 원본 페이지가 없으면 여전히 거부한다', async () => {
+    const calls: string[] = []
+    const pb = pxCand('301', ['kumamoto castle', 'japan'], '')
+    const r = await acquireVerifiedPhoto(input, baseDeps({ lookupPool: async () => [], lookupOwned: async () => [], search: async (t) => (t === 'pixabay' ? [pb] : []) }, calls))
     expect(r.ok).toBe(false)
-    expect(r.tried.some((t) => t.id === 'pool-x' && t.reasons.includes('no_original_link'))).toBe(true)
+    expect(r.tried.some((t) => t.id === '301' && t.reasons.includes('no_original_link'))).toBe(true)
   })
   it('Pexels 일시중지 중에도 Pixabay 다음 Openverse(cc0·pdm) 단계를 건너뛰지 않는다', async () => {
     const calls: string[] = []

@@ -31738,7 +31738,8 @@
           "file": "lib/photo-autofill-live-deps.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[pool-evidence-not-label-1122]",
-            "const evidence = poolCandidateEvidence(row)",
+            "const ev = poolRowEvidence({",
+            "const evidence = ev.evidence",
             "altText: evidence,",
             "if (!sightMatchInText(sightProfile(sight), sourcePageEvidenceText(c.originalLink))) return false"
           ]
@@ -37105,7 +37106,7 @@
         "prebuild",
         "ci"
       ],
-      "summary": "사진 자동 채움은 ① 가진 사진(풀 → 다른 상품 일정의 같은 방문지 저장본, 출처 표기 불필요·원본 페이지 있는 것만) ② 남는 칸만 Pixabay·Openverse CC0·PDM(Pexels 일시중지 중에도 cc0 단계 유지). Pixabay 장소 관문은 상품 나라 키로 자기 나라 표지를 다른 나라로 버리지 않는다. 원본 페이지 없는 사진은 쓰지 않고, 넣은 칸에 출처·라이선스·원본 페이지·작가·검색어·넣은 시각을 남긴다(사장님 12/05 18:06·18:12·18:18, R03-28).",
+      "summary": "사진 자동 채움은 ① 가진 사진(풀 → 다른 상품 일정의 같은 방문지 저장본, 출처 표기 불필요·방문지 근거 있는 것만, 원본 페이지는 없어도 됨 — 12/05 22:47) ② 남는 칸만 Pixabay·Openverse CC0·PDM(Pexels 일시중지 중에도 cc0 단계 유지). Pixabay 장소 관문은 상품 나라 키로 자기 나라 표지를 다른 나라로 버리지 않는다. 새로 가져온 사진은 원본 페이지가 없으면 쓰지 않고(가진 사진은 예외), 넣은 칸에 출처·라이선스·원본 페이지·작가·검색어·넣은 시각을 남긴다(사장님 12/05 18:06·18:12·18:18, R03-28).",
       "checks": [
         {
           "file": "lib/photo-owned-reuse-1205.ts",
@@ -37113,7 +37114,7 @@
             "REGRESSION-FREEZE[photo-owned-first-1205]",
             "export function buildOwnedPhotoIndex",
             "export function ownedCandidatesForSight",
-            "if (!isPhotoPageLink(originalLink)) continue"
+            "const originalLink = isPhotoPageLink(rawLink) ? rawLink : ''"
           ]
         },
         {
@@ -37188,7 +37189,7 @@
         "prebuild",
         "ci"
       ],
-      "summary": "가진 사진(다른 상품 일정 저장본): sightMatch 가 없어도 검색 결과 자체 설명(title·tags)이 남은 Pixabay 저장본은 그 설명을 근거로 후보가 된다. 판정 글에 이름표(sight)를 넣지 않고 설명·원본 주소 slug 만 쓴다. 원본 페이지 필수·관문 그대로(사장님 21:58, 봉실장 21:59).",
+      "summary": "가진 사진(다른 상품 일정 저장본): sightMatch 가 없어도 검색 결과 자체 설명(title·tags)이 남은 Pixabay 저장본은 그 설명을 근거로 후보가 된다. 판정 글에 이름표(sight)를 넣지 않고 설명·원본 주소 slug 만 쓴다. 원본 주소가 비어도 가진 사진은 후보(22:47)·관문 그대로(사장님 21:58, 봉실장 21:59).",
       "checks": [
         {
           "file": "lib/photo-owned-reuse-1205.ts",
@@ -37196,12 +37197,63 @@
             "REGRESSION-FREEZE[owned-tags-evidence-1205]",
             "export function ownedEvidenceTextOf",
             "if (!sight || (!sightMatch && !evidenceText)) continue",
-            "if (!isPhotoPageLink(originalLink)) continue"
+            "const originalLink = isPhotoPageLink(rawLink) ? rawLink : ''"
           ]
         }
       ],
       "vitestSuites": [
         "lib/owned-tags-evidence-1205.test.ts"
+      ]
+    },
+    {
+      "id": "owned-no-link-ok-1205",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "이미 가진 사진(풀·다른 상품 일정 저장본)은 원본 페이지 주소가 비어도 후보다. 새로 가져오는 사진(Pixabay·Pexels·Openverse)만 원본 페이지가 없으면 거부하고 저장 시 출처 메타를 남긴다(사장님 12/05 22:47 '누가 원본페이지가 없는 사진을 쓰지않는다고 정했니', 봉실장 22:48).",
+      "checks": [
+        {
+          "file": "lib/photo-autofill-acquire.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[owned-no-link-ok-1205]",
+            "if (tier !== 'pool' && tier !== 'owned' && !candidateOriginalLink(c)) {",
+            "if (!keptLink && tier !== 'pool' && tier !== 'owned') {"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/photo-autofill-owned-first-1205.test.ts"
+      ]
+    },
+    {
+      "id": "pool-eye-verified-1205",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "원본 주소(slug)가 없는 가진 풀 행은 눈으로 장소를 확인해 표(POOL_EYE_VERIFIED_1205)에 올린 것만 후보이고, 판정 글은 풀 이름표가 아니라 확인한 장소 글이다(이름표 틀린 행: Uzu-no-michi=교토 야사카 탑). 표에 없는 행은 후보가 아니다(사장님 22:47·봉실장 22:48).",
+      "checks": [
+        {
+          "file": "lib/photo-pool-eye-verified-1205.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pool-eye-verified-1205]",
+            "export const POOL_EYE_VERIFIED_1205",
+            "export function poolRowEvidence",
+            "return eye ? { evidence: eye, eyeVerified: true } : null"
+          ]
+        },
+        {
+          "file": "lib/photo-autofill-live-deps.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pool-eye-verified-1205]",
+            "const ev = poolRowEvidence({",
+            "if (!ev) continue"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/pool-eye-verified-1205.test.ts"
       ]
     },
     {
@@ -37864,7 +37916,7 @@
       "tier": [
         "ci"
       ],
-      "summary": "가진 사진 먼저·Openverse 유지·Pixabay 나라 키·원본 페이지 필수·내부 출처 기록",
+      "summary": "가진 사진 먼저·Openverse 유지·Pixabay 나라 키·새 사진 원본 페이지 필수(가진 사진은 예외)·내부 출처 기록",
       "files": [
         "lib/photo-autofill-owned-first-1205.test.ts"
       ]
@@ -37887,6 +37939,16 @@
       "summary": "title·tags 설명이 남은 Pixabay 저장본 재사용·이름표만/원본 없음 제외·설명이 다른 곳이면 관문이 버림",
       "files": [
         "lib/owned-tags-evidence-1205.test.ts"
+      ]
+    },
+    {
+      "id": "pool-eye-verified-1205-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "눈 확인 표에 있는 원본 주소 없는 풀 행만 후보·표에 없으면 제외·다른 장소 글은 관문이 버림",
+      "files": [
+        "lib/pool-eye-verified-1205.test.ts"
       ]
     },
     {

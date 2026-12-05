@@ -217,8 +217,8 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
         bump('excluded')
         continue
       }
-      // 원본 페이지 주소가 없는 사진(풀 재사용 포함)은 쓰지 않는다 — 사장님 2026-12-05 18:18 '출처하고 내용들 다'
-      if (!candidateOriginalLink(c)) {
+      // REGRESSION-FREEZE[owned-no-link-ok-1205]: 새로 가져오는 사진(Pixabay·Pexels·Openverse)은 원본 페이지가 있어야 한다(저장은 사장님 18:18 지시). 이미 가진 사진(풀·다른 상품 저장본)은 원본 주소가 비어 있어도 후보다 — 사장님 22:47 '누가 원본페이지가 없는 사진을 쓰지않는다고 정했니' — manifest
+      if (tier !== 'pool' && tier !== 'owned' && !candidateOriginalLink(c)) {
         bump('no_original_link')
         tried.push({ tier, query, id: c.id, outcome: 'rejected', reasons: ['no_original_link'] })
         continue
@@ -277,7 +277,7 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
       // 저장본이 다른 원본(다른 id)인데 원본 주소가 없으면 후보 주소를 빌려 쓰지 않는다
       const otherOriginal = !!String(res.externalId || '').trim() && !!String(p.candidate.id || '').trim() && String(res.externalId) !== String(p.candidate.id)
       const keptLink = resLink || (otherOriginal ? '' : candidateOriginalLink(p.candidate))
-      if (!keptLink) {
+      if (!keptLink && tier !== 'pool' && tier !== 'owned') {
         bump('stored_no_original_link')
         tried.push({ tier, query, id: p.candidate.id, outcome: 'stored_rejected', reasons: ['no_original_link'] })
         continue

@@ -15,7 +15,8 @@ import { filterPixabayCandidatesByPlace, type ProductPlace } from '@/lib/pixabay
 import type { AcquireDeps, StockTier } from '@/lib/photo-autofill-acquire'
 import { AUTOFILL_COVER_MAX_BYTES, AUTOFILL_DAY_MAX_BYTES, type AutofillCandidate } from '@/lib/photo-autofill-gate'
 import { sightMatchInText, sightProfile, sightSearchQueries } from '@/lib/photo-autofill-sight'
-import { poolCandidateEvidence, sourcePageEvidenceText } from '@/lib/photo-pool-evidence-1122'
+import { poolRowEvidence } from '@/lib/photo-pool-eye-verified-1205'
+import { sourcePageEvidenceText } from '@/lib/photo-pool-evidence-1122'
 import { claimThumbnailTopUpSlot, thumbnailPoolFetchCount, topUpThumbnailPlacePool } from '@/lib/thumbnail-pool-topup'
 import { isExistingIstockImage } from '@/lib/product-image-source-policy'
 import { isSupplierPhotoUrl } from '@/lib/thumbnail-pick'
@@ -144,8 +145,10 @@ export function createLiveAcquireDeps(opts: LiveDepsOptions): AcquireDeps {
         if (!url || isSupplierPhotoUrl(url) || isSupplierPhotoUrl(row.sourceUrl)) continue
         if (/istock/i.test(String(row.source ?? '')) && !isExistingIstockImage(url)) continue
         // REGRESSION-FREEZE[pool-evidence-not-label-1122]: 이름표가 아니라 원본 주소 slug 로 명소를 확인한다. 확인할 수 없는 풀 행은 건너뛰고 새 검색으로 — manifest
-        const evidence = poolCandidateEvidence(row)
-        if (!evidence) continue
+        // REGRESSION-FREEZE[pool-eye-verified-1205]: 원본 주소(slug)가 없는 가진 풀 행은 눈 확인 표(lib/photo-pool-eye-verified-1205.ts)에 있는 것만 후보 — 사장님 22:47 — manifest
+        const ev = poolRowEvidence({ id: row.id, source: row.source, sourceUrl: row.sourceUrl, attractionName: row.attractionName })
+        if (!ev) continue
+        const evidence = ev.evidence
         // REGRESSION-FREEZE[pool-origin-source-1127]: 원 출처를 모르는 풀 행(생성·수동 등)은 채택해도 일차 정책(L2-OTHER-SOURCE)에서 버려져 칸이 빈다 → 후보에서 빼고 다음 출처로 — manifest
         if (!poolRowOriginSource(row.source, row.sourceUrl)) continue
         // REGRESSION-FREEZE[r03-25-26-source-1128]: 풀 재사용도 Unsplash·Wikimedia·CC BY 원 출처는 후보에서 뺀다 — manifest
@@ -169,7 +172,8 @@ export function createLiveAcquireDeps(opts: LiveDepsOptions): AcquireDeps {
           url,
           width: dim?.width ?? sized.width ?? 0,
           height: dim?.height ?? 0,
-          photographer: row.photographer,
+          // 원본 주소·작가가 모두 비어 있는 가진 사진은 출처 이름(풀 보관본)으로 출처 메타 칸을 채운다
+          photographer: row.photographer || (ev.eyeVerified ? `${poolRowOriginSource(row.source, row.sourceUrl)} 풀 보관본` : row.photographer),
           originalLink: row.sourceUrl,
           altText: evidence,
           title: null,

@@ -44,10 +44,12 @@ const wrongDesc = {
     originalLink: 'https://pixabay.com/photos/skull-dark-pirate-books-gun-dead-1193784/',
   },
 }
-// 원본 페이지 없음 → 설명이 있어도 제외
+// 원본 페이지 없음 → 가진 사진이라 설명(title·tags)이 있으면 쓴다(22:47 사장님)
 const noPage = { imageUrl: `${NCLOUD}x_pixabay__np.webp`, imageSource: { source: 'Pixabay', sight: 'Zhangjiajie Grand Canyon Glass Bridge', title: 'zhangjiajie glass bridge', tags: ['zhangjiajie'] } }
+// 이름표만 있고 설명·원본 slug·sightMatch 모두 없음 → 장소 근거가 없어 쓰지 않는다
+const noEvidence = { imageUrl: `${NCLOUD}zhangjiajie_pixabay__none.webp`, imageSource: { source: 'Pixabay', sight: 'Zhangjiajie Grand Canyon Glass Bridge', externalId: 'pb-9' } }
 
-const rows = [row('p-a', [glass, labelOnly, wrongDesc, noPage])]
+const rows = [row('p-a', [glass, labelOnly, wrongDesc, noPage, noEvidence])]
 
 const input: AcquireInput = {
   productId: 'p-b',
@@ -78,22 +80,26 @@ describe('가진 사진: sightMatch 없이 title·tags 설명이 남은 Pixabay 
     expect(ownedEvidenceTextOf(glass.imageSource as never)).toBe('zhangjiajie glass bridge zhangjiajie glass bridge chinese glass bridge')
     expect(ownedEvidenceTextOf({ source: 'Pixabay' })).toBe('')
   })
-  it('설명이 있고 원본 페이지가 있는 칸만 목록에 들어온다(이름표만·원본 없음은 제외)', () => {
+  it('설명(title·tags)이나 원본 slug 가 있는 칸만 목록에 들어온다(원본 페이지는 비어도 됨, 이름표만 있는 칸은 제외)', () => {
     const idx = buildOwnedPhotoIndex(rows)
-    expect(idx.map((e) => e.url).sort()).toEqual([`${NCLOUD}nhatrang_pixabay__pirate.webp`, `${NCLOUD}zhangjiajie_pixabay__glass.webp`].sort())
+    expect(idx.map((e) => e.url).sort()).toEqual(
+      [`${NCLOUD}nhatrang_pixabay__pirate.webp`, `${NCLOUD}zhangjiajie_pixabay__glass.webp`, `${NCLOUD}zhangjiajie_pixabay__label.webp`, `${NCLOUD}x_pixabay__np.webp`].sort(),
+    )
+    expect(idx.find((e) => e.url.endsWith('x_pixabay__np.webp'))).toMatchObject({ originalLink: '' })
   })
   it('설명 글에는 방문지 이름표를 섞지 않는다(스스로 통과 금지)', () => {
     const idx = buildOwnedPhotoIndex(rows)
     const c = ownedCandidatesForSight(idx, 'Zhangjiajie Grand Canyon Glass Bridge')
-    expect(c).toHaveLength(1)
-    expect(c[0]!.altText).not.toContain('Grand Canyon')
-    expect(c[0]!.altText).toContain('chinese glass bridge')
-    expect(c[0]).toMatchObject({ poolOriginSource: 'Pixabay', originalLink: 'https://pixabay.com/photos/zhangjiajie-glass-bridge-2658309/' })
+    expect(c).toHaveLength(3)
+    for (const x of c) expect(x.altText).not.toContain('Grand Canyon')
+    const g = c.find((x) => x.id === 'pb-2658309')!
+    expect(g.altText).toContain('chinese glass bridge')
+    expect(g).toMatchObject({ poolOriginSource: 'Pixabay', originalLink: 'https://pixabay.com/photos/zhangjiajie-glass-bridge-2658309/' })
   })
   it('같은 방문지 빈칸에 외부 검색 없이 채운다(via owned) + 출처·원본 페이지 기록', async () => {
     const calls: string[] = []
     const idx = buildOwnedPhotoIndex(rows)
-    const owned = ownedCandidatesForSight(idx, input.sights[0]!).map((c) => ({ ...c, width: 1800, height: 1200, storedBytes: 150_000 }))
+    const owned = ownedCandidatesForSight(idx, input.sights[0]!).filter((c) => c.id === 'pb-2658309').map((c) => ({ ...c, width: 1800, height: 1200, storedBytes: 150_000 }))
     const r = await acquireVerifiedPhoto(input, deps({ lookupPool: async () => [], lookupOwned: async () => owned }, calls))
     expect(r.ok).toBe(true)
     if (!r.ok) return
