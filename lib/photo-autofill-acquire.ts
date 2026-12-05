@@ -192,6 +192,7 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
   const rejectCounts: Record<string, number> = {}
   const limitNotes = new Set<string>()
   let evaluated = 0
+  const spent = { reuse: 0, stock: 0 }
   let anyCandidate = false
   let lastSight: string | null = null
   let lastQuery: string | null = null
@@ -250,10 +251,13 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
           )
         : ranked
     for (const p of ordered) {
-      if (evaluated >= max) {
+      // REGRESSION-FREEZE[reuse-then-pixabay-1205]: 가진 사진(풀·일정 저장본)과 새로 가져오는 사진(Pixabay·Openverse)은 칸당 검사 한도(5장)를 따로 센다 — 가진 사진 5장을 다 보고 떨어져도 Pixabay 단계가 건너뛰어지지 않는다(사장님 12/05 23:44 '재사용만하는게 아니라 없는것은 픽사베이에서가져오는거야') — manifest
+      const bucket = tier === 'pool' || tier === 'owned' ? 'reuse' : 'stock'
+      if (spent[bucket] >= max) {
         limitNotes.add('candidate_cap')
         return 'cap'
       }
+      spent[bucket]++
       evaluated++
       if (deps.isMonochrome && (await deps.isMonochrome(p.candidate).catch(() => false))) {
         bump('monochrome')
@@ -345,8 +349,8 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
       }
       lastQuery = sight
       const pooled = await consider(pool, 'pool', sight, profile, sight)
-      if (pooled === 'cap') break
-      if (pooled) return pooled
+      // 가진 사진 한도에 걸려도 break 하지 않는다(새 사진 단계로 계속)
+      if (pooled && pooled !== 'cap') return pooled
     }
     // REGRESSION-FREEZE[photo-owned-first-1205]: ① 가진 사진(풀 → 다른 상품 일정의 같은 방문지 저장본) 먼저, ② 남는 칸만 새 검색(R03-28) — manifest
     if (deps.lookupOwned) {
@@ -358,8 +362,7 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
       }
       lastQuery = sight
       const reused = await consider(owned, 'owned', sight, profile, sight)
-      if (reused === 'cap') break
-      if (reused) return reused
+      if (reused && reused !== 'cap') return reused
     }
     // REGRESSION-FREEZE[photo-source-order-1127]: 사장님 2026-11-28 20:13·20:16(R03-25·R03-26)으로 순서 갱신 — 풀 → Pexels → Pixabay → Openverse(cc0·pdm). AI 생성 없음 — manifest
     const queries = sightSearchQueries(sight)

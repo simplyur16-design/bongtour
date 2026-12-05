@@ -37228,6 +37228,28 @@
       ]
     },
     {
+      "id": "reuse-then-pixabay-1205",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "가진 사진(풀·일정 저장본)을 칸당 검사 한도(5장)까지 보고 모두 떨어져도 Pixabay·Openverse 단계가 건너뛰어지지 않는다. 가진 사진/새 사진 검사 한도를 따로 센다(사장님 12/05 23:44 '재사용만하는게 아니라 없는것은 픽사베이에서가져오는거야', 봉실장 23:45). 칸당 한도 5장·품질 가드는 그대로.",
+      "checks": [
+        {
+          "file": "lib/photo-autofill-acquire.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[reuse-then-pixabay-1205]",
+            "const bucket = tier === 'pool' || tier === 'owned' ? 'reuse' : 'stock'",
+            "if (pooled && pooled !== 'cap') return pooled",
+            "if (reused && reused !== 'cap') return reused"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/reuse-then-pixabay-1205.test.ts"
+      ]
+    },
+    {
       "id": "pool-eye-verified-1205",
       "tier": [
         "prebuild",
