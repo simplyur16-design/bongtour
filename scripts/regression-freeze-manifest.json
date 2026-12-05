@@ -37130,7 +37130,8 @@
           "file": "lib/pixabay-product-photo.ts",
           "mustInclude": [
             "export function productCountryMarkerKey",
-            "country = country ?? productCountryMarkerKey(place.countryKey)"
+            "country = country ?? productCountryMarkerKey(place.countryKey)",
+            "export function landmarkWordsInHay"
           ]
         },
         {

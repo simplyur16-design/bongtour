@@ -150,6 +150,22 @@ function has(hay: string, term: string): boolean {
   return hay.includes(' ' + term.toLowerCase().replace(/[^a-z0-9가-힣]+/g, ' ').trim() + ' ')
 }
 
+/** 명소 이름의 일반 낱말(이것만 맞으면 같은 곳이라 볼 수 없음) */
+const LANDMARK_GENERIC_WORDS = new Set([
+  'the', 'and', 'of', 'de', 'la', 'le', 'du', 'da', 'beach', 'beaches', 'falls', 'fall', 'waterfall', 'mountain', 'mountains', 'mount', 'hill', 'hills',
+  'temple', 'shrine', 'church', 'cathedral', 'mosque', 'palace', 'castle', 'tower', 'park', 'garden', 'gardens', 'island', 'islands', 'bay', 'river',
+  'lake', 'museum', 'market', 'street', 'old', 'town', 'city', 'national', 'square', 'bridge', 'gate', 'village', 'cave', 'caves', 'hot', 'spring', 'springs',
+  'onsen', 'night', 'view', 'sea', 'coast', 'port', 'harbor', 'harbour', 'center', 'centre', 'hall', 'memorial', 'monument', 'statue', 'resort', 'area',
+])
+
+/** 명소 이름 낱말이 태그·주소 낱말에 모두 있고 고유 낱말이 하나 이상인지 */
+export function landmarkWordsInHay(hay: string, landmark: string): boolean {
+  const ws = words(landmark).trim().split(/\s+/).filter((w) => w.length >= 2)
+  if (ws.length < 2) return false
+  if (!ws.some((w) => !LANDMARK_GENERIC_WORDS.has(w) && w.length >= 3)) return false
+  return ws.filter((w) => !(w.length < 3 && LANDMARK_GENERIC_WORDS.has(w))).every((w) => has(hay, w))
+}
+
 export function placeTerms(place: ProductPlace): { allowed: string[]; country: string | null } {
   const allowed: string[] = []
   let country: string | null = null
@@ -188,7 +204,8 @@ export function evaluatePixabayHit(hit: PixabayRawHit, place: ProductPlace, minW
   const hay = words(tags.join(' ') + ' ' + slug)
   const { allowed, country } = placeTerms(place)
   if (allowed.length === 0) return { ok: false, reason: 'no_place_match' }
-  const matched = allowed.find((t) => has(hay, t))
+  // 명소 이름은 태그가 쉼표로 쪼개져 붙어 있지 않다('nha trang, vietnam, beach'). 명소 이름의 낱말이 모두 있고 그중 고유 낱말이 하나 이상이면 일치로 본다(12/05 17:30 'Nha Trang Beach' 15건 전부 탈락 교정).
+  const matched = allowed.find((t) => has(hay, t)) ?? (place.landmarksEn ?? []).map((l) => l.trim().toLowerCase()).find((l) => landmarkWordsInHay(hay, l))
   // 블랙리스트: 상품 나라가 아닌 나라·명소 표지가 보이면 제외
   for (const [c, ms] of Object.entries(COUNTRY_MARKERS)) {
     if (c === country) continue

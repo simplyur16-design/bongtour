@@ -11,7 +11,7 @@ vi.mock('@/lib/pexels-pause', () => ({ isPexelsPaused: () => true, PEXELS_PAUSED
 
 import { acquireVerifiedPhoto, candidateOriginalLink, isPhotoPageLink, photoLicenseOf, type AcquireDeps, type AcquireInput } from '@/lib/photo-autofill-acquire'
 import { PublicPhotoUsage, type AutofillCandidate } from '@/lib/photo-autofill-gate'
-import { filterPixabayCandidatesByPlace, productCountryMarkerKey } from '@/lib/pixabay-product-photo'
+import { filterPixabayCandidatesByPlace, landmarkWordsInHay, productCountryMarkerKey } from '@/lib/pixabay-product-photo'
 import { pixabayPlace } from '@/lib/photo-autofill-live-deps'
 import { buildOwnedPhotoIndex, ownedCandidatesForSight } from '@/lib/photo-owned-reuse-1205'
 
@@ -38,6 +38,16 @@ describe('Pixabay 장소 관문: 상품 나라 키(countryKey)', () => {
   it('사람·화질 가드는 그대로', () => {
     expect(filterPixabayCandidatesByPlace([pxCand('104', ['kumamoto castle', 'japan', 'woman'])], pixabayPlace('구마모토', 'Kumamoto Castle', 'japan'))).toHaveLength(0)
     expect(filterPixabayCandidatesByPlace([pxCand('105', ['kumamoto castle', 'japan', 'blurry'])], pixabayPlace('구마모토', 'Kumamoto Castle', 'japan'))).toHaveLength(0)
+  })
+  it('태그가 쪼개진 명소 이름(nha trang, vietnam, beach)도 낱말이 모두 있으면 일치 — 고유 낱말 없이 일반 낱말만 맞으면 불일치', () => {
+    const nt = pxCand('106', ['nha trang', 'vietnam', 'beach', 'coconut'], 'https://pixabay.com/photos/nha-trang-vietnam-beach-coconut-106/')
+    expect(filterPixabayCandidatesByPlace([nt], pixabayPlace('나트랑', 'Nha Trang Beach'))).toHaveLength(0) // 고치기 전: 나라 모름 + 이름 통째 일치만
+    expect(filterPixabayCandidatesByPlace([nt], pixabayPlace('나트랑', 'Nha Trang Beach', 'vietnam'))).toHaveLength(1)
+    expect(landmarkWordsInHay(' marble mountains quarry ', 'marble mountains')).toBe(true)
+    const quarry = pxCand('107', ['marble', 'mountains', 'italy', 'quarry'], 'https://pixabay.com/photos/marble-mountains-italy-107/')
+    expect(filterPixabayCandidatesByPlace([quarry], pixabayPlace('다낭', 'Marble Mountains', 'vietnam'))).toHaveLength(0) // 다른 나라 표지
+    expect(landmarkWordsInHay(' beach park sea ', 'beach park')).toBe(false) // 일반 낱말만
+    expect(landmarkWordsInHay(' nha vietnam beach ', 'nha trang beach')).toBe(false) // 낱말 하나 빠짐
   })
   it('countryKey 별칭(united-states·guam→usa)과 모르는 값(null)', () => {
     expect(productCountryMarkerKey('vietnam')).toBe('vietnam')
