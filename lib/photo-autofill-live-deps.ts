@@ -67,11 +67,15 @@ export type LiveDepsOptions = {
   probe: (url: string) => Promise<{ bytes: number | null; width: number | null }>
   sleep?: (ms: number) => Promise<void>
   random?: () => number
+  /** Product.countryKey — Pixabay 장소 관문이 자기 나라 표지를 '다른 나라'로 버리지 않게(12/05) */
+  countryKey?: string | null
+  /** 다른 상품 일정에 이미 쓰인 우리 저장소 사진(같은 방문지) 찾기. 없으면 이 단계 생략. */
+  lookupOwned?: AcquireDeps['lookupOwned']
 }
 
-function pixabayPlace(destination: string, query: string): ProductPlace {
+export function pixabayPlace(destination: string, query: string, countryKey?: string | null): ProductPlace {
   const q = query.trim()
-  return { cityKo: destination?.trim() || null, landmarksEn: /[A-Za-z]{4}/.test(q) ? [q] : [] }
+  return { cityKo: destination?.trim() || null, landmarksEn: /[A-Za-z]{4}/.test(q) ? [q] : [], countryKey: countryKey ?? null }
 }
 
 export function createLiveAcquireDeps(opts: LiveDepsOptions): AcquireDeps {
@@ -84,7 +88,7 @@ export function createLiveAcquireDeps(opts: LiveDepsOptions): AcquireDeps {
       if (tier === 'unsplash') return []
       // 사장님 12/03: Pixabay 후보는 장소 일치·사람·품질·다른 나라 블랙리스트를 통과한 것만(애매하면 비움 → 기본 이미지)
       return tier === 'pixabay'
-        ? filterPixabayCandidatesByPlace(await searchPixabayCandidates(query, perPage), pixabayPlace(opts.destination, query))
+        ? filterPixabayCandidatesByPlace(await searchPixabayCandidates(query, perPage), pixabayPlace(opts.destination, query, opts.countryKey))
         : (await collectChainCandidates(query, 'pexels')).map(chainToAutofillCandidate)
     },
     stockOffReason: (tier: StockTier) => (tier === 'pixabay' ? (isPixabayStopped() === 'pixabay_no_key' ? 'pixabay_no_key' : null) : null),
@@ -95,6 +99,7 @@ export function createLiveAcquireDeps(opts: LiveDepsOptions): AcquireDeps {
     },
     // REGRESSION-FREEZE[photo-openverse-cc0-1127]: CC0·PD 단계는 Openverse(cc0·pdm, wikimedia 제외). Wikimedia 검색 없음(R03-25) — manifest
     searchCc0: (query, perPage) => searchNoAttributionCc0(query, perPage),
+    ...(opts.lookupOwned ? { lookupOwned: opts.lookupOwned } : {}),
     pause: () => sleep(AUTOFILL_PAUSE_BASE_MS + Math.floor(random() * AUTOFILL_PAUSE_JITTER_MS)),
     lookupPool: async (sight) => {
       if (typeof opts.prisma?.photoPool?.findMany !== 'function') return []
@@ -107,7 +112,7 @@ export function createLiveAcquireDeps(opts: LiveDepsOptions): AcquireDeps {
           pause: () => sleep(AUTOFILL_PAUSE_BASE_MS + Math.floor(random() * AUTOFILL_PAUSE_JITTER_MS)),
           // REGRESSION-FREEZE[unsplash-share-1127]: 사장님 20:16 R03-26 — 풀 보충도 Unsplash 를 호출하지 않는다(가드 함수·한도 상수는 유지, 호출만 끊음) — manifest
           search: async (tier) => {
-            if (tier === 'pixabay') return filterPixabayCandidatesByPlace(await searchPixabayCandidates(sight, 15), pixabayPlace(opts.destination, sight))
+            if (tier === 'pixabay') return filterPixabayCandidatesByPlace(await searchPixabayCandidates(sight, 15), pixabayPlace(opts.destination, sight, opts.countryKey))
             return (await collectChainCandidates(sight, 'pexels')).map(chainToAutofillCandidate)
           },
           searchCc0: async () => searchNoAttributionCc0(sight, 15),

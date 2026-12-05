@@ -19,6 +19,24 @@ export type ProductPlace = {
   queryEn?: string | null
   /** 영어 명소 (예: 'Churaumi Aquarium') */
   landmarksEn?: string[]
+  /**
+   * 상품 나라 키(Product.countryKey, 예: 'japan'·'vietnam'). 목적지 사전(DEST_TERMS)에 없는 도시(구마모토·나트랑 등)도
+   * 자기 나라 표지('japan'·'vietnam' 태그)를 '다른 나라'로 잘못 버리지 않게 한다(2026-12-05 17:30 회차 Pixabay 671건 중 통과 0 원인).
+   * 일치 용어(allowed)에는 넣지 않는다 — 나라 이름만 맞는 사진은 여전히 통과하지 못한다.
+   */
+  countryKey?: string | null
+}
+
+/** Product.countryKey → COUNTRY_MARKERS 키. 모르면 null(블랙리스트 판정은 기존대로). */
+export function productCountryMarkerKey(countryKey: string | null | undefined): string | null {
+  const k = String(countryKey ?? '').trim().toLowerCase().replace(/[\s_]+/g, '-')
+  if (!k) return null
+  const alias: Record<string, string> = {
+    'united-states': 'usa', us: 'usa', america: 'usa', 'united-kingdom': 'uk', britain: 'uk', 'great-britain': 'uk',
+    'czech-republic': 'czech', czechia: 'czech', 'south-korea': 'korea', guam: 'usa',
+  }
+  const key = alias[k] ?? k
+  return Object.prototype.hasOwnProperty.call(COUNTRY_MARKERS, key) ? key : null
 }
 
 export type PixabayRawHit = {
@@ -132,6 +150,22 @@ function has(hay: string, term: string): boolean {
   return hay.includes(' ' + term.toLowerCase().replace(/[^a-z0-9가-힣]+/g, ' ').trim() + ' ')
 }
 
+/** 명소 이름의 일반 낱말(이것만 맞으면 같은 곳이라 볼 수 없음) */
+const LANDMARK_GENERIC_WORDS = new Set([
+  'the', 'and', 'of', 'de', 'la', 'le', 'du', 'da', 'beach', 'beaches', 'falls', 'fall', 'waterfall', 'mountain', 'mountains', 'mount', 'hill', 'hills',
+  'temple', 'shrine', 'church', 'cathedral', 'mosque', 'palace', 'castle', 'tower', 'park', 'garden', 'gardens', 'island', 'islands', 'bay', 'river',
+  'lake', 'museum', 'market', 'street', 'old', 'town', 'city', 'national', 'square', 'bridge', 'gate', 'village', 'cave', 'caves', 'hot', 'spring', 'springs',
+  'onsen', 'night', 'view', 'sea', 'coast', 'port', 'harbor', 'harbour', 'center', 'centre', 'hall', 'memorial', 'monument', 'statue', 'resort', 'area',
+])
+
+/** 명소 이름 낱말이 태그·주소 낱말에 모두 있고 고유 낱말이 하나 이상인지 */
+export function landmarkWordsInHay(hay: string, landmark: string): boolean {
+  const ws = words(landmark).trim().split(/\s+/).filter((w) => w.length >= 2)
+  if (ws.length < 2) return false
+  if (!ws.some((w) => !LANDMARK_GENERIC_WORDS.has(w) && w.length >= 3)) return false
+  return ws.filter((w) => !(w.length < 3 && LANDMARK_GENERIC_WORDS.has(w))).every((w) => has(hay, w))
+}
+
 export function placeTerms(place: ProductPlace): { allowed: string[]; country: string | null } {
   const allowed: string[] = []
   let country: string | null = null
@@ -139,6 +173,7 @@ export function placeTerms(place: ProductPlace): { allowed: string[]; country: s
   if (d) { allowed.push(...d.terms); country = d.country }
   const c = place.countryKo ? COUNTRY_TERMS[place.countryKo.trim()] : undefined
   if (c) { allowed.push(...c.terms); country = country ?? c.country }
+  country = country ?? productCountryMarkerKey(place.countryKey)
   for (const l of place.landmarksEn ?? []) if (l.trim().length >= 4) allowed.push(l.trim().toLowerCase())
   return { allowed: [...new Set(allowed)], country }
 }
@@ -169,7 +204,8 @@ export function evaluatePixabayHit(hit: PixabayRawHit, place: ProductPlace, minW
   const hay = words(tags.join(' ') + ' ' + slug)
   const { allowed, country } = placeTerms(place)
   if (allowed.length === 0) return { ok: false, reason: 'no_place_match' }
-  const matched = allowed.find((t) => has(hay, t))
+  // 명소 이름은 태그가 쉼표로 쪼개져 붙어 있지 않다('nha trang, vietnam, beach'). 명소 이름의 낱말이 모두 있고 그중 고유 낱말이 하나 이상이면 일치로 본다(12/05 17:30 'Nha Trang Beach' 15건 전부 탈락 교정).
+  const matched = allowed.find((t) => has(hay, t)) ?? (place.landmarksEn ?? []).map((l) => l.trim().toLowerCase()).find((l) => landmarkWordsInHay(hay, l))
   // 블랙리스트: 상품 나라가 아닌 나라·명소 표지가 보이면 제외
   for (const [c, ms] of Object.entries(COUNTRY_MARKERS)) {
     if (c === country) continue

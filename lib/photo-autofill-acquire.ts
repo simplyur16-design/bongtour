@@ -58,6 +58,11 @@ export type AcquireDeps = {
   pause: () => Promise<void>
   /** 새로 찾기 전에 사진 풀에서 같은 방문지 사진을 읽는다. 없으면 빈 배열. 도시 이름만 맞는 행은 관문이 버린다. */
   lookupPool?: (sight: string, cityTerms: readonly string[]) => Promise<AutofillCandidate[]>
+  /**
+   * 다른 상품 일정에 이미 쓰인 우리 저장소 사진(같은 방문지로 관문을 통과해 저장된 것, 출처 표기 불필요 출처만).
+   * 풀 다음·새 검색 전에 본다(사장님 2026-12-05 18:06 R03-28 '기존 가지고있는 사진들을 이용해서'). 없으면 생략.
+   */
+  lookupOwned?: (sight: string, cityTerms: readonly string[]) => Promise<AutofillCandidate[]>
   /** 표기 의무 없는 CC0·퍼블릭도메인. 없으면 이 단계는 건너뛴다. */
   searchCc0?: (query: string, perPage: number) => Promise<AutofillCandidate[]>
   /** 재고가 하나도 없을 때만 1장. null 이면 예외 '생성 대상'. */
@@ -70,7 +75,7 @@ export type AcquireDeps = {
 /** 실사진 출처를 모두 돌고도 못 찾은 칸(생성 없음) — 오늘 우선 상한 뒤로 보내는 표시 */
 export const NO_REAL_PHOTO_NOTE = 'no_real_photo'
 
-export type AcquireTried = { tier: StockTier | 'pool' | 'cc0' | 'generate'; query: string; id: string; outcome: 'rejected' | 'commit_failed' | 'stored_rejected' | 'adopted'; reasons: string[] }
+export type AcquireTried = { tier: StockTier | 'pool' | 'owned' | 'cc0' | 'generate'; query: string; id: string; outcome: 'rejected' | 'commit_failed' | 'stored_rejected' | 'adopted'; reasons: string[] }
 
 export type AcquireInput = {
   productId: string
@@ -98,7 +103,8 @@ export type AcquireInput = {
 
 export type AcquireOk = {
   ok: true
-  photo: AcquireCommitOk & { sight: string; matched: string; query: string; via: AcquireTried['tier'] }
+  /** license·filledAt: 넣는 사진의 내부 기록(화면 출처 표기 없음, 사장님 12/05 18:18 '출처하고 내용들 다') */
+  photo: AcquireCommitOk & { sight: string; matched: string; query: string; via: AcquireTried['tier']; license: string; filledAt: string }
   tried: AcquireTried[]
 }
 export type AcquireFail = {
@@ -111,6 +117,32 @@ export type AcquireFail = {
 export type AcquireResult = AcquireOk | AcquireFail
 
 const MAX_SIGHTS_PER_SLOT = 2
+
+/** 원본 페이지 주소(내부 기록). 없으면 '' — 이런 사진은 쓰지 않는다(12/05 18:18). */
+export function candidateOriginalLink(c: Pick<AutofillCandidate, 'originalLink' | 'pageUrl'>): string {
+  const link = String(c.originalLink ?? '').trim() || String(c.pageUrl ?? '').trim()
+  return isPhotoPageLink(link) ? link : ''
+}
+
+/** 사진 한 장의 원본 페이지 주소인지(도메인만 있는 'https://www.pexels.com' 같은 자리 표시 값은 아님) */
+export function isPhotoPageLink(link: string | null | undefined): boolean {
+  const t = String(link ?? '').trim()
+  if (!/^https?:\/\//i.test(t)) return false
+  try {
+    return new URL(t).pathname.replace(/\/+$/, '').length > 0
+  } catch {
+    return false
+  }
+}
+
+/** 넣는 사진의 라이선스 이름(내부 기록). 출처 표기 의무 없는 출처만 여기까지 온다. */
+export function photoLicenseOf(source: string, c?: Pick<AutofillCandidate, 'description' | 'poolOriginSource'> | null): string {
+  const s = String(c?.poolOriginSource || source || '').trim().toLowerCase()
+  if (s === 'pexels') return 'Pexels License'
+  if (s === 'pixabay') return 'Pixabay Content License'
+  if (s === 'cc0') return /public domain mark/i.test(String(c?.description ?? '')) ? 'Public Domain Mark' : 'CC0'
+  return s ? `unknown:${s}` : 'unknown'
+}
 const PER_PAGE = 15
 
 function topReason(counts: Record<string, number>): string | null {
@@ -184,6 +216,12 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
         bump('excluded')
         continue
       }
+      // 원본 페이지 주소가 없는 사진(풀 재사용 포함)은 쓰지 않는다 — 사장님 2026-12-05 18:18 '출처하고 내용들 다'
+      if (!candidateOriginalLink(c)) {
+        bump('no_original_link')
+        tried.push({ tier, query, id: c.id, outcome: 'rejected', reasons: ['no_original_link'] })
+        continue
+      }
       const verdict = evaluateAutofillCandidate({
         candidate: c,
         sight: profile,
@@ -233,6 +271,16 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
         tried.push({ tier, query, id: p.candidate.id, outcome: 'stored_rejected', reasons: ['excluded_after_commit'] })
         continue
       }
+      // 저장 단계가 원본 주소를 비워 돌려주면 후보의 원본 페이지를 그대로 기록한다(빈 값으로 저장하지 않음)
+      const resLink = candidateOriginalLink({ originalLink: res.originalLink, pageUrl: null })
+      // 저장본이 다른 원본(다른 id)인데 원본 주소가 없으면 후보 주소를 빌려 쓰지 않는다
+      const otherOriginal = !!String(res.externalId || '').trim() && !!String(p.candidate.id || '').trim() && String(res.externalId) !== String(p.candidate.id)
+      const keptLink = resLink || (otherOriginal ? '' : candidateOriginalLink(p.candidate))
+      if (!keptLink) {
+        bump('stored_no_original_link')
+        tried.push({ tier, query, id: p.candidate.id, outcome: 'stored_rejected', reasons: ['no_original_link'] })
+        continue
+      }
       const size = evaluateStoredPhotoSize({ kind: input.kind, bytes: res.bytes, width: res.width })
       if (size.length > 0) {
         for (const r of size) bump(`stored_${r}`)
@@ -268,10 +316,10 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
           continue
         }
         tried.push({ tier, query, id: p.candidate.id, outcome: 'adopted', reasons: [] })
-        return { ok: true, tried, photo: { ...res, sight: sightLabel, matched: storedVerdict.matched ?? p.matched ?? sightLabel, query, via: tier } }
+        return { ok: true, tried, photo: { ...res, originalLink: keptLink, photographer: String(res.photographer || p.candidate.photographer || ''), sight: sightLabel, matched: storedVerdict.matched ?? p.matched ?? sightLabel, query, via: tier, license: photoLicenseOf(res.source, p.candidate), filledAt: (deps.now?.() ?? new Date()).toISOString() } }
       }
       tried.push({ tier, query, id: p.candidate.id, outcome: 'adopted', reasons: [] })
-      return { ok: true, tried, photo: { ...res, sight: sightLabel, matched: p.matched ?? sightLabel, query, via: tier } }
+      return { ok: true, tried, photo: { ...res, originalLink: keptLink, photographer: String(res.photographer || p.candidate.photographer || ''), sight: sightLabel, matched: p.matched ?? sightLabel, query, via: tier, license: photoLicenseOf(res.source, p.candidate), filledAt: (deps.now?.() ?? new Date()).toISOString() } }
     }
     return null
   }
@@ -294,6 +342,19 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
       const pooled = await consider(pool, 'pool', sight, profile, sight)
       if (pooled === 'cap') break
       if (pooled) return pooled
+    }
+    // REGRESSION-FREEZE[photo-owned-first-1205]: ① 가진 사진(풀 → 다른 상품 일정의 같은 방문지 저장본) 먼저, ② 남는 칸만 새 검색(R03-28) — manifest
+    if (deps.lookupOwned) {
+      let owned: AutofillCandidate[] = []
+      try {
+        owned = await deps.lookupOwned(sight, cityTerms)
+      } catch {
+        limitNotes.add('owned_error')
+      }
+      lastQuery = sight
+      const reused = await consider(owned, 'owned', sight, profile, sight)
+      if (reused === 'cap') break
+      if (reused) return reused
     }
     // REGRESSION-FREEZE[photo-source-order-1127]: 사장님 2026-11-28 20:13·20:16(R03-25·R03-26)으로 순서 갱신 — 풀 → Pexels → Pixabay → Openverse(cc0·pdm). AI 생성 없음 — manifest
     const queries = sightSearchQueries(sight)
@@ -360,8 +421,9 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
     if (pexelsOff) limitNotes.add('pexels_limit')
     // 사장님 12/03 19:58: 21일까지 Pixabay 가 유일한 외부 출처. Pexels 일시중지(lib/pexels-pause.ts), Unsplash 삭제, Openverse(cc0) 제외(출처 표기 필요 가능성).
     if (isPexelsPaused()) limitNotes.add('pexels_paused')
+    // 사장님 2026-12-05 18:06(R03-28): 남는 칸은 Pixabay·Openverse CC0·PDM(wikimedia 제외)에서 새로 찾는다 — Pexels 일시중지 중에도 cc0 단계를 건너뛰지 않는다(12/03 19:58 'Openverse 제외' 대체)
     const order: Array<'pexels' | 'pixabay' | 'cc0'> = isPexelsPaused()
-      ? ['pixabay']
+      ? ['pixabay', 'cc0']
       : pexelsOff
         ? ['pixabay', 'cc0']
         : ['pexels', 'pixabay', 'cc0']
