@@ -19,6 +19,24 @@ export type ProductPlace = {
   queryEn?: string | null
   /** 영어 명소 (예: 'Churaumi Aquarium') */
   landmarksEn?: string[]
+  /**
+   * 상품 나라 키(Product.countryKey, 예: 'japan'·'vietnam'). 목적지 사전(DEST_TERMS)에 없는 도시(구마모토·나트랑 등)도
+   * 자기 나라 표지('japan'·'vietnam' 태그)를 '다른 나라'로 잘못 버리지 않게 한다(2026-12-05 17:30 회차 Pixabay 671건 중 통과 0 원인).
+   * 일치 용어(allowed)에는 넣지 않는다 — 나라 이름만 맞는 사진은 여전히 통과하지 못한다.
+   */
+  countryKey?: string | null
+}
+
+/** Product.countryKey → COUNTRY_MARKERS 키. 모르면 null(블랙리스트 판정은 기존대로). */
+export function productCountryMarkerKey(countryKey: string | null | undefined): string | null {
+  const k = String(countryKey ?? '').trim().toLowerCase().replace(/[\s_]+/g, '-')
+  if (!k) return null
+  const alias: Record<string, string> = {
+    'united-states': 'usa', us: 'usa', america: 'usa', 'united-kingdom': 'uk', britain: 'uk', 'great-britain': 'uk',
+    'czech-republic': 'czech', czechia: 'czech', 'south-korea': 'korea', guam: 'usa',
+  }
+  const key = alias[k] ?? k
+  return Object.prototype.hasOwnProperty.call(COUNTRY_MARKERS, key) ? key : null
 }
 
 export type PixabayRawHit = {
@@ -139,6 +157,7 @@ export function placeTerms(place: ProductPlace): { allowed: string[]; country: s
   if (d) { allowed.push(...d.terms); country = d.country }
   const c = place.countryKo ? COUNTRY_TERMS[place.countryKo.trim()] : undefined
   if (c) { allowed.push(...c.terms); country = country ?? c.country }
+  country = country ?? productCountryMarkerKey(place.countryKey)
   for (const l of place.landmarksEn ?? []) if (l.trim().length >= 4) allowed.push(l.trim().toLowerCase())
   return { allowed: [...new Set(allowed)], country }
 }

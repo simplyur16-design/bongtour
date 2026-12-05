@@ -103,6 +103,7 @@ import { AUTOFILL_COVER_MAX_BYTES, AUTOFILL_DAY_MAX_BYTES, photoIdentityKeys } f
 import { coverSearchSights, scheduleOtherDaysText, scheduleRowSupplierText, sightProfile, sightSearchQueries } from '@/lib/photo-autofill-sight'
 import { isSupplierPhotoSource, isSupplierPhotoUrl } from '@/lib/thumbnail-pick'
 import { createLiveAcquireDeps } from '@/lib/photo-autofill-live-deps'
+import { createOwnedPhotoLookup } from '@/lib/photo-owned-reuse-1205'
 import { loadPublicPhotoUsageCached } from '@/lib/photo-autofill-public-usage'
 import { destinationTermsOf } from '@/lib/photo-gate-runner'
 import { recordPhotoException, type PhotoException } from '@/lib/photo-exception-list'
@@ -174,6 +175,11 @@ type PhotoResult = {
   /** 자동 채움: 그날 방문지와 사진 설명이 일치한 근거(등록 전 사진 게이트가 읽는다) */
   sight?: string
   sightMatch?: string
+  /** 자동 채움 내부 기록(화면 표기 없음): 라이선스·검색어·넣은 시각·찾은 단계(사장님 12/05 18:18) */
+  license?: string
+  query?: string
+  filledAt?: string
+  via?: string
 }
 
 type ItineraryRowLite = {
@@ -312,6 +318,18 @@ async function stringifyScheduleWithPexelsRehost(
   return JSON.stringify(rehosted)
 }
 
+/** 일정 칸 imageSource 의 내부 기록 필드(문자열만). 다시 쓸 때 지우지 않는다. */
+const KEPT_IMAGE_SOURCE_META_KEYS = ['cityMatch', 'sight', 'sightMatch', 'license', 'query', 'filledAt', 'via'] as const
+function keptImageSourceMeta(src: Record<string, unknown> | null | undefined): Partial<Record<(typeof KEPT_IMAGE_SOURCE_META_KEYS)[number], string>> {
+  const out: Partial<Record<(typeof KEPT_IMAGE_SOURCE_META_KEYS)[number], string>> = {}
+  if (!src || typeof src !== 'object') return out
+  for (const k of KEPT_IMAGE_SOURCE_META_KEYS) {
+    const v = src[k]
+    if (typeof v === 'string' && v.trim()) out[k] = v
+  }
+  return out
+}
+
 function parseSchedule(schedule: string | null): ScheduleEntry[] {
   if (!schedule || typeof schedule !== 'string') return []
   try {
@@ -336,6 +354,8 @@ function parseSchedule(schedule: string | null): ScheduleEntry[] {
               (item.imageSource as Record<string, unknown>).externalId != null
                 ? { externalId: String((item.imageSource as Record<string, unknown>).externalId) }
                 : {}),
+              // 기존 칸의 방문지 근거·내부 출처 기록(라이선스·검색어·넣은 시각)은 다시 쓸 때도 그대로 둔다(12/05 18:18)
+              ...keptImageSourceMeta(item.imageSource as Record<string, unknown>),
             }
           : undefined,
       imagePhotographer:
@@ -492,6 +512,7 @@ export async function POST(req: Request) {
         id: true,
         destination: true,
         primaryDestination: true,
+        countryKey: true,
         title: true,
         schedule: true,
         duration: true,
@@ -910,7 +931,14 @@ export async function POST(req: Request) {
       primaryDestination: (product as { primaryDestination?: string | null }).primaryDestination ?? null,
     })
     const strictDeps = strictAutofill
-      ? createLiveAcquireDeps({ prisma, destination, probe: (u) => probeStoredImage(u) })
+      ? createLiveAcquireDeps({
+          prisma,
+          destination,
+          probe: (u) => probeStoredImage(u),
+          countryKey: (product as { countryKey?: string | null }).countryKey ?? null,
+          // ① 가진 사진: 풀 다음 다른 상품 일정의 같은 방문지 저장본(R03-28, 12/05 18:06)
+          lookupOwned: createOwnedPhotoLookup({ prisma, probe: (u) => probeStoredImage(u), excludeProductId: String(product.id) }),
+        })
       : null
     const strictPublicUsage = strictAutofill ? await loadPublicPhotoUsageCached(prisma) : null
     const heroSourceUrl = (product as { bgImageSourceUrl?: string | null }).bgImageSourceUrl
@@ -1134,6 +1162,7 @@ export async function POST(req: Request) {
               photographer: src?.photographer || sched.imagePhotographer || '',
               originalLink: src?.originalLink || sched.imageSourcePageUrl || '',
               ...(src?.externalId ? { externalId: src.externalId } : {}),
+              ...(keptImageSourceMeta(src as Record<string, unknown> | undefined) as Partial<PhotoResult>),
             },
             imageKeyword: sched.imageKeyword || `day_${dayNum}`,
           })
@@ -1297,6 +1326,10 @@ export async function POST(req: Request) {
           cityMatch: res.photo.via === 'pool' ? 'pool' : 'meta',
           sight: res.photo.sight,
           sightMatch: res.photo.matched,
+          license: res.photo.license,
+          query: res.photo.query,
+          filledAt: res.photo.filledAt,
+          via: res.photo.via,
         }
         strictAdopt(adopted, 'day')
         keywordUsed = res.photo.sight
@@ -1666,6 +1699,10 @@ export async function POST(req: Request) {
               ...(photo.externalId ? { externalId: photo.externalId } : {}),
               ...(photo.cityMatch ? { cityMatch: photo.cityMatch } : {}),
               ...(photo.sight ? { sight: photo.sight, sightMatch: photo.sightMatch ?? '' } : {}),
+              ...(photo.license ? { license: photo.license } : {}),
+              ...(photo.query ? { query: photo.query } : {}),
+              ...(photo.filledAt ? { filledAt: photo.filledAt } : {}),
+              ...(photo.via ? { via: photo.via } : {}),
               ...(photo.aiLabel ? photo.aiLabel : {}),
             }
           : item.imageSource,

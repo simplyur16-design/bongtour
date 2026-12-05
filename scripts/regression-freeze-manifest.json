@@ -37098,6 +37098,59 @@
         "lib/photo-query-en-native-1205.test.ts",
         "lib/photo-slot-query-1204.test.ts"
       ]
+    },
+    {
+      "id": "photo-owned-first-1205",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "사진 자동 채움은 ① 가진 사진(풀 → 다른 상품 일정의 같은 방문지 저장본, 출처 표기 불필요·원본 페이지 있는 것만) ② 남는 칸만 Pixabay·Openverse CC0·PDM(Pexels 일시중지 중에도 cc0 단계 유지). Pixabay 장소 관문은 상품 나라 키로 자기 나라 표지를 다른 나라로 버리지 않는다. 원본 페이지 없는 사진은 쓰지 않고, 넣은 칸에 출처·라이선스·원본 페이지·작가·검색어·넣은 시각을 남긴다(사장님 12/05 18:06·18:12·18:18, R03-28).",
+      "checks": [
+        {
+          "file": "lib/photo-owned-reuse-1205.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-owned-first-1205]",
+            "export function buildOwnedPhotoIndex",
+            "export function ownedCandidatesForSight",
+            "if (!isPhotoPageLink(originalLink)) continue"
+          ]
+        },
+        {
+          "file": "lib/photo-autofill-acquire.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-owned-first-1205]",
+            "lookupOwned?: (sight: string, cityTerms: readonly string[]) => Promise<AutofillCandidate[]>",
+            "bump('no_original_link')",
+            "? ['pixabay', 'cc0']",
+            "license: photoLicenseOf(res.source, p.candidate)"
+          ]
+        },
+        {
+          "file": "lib/pixabay-product-photo.ts",
+          "mustInclude": [
+            "export function productCountryMarkerKey",
+            "country = country ?? productCountryMarkerKey(place.countryKey)"
+          ]
+        },
+        {
+          "file": "lib/photo-autofill-live-deps.ts",
+          "mustInclude": [
+            "pixabayPlace(opts.destination, query, opts.countryKey)"
+          ]
+        },
+        {
+          "file": "app/api/travel/process-images/route.ts",
+          "mustInclude": [
+            "lookupOwned: createOwnedPhotoLookup(",
+            "...keptImageSourceMeta(item.imageSource as Record<string, unknown>),",
+            "...(photo.license ? { license: photo.license } : {}),"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/photo-autofill-owned-first-1205.test.ts"
+      ]
     }
   ],
   "vitestSuites": [
@@ -37730,6 +37783,16 @@
       "summary": "한글 검색어 0·현지어 lang·예시 상품(yb-0185·vg-0152·yb-0223) 기대 검색어·잘린 이름·호출 경계",
       "files": [
         "lib/photo-query-en-native-1205.test.ts"
+      ]
+    },
+    {
+      "id": "photo-owned-first-1205-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "가진 사진 먼저·Openverse 유지·Pixabay 나라 키·원본 페이지 필수·내부 출처 기록",
+      "files": [
+        "lib/photo-autofill-owned-first-1205.test.ts"
       ]
     }
   ]
