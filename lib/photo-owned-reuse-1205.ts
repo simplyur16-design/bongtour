@@ -13,6 +13,7 @@ import { isBlockedAutoFillOrigin } from '@/lib/photo-autofill-blocked-origin'
 import { isPhotoPageLink } from '@/lib/photo-autofill-acquire'
 import { sightProfile, sightsOverlap } from '@/lib/photo-autofill-sight'
 import { sourcePageEvidenceText } from '@/lib/photo-pool-evidence-1122'
+import { isEyeRejectedPhoto } from '@/lib/photo-pool-eye-verified-1205'
 import { isSupplierPhotoUrl } from '@/lib/thumbnail-pick'
 
 export type OwnedPhotoEntry = {
@@ -88,6 +89,7 @@ export function buildOwnedPhotoIndex(rows: ReadonlyArray<{ id: string; schedule:
       if (!sight || (!sightMatch && !evidenceText)) continue
       const origin = ownedOriginOf(src.source, originalLink)
       if (!origin) continue
+      if (isEyeRejectedPhoto({ sourceUrl: originalLink, externalId: str(src.externalId) })) continue
       if (isSupplierPhotoUrl(url) || isSupplierPhotoUrl(originalLink)) continue
       if (isBlockedAutoFillOrigin({ source: src.source as string, url, originalLink, poolOriginSource: origin }).blocked) continue
       seen.add(url)

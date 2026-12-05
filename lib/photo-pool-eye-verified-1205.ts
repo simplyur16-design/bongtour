@@ -12,8 +12,6 @@ import { poolCandidateEvidence, type PoolEvidenceRow } from '@/lib/photo-pool-ev
 export const POOL_EYE_VERIFIED_1205: Readonly<Record<string, string>> = {
   // Kawasan Falls(세부): 청록 폭포 웅덩이, 안전 로프·부표
   cmpw67ur1000oaojc7dfgkfdq: 'kawasan falls cebu',
-  // Temple of Leah(세부): 로마식 기둥 발코니
-  cmpw68daf0010aojcrgd5kn0d: 'temple of leah cebu',
   // 장가계 대협곡 유리다리: 협곡을 가로지르는 긴 유리다리
   cmr4yb4rv01randf8acvx652r: 'zhangjiajie grand canyon glass bridge',
   // Nha Trang 해변(백사장·바다·시가지가 보이는 해변 사진만). 사람이 주인공인 사진·차량 사진은 올리지 않음
@@ -22,6 +20,21 @@ export const POOL_EYE_VERIFIED_1205: Readonly<Record<string, string>> = {
   cmr4xo3tu00r7ndf8h5va9qnb: 'nha trang beach',
   cmr4xoesh00rgndf872tvks2s: 'nha trang beach',
   cmrjf8m3w02mjcw8hq6hyhqku: 'nha trang beach',
+}
+
+/**
+ * 눈으로 보니 사람이 주인공이거나 장소가 다른 사진 — 원본 주소 slug 가 있어도 가진 사진 재사용에서 뺀다(Pexels 사진 id).
+ * 관문의 사람 판정은 '무리'를 풍경 속 작은 사람으로 보고 허용하므로(photo-autofill-gate.ts) 일광욕하는 사람이 가운데인 사진은 글로 못 거른다.
+ */
+export const EYE_REJECTED_PEXELS_IDS_1205: Readonly<Record<string, string>> = {
+  '32856473': 'crowded beach scene with sunbathers in Nha Trang — 사람(누워 있는 사람)이 주인공',
+}
+
+export function isEyeRejectedPhoto(p: { sourceUrl?: string | null; externalId?: string | null }): boolean {
+  const ids = Object.keys(EYE_REJECTED_PEXELS_IDS_1205)
+  const ext = String(p.externalId ?? '').trim()
+  const url = String(p.sourceUrl ?? '')
+  return ids.some((id) => ext === id || new RegExp(`-${id}/?$`).test(url))
 }
 
 export function poolEyeVerifiedText(id: string | null | undefined): string | null {
@@ -34,6 +47,7 @@ export function poolEyeVerifiedText(id: string | null | undefined): string | nul
  * eyeVerified=true 면 원본 주소 없이 눈 확인으로 들어온 행.
  */
 export function poolRowEvidence(row: PoolEvidenceRow & { id?: string | null }): { evidence: string; eyeVerified: boolean } | null {
+  if (isEyeRejectedPhoto({ sourceUrl: row.sourceUrl })) return null
   const slug = poolCandidateEvidence(row)
   if (slug) return { evidence: slug, eyeVerified: false }
   const eye = poolEyeVerifiedText(row.id)

@@ -83,3 +83,17 @@ describe('눈 확인한 원본 주소 없는 풀 사진을 채움에 쓴다', ()
     expect(r.ok).toBe(false)
   })
 })
+
+describe('눈으로 보고 뺀 사진', () => {
+  it('원본 주소가 있어도 사람이 주인공인 사진(Pexels 32856473)은 풀·가진 사진 모두에서 뺀다', async () => {
+    const { isEyeRejectedPhoto } = await import('@/lib/photo-pool-eye-verified-1205')
+    const url = 'https://www.pexels.com/photo/crowded-beach-scene-with-sunbathers-in-nha-trang-32856473/'
+    expect(isEyeRejectedPhoto({ sourceUrl: url })).toBe(true)
+    expect(isEyeRejectedPhoto({ externalId: '32856473' })).toBe(true)
+    expect(isEyeRejectedPhoto({ sourceUrl: 'https://www.pexels.com/photo/relaxing-day-at-nha-trang-beach-vietnam-38446409/' })).toBe(false)
+    expect(poolRowEvidence({ id: 'z', source: 'Pexels', sourceUrl: url, attractionName: 'Nha Trang' })).toBeNull()
+    const { buildOwnedPhotoIndex } = await import('@/lib/photo-owned-reuse-1205')
+    const idx = buildOwnedPhotoIndex([{ id: 'o', schedule: JSON.stringify([{ imageUrl: 'https://kr.object.ncloudstorage.com/bongtour/photo-pool/c.webp', imageSource: { source: 'Pexels', originalLink: url, externalId: '32856473', sight: 'Nha Trang Beach', sightMatch: 'nha trang beach' } }]) }])
+    expect(idx).toHaveLength(0)
+  })
+})
