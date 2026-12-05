@@ -112,21 +112,23 @@ describe('출처 판정(URL·원본 링크 호스트·source)', () => {
 })
 
 describe('게이트: photo_banned_source', () => {
-  it('일차 칸: 관리자가 고른 칸이어도 게이트는 막지만, 공개·등록대기 교체·비우기 대상에서는 뺀다(사장님 2026-11-29 17:34)', () => {
+  it('일차 칸: 관리자가 고른 칸이어도 게이트는 막고, 공개 교체 대상에서는 빼되 등록대기는 교체 대상이다(사장님 11/29 17:34 → 12/06 00:21 등록대기만 변경)', () => {
     for (const manual of [false, true]) {
       const blocks = gateBlocks(factsOf('pkg-nl-0029', wikiDay(manual)))
       const b = blocks.filter((x) => x.reason === 'photo_banned_source')
       expect(b.map((x) => `${x.kind}:${x.day}`)).toEqual(['day:4'])
       expect(registrationBlockCodes(blocks)).toContain('photo_wrong_kind')
       expect(publicWrongPhotoBlocks(blocks).some((x) => x.reason === 'photo_banned_source')).toBe(false)
-      expect(pendingWrongPhotoBlocks(blocks).some((x) => x.reason === 'photo_banned_source')).toBe(false)
+      // 등록대기: 사장님 2026-12-06 00:21 '픽사베이나 기존 사진으로 변경해' — 교체 대상(공개 상품은 그대로 제외)
+      expect(pendingWrongPhotoBlocks(blocks).filter((x) => x.reason === 'photo_banned_source').map((x) => `${x.kind}:${x.day}`)).toEqual(['day:4'])
     }
   })
-  it('대표 칸: 게이트는 Wikimedia 대표를 표시하되 공개 교체 대상에서는 뺀다', () => {
+  it('대표 칸: 게이트는 Wikimedia 대표를 표시하고, 공개 교체 대상에서는 빼되 등록대기 교체 대상에는 넣는다', () => {
     const p = factsOf('pkg-nl-0029', undefined, { bgImageUrl: 'https://kr.object.ncloudstorage.com/bongtour/photo-pool/c.webp', bgImageSource: 'wikimedia', bgImageSourceUrl: 'https://commons.wikimedia.org/wiki/File:C.jpg' })
     const blocks = gateBlocks(p)
     expect(blocks.some((x) => x.kind === 'cover' && x.reason === 'photo_banned_source')).toBe(true)
     expect(publicWrongPhotoBlocks(blocks).some((x) => x.kind === 'cover' && x.reason === 'photo_banned_source')).toBe(false)
+    expect(pendingWrongPhotoBlocks(blocks).some((x) => x.kind === 'cover' && x.reason === 'photo_banned_source')).toBe(true)
   })
   it('Wikimedia 가 아닌 사진은 이 사유로 막지 않는다', () => {
     expect(gateBlocks(factsOf('pkg-nl-0029')).some((x) => x.reason === 'photo_banned_source')).toBe(false)
@@ -188,6 +190,98 @@ describe('heal: 기존 Wikimedia 는 유지, 신규 Wikimedia 후보는 거부',
     expect(h.exceptions.map((e) => e.reason)).toContain('banned_source_candidate')
     for (const w of h.writes) expect(w).not.toContain('commons.wikimedia.org/wiki/File:X.jpg')
     expect((JSON.parse(res.schedule!) as Array<Record<string, unknown>>)[3]!.imageUrl).toBe('')
+  })
+})
+
+describe('heal(replaceBannedSource): 등록대기 기존 Wikimedia 칸은 가진 사진·Pixabay 로 교체, 못 바꾸면 비우지 않고 유지(사장님 2026-12-06 00:21)', () => {
+  const pending = (manual: boolean) => {
+    const p = factsOf('pkg-nl-0029', wikiDay(manual))
+    const blocks = pendingWrongPhotoBlocks(gateBlocks(p)).filter((b) => b.kind === 'day' && b.day === 4 && b.reason === 'photo_banned_source')
+    return { p, blocks }
+  }
+  const input = (p: ProductPhotoFacts, blocks: ReturnType<typeof gateBlocks>) => ({ productId: p.id, destinationTerms: ['발리', 'Bali'], cityTerms: ['Bali'], schedule: p.schedule, cover: null, blocks })
+  const day4 = (schedule: string | null) => (JSON.parse(schedule!) as Array<Record<string, unknown>>)[3]!
+
+  it('가진 사진·Pixabay 후보가 있으면 관리자 선택 칸까지 교체한다(출처 이유만으로 대상이 된 칸)', async () => {
+    for (const manual of [false, true]) {
+      const { p, blocks } = pending(manual)
+      expect(blocks.length).toBe(1)
+      const h = makeDeps({ acquire: async () => ({ ok: true, tried: [], photo: okPhoto as never }), replaceBannedSource: true })
+      const res = await healBlockedSlots(input(p, blocks), h.deps)
+      expect(res.replaced.map((r) => `${r.kind}:${r.day}`)).toEqual(['day:4'])
+      expect(String(day4(res.schedule).imageUrl)).toBe(okPhoto.url)
+      expect(JSON.stringify(day4(res.schedule))).not.toMatch(/wikimedia/i)
+      expect(h.replaces.length).toBe(1)
+    }
+  })
+
+  it('맞는 사진을 못 찾으면 비우지 않고 기존 사진을 그대로 둔다(예외 기록만)', async () => {
+    for (const manual of [false, true]) {
+      const { p, blocks } = pending(manual)
+      // 비우기 콜백을 넘기지 않는 등록대기 경로 그대로, 그리고 넘겨도 확정 목록 밖이면 비우지 않는다
+      for (const extra of [{}, { clearUnreplaceable: shouldClearWhenUnreplaceable }]) {
+        const h = makeDeps({ acquire: failAcquire, replaceBannedSource: true, ...extra })
+        const res = await healBlockedSlots(input(p, blocks), h.deps)
+        expect(res.replaced).toEqual([])
+        expect(res.cleared).toBeUndefined()
+        expect(res.schedule).toBe(p.schedule)
+        expect(h.writes).toEqual([])
+        expect(String(day4(res.schedule).imageUrl)).toBe(WIKI.url)
+      }
+    }
+  })
+
+  it('후보가 Wikimedia 출처면 쓰지 않고 기존 사진을 유지한다(새 Wikimedia 0)', async () => {
+    const { p, blocks } = pending(false)
+    const wikiCand = { ...okPhoto, url: 'https://upload.wikimedia.org/wikipedia/commons/b/b1/X.jpg', source: 'Wikimedia Commons', originalLink: 'https://commons.wikimedia.org/wiki/File:X.jpg' }
+    const h = makeDeps({ acquire: async () => ({ ok: true, tried: [], photo: wikiCand as never }), replaceBannedSource: true })
+    const res = await healBlockedSlots(input(p, blocks), h.deps)
+    expect(h.exceptions.map((e) => e.reason)).toContain('banned_source_candidate')
+    expect(res.replaced).toEqual([])
+    expect(h.writes).toEqual([])
+    expect(res.schedule).toBe(p.schedule)
+  })
+
+  it('어느 일차든 출처만 문제인 칸은 못 바꿔도 비워지지 않는다(이동일 포함)', async () => {
+    const f = FIX['pkg-nl-0029']!
+    for (let i = 0; i < f.schedule.length; i++) {
+      const p = factsOf('pkg-nl-0029', (rows) => {
+        rows[i]!.imageUrl = WIKI.url
+        rows[i]!.imageSource = { ...WIKI.imageSource }
+      })
+      const blocks = pendingWrongPhotoBlocks(gateBlocks(p)).filter((b) => b.kind === 'day' && b.day === i + 1 && b.reason === 'photo_banned_source')
+      expect(blocks.length).toBe(1)
+      const h = makeDeps({ acquire: failAcquire, replaceBannedSource: true })
+      const res = await healBlockedSlots(input(p, blocks), h.deps)
+      expect(res.cleared).toBeUndefined()
+      expect(h.writes).toEqual([])
+      expect(String((JSON.parse(res.schedule!) as Array<Record<string, unknown>>)[i]!.imageUrl)).toBe(WIKI.url)
+    }
+  })
+
+  it('대표 Wikimedia 도 교체하되 못 찾으면 비우지 않는다', async () => {
+    const cover = { bgImageUrl: 'https://upload.wikimedia.org/wikipedia/commons/c/c1/C.jpg', bgImageSource: 'wikimedia', bgImageSourceUrl: 'https://commons.wikimedia.org/wiki/File:C.jpg', bgImageExternalId: 'File:C.jpg' }
+    const p = factsOf('pkg-nl-0029', undefined, cover)
+    const blocks = pendingWrongPhotoBlocks(gateBlocks(p)).filter((b) => b.kind === 'cover')
+    expect(blocks.map((b) => b.reason)).toContain('photo_banned_source')
+    const heal = { productId: p.id, destinationTerms: ['발리'], cityTerms: ['Bali'], schedule: p.schedule, cover: { url: cover.bgImageUrl, externalId: cover.bgImageExternalId, source: cover.bgImageSource, originalLink: cover.bgImageSourceUrl, placeLabel: 'Tanah Lot' }, blocks }
+    const ok = makeDeps({ acquire: async () => ({ ok: true, tried: [], photo: okPhoto as never }), replaceBannedSource: true })
+    await healBlockedSlots(heal, ok.deps)
+    expect(ok.covers.length).toBe(1)
+    const none = makeDeps({ acquire: failAcquire, replaceBannedSource: true })
+    const res = await healBlockedSlots(heal, none.deps)
+    expect(none.covers).toEqual([])
+    expect(res.cleared).toBeUndefined()
+  })
+
+  it('옵션이 없으면(공개 상품 경로) 기존 Wikimedia 는 그대로 둔다 — 등록대기 경로(runPhotoHealForProduct)만 옵션을 켠다', () => {
+    const { p, blocks } = pending(false)
+    return healBlockedSlots(input(p, blocks), makeDeps({ acquire: async () => ({ ok: true, tried: [], photo: okPhoto as never }) }).deps).then((res) => {
+      expect(res.replaced).toEqual([])
+      const runner = readFileSync(new URL('./photo-gate-runner.ts', import.meta.url), 'utf8')
+      expect(runner).toContain('replaceBannedSource: true')
+      expect((runner.match(/replaceBannedSource/g) ?? []).length).toBe(1)
+    })
   })
 })
 

@@ -18,6 +18,7 @@ import {
   shouldRunBackgroundCrons,
   type InstrumentationProcessRole,
 } from '@/lib/instrumentation-process-role'
+import { resolvePhotoJobSwitches } from '@/lib/photo-job-switches-1206'
 import {
   isRegisterListingIngestCronEnabled,
   isRegisterPrePhotoHealOnlyCronEnabled,
@@ -97,8 +98,9 @@ const ingestNightLastAttemptAtMs: Record<string, number> = {}
 export function startInstrumentationRegisterAutoPhotoHourlyCron(): void {
   const role = resolveInstrumentationProcessRole()
   void import('@/lib/register-auto-photo-register-job')
-    .then(({ autoRegisterSwitches }) => {
-      const switches = autoRegisterSwitches()
+    .then(() => {
+      // 1206: worker 는 FILL 미설정이어도 fill 이 기본 켜짐(명시적 끄기만 존중) — lib/photo-job-switches-1206.ts
+      const switches = resolvePhotoJobSwitches(process.env, role)
       const anySwitchOn = switches.fill || switches.flip || switches.record
       if (!shouldScheduleHourlyAutoPhotoCron({ role, anySwitchOn })) {
         console.log(
@@ -135,10 +137,8 @@ async function tickRegisterAutoPhotoHourly(role: InstrumentationProcessRole): Pr
   if (healOnlyTickRunning || autoPhotoTickRunning) return
   autoPhotoTickRunning = true
   try {
-    const { autoRegisterSwitches, runAutoPhotoRegisterJob } = await import(
-      '@/lib/register-auto-photo-register-job'
-    )
-    const switches = autoRegisterSwitches()
+    const { runAutoPhotoRegisterJob } = await import('@/lib/register-auto-photo-register-job')
+    const switches = resolvePhotoJobSwitches(process.env, role)
     if (!switches.fill && !switches.flip && !switches.record) {
       console.log('[register-auto-photo-cron] auto-photo skip: switches_off')
       return
@@ -249,10 +249,8 @@ async function tickRegisterPrePhotoHealOnlyCron(): Promise<void> {
     })
     console.log('[register-pre-photo-heal-only-cron]', result)
     // REGRESSION-FREEZE[register-auto-photo-register-schedule]: 셀프힐과 같은 KST 시각에 사진 작업. 스위치가 모두 꺼지면 호출하지 않음. 이 틱의 healOnlyTickRunning 이 겹침을 막음 — manifest
-    const { autoRegisterSwitches, runAutoPhotoRegisterJob } = await import(
-      '@/lib/register-auto-photo-register-job'
-    )
-    const switches = autoRegisterSwitches()
+    const { runAutoPhotoRegisterJob } = await import('@/lib/register-auto-photo-register-job')
+    const switches = resolvePhotoJobSwitches(process.env, resolveInstrumentationProcessRole())
     const healPhoto = shouldHealTickRunAutoPhoto({
       role: resolveInstrumentationProcessRole(),
       hourlyCronRegistered: hourlyAutoPhotoCronRegistered,
