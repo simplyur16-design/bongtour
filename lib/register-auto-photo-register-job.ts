@@ -852,12 +852,12 @@ export async function runAutoPhotoRegisterJob(opts?: {
           const guardProductText = [p.title, p.country, p.destination, p.primaryDestination].filter(Boolean).join(' ')
           let filled = 0
           for (const slot of stillOpen) {
-            // 검색할 명소가 없는 칸(searchQueries=[])은 호출하지 않는다. undefined 면 옛 한글 query 한 번.
-            const attempts: Array<{ q: string; sight: string | null; v2?: import('@/lib/photo-slot-query-1204').SlotSearchQuery }> = slot.searchQueries
-              ? slot.searchQueries.map((x) => ({ q: x.q, sight: x.sight, v2: x }))
-              : slot.query
-                ? [{ q: slot.query, sight: null }]
-                : []
+            // 검색할 명소가 없는 칸(searchQueries=[])은 호출하지 않는다.
+            // REGRESSION-FREEZE[photo-query-en-native-1205]: 옛 한글 검색어(제목·동선·도시) 폴백 없음 — searchQueries 가 없으면(V2 꺼짐) 호출하지 않는다.
+            // 검색어는 영어 명소명 → 같은 명소 현지어(lang) 순서(사장님 12/05 13:45 '한글로 하면 받을 수 있는 것 없다. 영어와 현지(원어)로') — manifest
+            const attempts: Array<{ q: string; sight: string | null; v2?: import('@/lib/photo-slot-query-1204').SlotSearchQuery }> = (slot.searchQueries ?? [])
+              .filter((x) => !/[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/u.test(x.q))
+              .map((x) => ({ q: x.q, sight: x.sight, v2: x }))
             if (attempts.length === 0) continue
             const dayRow = days.find((d) => d.day === slot.day)
             const placeText = slot.query || [dayRow?.title, dayRow?.routeText, dayRow?.city].filter(Boolean).join(' ')
@@ -869,7 +869,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
               // 슬롯 도중에도 채움 마감을 확인해 한 상품이 예산을 몇 분씩 넘기지 않게 한다.
               if (shouldSkipStageForOverallCap(nowMs(), fillDeadlineAtMs)) break
               if (!(await pixabayFillRun.waitForNextCall())) break
-              const rawRows = await searchPixabayCandidates(attempt.q, 10)
+              const rawRows = attempt.v2?.lang ? await searchPixabayCandidates(attempt.q, 10, { lang: attempt.v2.lang }) : await searchPixabayCandidates(attempt.q, 10)
               attemptsDone++
               if (isPixabayStopped() === 'pixabay_limit') {
                 pixabayFillRun.noteStopped()

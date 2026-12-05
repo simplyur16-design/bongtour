@@ -18,7 +18,7 @@ import { parseFlightSectionHanjintour, parseHanjintourFlightsFromDays } from '@/
 import { isRegisterPendingPhotosReady, scheduleDayPhotoNotRequired } from '@/lib/register-pending-photos-ready'
 import { sightMatchInText, sightProfile } from '@/lib/photo-autofill-sight'
 import { firstMatchingScheduleSpotEn } from '@/lib/schedule-poi-regex-ssot'
-import { buildPixabaySlotQueries, type SlotSearchQuery } from '@/lib/photo-slot-query-1204'
+import { buildPixabaySlotQueries, slotSearchAttempts, type SlotSearchQuery } from '@/lib/photo-slot-query-1204'
 import { dayPhotoLabelMatchesDayPlan } from '@/lib/register-after-photo-1205'
 
 export const GATE_V2_REASON = {
@@ -2479,7 +2479,7 @@ export type OpenPhotoSlot = {
   kind: 'empty' | 'mismatch'
   detail: string
   /**
-   * 영문 명소 검색어(최대 2, photo-slot-query-1204). undefined = 계산 안 함(옛 한글 query 로 검색), [] = 검색할 명소 없음(호출하지 않음).
+   * 명소 검색어(영어 최대 2 + 같은 명소 현지어, 칸당 최대 3, photo-slot-query-1204). undefined = 계산 안 함(호출하지 않음 — 한글 query 폴백 없음, 12/05), [] = 검색할 명소 없음(호출하지 않음).
    */
   searchQueries?: SlotSearchQuery[]
 }
@@ -2497,12 +2497,14 @@ export function collectOpenPhotoSlots(heal: GateV2Result, opts: { slotQueryV2?: 
     const kind: OpenPhotoSlot['kind'] = /비어/.test(h.detail) ? 'empty' : 'mismatch'
     const searchQueries =
       opts.slotQueryV2 && d
-        ? buildPixabaySlotQueries(d as never, {
-            destinationText: opts.destinationText ?? [heal.patched.destination, heal.patched.primaryDestination].filter(Boolean).join(' '),
-            maxDay,
-            allRows: heal.patched.days as never,
-            cityFallback: opts.cityFallback === true,
-          }).queries
+        ? slotSearchAttempts(
+            buildPixabaySlotQueries(d as never, {
+              destinationText: opts.destinationText ?? [heal.patched.destination, heal.patched.primaryDestination].filter(Boolean).join(' '),
+              maxDay,
+              allRows: heal.patched.days as never,
+              cityFallback: opts.cityFallback === true,
+            }),
+          )
         : undefined
     if (query || Number.isFinite(day)) out.push({ day: Number.isFinite(day) ? day : 0, query, kind, detail: h.detail, ...(searchQueries ? { searchQueries } : {}) })
   }
