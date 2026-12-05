@@ -10,14 +10,14 @@
  *   공개 중 상품 교체(사장님 10/30 19:34 "배포 뒤 50개씩 문과장 검수 받고 바꿔"):
  *   npx tsx scripts/image-policy-backfill.ts --live --batch 1 [--batch-size 50] [--batch-dir DIR]
  *      → dry-run(읽기만): 공개 중 replace_cover 대상을 50개씩 나눠 N번째 배치의 검수 파일(batch-NN-review.json/.csv)만 만듦.
- *        후보: Pexels → Unsplash(UNSPLASH_ACCESS_KEY 있을 때만) → 없으면 'none'(AI 자동 생성 안 함). 1초 간격.
+ *        후보: Pexels → 없으면 'none'(AI 자동 생성 안 함). 1초 간격. Unsplash 는 가져오는 경로 없음(사장님 2026-12-05 13:25·13:26).
  *   IMAGE_BACKFILL_CONFIRM=YES npx tsx scripts/image-policy-backfill.ts --live --apply-batch 1 --batch-dir DIR --backup-dir DIR
  *      → batch-NN-approved.json(문과장 승인, 검수 파일 sha256 일치) 이 있을 때만, 승인 줄만 씀. 백업 먼저.
- *        Pexels = 기존처럼 Ncloud 재호스팅, Unsplash = API 주소 핫링크 + download_location 호출(가이드라인).
+ *        Pexels = 기존처럼 Ncloud 재호스팅. 그 밖 출처는 쓰지 않음.
  *
- * 규칙: 순서 Pexels → Unsplash/CC0 → AI(생성 표시). 기존 iStock·자체 사진 7장 유지.
+ * 규칙: 순서 Pexels → CC0 → AI(생성 표시). 기존 iStock·자체 사진 7장 유지.
  * 쓰는 칸: BACKFILL_WRITABLE_FIELDS(대표 사진 칸)만. 출처 기록(작가·원본링크·ID)은 만들지 않음. 가격 칸 읽기·쓰기 없음.
- * 키(PEXELS_API_KEY·UNSPLASH_ACCESS_KEY)는 절대 출력하지 않음. AI 생성은 계획만(실제 prompt 없으면 지어내지 않음).
+ * 키(PEXELS_API_KEY)는 절대 출력하지 않음. AI 생성은 계획만(실제 prompt 없으면 지어내지 않음).
  * REGRESSION-FREEZE[product-image-backfill-plan]: 기본 dry-run·백업 먼저·이미지 칸만 — manifest
  */
 import './load-env-for-scripts'
@@ -44,7 +44,7 @@ import {
   type BatchReviewFile,
   type BatchReviewRow,
   type BatchTarget,
-  backfillCreditFieldsFor,
+  backfillClearedSourceFields,
 } from '../lib/product-image-backfill-plan'
 import { publicProductWhereClause } from '../lib/product-sales-policy'
 import { OVERSEAS_TRAINING_LISTING_KIND } from '../lib/overseas-training-program-query'
@@ -59,12 +59,6 @@ type PlanCandidate = {
   height: number
   pexelsId?: number
   query?: string
-  /** Unsplash: 확정 시 호출(가이드라인), DB 저장 안 함 */
-  downloadLocation?: string
-  /** Unsplash 크레딧(작가 이름·프로필·사진 ID) — 확정 시 기존 칸에 기록 */
-  unsplashId?: string
-  authorName?: string | null
-  authorProfileUrl?: string | null
 }
 type PlanItem = {
   id: string
@@ -76,7 +70,6 @@ type PlanItem = {
   measuredWidth: number | null
   sourceOrder: readonly string[]
   candidates: PlanCandidate[]
-  unsplash: 'searched' | 'not_searched' | 'disabled_no_env'
   ai: 'plan_only_no_auto_generate'
   approved: boolean
   chosen: number | null
@@ -133,7 +126,6 @@ async function dryRun() {
       measuredWidth: measured,
       sourceOrder: BACKFILL_SOURCE_ORDER,
       candidates: [],
-      unsplash: 'disabled_no_env',
       ai: 'plan_only_no_auto_generate',
       approved: false,
       chosen: null,
@@ -191,7 +183,7 @@ async function apply() {
       console.log(`건너뜀 ${it.slug}: 계획 뒤 대표 사진이 바뀜`)
       continue
     }
-    const hosted = await hostChosenCover(cand.tier, cand.url, cand.query ?? null, cand.downloadLocation ?? null)
+    const hosted = await hostChosenCover(cand.tier, cand.url, cand.query ?? null)
     if (!hosted) {
       console.log(`건너뜀 ${it.slug}: 사진 확정 실패`)
       continue
@@ -204,7 +196,7 @@ async function apply() {
       bgImageWidth: dim?.width ?? cand.width,
       bgImageHeight: dim?.height ?? cand.height,
       bgImageIsGenerated: false,
-      ...backfillCreditFieldsFor({ source: cand.tier, unsplashId: cand.unsplashId, unsplashAuthorName: cand.authorName, unsplashAuthorProfileUrl: cand.authorProfileUrl }),
+      ...backfillClearedSourceFields(),
     })
     await prisma.product.update({ where: { id: it.id }, data })
     console.log(`썼음 ${it.slug}`)
@@ -212,8 +204,8 @@ async function apply() {
   }
 }
 
-/** Pexels → Ncloud 재호스팅(기존 경로). Unsplash → 가이드라인대로 API 주소 핫링크 + download_location 호출. */
-async function hostChosenCover(tier: string, url: string, query: string | null, downloadLocation: string | null): Promise<string | null> {
+/** Pexels → Ncloud 재호스팅(기존 경로). 그 밖 출처(Unsplash 포함)는 확정하지 않음(null). */
+async function hostChosenCover(tier: string, url: string, query: string | null): Promise<string | null> {
   if (tier !== 'pexels') return null
   const { internalizeProductCoverImageUrl } = await import('../lib/travel-product-image-internalize')
   return internalizeProductCoverImageUrl(prisma, {
@@ -361,7 +353,7 @@ async function applyBatch(batch: number) {
       console.log(`건너뜀 ${r.slug}: 검수 뒤 대표 사진이 바뀜`)
       continue
     }
-    const hosted = await hostChosenCover(r.proposedSource, r.proposedImageUrl!, r.query ?? null, r.unsplashDownloadLocation ?? null)
+    const hosted = await hostChosenCover(r.proposedSource, r.proposedImageUrl!, r.query ?? null)
     if (!hosted) {
       console.log(`건너뜀 ${r.slug}: 사진 확정 실패`)
       continue
@@ -374,7 +366,7 @@ async function applyBatch(batch: number) {
       bgImageWidth: dim?.width ?? r.proposedWidth,
       bgImageHeight: dim?.height ?? r.proposedHeight,
       bgImageIsGenerated: false,
-      ...backfillCreditFieldsFor({ source: r.proposedSource, unsplashId: r.unsplashId, unsplashAuthorName: r.unsplashAuthorName, unsplashAuthorProfileUrl: r.unsplashAuthorProfileUrl }),
+      ...backfillClearedSourceFields(),
     })
     await prisma.product.update({ where: { id: r.productId }, data })
     wrote++

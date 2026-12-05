@@ -29566,13 +29566,13 @@
         "prebuild",
         "ci"
       ],
-      "summary": "WORK-ORDER 8 이미지 출처 정책 — Pexels → Unsplash/CC0 → 생성(최후·표시), iStock·CC BY 금지, 문과장 검수 전 공개 금지",
+      "summary": "WORK-ORDER 8 이미지 출처 정책 — Pexels → CC0 → 생성(최후·표시), iStock·CC BY 금지, 문과장 검수 전 공개 금지. Unsplash 는 출처 순서에서 제거(사장님 2026-12-05 13:26)",
       "checks": [
         {
           "file": "lib/product-image-source-policy.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[product-image-source-policy]",
-            "['pexels', 'unsplash', 'cc0', 'generated']",
+            "['pexels', 'cc0', 'generated']",
             "L2-ISTOCK",
             "L2-CC-BY",
             "L3-GEN-NO-RECORD",
@@ -29718,26 +29718,93 @@
       ]
     },
     {
-      "id": "unsplash-credit-1030",
+      "id": "unsplash-route-removed-1205",
       "tier": [
         "prebuild",
         "ci"
       ],
-      "summary": "사장님 10/30 ① (10/25 사진 원칙): Unsplash 사진에만 아주 작은 'Photo: [작가] / Unsplash' + 작가 프로필·Unsplash 링크(utm_source=bongtour&utm_medium=referral). 저장은 기존 칸 bgImagePhotographer(작가)·bgImageSourceUrl(프로필)·bgImageExternalId(ID), 새 칸 없음. Unsplash는 작가+프로필 있어야 통과. Pexels·자체·CC0·기존 iStock 크레딧 없음.",
+      "summary": "사장님 2026-12-05 13:25 「언플레쉬는 지우고 아예 가져오는 루트자체를 없애라는것이다.」·13:26 「Unsplash 코드 경로 제거하고 DB에 남은 Unsplash 사진도 지워라」: 10/30 ① Unsplash 크레딧(작가·프로필·ID 기록, creditText·MISSING_CREDIT·backfillCreditFieldsFor) 경로 제거. 출처 순서에 Unsplash 없음, Unsplash 판별 사진은 L1-UNSPLASH-BANNED, 사진 풀 저장(savePhotoToPool·savePhotoFromUrl)은 Unsplash 주소·출처를 거부, next.config images.unsplash.com remotePatterns·eSIM 상세 Unsplash 하드코딩 사진·외부 CDN 목록·흑백 미리보기 Unsplash 분기·백필 스크립트 Unsplash 후보 제거. 크레딧 칸은 비우기 전용.",
       "checks": [
         {
           "file": "lib/product-image-source-policy.ts",
           "mustInclude": [
-            "REGRESSION-FREEZE[unsplash-credit-1030]",
-            "L1-UNSPLASH-NO-CREDIT"
+            "REGRESSION-FREEZE[unsplash-route-removed-1205]",
+            "L1-UNSPLASH-BANNED",
+            "['pexels', 'cc0', 'generated']"
+          ],
+          "mustNotInclude": [
+            "L1-UNSPLASH-NO-CREDIT",
+            "['pexels', 'unsplash', 'cc0', 'generated']"
           ]
         },
         {
           "file": "lib/product-image-backfill-plan.ts",
           "mustInclude": [
+            "backfillClearedSourceFields"
+          ],
+          "mustNotInclude": [
             "creditText",
             "backfillCreditFieldsFor",
-            "MISSING_CREDIT"
+            "MISSING_CREDIT",
+            "unsplashAuthorProfileUrl",
+            "unsplashDownloadLocation"
+          ]
+        },
+        {
+          "file": "scripts/image-policy-backfill.ts",
+          "mustNotInclude": [
+            "UNSPLASH_ACCESS_KEY",
+            "downloadLocation",
+            "backfillCreditFieldsFor"
+          ]
+        },
+        {
+          "file": "lib/product-image-auto-register-gate.ts",
+          "mustInclude": [
+            "delete out.bgImagePhotographer"
+          ],
+          "mustNotInclude": [
+            "decision.policy.tier === 'unsplash'",
+            "out.bgImagePhotographer = credit"
+          ]
+        },
+        {
+          "file": "lib/photo-pool.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[unsplash-route-removed-1205]",
+            "throw new Error('photo_pool_unsplash_blocked')",
+            "if (isUnsplashOrigin(imageUrl, source, attribution?.sourceUrl)) return null"
+          ]
+        },
+        {
+          "file": "next.config.js",
+          "mustNotInclude": [
+            "images.unsplash.com"
+          ]
+        },
+        {
+          "file": "lib/bongsim/esim-detail.ts",
+          "mustNotInclude": [
+            "unsplash.com"
+          ]
+        },
+        {
+          "file": "lib/external-cdn-image-ssot.ts",
+          "mustNotInclude": [
+            "'images.unsplash.com'",
+            "'unsplash.com'"
+          ]
+        },
+        {
+          "file": "lib/register-photo-monochrome.ts",
+          "mustNotInclude": [
+            "images.unsplash.com"
+          ]
+        },
+        {
+          "file": "app/components/detail/ProductHeroCarousel.tsx",
+          "mustNotInclude": [
+            "'Unsplash 스톡이미지'"
           ]
         }
       ]

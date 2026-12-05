@@ -1,7 +1,7 @@
 /**
  * 사진 검색 호출 속도·멈춤 (사장님 11/01 자동 사진 규칙).
  * - Pexels: 호출 사이 최소 3.5초. 403·429 를 받으면 1시간 동안 더 부르지 않는다(재시도 없음).
- * - (Unsplash 예산은 12/03 삭제) 공용 예산 한 시간 900번(사장님 11/28 08:08 한도 1000 미만, 검색 + download_location 모두 셈), 헤더 remaining 0·403·429 면 1시간 멈춤(재시도 없음).
+ * - Unsplash 예산은 12/03 삭제, 가져오는 경로도 12/05 제거(사장님 13:25·13:26).
  * - Pixabay: 60초 80번(공식 100), 헤더 0 이면 reset 까지 멈춤.
  * 프로세스(web·worker) 안 메모리 기준 — 키·응답 본문은 기록하지 않는다.
  */
@@ -73,9 +73,7 @@ export class PexelsCallGuard {
 export const PEXELS_QUOTA_STOP_MAX_MS = 35 * 24 * 60 * 60 * 1000
 
 /**
- * 사장님 11/28 08:08 'unsplash는 시간당 1000회 한도' — 운영 키 한도 1000 미만으로 여유를 두고 시간당 900번(검색 + download_location).
- * 클래스 기본값(45)은 예전 데모 키 기준 시험용으로 그대로 두고, 실제 공용 예산만 이 값을 쓴다.
- * REGRESSION-FREEZE[free-src-1128]: 공용 Unsplash 예산 시간당 900(<1000) — manifest
+ * (11/28 Unsplash 공용 예산 시간당 900 은 12/03 삭제 — 사장님 12/05 13:25 Unsplash 가져오는 경로 자체 제거)
  */
 
 /**
@@ -145,7 +143,7 @@ export function sharedPixabayCallGuard(): PixabayCallGuard {
 }
 
 /**
- * 한도에 막혀 못 한 칸을 같은 실행에서 이어 처리하려고 기다릴 시각(ms). Unsplash·Pixabay 한도 창이 풀리는 가장 빠른 시각.
+ * 한도에 막혀 못 한 칸을 같은 실행에서 이어 처리하려고 기다릴 시각(ms). Pixabay 한도 창이 풀리는 가장 빠른 시각.
  * 둘 다 지금 호출 가능하면 null(한도 탓이 아니므로 기다릴 이유 없음). Pexels 는 월 한도라 기다리지 않는다.
  * REGRESSION-FREEZE[self-heal-no-cap-1128]: 자가치유는 쿼터 창이 풀릴 때까지 같은 실행 안에서 기다린 뒤 이어서 처리 — manifest
  */

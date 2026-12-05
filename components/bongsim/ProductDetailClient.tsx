@@ -142,15 +142,19 @@ export function ProductDetailClient({ model }: Props) {
           <div className="min-w-0">
             <div className="relative -mx-4 mt-2 sm:-mx-6 lg:mx-0 lg:mt-0">
               <div className="relative aspect-[16/10] w-full overflow-hidden sm:aspect-[16/9] lg:aspect-[2.2/1] lg:rounded-3xl lg:shadow-md lg:ring-1 lg:ring-slate-200/80">
-                <SafeImage
-                  src={detail.heroImage}
-                  alt={detail.heroAlt ?? `${detail.nameKr} eSIM`}
-                  fill
-                  className="object-cover"
-                  sizes="(min-width: 1024px) 62vw, 100vw"
-                  priority
-                  unoptimized
-                />
+                {detail.heroImage ? (
+                  <SafeImage
+                    src={detail.heroImage}
+                    alt={detail.heroAlt ?? `${detail.nameKr} eSIM`}
+                    fill
+                    className="object-cover"
+                    sizes="(min-width: 1024px) 62vw, 100vw"
+                    priority
+                    unoptimized
+                  />
+                ) : (
+                  <div className="absolute inset-0 bg-gradient-to-br from-teal-700 via-slate-700 to-slate-900" aria-hidden />
+                )}
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/55 via-slate-950/10 to-transparent lg:rounded-3xl" />
               </div>
             </div>

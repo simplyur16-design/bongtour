@@ -26,7 +26,7 @@ export const AUTOFILL_DAY_MAX_BYTES = DAY_PHOTO_DETAIL_MAX_BYTES
 export type AutofillSlotKind = 'day' | 'cover'
 
 export type AutofillCandidate = {
-  /** 출처 사진 id (Pexels 숫자 id / Unsplash id) */
+  /** 출처 사진 id (Pexels 숫자 id / Pixabay id 등) */
   id: string
   source: string
   url: string
@@ -39,13 +39,11 @@ export type AutofillCandidate = {
   description?: string | null
   tags?: readonly string[] | null
   pageUrl?: string | null
-  /** Unsplash: 고른 사진마다 download_location 호출(가이드라인) */
-  downloadLocation?: string | null
   /** 사진 풀에 이미 있는 저장본 용량. 있으면 다시 받지 않고 이 값으로 용량 관문을 본다. */
   storedBytes?: number | null
   /** 생성 이미지 원본. 관문을 통과한 뒤에만 풀에 올린다. */
   generatedBuffer?: Buffer
-  /** 사진 풀 행의 원 출처(Pexels·CC0·Unsplash). 채택 시 이 이름으로 기록한다. */
+  /** 사진 풀 행의 원 출처(Pexels·CC0 등, Unsplash 는 차단). 채택 시 이 이름으로 기록한다. */
   poolOriginSource?: string | null
 }
 

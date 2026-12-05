@@ -1,7 +1,7 @@
 /**
  * 사진 자동 채움·야간 점검 드라이런(읽기 전용).
  * - DB: BEGIN READ ONLY … ROLLBACK 만(쓰기·세션 SET 없음).
- * - 외부: Pexels·Unsplash 검색(순차·간격+지터) + 공개 상품 사진 HEAD(순차·간격+지터). 업로드·DB 쓰기 없음.
+ * - 외부: Pexels 등 허용 출처 검색(순차·간격+지터, Unsplash 경로 없음) + 공개 상품 사진 HEAD(순차·간격+지터). 업로드·DB 쓰기 없음.
  * - 키·접속 문자열은 출력하지 않는다.
  *
  * 사용: npx tsx scripts/photo-autofill-dry-run.ts [--slots 15] [--nightly-window] [--head-all]

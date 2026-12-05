@@ -72,7 +72,7 @@ import { scheduleRouteTextFromRow } from '@/lib/register-schedule-image-keyword-
 import { resolveProductBgImageFieldsFromPhoto } from '@/lib/product-image-source-attribution'
 // REGRESSION-FREEZE[product-image-auto-register-gate]: 신규·등록대기 대표 사진만 정책 적용(기본 꺼짐) — manifest
 import { gatedAutoCoverUpdateData } from '@/lib/product-image-auto-register-gate'
-// REGRESSION-FREEZE[register-photo-source-chain]: v2 = Pexels → Unsplash → (CC0 없음) → AI — manifest
+// REGRESSION-FREEZE[register-photo-source-chain]: v2 = Pexels 만(Unsplash 경로 없음, 12/05) → (CC0 없음) — manifest
 import {
   findStockPhotoByChain,
   chainMainNotMonochrome,
@@ -737,7 +737,7 @@ export async function POST(req: Request) {
     const usage = createPhotoUsage()
     const usedSemanticKeys = new Set<string>()
     const chainTrace: Array<{ slot: string; tried: string[]; picked: string | null }> = []
-    /** v2: 출처 순서 후보 → Pexels 는 풀 저장(재호스팅), Unsplash 는 핫링크 + 크레딧 */
+    /** v2: 출처 순서 후보 → Pexels 는 풀 저장(재호스팅). Unsplash 경로 없음(12/05) */
     const adoptChainPhoto = async (c: ChainCandidate, label: string, maxBytes: number): Promise<PhotoResult | null> => {
       const saved = await savePhotoFromUrl(prisma, c.url, destination, label, 'Pexels', {
         photographer: c.photographer,

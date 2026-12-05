@@ -1,7 +1,7 @@
 /**
  * 일차 사진 AI 표시 기록 (사장님 10/30 19:34 "AI 표시 칸 추가해" — 일차 사진까지).
  * 생성 이미지(Gemini/Imagen)면 schedule JSON 의 imageSource 에 isGenerated·prompt·labeledAt·aiLabel 을 남긴다.
- * schedule JSON 안에 기록하므로 DB 칸(마이그레이션) 추가 없음. 실사(Pexels·Unsplash·풀)는 표시하지 않는다.
+ * schedule JSON 안에 기록하므로 DB 칸(마이그레이션) 추가 없음. 실사(Pexels·Pixabay·풀)는 표시하지 않는다.
  * REGRESSION-FREEZE[register-day-photo-ai-label]: 생성 일차 사진 = isGenerated + prompt + labeledAt — manifest
  */
 export const DAY_PHOTO_AI_LABEL_KO = 'AI 생성 이미지'

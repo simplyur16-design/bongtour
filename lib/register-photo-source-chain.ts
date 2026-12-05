@@ -1,11 +1,11 @@
 /**
  * 사진 자동 채움의 소싱 순서는 photo-autofill-acquire: 풀 → Pexels → CC0(Wikimedia) → 생성.
  * 이 파일의 findStockPhotoByChain 은 process-images v2 의 스톡 검색만 한다.
- * - Pexels, 그다음 Unsplash 무료. Unsplash 는 핫링크(재호스팅 안 함)이고, 고를 때 download_location 을 부르며 작가·프로필을 남긴다.
+ * - Pexels 만. Unsplash 는 가져오는 경로 자체가 없다(사장님 2026-12-05 13:25·13:26).
  * - 이 함수의 cc0 칸은 검색하지 않고 tried 에 'cc0:no-provider' 만 남긴다. Wikimedia CC0 검색은 photo-autofill-cc0 가 획득 경로에서 한다.
  * - 신규 iStock·CC BY 는 후보로 만들지 않는다.
  * 기본 경로(관리자 수동 실행)는 이 체인을 쓰지 않는다.
- * REGRESSION-FREEZE[register-photo-source-chain]: v2 스톡 검색은 Pexels → Unsplash 무료, 이 함수의 cc0 칸은 건너뜀 — manifest
+ * REGRESSION-FREEZE[register-photo-source-chain]: v2 스톡 검색은 Pexels 만, 이 함수의 cc0 칸은 건너뜀 — manifest
  */
 import { searchPexelsHeroCandidates, type PexelsHeroCandidateMeta } from '@/lib/pexels-service'
 import { IMAGE_MIN_WIDTH } from '@/lib/product-image-source-policy'
@@ -33,7 +33,6 @@ export type ChainCandidate = {
   tags?: string[]
   /** 위치 메타 비교용 페이지 주소(Pexels slug) */
   pageUrl?: string | null
-  downloadLocation?: string
   queryUsed: string
   /** 평균색 힌트(#rrggbb) */
   avgColor?: string | null
@@ -139,7 +138,7 @@ export async function findStockPhotoByChain(
     const cands = await collectChainCandidates(query, tier, opts.deps)
     let ok = cands.filter((c) => c.width >= IMAGE_MIN_WIDTH && !chainCandidateTextBlockReason(c, slot) && opts.accept(c))
     tried.push(`${tier}:${cands.length}/${ok.length}`)
-    // 고른 사진이 확인(흑백 등)·download_location 에 걸리면 같은 출처의 다음 후보(최대 4번)
+    // 고른 사진이 확인(흑백 등)에 걸리면 같은 출처의 다음 후보(최대 4번)
     for (let attempt = 0; attempt < 4 && ok.length > 0; attempt++) {
       const chosen = pick(ok)
       if (!chosen) break

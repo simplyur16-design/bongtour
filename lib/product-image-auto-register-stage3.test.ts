@@ -9,6 +9,7 @@ import {
   isImagePolicyAutoRegisterStatus,
 } from '@/lib/product-image-auto-register-gate'
 import {
+  backfillClearedSourceFields,
   BACKFILL_WRITABLE_FIELDS,
   classifyBackfillRow,
   pickBackfillWritableData,
@@ -125,8 +126,9 @@ describe('backfill plan (dry-run classification)', () => {
     ).toBe('ok')
     expect(classifyBackfillRow({ ...row, bgImageSource: 'photopool', bgImageUrl: 'https://x/p.webp' }).action).toBe('replace_cover')
   })
-  it('writes only image fields (+ Unsplash credit fields in existing columns), never title/schedule/price', () => {
-    // 사장님 10/30 ①: Unsplash 크레딧(작가·프로필·ID)만 기존 칸에 기록
+  it('writes only image fields (credit fields only for clearing), never title/schedule/price', () => {
+    // 사장님 2026-12-05 13:26: Unsplash 경로 제거 — 크레딧 칸은 비우기 전용(새 크레딧 기록 없음)
+    expect(backfillClearedSourceFields()).toEqual({ bgImagePhotographer: null, bgImageSourceUrl: null, bgImageExternalId: null })
     expect(BACKFILL_WRITABLE_FIELDS).toContain('bgImagePhotographer' as never)
     expect(pickBackfillWritableData({ bgImageUrl: 'u', title: 'x', bgImagePhotographer: 'p', schedule: '[]', priceFrom: 1 })).toEqual({
       bgImageUrl: 'u',

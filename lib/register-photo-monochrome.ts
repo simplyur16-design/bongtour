@@ -29,15 +29,14 @@ export function altSaysMonochrome(alt: string | null | undefined): boolean {
   return /\b(black[\s-]*and[\s-]*white|b\s*&\s*w|monochrome|monochromatic|grayscale|greyscale|sepia)\b/i.test(String(alt ?? ''))
 }
 
-/** Pexels·Unsplash 미리보기 주소(가로 64px) */
+/** Pexels 미리보기 주소(가로 64px) */
 export function stockThumbnailUrl(url: string): string {
   try {
     const u = new URL(url)
-    if (u.hostname === 'images.unsplash.com' || u.hostname === 'images.pexels.com') {
+    if (u.hostname === 'images.pexels.com') {
       u.searchParams.set('w', '64')
       u.searchParams.delete('h')
-      if (u.hostname === 'images.unsplash.com') u.searchParams.set('q', '50')
-      else u.searchParams.set('auto', 'compress')
+      u.searchParams.set('auto', 'compress')
     }
     return u.toString()
   } catch {

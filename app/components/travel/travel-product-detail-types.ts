@@ -97,7 +97,7 @@ export type TravelProduct = {
   bgImageSource?: string | null
   bgImageIsGenerated?: boolean | null
   bgImagePhotographer?: string | null
-  /** 원본 페이지 주소 — Unsplash 사진이면 작가 프로필(크레딧 링크) */
+  /** 원본 페이지 주소(크레딧 링크 표시 없음) */
   bgImageSourceUrl?: string | null
   heroCoverCaptionFromAsset?: string | null
   heroImageSeoKeywordOverlay?: string | null

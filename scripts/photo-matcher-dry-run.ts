@@ -1,6 +1,6 @@
 /**
  * 사진 자동 채움 매처 dry-run — DB·버킷 쓰기 없음, 네트워크도 없음(검색 결과 JSON 을 읽어서 고른다).
- * process-images v2 경로와 같은 순서·같은 거름: 출처 순서(Pexels → Unsplash → CC0 없음),
+ * process-images v2 경로와 같은 순서·같은 거름: 출처 순서(Pexels → CC0 없음, Unsplash 경로 없음),
  * 가로 1200px+, 기존 photoSubjectBlockReason(requirePlaceMatch) + 새 photoMatchGate + (일차) dayCandidateCityMatch,
  * 고르기는 rankPhotosByScore.
  *
@@ -102,8 +102,6 @@ async function main() {
             queryUsed: q,
             altText: String(p.alt ?? ''),
           })),
-        searchUnsplash: async () => [], // Unsplash 키 없음 → 0건(지어내지 않음)
-        triggerDownload: async () => undefined,
       },
       accept: (c: ChainCandidate) => {
         // 문과장 10/31: 이미 쓴 사진도 그날 일정 장소면 다시 쓸 수 있다(pick 에서 안 쓴 사진 먼저)

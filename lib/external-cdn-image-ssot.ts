@@ -1,6 +1,6 @@
 /**
  * Memory #5 — 공개 이미지 URL SSOT: NCloud Object Storage만 허용.
- * 외부 CDN(Pexels·Unsplash·flagcdn·pixabay 등) 및 기타 http(s) 원격 URL은 재호스팅 대상.
+ * 외부 CDN(Pexels·flagcdn·pixabay 등) 및 기타 http(s) 원격 URL은 재호스팅 대상. (Unsplash 는 가져오는 경로 자체가 없음 — 사장님 2026-12-05)
  *
  * 클라이언트 번들 안전 — `object-storage` / sharp 미import.
  */
@@ -9,8 +9,6 @@ export const EXTERNAL_CDN_HOST_SUFFIXES = [
   'images.pexels.com',
   'www.pexels.com',
   'pexels.com',
-  'images.unsplash.com',
-  'unsplash.com',
   'flagcdn.com',
   'cdn.pixabay.com',
   'pixabay.com',

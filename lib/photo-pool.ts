@@ -11,6 +11,7 @@ import path from 'path'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { fitProductPhotoToMaxBytes } from '@/lib/image-to-webp'
 import { AUTOFILL_COVER_MAX_BYTES } from '@/lib/photo-autofill-gate'
+import { isUnsplashOrigin } from '@/lib/photo-autofill-blocked-origin'
 import {
   COVER_IMAGE_WEBP_MAX_WIDTH,
   COVER_IMAGE_WEBP_QUALITY,
@@ -92,6 +93,10 @@ export async function savePhotoToPool(
     maxBytes?: number
   }
 ): Promise<PoolPhotoRecord> {
+  // REGRESSION-FREEZE[unsplash-route-removed-1205]: 사장님 2026-12-05 13:25 "아예 가져오는 루트자체를 없애라" — Unsplash 사진은 풀에 저장하지 않는다 — manifest
+  if (isUnsplashOrigin(source, options?.attribution?.sourceUrl)) {
+    throw new Error('photo_pool_unsplash_blocked')
+  }
   if (!isObjectStorageConfigured()) {
     throw new Error(
       'Supabase Storage가 설정되지 않았습니다. SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, 선택 SUPABASE_IMAGE_BUCKET을 .env에 설정하세요.'
@@ -263,6 +268,8 @@ export async function savePhotoFromUrl(
   attribution?: PhotoPoolAttribution,
   maxBytes?: number,
 ): Promise<PoolPhotoRecord | null> {
+  // REGRESSION-FREEZE[unsplash-route-removed-1205]: Unsplash 주소·출처는 받지도 저장하지도 않는다(가져오는 경로 없음) — manifest
+  if (isUnsplashOrigin(imageUrl, source, attribution?.sourceUrl)) return null
   try {
     const sid = attribution?.sourcePhotoId?.trim()
     if (sid) {
