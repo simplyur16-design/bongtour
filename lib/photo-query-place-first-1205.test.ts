@@ -102,3 +102,25 @@ describe('acquire: 설명문 키워드 칸도 장소가 맞는 Pixabay 사진을
     expect(r.ok).toBe(false)
   })
 })
+
+describe('풀 조회도 장소명으로(설명문 imageKeyword)', () => {
+  it('설명문이면 풀을 원문뿐 아니라 장소명으로도 조회한다', async () => {
+    const asked: string[] = []
+    const base = {
+      stockStopped: () => true,
+      pause: async () => {},
+      search: async () => [],
+      isMonochrome: async () => false,
+      commit: async (c: never) => ({ ok: true as const, url: (c as { url: string }).url, bytes: 150_000, width: 1800, source: 'Pexels', photographer: '', originalLink: '', externalId: 'x' }),
+      lookupPool: async (q: string) => (asked.push(q), []),
+    }
+    const mk = (kw: string) => ({
+      productId: 'p', kind: 'day' as const, day: 2, sights: [kw],
+      dayFacts: { title: '나트랑', routeText: '나트랑', description: '해변', imageKeyword: kw, imageKeyword2: null },
+      cityTerms: ['nha trang'], destinationText: '나트랑 nha trang', usage: new PublicPhotoUsage(), origin: 'autofill' as const,
+    })
+    await acquireVerifiedPhoto(mk('Nha Trang beach Vietnam turquoise sea') as never, base as never)
+    expect(asked).toContain('Nha Trang beach Vietnam turquoise sea')
+    expect(asked).toContain('Nha Trang beach')
+  })
+})

@@ -37175,7 +37175,8 @@
           "file": "lib/photo-autofill-acquire.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[photo-query-place-first-1205]",
-            "const profile = sightProfile(placeNameOfSightKeyword(sight))"
+            "const profile = sightProfile(placeNameOfSightKeyword(sight))",
+            "const placeName = placeNameOfSightKeyword(sight)"
           ]
         }
       ],

@@ -337,6 +337,9 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
         // REGRESSION-FREEZE[photo-sight-core-1127]: 풀도 고유명 축약 이름으로 한 번 더 찾는다 — manifest
         const core = sightCoreQuery(sight)
         if (core) pool = [...pool, ...(await deps.lookupPool(core, cityTerms))]
+        // REGRESSION-FREEZE[photo-query-place-first-1205]: 설명문 imageKeyword 는 장소명('Nha Trang beach')으로도 풀을 한 번 더 찾는다 — 풀 이름표는 장소명으로 붙어 있다 — manifest
+        const placeName = placeNameOfSightKeyword(sight)
+        if (placeName !== sight && placeName !== core) pool = [...pool, ...(await deps.lookupPool(placeName, cityTerms))]
       } catch {
         limitNotes.add('pool_error')
       }
