@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   EXISTING_ISTOCK_IMAGE_KEYS,
+  IMAGE_SOURCE_TIER_ORDER,
   evaluateImageCandidatePolicy,
   imageStorageKeyFromUrl,
   isAttributionRequiredLicense,
@@ -30,7 +31,19 @@ describe('image source policy (WORK-ORDER 8)', () => {
     expect(r.tier).toBe('cc0')
     expect(r.creditRequired).toBe(false)
   })
-  it('Pexels/CC0 pass without any source record; Unsplash needs author+profile (2026-10-30 ①)', () => {
+  it('Unsplash 는 출처 순서에 없다 — 가져오는 경로 제거(사장님 2026-12-05 13:25·13:26)', () => {
+    expect([...IMAGE_SOURCE_TIER_ORDER]).toEqual(['pexels', 'cc0', 'generated'])
+    expect(IMAGE_SOURCE_TIER_ORDER).not.toContain('unsplash')
+  })
+  it('사진 풀 저장은 Unsplash 주소·출처를 거부한다(12/05, 네트워크·DB 호출 전)', async () => {
+    const { savePhotoFromUrl, savePhotoToPool } = await import('@/lib/photo-pool')
+    const noDb = {} as never
+    expect(await savePhotoFromUrl(noDb, 'https://images.unsplash.com/photo-1', 'Da Nang', 'Beach', 'Pexels')).toBeNull()
+    expect(await savePhotoFromUrl(noDb, 'https://x/a.jpg', 'Da Nang', 'Beach', 'Unsplash')).toBeNull()
+    expect(await savePhotoFromUrl(noDb, 'https://x/a.jpg', 'Da Nang', 'Beach', 'Pexels', { sourceUrl: 'https://unsplash.com/photos/abc' })).toBeNull()
+    await expect(savePhotoToPool(noDb, Buffer.from([]), 'Da Nang', 'Beach', 'Unsplash')).rejects.toThrow('photo_pool_unsplash_blocked')
+  })
+  it('Pexels/CC0 pass without any source record; Unsplash is banned (no credit path)', () => {
     const p = evaluateImageCandidatePolicy({ source: 'pexels', url: 'https://x/a-pexels-1.webp', width: 1920 })
     expect(p.pass).toBe(true)
     expect(p.creditRequired).toBe(false)

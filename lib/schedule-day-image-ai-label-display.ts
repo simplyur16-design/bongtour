@@ -1,7 +1,7 @@
 /**
  * 공개 화면 일차 사진 칸의 AI 표시(표시만). schedule[].imageSource 에 남긴 AI 기록
  * (lib/register-day-photo-ai-label: isGenerated·aiLabel) 을 읽어 우측에 'AI 생성 이미지' 를 그린다.
- * 실사(Pexels·Unsplash·CC0·풀)는 표시하지 않는다(우측 출처는 AI 문구만 — public-image-overlay-ssot).
+ * 실사(Pexels·Pixabay·CC0·풀)는 표시하지 않는다(우측 출처는 AI 문구만 — public-image-overlay-ssot).
  */
 import { DAY_PHOTO_AI_LABEL_KO, isGeneratedPhotoSource } from '@/lib/register-day-photo-ai-label'
 

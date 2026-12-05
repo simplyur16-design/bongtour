@@ -2,11 +2,11 @@
  * 잘못 채워진 사진 칸 교체(사장님 2026-11-28 00:03 '잘못 채워진 칸 교체 구조 고쳐서 검사 통과하면 병합·배포해').
  * - 빈칸만이 아니라 이미 든 사진도 판정한다: 그날 공급사 원문 명소와 다른 사진, 지도·간판·노선도 등 글 위주 사진,
  *   AI(Gemini) 생성 사진, 흑백 표시 사진, 상품 안 중복 사진.
- * - 교체는 실사진 경로(풀 → Pexels → Pixabay → Openverse cc0·pdm, Wikimedia 제외·Unsplash 자동 채움 제외: R03-25·R03-26)만 쓴다. 이미지 생성 없음.
+ * - 교체는 실사진 경로(풀 → Pexels → Pixabay → Openverse cc0·pdm, Wikimedia 제외·Unsplash 경로 없음: R03-25·R03-26·12/05)만 쓴다. 이미지 생성 없음.
  * - 실사진을 못 찾으면 기존 사진을 그대로 두고 예외 목록에 사유를 남긴다. 단 공개 단계의 Wikimedia 등 쓰지 않는 출처·확정 명소 불일치 칸은 비운다(shouldClearWhenUnreplaceable, 사장님 2026-11-29 00:14).
  * - 교체 전 값은 AssetUsageLog(heal-day / heal-cover, notes 의 prev)에 남는다(되돌림 가능).
  * - 공개 상품: 사진 칸만, 관리자가 고른 칸 제외, 저장 시 registered 상태·같은 일정일 때만 쓴다. 근거가 확실한 불일치만(저장된 명소가 그날 원문 명소에 없음).
- * - 칸 수 상한은 없다(17:16). 외부 검색 쿼터는 기존 호출 가드(Unsplash 900/h·Pixabay 60/분·Pexels 멈춤)가 지키고, 막히면 창이 풀릴 때까지 기다려 이어서 처리한다.
+ * - 칸 수 상한은 없다(17:16). 외부 검색 쿼터는 기존 호출 가드(Pixabay 60/분·Pexels 멈춤)가 지키고, 막히면 창이 풀릴 때까지 기다려 이어서 처리한다.
  * REGRESSION-FREEZE[photo-replace-wrong-1128]: 기존 사진 판정·교체, 못 찾으면 유지, 실행 상한 — manifest
  */
 import { photoIsConfirmedWrong } from '@/lib/photo-banned-source-1129'
@@ -20,7 +20,7 @@ import { shouldSkipStageForOverallCap } from '@/lib/photo-run-order-cap-1129'
 
 /**
  * 사장님 2026-11-28 17:16 '제대로 자가힐이 되게 하는 게 목적' — 교체 칸 수 상한(12·6)과 상품 판정 수 상한(60)을 없앴다.
- * 틀린 칸은 한 실행에서 모두 고친다. 남는 제한은 외부 API 쿼터(Unsplash 900/h·Pixabay 60/분 등 기존 가드)뿐이고,
+ * 틀린 칸은 한 실행에서 모두 고친다. 남는 제한은 외부 API 쿼터(Pixabay 60/분 등 기존 가드)뿐이고,
  * 쿼터에 막힌 칸은 창이 풀릴 때까지 같은 실행 안에서 기다렸다가 이어서 처리한다(다음 정기 실행으로 미루지 않음).
  * 시간 한도는 매시 :30 틱이 겹치지 않게 하는 안전 장치일 뿐이다. 넘기면 남은 칸을 같은 작업의 뒷단에서 한 번 더 이어서 처리한다.
  * REGRESSION-FREEZE[self-heal-no-cap-1128]: 교체·판정 칸 수 상한 없음, 쿼터 대기 후 재개 — manifest
@@ -45,7 +45,7 @@ export const WRONG_PHOTO_REPLACE_MAX_ROUNDS = 6
 
 export type WrongPhotoProductOutcome = {
   replaced: number
-  /** 한도(Unsplash·Pixabay)에 막혀 이번에 못 고친 칸이 있음 */
+  /** 한도(Pixabay 등)에 막혀 이번에 못 고친 칸이 있음 */
   quotaLimited: boolean
   /** 칸 처리 도중 시간 한도에 걸림 — 이 상품은 아직 끝나지 않음 */
   deadlineReached?: boolean

@@ -1,6 +1,6 @@
 /**
  * 사진 출처 멈춤(stoppedUntil) 영구 저장 — Pexels 가 실제 한도(403·429·남은 한도 0)를 알리면 재배포·재시작 뒤에도
- * 그 시각까지 부르지 않고 다음 허용 출처(Unsplash → Pixabay → Openverse, R03-06/17)로 바로 넘어간다.
+ * 그 시각까지 부르지 않고 다음 허용 출처(Pixabay 등, R03-06/17·R03-26 — Unsplash 경로 없음)로 바로 넘어간다.
  * REGRESSION-FREEZE[pexels-stop-persist-1128]: stoppedUntil 을 기존 ScraperSupplierState 행(키 photo-stock:pexels)에 저장·시작 때 읽어 복원 — 스키마·env 변경 없음 — manifest
  *
  * 저장 위치(스키마 변경 없음): 기존 표 ScraperSupplierState(키-값 꼴: supplierKey 가 기본키, 시각 두 칸).

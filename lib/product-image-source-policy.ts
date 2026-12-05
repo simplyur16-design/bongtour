@@ -1,12 +1,12 @@
 /**
  * 상품 이미지 자동 등록 출처 정책 SSOT (WORK-ORDER 8, 사장님 2026-10-27 22:40 지시 + IMAGE-REVIEW-RULES v1).
- * 순서: Pexels → Unsplash / CC0 → (최후) 생성 이미지(내부 '생성' 표시 + prompt 기록, 공개 시 AI 안내).
+ * 순서: Pexels → CC0 → (최후) 생성 이미지(내부 '생성' 표시 + prompt 기록, 공개 시 AI 안내). Unsplash 는 출처에서 제거(사장님 2026-12-05).
  * 금지: iStock, CC BY 계열(저작자 표시 의무 라이선스), 출처 불명. 크레딧은 의무일 때만 아주 작은 글씨.
  * 새 공개 이미지는 문과장 검수 통과 = 승인 전까지 공개 반영 금지(reviewApproved=false → 'awaiting_review').
  * REGRESSION-FREEZE[product-image-source-policy]: 출처 순서·iStock/CC BY 금지·생성 표시 — manifest
  *
  * 2026-10-30 사장님 지시("픽셀은 출처기록안해도 되는것으로 알고있다" / "출처를 따로쓰지 않아도 되는 사진은 괜찮다"):
- * - Pexels·Unsplash·CC0는 출처 표시 의무 없음 → 출처 기록(ID·원본링크·작가) 빠져도 불합격 아님. 크레딧 기록을 새로 만들거나 채우지 않는다.
+ * - Pexels·CC0는 출처 표시 의무 없음 → 출처 기록(ID·원본링크·작가) 빠져도 불합격 아님. 크레딧 기록을 새로 만들거나 채우지 않는다.
  * - "attribution not required" 같은 문구는 CC BY로 읽지 않는다.
  * - 이미 bongtour.com에 붙어 있는 iStock(사장님 구매분)은 허용 목록(EXISTING_ISTOCK_IMAGE_KEYS)으로만 예외 통과. 새 iStock·CC BY는 계속 금지.
  * - 가로폭을 모르면 통과가 아니라 'T1-RES-UNKNOWN'(확인 필요).
@@ -18,18 +18,17 @@
  * - 생성 이미지는 생성 표시(bgImageIsGenerated=true) + prompt 기록(bgImageAiPrompt) 둘 다 있어야 통과.
  * REGRESSION-FREEZE[product-image-stage4-1030]: 자체 사진 7장 허용 목록·사장님 유지 사진 가로폭 예외·생성=표시+prompt — manifest
  *
- * 2026-10-30 Unsplash ① 결정(사장님 10/25 사진 원칙 "크레딧 필요한 사진은 최소로, 필요하면 아주 작은 글씨로만"):
- * - Unsplash는 Pexels에 맞는 사진이 없을 때만. Unsplash 사진은 작가 이름 + 작가 프로필 주소(https://unsplash.com/@…)가 둘 다 있어야 통과
- *   ('L1-UNSPLASH-NO-CREDIT'), 통과하면 creditRequired=true → 화면에 아주 작은 'Photo: [작가] / Unsplash'(lib/unsplash-credit.ts).
- * - Pexels·자체 사진·CC0·기존 iStock은 크레딧 없음(creditRequired=false), 출처 기록 없어도 불합격 아님(위 10/30 지시 그대로).
- * REGRESSION-FREEZE[unsplash-credit-1030]: Unsplash=작가+프로필 필수·creditRequired는 Unsplash만 — manifest
+ * 2026-12-05 13:25·13:26 사장님("언플레쉬는 지우고 아예 가져오는 루트자체를 없애라", "Unsplash 코드 경로 제거하고 DB에 남은 Unsplash 사진도 지워라"):
+ * - Unsplash 는 출처 순서에서 빠졌고(가져오는 경로 없음), Unsplash 로 판별되는 사진은 'L1-UNSPLASH-BANNED' 로 불합격. 크레딧 기록·표시 경로 없음.
+ * - 모든 출처 creditRequired=false(Pexels·자체 사진·CC0·기존 iStock 크레딧 없음, 출처 기록 없어도 불합격 아님).
+ * REGRESSION-FREEZE[unsplash-route-removed-1205]: 출처 순서에 Unsplash 없음·Unsplash=불합격·크레딧 경로 없음 — manifest
  */
 import { inferSourceKeyFromImageUrl } from '@/lib/product-image-source-attribution'
 
 export type ImageSourceTier = 'pexels' | 'unsplash' | 'pixabay' | 'cc0' | 'generated'
 
 /** 자동 선택 우선순위 (낮을수록 먼저) */
-export const IMAGE_SOURCE_TIER_ORDER: readonly ImageSourceTier[] = ['pexels', 'unsplash', 'cc0', 'generated'] as const
+export const IMAGE_SOURCE_TIER_ORDER: readonly ImageSourceTier[] = ['pexels', 'cc0', 'generated'] as const
 
 export type ImageCandidate = {
   source: string | null | undefined
@@ -37,7 +36,7 @@ export type ImageCandidate = {
   externalId?: string | null
   originalLink?: string | null
   photographer?: string | null
-  /** Unsplash 작가 프로필 주소(없으면 originalLink 로 확인 — DB에서는 bgImageSourceUrl) */
+  /** 작가 프로필 주소(없으면 originalLink — DB에서는 bgImageSourceUrl). 크레딧 표시에는 쓰지 않는다 */
   authorProfileUrl?: string | null
   license?: string | null
   isGenerated?: boolean | null
@@ -57,7 +56,7 @@ export type ImagePolicyFailCode =
   /** 가로폭을 모름 → 통과 아님, 측정(헤더/메타데이터) 후 재판정 */
   | 'T1-RES-UNKNOWN'
   | 'T4-LINK'
-  /** Unsplash 사진인데 작가 이름 또는 작가 프로필 주소가 없음 → 크레딧을 못 달아 불합격 */
+  /** Unsplash 사진 — 전면 금지(사장님 12/03, 12/05 가져오는 경로 제거) */
   | 'L1-UNSPLASH-BANNED'
 
 export type ImagePolicyResult = {
@@ -67,7 +66,7 @@ export type ImagePolicyResult = {
   /** 사장님 유지 사진(기존 iStock·자체 사진)이 1200px 미만 — 예외 통과, 정보 표시만 */
   ownerKeptLowRes: boolean
   fails: ImagePolicyFailCode[]
-  /** 공개 화면 아주 작은 크레딧: Unsplash만 true (Pexels·자체·CC0·기존 iStock은 false) */
+  /** 공개 화면 크레딧 필요 여부 — 크레딧 경로 없음, 항상 false */
   creditRequired: boolean
   /** 생성 이미지는 공개 시 AI 안내 표시 */
   aiLabelRequired: boolean
@@ -177,7 +176,7 @@ export function evaluateImageCandidatePolicy(c: ImageCandidate): ImagePolicyResu
   else if (tier === null && !owned) fails.push('L2-OTHER-SOURCE')
   if (!ownerKept && isAttributionRequiredLicense(c.license)) fails.push('L2-CC-BY')
   // Pexels·CC0: 출처 기록(ID·원본링크·작가) 없어도 불합격 아님 (사장님 2026-10-30)
-  // Unsplash 사진은 전면 금지(사장님 12/03 19:53) — 연동 코드·크레딧 삭제
+  // Unsplash 사진은 전면 금지(사장님 12/03 19:53, 12/05 13:26 가져오는 경로·DB 사진 제거)
   if (!ownerKept && tier === 'unsplash') fails.push('L1-UNSPLASH-BANNED')
   // 생성 이미지: 생성 표시 + prompt 기록 둘 다 있어야 통과 (사장님 2026-10-30 19:34 "AI 표시 칸 추가해")
   if (!owned && tier === 'generated') {
@@ -209,7 +208,9 @@ export function evaluateImageCandidatePolicy(c: ImageCandidate): ImagePolicyResu
 export function orderImageCandidatesByPolicy<T extends ImageCandidate>(cands: readonly T[]): T[] {
   const rank = (c: T) => {
     const r = evaluateImageCandidatePolicy(c)
-    const t = r.tier && r.tier !== 'istock_existing' && r.tier !== 'owned' ? IMAGE_SOURCE_TIER_ORDER.indexOf(r.tier) : 99
+    const idx = r.tier && r.tier !== 'istock_existing' && r.tier !== 'owned' ? IMAGE_SOURCE_TIER_ORDER.indexOf(r.tier) : -1
+    // 순서 밖 출처(Unsplash·Pixabay 등)는 맨 뒤
+    const t = idx >= 0 ? idx : 99
     return (r.pass ? 0 : 1000) + t
   }
   return [...cands].map((c, i) => ({ c, i, k: rank(c) })).sort((a, b) => a.k - b.k || a.i - b.i).map((x) => x.c)

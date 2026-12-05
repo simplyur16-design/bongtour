@@ -7,18 +7,18 @@
  *  1) 위치 메타(alt·slug)가 비어 있으면 제외 → 'NO_LOCATION'
  *  2) 특정 호텔·간판/로고·사람 중심 사진 제외 → 'EXCLUDED_SUBJECT'
  *  3) 위치 메타에 상품 도시명(영문·별칭) 또는 지정 랜드마크명이 없으면 제외 → 'CITY_MISMATCH'
- *  통과 후보가 0이면 호출부가 Unsplash(작은 크레딧 필수)로 폴백, 그래도 없으면 현재 사진 유지.
+ *  통과 후보가 0이면 현재 사진 유지(Unsplash 폴백 없음 — 사장님 2026-12-05 경로 제거).
  */
 import { OVERSEAS_LOCATION_TREE } from '@/lib/overseas-location-tree'
 
 export type CityLocationVerdict = 'OK' | 'NO_LOCATION' | 'EXCLUDED_SUBJECT' | 'CITY_MISMATCH'
 
 export type LocationPhotoLike = {
-  /** Pexels `alt` / Unsplash `alt_description`·`description` */
+  /** Pexels `alt` 등 대체 문구 */
   alt?: string | null
-  /** Pexels 사진 페이지 URL (slug에 장소명이 들어감) / Unsplash `links.html` */
+  /** Pexels 사진 페이지 URL (slug에 장소명이 들어감) */
   pageUrl?: string | null
-  /** Unsplash `location.name`·`location.city` 등 명시 위치(있으면 같이 본다) */
+  /** 출처가 주는 명시 위치(있으면 같이 본다) */
   locationText?: string | null
 }
 

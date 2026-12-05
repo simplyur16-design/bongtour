@@ -179,7 +179,7 @@ export type TravelProduct = {
   /** 대표 이미지 출처 타입(Product.bgImageSource) — 히어로 배지 */
   bgImageSource?: string | null
   bgImagePhotographer?: string | null
-  /** 원본 페이지 주소 — Unsplash 사진이면 작가 프로필(크레딧 링크) */
+  /** 원본 페이지 주소(크레딧 링크 표시 없음) */
   bgImageSourceUrl?: string | null
   /** AI 생성 표기(Product.bgImageIsGenerated) */
   bgImageIsGenerated?: boolean | null

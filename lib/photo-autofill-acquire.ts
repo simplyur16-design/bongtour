@@ -1,7 +1,7 @@
 import { isPexelsPaused } from '@/lib/pexels-pause'
 /**
  * 사진 자동 채움·자가 힐·야간 점검이 같이 쓰는 후보 찾기(외부 호출은 주입).
- * 순서(R03-06·R03-17): 풀 → Pexels → 출처불필요 CC0·PD → Unsplash → (Pixabay는 Pexels 멈춤 때 R03-17). iStock 신규 연동 없음(기존 구매분만). 공공누리 연동 없음. Gemini·AI 금지, 못 찾으면 비움.
+ * 순서(R03-06·R03-17·R03-25·R03-26): 풀 → Pexels → Pixabay → 출처불필요 CC0·PD. Unsplash 는 가져오는 경로 없음(사장님 2026-12-05 13:25). iStock 신규 연동 없음(기존 구매분만). 공공누리 연동 없음. Gemini·AI 금지, 못 찾으면 비움.
  * 호출 규칙: 동시 호출 없음(순차), 호출마다 간격+지터(pause), 읽기 재시도 최대 1회, 외부 장애·한도는 사유만 남기고 다음으로.
  * 칸당 확인하는 후보는 AUTOFILL_MAX_CANDIDATES_PER_SLOT(5)개까지 — 넘으면 예외 목록으로.
  * 흑백 사진은 대표·일차 모두 저장 전에 버린다(deps.isMonochrome, 사장님 11/22).
@@ -32,6 +32,7 @@ import { sourcePageEvidenceText } from '@/lib/photo-pool-evidence-1122'
 import type { PhotoException, PhotoExceptionOrigin } from '@/lib/photo-exception-list'
 import { orderThumbnailCandidates } from '@/lib/thumbnail-pick'
 
+/** 'unsplash' 는 차단 판별용으로만 남김 — live-deps 가 항상 빈 결과(호출 없음, R03-26·12/05 경로 제거) */
 export type StockTier = 'pexels' | 'unsplash' | 'pixabay'
 
 export type AcquireCommitOk = {

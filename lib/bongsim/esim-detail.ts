@@ -1,14 +1,11 @@
 import type { CountryOption } from "./types";
 import type { EsimCountryDetail, EsimPlanOption, EsimPlanTemplate } from "./types";
 
-const JP_HERO =
-  "https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=1200&q=80&auto=format&fit=crop";
-const TH_HERO =
-  "https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?w=1200&q=80&auto=format&fit=crop";
-const VN_HERO =
-  "https://images.unsplash.com/photo-1583417319070-c77ccbdd8c77?w=1200&q=80&auto=format&fit=crop";
-const GENERIC_HERO =
-  "https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=1200&q=80&auto=format&fit=crop";
+// 사장님 2026-12-05 13:25·13:26: Unsplash 사진·가져오는 경로 전면 제거 — 외부 스톡 대표 사진 없음(빈 값이면 화면은 배경색만)
+const JP_HERO = "";
+const TH_HERO = "";
+const VN_HERO = "";
+const GENERIC_HERO = "";
 
 const JP_TEMPLATES: EsimPlanTemplate[] = [
   {

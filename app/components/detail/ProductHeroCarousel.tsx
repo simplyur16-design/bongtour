@@ -41,7 +41,7 @@ type Props = {
   heroImageSourceType?: string | null
   /** Product.bgImagePhotographer */
   heroImagePhotographer?: string | null
-  /** Product.bgImageSourceUrl — Unsplash 사진이면 작가 프로필 주소(크레딧 링크) */
+  /** Product.bgImageSourceUrl — 출처 페이지 주소(크레딧 링크 표시 없음) */
   heroImageAuthorProfileUrl?: string | null
   /** Product.bgImageIsGenerated */
   heroImageIsGenerated?: boolean | null
@@ -82,12 +82,11 @@ export default function ProductHeroCarousel({
         const heroPhotographer = heroImagePhotographer?.trim()
         const src = (heroImageSourceType ?? '').trim().toLowerCase()
         if (heroPhotographer && src) {
-          const sourceLabel = src === 'pexels' ? 'Pexels' : src === 'unsplash' ? 'Unsplash' : src
+          const sourceLabel = src === 'pexels' ? 'Pexels' : src
           return `Photo by ${heroPhotographer} on ${sourceLabel}`
         }
         if (heroImageIsGenerated || src === 'gemini') return 'AI 생성 이미지'
         if (src === 'pexels') return 'Pexels 스톡이미지'
-        if (src === 'unsplash') return 'Unsplash 스톡이미지'
         return resolvePublicImageSourceUserLabel({
           dbSource: heroImageSourceType,
           dbIsGenerated: heroImageIsGenerated,

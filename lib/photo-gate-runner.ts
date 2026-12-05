@@ -241,7 +241,7 @@ export type PublicWrongPhotoReplaceResult = {
   stopReason: 'done' | 'time_budget' | 'quota_wait_exceeds_budget' | 'max_rounds'
 }
 
-/** 한도(Unsplash·Pixabay)에 막혀 못 고친 칸이 있었는지 — acquire 예외 detail 의 notes 로 판정 */
+/** 한도(Pixabay 등, 옛 unsplash_limit 메모 포함)에 막혀 못 고친 칸이 있었는지 — acquire 예외 detail 의 notes 로 판정 */
 export function exceptionsHitStockQuota(exceptions: ReadonlyArray<{ detail?: string | null }>): boolean {
   return exceptions.some((e) => /\b(unsplash|pixabay)_limit\b/.test(String(e.detail ?? '')))
 }
@@ -388,7 +388,7 @@ export type PendingWrongPhotoReplaceResult = {
 /**
  * 등록대기(pending·pre_photo_blocked) 상품의 틀린 사진 칸 교체 — 공개 경로와 같은 구조.
  * 전 등록대기 상품을 판정(DB 글만)하고, 틀린 칸이 있는 상품을 먼저·상한 없이 처리한다(50상품 창·교체 예산 12 없음).
- * 외부 가드(Unsplash·Pixabay)에 막히면 창이 풀릴 때까지 같은 실행에서 기다린 뒤 이어서 처리한다. 칸을 비우지 않는다.
+ * 외부 가드(Pixabay 등)에 막히면 창이 풀릴 때까지 같은 실행에서 기다린 뒤 이어서 처리한다. 칸을 비우지 않는다.
  * auto_unpublished 는 범위 밖(건드리지 않음). 국내여행 등록대기 제외는 기존 규칙 그대로.
  * REGRESSION-FREEZE[self-heal-no-cap-1128]: 등록대기도 상한 없이 틀린 칸 상품 우선·쿼터 대기 후 재개·비우기 0 — manifest
  */

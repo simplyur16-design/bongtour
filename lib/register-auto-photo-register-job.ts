@@ -1,7 +1,7 @@
 /**
  * 등록대기 → 사진 자동 채움(03·04) → 자동 검사(05) → 등록 완료 — 끊긴 사슬 재연결.
  * - 셀프힐(02)과 분리된 작업: REGRESSION-FREEZE[register-pre-photo-self-heal] "셀프힐 cron 사진 생성 금지" 유지.
- * - 사진 채움은 기존 /api/travel/process-images 를 photoChain:'v2'(Pexels → Unsplash → AI 표시) 로 부른다.
+ * - 사진 채움은 기존 /api/travel/process-images 를 photoChain:'v2'(Pexels, Unsplash 경로 없음) 로 부른다.
  * - 스위치 3개, 모두 기본 꺼짐(사장님 실행 승인 전에는 읽기·보고만):
  *   BONGTOUR_AUTO_PHOTO_FILL=1        사진 없는 등록대기 상품에 process-images 실행
  *   BONGTOUR_AUTO_REGISTER_FLIP=1     자동 검사 통과 상품만 registered 로 전환
@@ -230,7 +230,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
   console.log(JSON.stringify({ kind: 'auto-photo-run-start', runId: runRec.runId }))
   try {
   // REGRESSION-FREEZE[photo-leave-existing-wikimedia-1129]: 회차 lastFinishedAt 은 예외가 나도 기록 — manifest
-  // REGRESSION-FREEZE[pexels-stop-persist-1128]: 재배포·재시작 직후에도 저장된 Pexels 멈춤을 먼저 복원 — 이 실행의 모든 칸이 처음부터 Unsplash→Pixabay→Openverse 순서로 간다(R03-06/17) — manifest
+  // REGRESSION-FREEZE[pexels-stop-persist-1128]: 재배포·재시작 직후에도 저장된 Pexels 멈춤을 먼저 복원 — 이 실행의 모든 칸이 처음부터 Pixabay 순서로 간다(Unsplash 경로 없음)(R03-06/17) — manifest
   if (String(env.PEXELS_API_KEY ?? '').trim()) await hydrateSharedPexelsStop()
   const f = opts?.fetchImpl ?? fetch
   const sw = autoRegisterSwitches(env)

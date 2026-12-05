@@ -39,7 +39,6 @@ export function chainToAutofillCandidate(c: ChainCandidate): AutofillCandidate {
     description: c.description ?? null,
     tags: c.tags ?? null,
     pageUrl: c.pageUrl ?? null,
-    downloadLocation: c.downloadLocation ?? null,
   }
 }
 

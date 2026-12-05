@@ -30,9 +30,8 @@ export default function ProductDetailHeroOasis({
   bgImagePhotographer,
   ...carousel
 }: Props) {
-  // Unsplash 사진은 캐러셀 안 작은 크레딧(UnsplashPhotoCredit)만 — 'on Pexels' 오표기 방지
-  const photographer =
-    (carousel.heroImageSourceType ?? '').trim().toLowerCase() === 'unsplash' ? null : bgImagePhotographer?.trim() || null
+  // Unsplash 는 출처에서 제거(사장님 2026-12-05) — 작가 표기는 기존 그대로(크레딧 기능 추가 없음)
+  const photographer = bgImagePhotographer?.trim() || null
 
   return (
     <section
