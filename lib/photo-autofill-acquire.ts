@@ -20,6 +20,7 @@ import {
 } from '@/lib/photo-autofill-gate'
 import {
   deriveDaySights,
+  placeNameOfSightKeyword,
   sightCoreQuery,
   sightProfile,
   sightSearchQueries,
@@ -325,7 +326,8 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
   }
 
   for (const sight of sights.slice(0, MAX_SIGHTS_PER_SLOT)) {
-    const profile = sightProfile(sight)
+    // REGRESSION-FREEZE[photo-query-place-first-1205]: 설명문 imageKeyword('Nha Trang beach Vietnam turquoise sea')는 명소 판정을 장소명('Nha Trang beach')으로 — 설명 낱말(turquoise·sea)을 필수 낱말로 두지 않는다. 풀·검색어는 원문 기준 그대로 — manifest
+    const profile = sightProfile(placeNameOfSightKeyword(sight))
     if (profile.kind !== 'sight' && profile.kind !== 'generic') continue
     lastSight = sight
     if (deps.lookupPool) {

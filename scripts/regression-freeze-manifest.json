@@ -37152,6 +37152,57 @@
       "vitestSuites": [
         "lib/photo-autofill-owned-first-1205.test.ts"
       ]
+    },
+    {
+      "id": "photo-query-place-first-1205",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "설명문 imageKeyword('Nha Trang beach Vietnam turquoise sea')는 명소 판정을 장소명('Nha Trang beach')으로 — 설명 낱말을 필수로 두지 않는다. 장소 종류 낱말이 안 남으면 원문 그대로(도시명 단독 검색 금지 유지). 공식 표기 'Nha Trang Beach'(베트남 관광청) 검색 허용(봉실장 12/05 20:20, 사장님 18:12·13:45).",
+      "checks": [
+        {
+          "file": "lib/photo-autofill-sight.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-query-place-first-1205]",
+            "export function placeNameOfSightKeyword",
+            "if (!foldPhotoText(cut).split(' ').some((t) => GENERIC_NOUNS.has(t))) return s",
+            "'Nha Trang Beach',"
+          ]
+        },
+        {
+          "file": "lib/photo-autofill-acquire.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-query-place-first-1205]",
+            "const profile = sightProfile(placeNameOfSightKeyword(sight))"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/photo-query-place-first-1205.test.ts"
+      ]
+    },
+    {
+      "id": "rehost-in-process-1205",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "03:30 재호스팅은 자식 프로세스(npx tsx) 없이 같은 프로세스에서 러너를 직접 부르고, 회차 시작·종료·결과를 ScraperSupplierState('rehost-images:*')에 남긴다(스키마·env 변경 없음).",
+      "checks": [
+        {
+          "file": "lib/instrumentation-rehost-images-cron.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[rehost-in-process-1205]",
+            "import('@/lib/rehost-all-external-cdn-runner')",
+            "REHOST_RUN_STATE_KEY = 'rehost-images:run'",
+            "await save(REHOST_RESULT_ERROR_KEY, startedAt, finishedAt)"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/rehost-in-process-1205.test.ts"
+      ]
     }
   ],
   "vitestSuites": [
@@ -37794,6 +37845,26 @@
       "summary": "가진 사진 먼저·Openverse 유지·Pixabay 나라 키·원본 페이지 필수·내부 출처 기록",
       "files": [
         "lib/photo-autofill-owned-first-1205.test.ts"
+      ]
+    },
+    {
+      "id": "photo-query-place-first-1205-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "설명문 키워드 장소명 먼저·Nha Trang Beach 검색어·도시 낱말 없는 사진 거절·가드 유지",
+      "files": [
+        "lib/photo-query-place-first-1205.test.ts"
+      ]
+    },
+    {
+      "id": "rehost-in-process-1205-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "재호스팅 같은 프로세스 실행·회차 기록·예외 기록·dry-run",
+      "files": [
+        "lib/rehost-in-process-1205.test.ts"
       ]
     }
   ]
