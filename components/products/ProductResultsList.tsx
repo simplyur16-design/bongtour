@@ -8,6 +8,8 @@ import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react'
 import EsimProductListNativeCard from '@/app/components/travel/EsimProductListNativeCard'
 import HomeMobileHubSeasonCarousel from '@/app/components/home/HomeMobileHubSeasonCarousel'
 import ProductHubSectionGallery from '@/components/products/ProductHubSectionGallery'
+import { compoundCountryNamePair, orderOwnCountryFirst } from '@/lib/overseas-country-text-evidence'
+import { resolveBrowseCountryParamToCountryKeySlugs } from '@/lib/browse-country-url-resolve'
 import HorizontalScrollWithArrows from '@/components/ui/HorizontalScrollWithArrows'
 import OverseasDestinationBriefingMid from '@/components/products/OverseasDestinationBriefingMid'
 import type { HomeSeasonPickDTO } from '@/lib/home-season-pick-shared'
@@ -111,6 +113,8 @@ export type ResultItem = {
   /** 해외 허브 클라이언트 geo 필터 — ProductCountryTag / ProductCityTag */
   countryTags?: Array<{ countryKey: string; nodeKey?: string | null }>
   cityTags?: Array<{ cityKey: string }>
+  /** 허브 카탈로그 — 태그 국가 중 제목·목적지 문구가 뒷받침하는 국가(복합 상품 국가 페이지 판정용) */
+  geoTextCountryKeys?: string[] | null
 }
 
 /** 해외 목록: 상품 카드 N개마다 eSIM 네이티브 카드 1개 */
@@ -129,6 +133,7 @@ function renderHubSectionGallery(
   rotationSeed: number,
   scopeKey: string,
   interleaveEsim = false,
+  heroPreferCountryKeys?: readonly string[],
 ) {
   return (
     <ProductHubSectionGallery
@@ -138,6 +143,7 @@ function renderHubSectionGallery(
       rotationSeed={rotationSeed}
       scopeKey={scopeKey}
       interleaveEsim={interleaveEsim}
+      heroPreferCountryKeys={heroPreferCountryKeys}
     />
   )
 }
@@ -720,6 +726,8 @@ export function ProductResultCard({
   imageSizes?: string
 }) {
   const cardSrc = (item.coverImageUrl ?? item.bgImageUrl ?? '').trim()
+  // 복합(2개국) 상품은 카드에 두 나라 이름을 함께 보인다
+  const compoundCountries = compoundCountryNamePair(item)
   // REGRESSION-FREEZE[seo-home-image-alt]: 상품 사진 alt = 여행지 사진 설명(빈 alt 금지, 요청서 C11) — manifest
   const cardImageAlt = `${(item.primaryDestination ?? '').trim() || '여행지'} 여행 사진`
   const cardBlur = Boolean(cardSrc) && isSrcOptimizableByNextImage(cardSrc)
@@ -854,6 +862,20 @@ export function ProductResultCard({
           >
             {item.title}
           </h2>
+          {compoundCountries ? (
+            <p
+              data-card-country-pair="1"
+              className={
+                hubSquareSmall
+                  ? 'text-[8px] font-medium leading-tight text-teal-700'
+                  : compact
+                    ? 'text-[10px] font-medium leading-tight text-teal-700'
+                    : 'text-xs font-medium leading-tight text-teal-700'
+              }
+            >
+              {compoundCountries[0]} · {compoundCountries[1]}
+            </p>
+          ) : null}
           <div className="flex flex-wrap items-center gap-1.5">
             <span
               className={
@@ -1337,6 +1359,9 @@ export default function ProductResultsList({
     const countrySlugForFlat = (overseasFlatByCountrySlug ?? '').trim().toLowerCase()
     if (countrySlugForFlat) {
       const heading = koreanCountryLabelFromBrowseSlug(countrySlugForFlat) ?? countrySlugForFlat
+      // 나라 페이지: 자기 나라 상품을 앞에, 다른 나라와 묶인 복합 상품은 뒤로(대표 카드도 자기 나라 우선)
+      const pageCountryKeys = resolveBrowseCountryParamToCountryKeySlugs(countrySlugForFlat)
+      const flatItems = orderOwnCountryFirst(items, pageCountryKeys)
       return (
         <section className="mt-6 scroll-mt-4" aria-labelledby="overseas-country-flat-heading">
           <h2
@@ -1347,16 +1372,17 @@ export default function ProductResultsList({
           </h2>
           {hubCompareGridLayout ? (
             renderHubSectionGallery(
-              items,
+              flatItems,
               formatWon,
               seasonalPickIds,
               hubGalleryRotationSeed,
               `country:${countrySlugForFlat}`,
               interleaveEsimNativeCards,
+              pageCountryKeys,
             )
           ) : (
             <ProductResultsHubScrollRow ariaLabel={`${heading} 상품`}>
-              {buildProductResultRowNodes(items, formatWon, seasonalPickIds, {
+              {buildProductResultRowNodes(flatItems, formatWon, seasonalPickIds, {
                 compact: true,
                 interleaveEsim: interleaveEsimNativeCards,
               })}

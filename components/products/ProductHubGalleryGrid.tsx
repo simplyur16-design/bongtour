@@ -10,6 +10,7 @@ import {
   HUB_MOBILE_SMALL_CARD_IMAGE_SIZES,
 } from '@/lib/product-card-image-sizes'
 import { splitHeroPlusSmall } from '@/lib/hub-gallery-rotation'
+import { isOwnCountryProduct } from '@/lib/overseas-country-text-evidence'
 import HubProductCardScrollRow from '@/components/products/HubProductCardScrollRow'
 import EsimProductListNativeCard from '@/app/components/travel/EsimProductListNativeCard'
 import { ProductResultCard, type ResultItem } from '@/components/products/ProductResultsList'
@@ -21,6 +22,8 @@ type Props = {
   rotationSeed: number
   scopeKey: string
   interleaveEsim?: boolean
+  /** 나라 페이지: 대표(큰) 카드는 이 나라 자기 상품 중에서 고른다 */
+  heroPreferCountryKeys?: readonly string[]
 }
 
 /** 모바일 — 큰 카드 1(상단) + 작은 카드 2장 노출 가로 스크롤 */
@@ -31,11 +34,15 @@ export default function ProductHubGalleryGrid({
   rotationSeed,
   scopeKey,
   interleaveEsim = false,
+  heroPreferCountryKeys,
 }: Props) {
-  const { featured } = useMemo(
-    () => splitHeroPlusSmall(items, rotationSeed, scopeKey),
-    [items, rotationSeed, scopeKey],
-  )
+  const { featured } = useMemo(() => {
+    const preferIds =
+      heroPreferCountryKeys && heroPreferCountryKeys.length > 0
+        ? new Set(items.filter((it) => isOwnCountryProduct(it, heroPreferCountryKeys)).map((it) => it.id))
+        : null
+    return splitHeroPlusSmall(items, rotationSeed, scopeKey, preferIds)
+  }, [items, rotationSeed, scopeKey, heroPreferCountryKeys])
 
   const smallCards = featured ? items.filter((it) => it.id !== featured.id) : items
 
