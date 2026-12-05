@@ -25,6 +25,11 @@ export type OwnedPhotoEntry = {
   externalId: string | null
   sight: string
   sightMatch: string
+  /**
+   * 일정에 sightMatch 대신 검색 결과 자체 설명(title·tags)이 기록된 저장본(Pixabay 경로)의 그 설명 글.
+   * 있으면 판정 글에 방문지 이름표(sight)를 넣지 않고 이 설명과 원본 주소 slug 만 쓴다(이름표로 스스로 통과 금지).
+   */
+  evidenceText?: string
 }
 
 const OUR_STORAGE_RE = /^https:\/\/kr\.object\.ncloudstorage\.com\/bongtour\//i
@@ -76,7 +81,9 @@ export function buildOwnedPhotoIndex(rows: ReadonlyArray<{ id: string; schedule:
       if (!isPhotoPageLink(originalLink)) continue
       const sight = str(src.sight)
       const sightMatch = str(src.sightMatch)
-      if (!sight || !sightMatch) continue
+      // REGRESSION-FREEZE[owned-tags-evidence-1205]: sightMatch 가 없어도 검색 결과 자체 설명(title·tags)이 남은 저장본은 그 설명을 근거로 후보가 된다(12/05 22:0x '가진 사진 먼저') — manifest
+      const evidenceText = ownedEvidenceTextOf(src)
+      if (!sight || (!sightMatch && !evidenceText)) continue
       const origin = ownedOriginOf(src.source, originalLink)
       if (!origin) continue
       if (isSupplierPhotoUrl(url) || isSupplierPhotoUrl(originalLink)) continue
@@ -91,10 +98,18 @@ export function buildOwnedPhotoIndex(rows: ReadonlyArray<{ id: string; schedule:
         externalId: str(src.externalId) || null,
         sight,
         sightMatch,
+        ...(!sightMatch && evidenceText ? { evidenceText } : {}),
       })
     }
   }
   return out
+}
+
+/** imageSource.title·tags(검색 결과 자체 설명) → 한 줄 글. 없으면 ''. */
+export function ownedEvidenceTextOf(src: Record<string, unknown>): string {
+  const title = str(src.title)
+  const tags = Array.isArray(src.tags) ? src.tags.filter((t): t is string => typeof t === 'string').map((t) => t.trim()).filter(Boolean) : []
+  return [title, ...new Set(tags)].filter(Boolean).join(' ').slice(0, 400)
 }
 
 /** 같은 방문지(이름 겹침)로 기록된 저장본 → 자동 채움 후보 모양. 크기는 호출 측이 측정한다. */
@@ -104,7 +119,7 @@ export function ownedCandidatesForSight(index: readonly OwnedPhotoEntry[], sight
   const out: AutofillCandidate[] = []
   for (const e of index) {
     if (out.length >= limit) break
-    if (!sightsOverlap(want, sightProfile(e.sight)) && !sightsOverlap(want, sightProfile(e.sightMatch))) continue
+    if (!sightsOverlap(want, sightProfile(e.sight)) && !(e.sightMatch && sightsOverlap(want, sightProfile(e.sightMatch)))) continue
     out.push({
       id: e.externalId || e.url,
       source: 'PhotoPool',
@@ -114,7 +129,9 @@ export function ownedCandidatesForSight(index: readonly OwnedPhotoEntry[], sight
       height: 0,
       photographer: e.photographer,
       originalLink: e.originalLink,
-      altText: [e.sightMatch, e.sight, sourcePageEvidenceText(e.originalLink)].filter(Boolean).join(' '),
+      altText: e.evidenceText
+        ? [e.evidenceText, sourcePageEvidenceText(e.originalLink)].filter(Boolean).join(' ')
+        : [e.sightMatch, e.sight, sourcePageEvidenceText(e.originalLink)].filter(Boolean).join(' '),
       title: null,
       storedBytes: null,
     })

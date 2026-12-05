@@ -37183,6 +37183,28 @@
       ]
     },
     {
+      "id": "owned-tags-evidence-1205",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "가진 사진(다른 상품 일정 저장본): sightMatch 가 없어도 검색 결과 자체 설명(title·tags)이 남은 Pixabay 저장본은 그 설명을 근거로 후보가 된다. 판정 글에 이름표(sight)를 넣지 않고 설명·원본 주소 slug 만 쓴다. 원본 페이지 필수·관문 그대로(사장님 21:58, 봉실장 21:59).",
+      "checks": [
+        {
+          "file": "lib/photo-owned-reuse-1205.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[owned-tags-evidence-1205]",
+            "export function ownedEvidenceTextOf",
+            "if (!sight || (!sightMatch && !evidenceText)) continue",
+            "if (!isPhotoPageLink(originalLink)) continue"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/owned-tags-evidence-1205.test.ts"
+      ]
+    },
+    {
       "id": "rehost-in-process-1205",
       "tier": [
         "prebuild",
@@ -37855,6 +37877,16 @@
       "summary": "설명문 키워드 장소명 먼저·Nha Trang Beach 검색어·도시 낱말 없는 사진 거절·가드 유지",
       "files": [
         "lib/photo-query-place-first-1205.test.ts"
+      ]
+    },
+    {
+      "id": "owned-tags-evidence-1205-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "title·tags 설명이 남은 Pixabay 저장본 재사용·이름표만/원본 없음 제외·설명이 다른 곳이면 관문이 버림",
+      "files": [
+        "lib/owned-tags-evidence-1205.test.ts"
       ]
     },
     {
