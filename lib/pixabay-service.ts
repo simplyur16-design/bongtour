@@ -14,6 +14,7 @@ import { photoSubjectIsPerson } from '@/lib/photo-autofill-gate'
 import { sharedPixabayCallGuard, type PixabayCallGuard } from '@/lib/register-photo-stock-rate-guard'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { normalizePixabayLang, queryHasHangul } from '@/lib/photo-query-language-1205'
 
 export const PIXABAY_API_KEY_ENV = 'PIXABAY_API_KEY'
 export const PIXABAY_API = 'https://pixabay.com/api/'
@@ -148,8 +149,13 @@ export function pixabayHitsToCandidates(data: unknown): AutofillCandidate[] {
 export async function searchPixabayCandidates(
   query: string,
   perPage: number,
-  deps: { env?: Record<string, string | undefined>; fetchImpl?: typeof fetch; guard?: PixabayCallGuard; now?: () => number; cachePath?: string } = {},
+  deps: { env?: Record<string, string | undefined>; fetchImpl?: typeof fetch; guard?: PixabayCallGuard; now?: () => number; cachePath?: string; lang?: string | null } = {},
 ): Promise<AutofillCandidate[]> {
+  // REGRESSION-FREEZE[photo-query-en-native-1205]: 한글이 섞인 검색어는 Pixabay 로 보내지 않는다(사장님 12/05 13:45 '한글로 하면 받을 수 있는 것 없다') — manifest
+  if (queryHasHangul(query)) {
+    console.log(JSON.stringify({ kind: 'pixabay-call', skipped: 'query_hangul_blocked' }))
+    return []
+  }
   const key = getPixabayKey(deps.env ?? process.env)
   if (!key) {
     if (!g.__btPixabayNoKeyLogged) {
@@ -161,7 +167,10 @@ export async function searchPixabayCandidates(
   const q = query.trim().slice(0, 100)
   if (!q) return []
   const take = Math.max(3, Math.min(50, perPage))
-  const ck = `${q.toLowerCase()}|${take}`
+  // 현지어 검색어만 lang 을 붙인다(문서 허용값만). 영어(기본 en)는 예전 보관 키 그대로.
+  const lang = normalizePixabayLang(deps.lang)
+  const langParam = lang && lang !== 'en' ? lang : null
+  const ck = langParam ? `${q.toLowerCase()}|${take}|${langParam}` : `${q.toLowerCase()}|${take}`
   const now = deps.now ?? Date.now
   if (!fileCachePath) {
     try {
@@ -181,6 +190,7 @@ export async function searchPixabayCandidates(
     const u = new URL(PIXABAY_API)
     u.searchParams.set('key', key)
     u.searchParams.set('q', q)
+    if (langParam) u.searchParams.set('lang', langParam)
     u.searchParams.set('image_type', 'photo')
     u.searchParams.set('orientation', 'horizontal')
     u.searchParams.set('safesearch', 'true')

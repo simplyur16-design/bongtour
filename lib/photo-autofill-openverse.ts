@@ -9,6 +9,7 @@
 import type { AutofillCandidate } from '@/lib/photo-autofill-gate'
 import { COMMONS_USER_AGENT } from '@/lib/photo-autofill-cc0'
 import { isWikimediaOrWikipediaOrigin } from '@/lib/photo-autofill-blocked-origin'
+import { queryHasHangul } from '@/lib/photo-query-language-1205'
 
 export const OPENVERSE_API = 'https://api.openverse.org/v1/images/'
 /** 공식 OpenAPI(GET /v1/images/, https://api.openverse.org/v1/) excluded_source:
@@ -133,6 +134,8 @@ export async function searchOpenverseCc0(
 ): Promise<AutofillCandidate[]> {
   const q = query.trim()
   if (!q) return []
+  // REGRESSION-FREEZE[photo-query-en-native-1205]: 한글 검색어는 보내지 않는다 — manifest
+  if (queryHasHangul(q)) return []
   const now = deps.now ?? Date.now
   if (isOpenverseStopped(now())) return []
   const u = new URL(OPENVERSE_API)

@@ -37025,6 +37025,79 @@
       "vitestSuites": [
         "lib/register-after-photo-1205.test.ts"
       ]
+    },
+    {
+      "id": "photo-query-en-native-1205",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "등록대기 사진 검색어는 한글 0(옛 한글 폴백 제거·Pixabay·Openverse 호출 전 차단), 영문 명소명 + 위키데이터 QID 근거 현지어(Pixabay 문서 허용 lang)만. 잘린 이름·도시 설명·다른 도시 명소는 검색하지 않는다(사장님 12/05 13:45).",
+      "checks": [
+        {
+          "file": "lib/photo-query-language-1205.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-query-en-native-1205]",
+            "export function queryHasHangul",
+            "PIXABAY_SEARCH_LANGS"
+          ]
+        },
+        {
+          "file": "lib/pixabay-service.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-query-en-native-1205]",
+            "query_hangul_blocked",
+            "u.searchParams.set('lang', langParam)"
+          ]
+        },
+        {
+          "file": "lib/photo-autofill-openverse.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-query-en-native-1205]",
+            "if (queryHasHangul(q)) return []"
+          ]
+        },
+        {
+          "file": "lib/register-auto-photo-register-job.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-query-en-native-1205]",
+            "await searchPixabayCandidates(attempt.q, 10, { lang: attempt.v2.lang })"
+          ]
+        },
+        {
+          "file": "lib/photo-slot-query-1204.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-query-en-native-1205]",
+            "export function slotSearchAttempts",
+            "export function sightNamesCityOffDay",
+            "export function nativeQueryForSight"
+          ]
+        },
+        {
+          "file": "lib/photo-autofill-sight.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-query-en-native-1205]",
+            "sourcedOfficial"
+          ]
+        },
+        {
+          "file": "lib/register-gate-v2-heal.ts",
+          "mustInclude": [
+            "slotSearchAttempts("
+          ]
+        },
+        {
+          "file": "lib/photo-sight-native-names-1205.ts",
+          "mustInclude": [
+            "https://www.wikidata.org/wiki/",
+            "export const SOURCED_SIGHT_NAMES_1205"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/photo-query-en-native-1205.test.ts",
+        "lib/photo-slot-query-1204.test.ts"
+      ]
     }
   ],
   "vitestSuites": [
@@ -37647,6 +37720,16 @@
       "files": [
         "lib/departure-cache-reconcile.test.ts",
         "lib/departure-cache-pr112-fix.test.ts"
+      ]
+    },
+    {
+      "id": "photo-query-en-native-1205-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "한글 검색어 0·현지어 lang·예시 상품(yb-0185·vg-0152·yb-0223) 기대 검색어·잘린 이름·호출 경계",
+      "files": [
+        "lib/photo-query-en-native-1205.test.ts"
       ]
     }
   ]

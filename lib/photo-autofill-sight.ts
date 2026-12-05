@@ -8,6 +8,7 @@
 import { englishFromScheduleKoreanSegmentWithRegex, findAllScheduleSpotMatchesInText, firstMatchingScheduleSpotEn, firstMatchingScheduleCityEn, scheduleSpotRulesMatchingKeyword, SCHEDULE_SPOT_KO_REGEX_RULES, SCHEDULE_CITY_KO_REGEX_RULES } from '@/lib/schedule-poi-regex-ssot'
 import { LANDMARK_HOME, PLACE_NAMES } from '@/lib/register-photo-match-gate'
 import { isBareCityOrCountryKeyword } from '@/lib/pexels-place-name-keyword'
+import { mergeSourcedAliasGroups, sourcedSightAliasGroups, sourcedSightByEnglish } from '@/lib/photo-sight-native-names-1205'
 
 /** 라틴·한글에 더해, 확인된 현지어 고유명 대조용으로 한자·가나·태국 문자도 남긴다(01:46). 베트남어 성조는 NFD 분해 후 라틴만 남는다. */
 export function foldPhotoText(value: unknown): string {
@@ -35,7 +36,7 @@ export type VerifiedNativeAlias = { alias: string; source: VerifiedNativeAliasSo
 
 
 /** 같은 명소의 다른 이름(영문·현지·한글). 모두 소문자·악센트 제거 형태로 비교한다. */
-export const SIGHT_ALIAS_GROUPS: ReadonlyArray<readonly string[]> = [
+const SIGHT_ALIAS_GROUPS_BASE: ReadonlyArray<readonly string[]> = [
   ['blue mosque', 'sultan ahmed mosque', 'sultanahmet mosque', 'sultanahmet camii', '블루모스크'],
   ['hagia sophia', 'aya sofya', 'ayasofya', '아야소피아'],
   ['wat saket', 'golden mount', 'golden mountain', 'phu khao thong', '왓사켓'],
@@ -82,6 +83,17 @@ export const SIGHT_ALIAS_GROUPS: ReadonlyArray<readonly string[]> = [
   ['xiangbi shan', 'xiangbishan', '象鼻山', 'elephant trunk hill', 'elephant trunk', 'elephant hill', '코끼리코 언덕', '코끼리코언덕'],
 ]
 
+/**
+ * 위키데이터 표기 자료(photo-sight-native-names-1205, 항목마다 QID 근거)의 영문·현지어·한글 표기를 별칭에 더한다.
+ * 이미 있는 그룹과 영문명이 같으면 그 그룹에 붙이고, 없으면 새 그룹. 현지어 태그로 온 후보도 같은 명소로 판정하기 위함.
+ * REGRESSION-FREEZE[photo-query-en-native-1205]: 별칭 확장은 근거(QID) 있는 자료만 — manifest
+ */
+// 일정 사전 리터럴(schedule-poi-regex-ssot)에 이미 있는 현지어 표기(清水寺 등)는 그쪽 출처로 남긴다 — 새 그룹으로 중복 등록하지 않는다.
+const SOURCED_GROUPS_NOT_IN_SCHEDULE_RULES = sourcedSightAliasGroups().filter(
+  (g) => !g.some((m) => /[^\x20-\x7e]/.test(m) && !/[가-힣]/.test(m) && SCHEDULE_SPOT_KO_REGEX_RULES.some((r) => r.re.source.includes(m))),
+)
+export const SIGHT_ALIAS_GROUPS: ReadonlyArray<readonly string[]> = mergeSourcedAliasGroups(SIGHT_ALIAS_GROUPS_BASE, SOURCED_GROUPS_NOT_IN_SCHEDULE_RULES)
+
 const GENERIC_NOUNS = new Set([
   'castle', 'temple', 'mosque', 'bridge', 'mountain', 'mountains', 'mount', 'lake', 'lakes', 'beach', 'park', 'palace', 'cathedral',
   'church', 'tower', 'square', 'market', 'falls', 'waterfall', 'waterfalls', 'national', 'wall', 'walls', 'village', 'bay', 'island',
@@ -125,6 +137,8 @@ const CITY_EXTRA = [
   'xian', 'lima', 'delhi', 'christchurch', 'auckland', 'rotorua', 'kaohsiung', 'oslo', 'weihai', 'bakersfield', 'california',
   'addis', 'ababa', 'ethiopia', 'paulo', 'washington', 'hawaii', 'oahu', 'dhabi', 'varanasi', 'agra', 'salzburg', 'porto',
   'phuket', 'saga',
+  // REGRESSION-FREEZE[photo-query-en-native-1205]: 달랏(Da Lat) 도시명이 검색어에 남던 것(Linh Phuoc Pagoda Da Lat) — manifest
+  'dalat',
 ]
 const CITY_TOKENS: Set<string> = (() => {
   const out = new Set<string>()
@@ -902,14 +916,24 @@ export function coverSearchSights(heroKeywords: readonly string[], dayKeywords: 
 /** 검색어: 명소 이름 그대로 → 도시를 덧붙인 것(같은 이름 다른 곳 구분). 최대 2개. */
 /** 검색어에서 도시 낱말을 모두 뺀다(사장님 08:56 '관광명소이름 넣으라고' — 단독·접두·접미 전부 금지) */
 export function stripCityWordsFromQuery(q: string): string {
-  return String(q ?? '')
-    .trim()
-    .split(/\s+/)
-    .filter((w) => {
-      const f = foldPhotoText(w)
-      return f && !f.split(' ').every((t) => isCityToken(t))
-    })
-    .join(' ')
+  const words = String(q ?? '').trim().split(/\s+/).filter(Boolean)
+  const folds = words.map((w) => foldPhotoText(w))
+  const city = folds.map((f) => !f || f.split(' ').every((t) => isCityToken(t)))
+  // 두 낱말로 쓴 도시 이름(Da Lat → dalat)도 도시 낱말이다.
+  for (let i = 0; i + 1 < words.length; i++) {
+    if (!city[i] && !city[i + 1] && folds[i] && folds[i + 1] && isCityToken(`${folds[i]}${folds[i + 1]}`.replace(/ /g, ''))) {
+      city[i] = true
+      city[i + 1] = true
+    }
+  }
+  // 끝에 붙은 도시 앞의 한두 글자 낱말(Da Nang 의 Da)도 도시 이름 조각이다.
+  for (let i = words.length - 2; i >= 0; i--) {
+    if (city[i + 1] && city.slice(i + 1).every(Boolean) && !city[i] && /^[A-Za-z]{1,2}$/.test(words[i]!) && i > 0) city[i] = true
+  }
+  // REGRESSION-FREEZE[photo-query-en-native-1205]: 앞뒤가 대문자 고유명 낱말인 가운데 대문자 짧은 낱말(3자 이하, 베트남어 음절)은 이름의 일부다(Long Son Pagoda 의 Son; London·Manado 같은 도시는 뺀다) — 'Long Pagoda' 로 자르지 않는다 — manifest
+  const cap = (i: number) => /^[A-Z]/.test(words[i] ?? '')
+  const interior = (i: number) => i > 0 && i < words.length - 1 && !!folds[i] && folds[i]!.length <= 3 && !city[i - 1] && !city[i + 1] && cap(i - 1) && cap(i) && cap(i + 1)
+  return words.filter((_, i) => !city[i] || interior(i)).join(' ')
 }
 
 /**
@@ -991,6 +1015,9 @@ export function sightSearchQueries(sight: string): string[] {
   if (official) return [official]
   const base = stripCityWordsFromQuery(String(sight ?? '').replace(/\s+/g, ' '))
   if (!base) return []
+  // REGRESSION-FREEZE[photo-query-en-native-1205]: 도시를 빼면 한 낱말만 남는 공식명(Otaru Canal → 'Canal')은 Wikidata 영문 공식명 그대로 — manifest
+  const sourcedOfficial = sourcedSightByEnglish(String(sight ?? ''))
+  if (sourcedOfficial && base.split(' ').length < 2 && stripCityWordsFromQuery(sourcedOfficial.en) !== sourcedOfficial.en) return [sourcedOfficial.en]
   const prof = sightProfile(base)
   // 도시를 뺀 나머지가 일반 낱말 하나(Castle·Peak)뿐이면 명소 이름이 아니다 — 검색하지 않는다
   if (prof.kind === 'city' || prof.kind === 'empty') return []
