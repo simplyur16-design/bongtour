@@ -26,6 +26,7 @@ import {
 } from '@/lib/cleared-slot-refill-priority'
 import {
   autoPhotoFillRequest,
+  autoPhotoNeedsProcessImages,
   scheduleHasMissingEligiblePhotoSlot,
   scheduleReplacingLodgingKeywords,
 } from '@/lib/register-auto-photo-missing-day'
@@ -73,6 +74,7 @@ import { generateProductSlug } from '@/lib/product-slug'
 import { HealPhotoFillRun, healPhotoProductCap } from '@/lib/heal-photo-fill-budget'
 import { photoSlotQueryCityFallbackEnabled, photoSlotQueryV2Enabled } from '@/lib/photo-slot-query-1204'
 import { evaluatedRowWriteGuard, pixabaySlotImageFields } from '@/lib/register-after-photo-1205'
+import { photoJobSwitchesStopReason, photoJobSwitchesWarning, resolvePhotoJobSwitches } from '@/lib/photo-job-switches-1206'
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -212,12 +214,14 @@ export async function runAutoPhotoRegisterJob(opts?: {
   runStateStore?: RunStateStore
   /** 가짜 시계(테스트). 운영은 Date.now */
   clock?: { now: () => number }
+  /** 프로세스 역할(테스트용 주입). 기본은 BONGTOUR_INSTRUMENTATION_ROLE·서비스 이름에서 읽는다. */
+  processRole?: InstrumentationProcessRole
 }): Promise<AutoPhotoRegisterRunResult> {
   const env = opts?.env ?? process.env
   const nowMs = opts?.clock?.now ?? Date.now
   const runStateStore = opts?.runStateStore ?? liveRunStateStore()
   // REGRESSION-FREEZE[photo-run-budget-judge-1129]: 회차 ID·시작/종료·단계별 stopReason 을 ScraperSupplierState 행에 남긴다(SELECT 로 확인, 실패해도 계속) — manifest
-  const processRole = resolveInstrumentationProcessRole()
+  const processRole = opts?.processRole ?? resolveInstrumentationProcessRole()
   // 운영 저장소(주입 없음)일 때만 회차를 돌린 프로세스 역할(worker/web)을 'photo-autofill:role:<역할>' 행에 남긴다(worker 이전 확인용, 12/01)
   const runRec = createPhotoRunRecorder(runStateStore, nowMs, {
     role: opts?.runStateStore ? null : processRole,
@@ -233,7 +237,11 @@ export async function runAutoPhotoRegisterJob(opts?: {
   // REGRESSION-FREEZE[pexels-stop-persist-1128]: 재배포·재시작 직후에도 저장된 Pexels 멈춤을 먼저 복원 — 이 실행의 모든 칸이 처음부터 Pixabay 순서로 간다(Unsplash 경로 없음)(R03-06/17) — manifest
   if (String(env.PEXELS_API_KEY ?? '').trim()) await hydrateSharedPexelsStop()
   const f = opts?.fetchImpl ?? fetch
-  const sw = autoRegisterSwitches(env)
+  // REGRESSION-FREEZE[photo-job-worker-fill-default-1206]: worker 는 BONGTOUR_AUTO_PHOTO_FILL 미설정이어도 교체·채움(sw.fill) 단계를 돈다. 명시적 0/false/off/no 만 끈다 — manifest
+  const sw = resolvePhotoJobSwitches(env, processRole)
+  await runRec.stage('switches', photoJobSwitchesStopReason(sw), nowMs())
+  const swWarning = photoJobSwitchesWarning(sw, processRole)
+  if (swWarning) console.warn(swWarning)
   // 한 번 호출로 현재 등록대기 전체를 본다. 정기 cron 은 50을 넘긴다.
   const limit = Math.max(1, Math.min(100, opts?.limit ?? 20))
   const gapMs = opts?.gapMs ?? 1500
@@ -526,7 +534,8 @@ export async function runAutoPhotoRegisterJob(opts?: {
     // REGRESSION-FREEZE[auto-photo-missing-day-fill]: missing-day-only — manifest
     const hasMainPhoto = String(bgImageUrl ?? '').trim() !== ''
     const missingDay = scheduleHasMissingEligiblePhotoSlot(schedule)
-    if (sw.fill && missingDay) {
+    // REGRESSION-FREEZE[photo-job-cover-only-fill-1206]: 일차는 다 찼는데 대표만 빈 등록대기도 같은 process-images(가진 사진→Pixabay) 로 대표를 채운다 — manifest
+    if (sw.fill && autoPhotoNeedsProcessImages({ missingDay, hasMainPhoto, publicRow: row.publicRow })) {
       const attemptAt = new Date().toISOString()
       const secret = getAdminServiceBearerSecret()
       if (!secret) {

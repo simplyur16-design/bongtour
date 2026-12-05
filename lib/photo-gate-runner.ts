@@ -218,6 +218,8 @@ export async function runPhotoHealForProduct(
       recordReplace: recordReplaceLive,
       usage: evald.usage,
       takeRunBudget,
+      // REGRESSION-FREEZE[pending-wikimedia-replace-1206]: 등록대기 상품만 쓰는 경로 — 기존 Wikimedia 칸도 가진 사진 → Pixabay 로 교체, 못 찾으면 기존 유지 — manifest
+      replaceBannedSource: true,
       ...(healOpts?.maxSlotsPerProduct != null ? { maxSlotsPerProduct: healOpts.maxSlotsPerProduct } : {}),
       ...(healOpts?.allowClear != null ? { allowClear: healOpts.allowClear } : {}),
       ...(healOpts?.deadlineAtMs != null ? { deadlineAtMs: healOpts.deadlineAtMs } : {}),

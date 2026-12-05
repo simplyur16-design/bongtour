@@ -182,6 +182,21 @@ export function photoFillHttpResult(filled: number): {
   return { httpStatus: 422, body: { success: false, filled: 0, reason: 'no_slot_filled' } }
 }
 
+/**
+ * process-images(가진 사진 → Pixabay) 를 부를지. 빈 일차가 있으면 부르고,
+ * 등록대기 상품은 일차가 다 찼어도 대표사진만 비어 있으면 부른다(대표 채움 경로가 없어 '사진 필요' 로 남던 25개, 12/06 조사).
+ * 공개 상품은 대표를 건드리지 않는다(기존 동작 유지).
+ * REGRESSION-FREEZE[photo-job-cover-only-fill-1206]: 대표만 빈 등록대기도 채움 호출 — manifest
+ */
+export function autoPhotoNeedsProcessImages(input: {
+  missingDay: boolean
+  hasMainPhoto: boolean
+  publicRow: boolean
+}): boolean {
+  if (input.missingDay) return true
+  return !input.publicRow && !input.hasMainPhoto
+}
+
 export function autoPhotoFillRequest(hasMainPhoto: boolean): {
   photoChain: 'v2'
   preserveHero: boolean
