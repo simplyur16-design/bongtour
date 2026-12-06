@@ -49,6 +49,25 @@ def _pause_s() -> float:
     return (PAUSE_MS_MIN + random.randint(0, PAUSE_MS_MAX - PAUSE_MS_MIN)) / 1000.0
 
 
+# 진단(2026-12-07): 단계별 경과 시간(ms)과 실패 오류 종류(클래스 이름)만 남긴다. 주소·값·헤더·쿠키·오류 메시지는 담지 않는다.
+from time import monotonic as _mono
+
+_T0 = _mono()
+_DIAG: list[dict] = []
+_DIAG_MAX = 80
+
+
+def _mark(stage: str, n: int | None = None, err: str | None = None) -> None:
+    if len(_DIAG) >= _DIAG_MAX:
+        return
+    row: dict = {"s": stage, "ms": int((_mono() - _T0) * 1000)}
+    if n is not None:
+        row["n"] = int(n)
+    if err:
+        row["err"] = re.sub(r"[^A-Za-z0-9_]", "", err)[:40]
+    _DIAG.append(row)
+
+
 def _short_word(raw: str) -> str:
     s = (raw or "").strip()
     s = re.sub(r"\([^)]*\)", " ", s)
@@ -945,7 +964,13 @@ async def _browse_home_search(page, word: str, bag: list[str]) -> list[str]:
             return []
         page.on("response", on_resp)
         await _close_stale_detail_pages(page)
-        await page.goto(HOME, wait_until="domcontentloaded", timeout=GOTO_TIMEOUT_MS)
+        _mark("home_connect_begin")
+        try:
+            await page.goto(HOME, wait_until="domcontentloaded", timeout=GOTO_TIMEOUT_MS)
+        except Exception as ge:
+            _mark("home_connect_fail", err=type(ge).__name__)
+            raise
+        _mark("home_connect_ok")
         await page.wait_for_timeout(SETTLE_MS)
         await _dismiss_home_overlay(page)
         if not await _fill_home_search(page, word):
@@ -964,6 +989,7 @@ async def _browse_home_search(page, word: str, bag: list[str]) -> list[str]:
         print(f"[listing-discover-kyowontour] home-search word={word} urls={len(hrefs)}", file=sys.stderr)
         return hrefs
     except Exception as e:
+        _mark("home_search_fail", err=type(e).__name__)
         print(f"[listing-discover-kyowontour] home search fail {e}", file=sys.stderr)
         return []
     finally:
@@ -993,10 +1019,18 @@ async def _browse_overseas(page, word: str, bag: list[str], menu: str) -> list[s
             return []
         page.on("response", on_resp)
         await _close_stale_detail_pages(page)
-        await page.goto(HOME, wait_until="domcontentloaded", timeout=GOTO_TIMEOUT_MS)
+        _mark("home_connect_begin")
+        try:
+            await page.goto(HOME, wait_until="domcontentloaded", timeout=GOTO_TIMEOUT_MS)
+        except Exception as ge:
+            _mark("home_connect_fail", err=type(ge).__name__)
+            raise
+        _mark("home_connect_ok")
         await page.wait_for_timeout(SETTLE_MS)
         await _dismiss_home_overlay(page)
+        _mark("overlay_done")
         if not await _hover_overseas(page):
+            _mark("no_overseas_menu")
             print("[listing-discover-kyowontour] no 해외여행 menu", file=sys.stderr)
             return []
         if menu == "FIT":
@@ -1004,6 +1038,7 @@ async def _browse_overseas(page, word: str, bag: list[str], menu: str) -> list[s
             await page.wait_for_timeout(700)
             await _hover_overseas(page)
         labels = await _read_mega_menu_labels(page)
+        _mark("labels_read", n=len(labels))
         pick = pick_kyowontour_mega_menu_label(word, labels)
         print(
             f"[listing-discover-kyowontour] menu-label word={word} pick={pick or '-'} n={len(labels)}",
@@ -1025,6 +1060,7 @@ async def _browse_overseas(page, word: str, bag: list[str], menu: str) -> list[s
                     if clicked:
                         break
         if not clicked:
+            _mark("no_click")
             print(f"[listing-discover-kyowontour] no click {word}", file=sys.stderr)
             return []
         await _dismiss_home_overlay(page)
@@ -1037,9 +1073,11 @@ async def _browse_overseas(page, word: str, bag: list[str], menu: str) -> list[s
         if tasks:
             await asyncio.wait(tasks, timeout=6)
         hrefs = await _browse_country_listing_products(page)
+        _mark("country_listing_done", n=len(hrefs))
         print(f"[listing-discover-kyowontour] calendar-product word={word} urls={len(hrefs)}", file=sys.stderr)
         return hrefs
     except Exception as e:
+        _mark("browse_fail", err=type(e).__name__)
         print(f"[listing-discover-kyowontour] browse fail {e}", file=sys.stderr)
         return []
     finally:
@@ -1064,6 +1102,7 @@ async def discover_slots(slots: list[dict]) -> list[dict]:
     from playwright.async_api import async_playwright
 
     results: list[dict] = []
+    _mark("playwright_start")
     async with async_playwright() as p:
         launch_args = [
             "--disable-blink-features=AutomationControlled",
@@ -1080,6 +1119,7 @@ async def discover_slots(slots: list[dict]) -> list[dict]:
         )
         page = await ctx.new_page()
         page.set_default_timeout(GOTO_TIMEOUT_MS)
+        _mark("page_ready")
         seen_codes: set[str] = set()
         try:
             for slot in slots:
@@ -1092,7 +1132,9 @@ async def discover_slots(slots: list[dict]) -> list[dict]:
                 try:
                     page = await _ensure_page(ctx, page)
                     bag: list[str] = []
+                    _mark("start_wait_begin")
                     await asyncio.sleep(_pause_s())
+                    _mark("start_wait_end")
                     hrefs: list[str] = []
                     if word:
                         hrefs = await _browse_overseas(page, word, bag, menu)
@@ -1106,12 +1148,14 @@ async def discover_slots(slots: list[dict]) -> list[dict]:
                         if code:
                             seen_codes.add(code)
                     hrefs = fresh
+                    _mark("slot_end", n=len(hrefs))
                     results.append({"id": sid, "urls": hrefs[:24]})
                     print(
                         f"[listing-discover-kyowontour] slot={sid} menu={menu} word={word[:40]} urls={len(hrefs)} codes={[ _seed_code(u) for u in hrefs[:6] ]}",
                         file=sys.stderr,
                     )
                 except Exception as e:
+                    _mark("slot_fail", err=type(e).__name__)
                     print(f"[listing-discover-kyowontour] slot-fail {sid} {e}", file=sys.stderr)
                     results.append({"id": sid, "urls": []})
                     try:
@@ -1133,10 +1177,11 @@ def main() -> None:
         slots = []
     try:
         results = asyncio.run(discover_slots(slots))
-        print(json.dumps({"ok": True, "results": results}, ensure_ascii=False))
+        print(json.dumps({"ok": True, "results": results, "diag": _DIAG}, ensure_ascii=False))
     except Exception as e:
+        _mark("fatal", err=type(e).__name__)
         print(f"[listing-discover-kyowontour] fatal {e}", file=sys.stderr)
-        print(json.dumps({"ok": False, "results": [], "error": str(e)}))
+        print(json.dumps({"ok": False, "results": [], "error": str(e), "diag": _DIAG}))
         sys.exit(1)
 
 

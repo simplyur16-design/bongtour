@@ -150,9 +150,9 @@ describe('가드 안에서 동시 1개·정지 즉시', () => {
 
 describe('트리거', () => {
   it('일회용 키 3종', () => {
-    expect(RECOLLECT_1207_KYOWONTOUR_CONTENT.requestKey).toBe('parse2-recollect-1207-kyowontour-content:request')
-    expect(RECOLLECT_1207_KYOWONTOUR_CONTENT.runKey).toBe('parse2-recollect-1207-kyowontour-content:run')
-    expect(RECOLLECT_1207_KYOWONTOUR_CONTENT.reportKey).toBe('parse2-recollect-1207-kyowontour-content/report.json')
+    expect(RECOLLECT_1207_KYOWONTOUR_CONTENT.requestKey).toBe('parse2-recollect-1207-kyowontour-content2:request')
+    expect(RECOLLECT_1207_KYOWONTOUR_CONTENT.runKey).toBe('parse2-recollect-1207-kyowontour-content2:run')
+    expect(RECOLLECT_1207_KYOWONTOUR_CONTENT.reportKey).toBe('parse2-recollect-1207-kyowontour-content2/report.json')
   })
   it('요청 행이 없으면 아무것도 하지 않고, 있으면 평생 1번만 돈다', async () => {
     const { rows, db } = fakeDb()

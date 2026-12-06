@@ -1,5 +1,5 @@
 /**
- * 교원이지 내용 수집 트리거 — 요청 행 `parse2-recollect-1207-kyowontour-content:request` 가 생기면 5분 안에(워커 크론) 한 번 시작한다.
+ * 교원이지 내용 수집 트리거 — 요청 행 `parse2-recollect-1207-kyowontour-content2:request` 가 생기면 5분 안에(워커 크론) 한 번 시작한다.
  * 실행 행 `…:run` 선점은 평생 1번. 이 실행이 쓰는 DB 는 `…:run` 행(시작·끝 표시)뿐. 상품·출발·가격 칸 쓰기 0.
  * 슬롯 5개(지역·유형이 겹치지 않게, 1개는 자유일정=에어텔)에서 아직 등록 안 된 상품을 1개씩 고른다. 가격 확인은 1상품의 미래 출발 최대 3개.
  * 공급사 요청은 가드(동시 1·5~8초·고정 UA·403/429/5xx/빈 응답 즉시 정지)를 거친다. 실행 중 정기 공급사 작업은 미룬다(active-1206.ts).
@@ -9,7 +9,7 @@ import { createRecollectGuard } from '@/lib/parse2/recollect/guard'
 import { isRecollect1206OwnerContext, markRecollect1206Active, runAsRecollect1206Owner, waitRecollect1206End } from '@/lib/parse2/recollect/active-1206'
 import { runKyowonContent, type KyowonContentOps, type KyowonContentReport, type KyowonSlot } from '@/lib/parse2/recollect/run-1207-kyowontour-content'
 
-export const RECOLLECT_1207_KYOWONTOUR_CONTENT_ID = 'parse2-recollect-1207-kyowontour-content'
+export const RECOLLECT_1207_KYOWONTOUR_CONTENT_ID = 'parse2-recollect-1207-kyowontour-content2'
 
 /** 지역·유형이 겹치지 않는 슬롯 5개(검색어 = 사이트 해외여행 메가메뉴 나라 글자). 자유일정 1개는 FIT 메뉴 */
 export const KYOWONTOUR_CONTENT_SLOTS: readonly KyowonSlot[] = [

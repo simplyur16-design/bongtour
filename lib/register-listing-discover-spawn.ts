@@ -22,11 +22,14 @@ export async function spawnListingDiscoverPython(args: {
   module: string
   slots: ListingDiscoverSlotIn[]
   timeoutMs: number
+  /** 진단용(선택): 프로세스가 끝날 때(성공·비정상 종료 모두) 마지막 stderr·stdout·종료 코드·시작 시각을 넘긴다. 없으면 동작 변화 없음 */
+  onDiag?: (d: { stdout: string; stderr: string; exitCode: number | null; startedAtMs: number }) => void
 }): Promise<ListingDiscoverSlotOut[]> {
   if (args.slots.length === 0) return []
   const cwd = resolvePythonRepoRoot()
   const py = resolvePythonExecutable()
   const payload = JSON.stringify({ slots: args.slots })
+  const startedAtMs = Date.now()
 
   console.error('[listing-discover-spawn] start', args.module, 'slots', args.slots.length)
   const { stdout } = await new Promise<{ stdout: string; stderr: string }>((resolve, reject) => {
@@ -49,6 +52,11 @@ export async function spawnListingDiscoverPython(args: {
         child.kill('SIGKILL')
       } catch {
         /* ignore */
+      }
+      try {
+        args.onDiag?.({ stdout, stderr, exitCode: null, startedAtMs })
+      } catch {
+        /* 진단 실패가 수집을 바꾸지 않는다 */
       }
       if (!settled) {
         settled = true
@@ -78,6 +86,11 @@ export async function spawnListingDiscoverPython(args: {
     child.on('close', (code) => {
       clearTimeout(timer)
       console.error('[listing-discover-spawn] close', args.module, 'code', code, 'stdout', stdout.length)
+      try {
+        args.onDiag?.({ stdout, stderr, exitCode: code, startedAtMs })
+      } catch {
+        /* 진단 실패가 수집을 바꾸지 않는다 */
+      }
       if (settled) return
       settled = true
       if (code === 0) {

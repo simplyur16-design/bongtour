@@ -8,6 +8,7 @@ import { fetchKyowontourListingDetailUrlMap } from '@/lib/register-listing-disco
 import { extractKyowontourHiddenFieldsFromDetailHtml, extractTabDetailFromTabData, fetchKyowontourTourEventTabData } from '@/lib/kyowontour-tour-event-tab-data'
 import { kstTodayYmd } from '@/lib/product-sales-policy'
 import { uploadStorageObjectPrivate } from '@/lib/object-storage'
+import { buildListingDiag, type ListingDiag } from '@/lib/parse2/recollect/listing-diag'
 import { describeRecollectFetchError, recollectEndpointPath } from '@/lib/parse2/recollect/guard'
 import { KyowonListingStopError, kyowonTourCodeOfUrl, type KyowonContentOps, type KyowonHidden, type KyowonPriceRaw } from '@/lib/parse2/recollect/run-1207-kyowontour-content'
 
@@ -43,15 +44,16 @@ export function createLiveKyowonContentOps(prisma: PrismaClient, httpCalls: () =
     },
     async discover(slot) {
       let map: Map<string, string[]>
+      let diag: ListingDiag | undefined
       try {
         // listingMenu 는 기존 목록 찾기 규칙(자유일정=FIT, 그 외 PKG). 시드 주소는 비움(제외할 시드 없음)
         const payload = [{ id: slot.id, searchWord: slot.searchWord, seedOriginUrl: '', listingMenu: slot.kind === 'air_hotel_free' ? 'FIT' : 'PKG' }]
-        map = await fetchKyowontourListingDetailUrlMap(payload)
+        map = await fetchKyowontourListingDetailUrlMap(payload, { onDiag: (d) => void (diag = buildListingDiag(d)) })
       } catch (e) {
-        throw new KyowonListingStopError('listing_error', slot.id, describeRecollectFetchError(e))
+        throw new KyowonListingStopError('listing_error', slot.id, describeRecollectFetchError(e), diag)
       }
       const urls = map.get(slot.id) ?? []
-      if (urls.length === 0) throw new KyowonListingStopError('listing_empty', slot.id)
+      if (urls.length === 0) throw new KyowonListingStopError('listing_empty', slot.id, undefined, diag)
       return urls
     },
     async collectContent(originUrl) {
