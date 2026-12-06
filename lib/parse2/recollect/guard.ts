@@ -18,7 +18,8 @@ export const RECOLLECT_HTTP_HARD_CAP = 80
 export const RECOLLECT_FIXED_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'
 
-const SUPPLIER_HOST_RE = /(^|\.)(hanjintravel\.com|hanatour\.com|modetour\.com|ybtour\.co\.kr|verygoodtour\.com)$/i
+const SUPPLIER_HOST_RE =
+  /(^|\.)(hanjintravel\.com|hanatour\.com|modetour\.com|ybtour\.co\.kr|verygoodtour\.com|lottetour\.com|kyowontour\.com)$/i
 
 /** 공급사 코드(targets 의 supplier) ↔ 호스트 */
 const SUPPLIER_BY_DOMAIN: Record<string, string> = {
@@ -27,6 +28,9 @@ const SUPPLIER_BY_DOMAIN: Record<string, string> = {
   'modetour.com': 'modetour',
   'ybtour.co.kr': 'ybtour',
   'verygoodtour.com': 'verygoodtour',
+  // 02시 정기 가격 창(lib/price-window-0200.ts)이 롯데·교원 sweep 도 같은 가드로 보내기 위해 추가(재수집 대상 공급사는 그대로)
+  'lottetour.com': 'lottetour',
+  'kyowontour.com': 'kyowontour',
 }
 
 /** 공급사 요청이면 공급사 코드, 아니면 null */

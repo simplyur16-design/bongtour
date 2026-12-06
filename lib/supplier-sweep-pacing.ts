@@ -52,8 +52,17 @@ export function isSupplierRefusalError(err: unknown): boolean {
   const anyErr = err as { status?: unknown; statusCode?: unknown; response?: { status?: unknown } }
   const status = Number(anyErr.status ?? anyErr.statusCode ?? anyErr.response?.status)
   if (status === 403 || status === 429 || status === 503) return true
+  if (isRecollectHardStopError(err)) return true
   const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err)
   return REFUSAL_PATTERNS.some((re) => re.test(msg))
+}
+
+/**
+ * 가드(lib/parse2/recollect/guard.ts)가 막힘 신호(403·429·5xx·빈 응답·연결 실패)로 던진 즉시 정지 오류.
+ * 연속 횟수를 기다리지 않고 첫 번째에서 바로 이 공급사 남은 루프를 멈춘다(02시 정기 가격 창의 '막힘 즉시 멈춤').
+ */
+export function isRecollectHardStopError(err: unknown): boolean {
+  return err instanceof Error && err.name === 'RecollectHardStopError'
 }
 
 const pausedUntilBySupplier = new Map<string, { until: number; reason: string }>()
@@ -135,7 +144,7 @@ export function createSupplierSweepPacer(
         return
       }
       consecutiveRefusals += 1
-      if (consecutiveRefusals < threshold || localPauseReason) return
+      if ((consecutiveRefusals < threshold && !isRecollectHardStopError(err)) || localPauseReason) return
       const msg = (err instanceof Error ? err.message : String(err)).slice(0, 160)
       localPauseReason = `refusal x${consecutiveRefusals}: ${msg}`
       const until = now() + pauseMs

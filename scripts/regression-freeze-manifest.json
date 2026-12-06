@@ -7065,8 +7065,7 @@
           "mustInclude": [
             "REGRESSION-FREEZE[supplier-sweep-web-fallback]",
             "registerSupplierSweepCrons",
-            "startInstrumentationModetourSweepCron",
-            "startInstrumentationKyowontourSweepCron",
+            "startInstrumentationPriceWindowCron",
             "SUPPLIER-SCHEDULE-RETIRED[naeiltour]",
             "startInstrumentationHanjintourSweepCron",
             "7공급사"
