@@ -28,3 +28,10 @@ export function rawDayCountHints(text: string | null | undefined): number[] {
   }
   return out
 }
+
+
+/** 자가힐이 공급사 문장 대신 써 넣은 합성문(원문 아님). 공급사 원문은 '_@@_'·'▣' 표식이나 시각을 가진다. */
+const HEAL_COMPOSED_RE = /에서 일정을 마무리한 뒤 귀국 이동으로 이어갑니다\.|(?:을|를) 둘러봅니다\.\s*\S.*(?:을|를) 이어서 방문합니다\./
+export function isHealComposed(body: string): boolean {
+  return !/_@@_|▣|\[\d{1,2}:\d{2}\]/.test(body) && HEAL_COMPOSED_RE.test(body)
+}
