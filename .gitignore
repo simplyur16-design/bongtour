@@ -193,3 +193,5 @@ scripts/tmp-*.ts
 
 # Pixabay query cache and heal rollback scratch (durable, not .cache)
 /var/
+
+scripts/fixtures/**/*.partial.json
