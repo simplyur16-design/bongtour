@@ -67,6 +67,8 @@ export type Parse2Leg = {
   arrAirport: Got<string>
   depAt: Got<string> // 'YYYY-MM-DD HH:mm' 또는 'HH:mm'(날짜 원문 없음)
   arrAt: Got<string>
+  /** 비행 소요(예: '약 14시간 25분'). 공급사 원문에 소요 칸이 있을 때만(없으면 생략) */
+  duration?: Got<string>
 }
 
 export type Parse2Flights = { out: Got<Parse2Leg>; back: Got<Parse2Leg> }

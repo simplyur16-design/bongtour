@@ -11,6 +11,7 @@
  *            optionalList/optionalSubList(선택관광) · shoppingList(쇼핑)
  *  need-item-and-caution: pspVisaCntn · splyCntn · noteCntn
  */
+import { airportFrom, durationText, parseHanjintourDateTime } from '@/lib/flight-parser-hanjintour'
 import { extractHanjintourPlaces, type HanjinPlaceRow } from '@/lib/parse2/hanjintour/places'
 import { hasValue, val, why, type Got, type RawRef } from '@/lib/parse2/common/spec'
 
@@ -42,7 +43,21 @@ export type HanjinDayContent = {
   dinner: HanjinMealCell
 }
 
-export type HanjinLeg = { airline: string | null; flightNo: string | null; depAirport: string | null; arrAirport: string | null; depTime: string | null; arrTime: string | null }
+/** 항공 한 구간 — 옛 flightStructured 구간 칸(편명·항공사·출도착 공항 이름·코드·날짜·시각·소요) 전부. 공항 칸(depAirport/arrAirport)은 코드 */
+export type HanjinLeg = {
+  airline: string | null
+  flightNo: string | null
+  depAirport: string | null
+  arrAirport: string | null
+  depTime: string | null
+  arrTime: string | null
+  depAirportName: string | null
+  arrAirportName: string | null
+  /** 원문 날짜 칸이 있는 쪽만: 가는 편은 출발일(deptDt), 오는 편은 도착일(rthcDt) — 옛 구조와 같음 */
+  depDate: string | null
+  arrDate: string | null
+  durationText: string | null
+}
 
 export type HanjinContent = {
   /** 공급사명 — 이 파서가 읽는 공급사(원문 gdsNo 로 확인) */
@@ -207,6 +222,11 @@ export function extractHanjintourContent(raw: HanjinContentRaw): HanjinContent {
     arrAirport: d ? str(d[`${p}DestArptCd`]) : null,
     depTime: d ? hm(d[`${p}DprtTofHr`], d[`${p}DprtTofMi`]) : null,
     arrTime: d ? hm(d[`${p}DestArvlHr`], d[`${p}DestArvlMi`]) : null,
+    depAirportName: d ? airportFrom(d[`${p}DprtArptCd`], d[`${p}DprtArptCtyNm`]).name : null,
+    arrAirportName: d ? airportFrom(d[`${p}DestArptCd`], d[`${p}DestArptCtyNm`]).name : null,
+    depDate: d && p === 'dpfc' ? parseHanjintourDateTime(d.deptDt).date : null,
+    arrDate: d && p === 'rthc' ? parseHanjintourDateTime(d.rthcDt).date : null,
+    durationText: d ? durationText(d[`${p}FlygRqurTm`], d[`${p}FlygRqurMi`]) : null,
   })
   const NODATA = <T,>(): Got<T> => why<T>('RAW_NOT_STORED', 'event-detail 원문 없음')
   const cate = d && str(d.catePath) ? str(d.catePath)!.split('>').map((x) => x.trim()).filter(Boolean) : []

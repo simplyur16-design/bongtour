@@ -81,6 +81,7 @@ function legToSpec(leg: FlightLeg | null | undefined, airline: string | null | u
       arrAirport: g(leg.arrivalAirportCode ? `${leg.arrivalAirport ?? ''}(${leg.arrivalAirportCode})`.replace(/^\(/, '(') : leg.arrivalAirport),
       depAt: at(leg.departureDate, leg.departureTime),
       arrAt: at(leg.arrivalDate, leg.arrivalTime),
+      duration: g(leg.durationText),
     },
     src,
   )
