@@ -1,3 +1,4 @@
+import { reasonOf } from '@/lib/parse2/common/spec'
 import { describe, expect, it } from 'vitest'
 import stored from '@/lib/parse2/hanatour/__fixtures__/stored-8.json'
 import { judgeParse2Product } from '@/lib/parse2/common/check'
@@ -102,5 +103,49 @@ describe('parse2 하나투어 저장분 → 공통 규격', () => {
     const fs = { ...(base.ss!.flightStructured as object), inbound: { flightNo: null, departureTime: null, departureAirport: null } }
     const p = parseHanatourStoredToSpec({ ...base, ss: { ...base.ss, flightStructured: fs as never, flightManualCorrection: null } }, TODAY)
     expect(judgeParse2Product(p, TODAY).flights).toMatchObject({ status: 'fail', code: 'RAW_HAS_VALUE_PARSED_EMPTY' })
+  })
+})
+
+describe('parse2 공통 저장분 — 12-07 전수·라이브 1상품 대조로 고친 규칙', () => {
+  it('경로형 일차 제목이 원문 items 에 없는 토큰을 가지면 AMBIGUOUS_IN_RAW (HCZ112270419ACZ 8일차: 1일차 밴쿠버 일정 복사)', async () => {
+    const { storedDaysToSpec } = await import('@/lib/parse2/common/stored')
+    const days = storedDaysToSpec(
+      [
+        { day: 1, title: '밴쿠버 - 스탠리 공원', supplierOriginal: { items: [{ text: '인천' }, { text: '밴쿠버' }, { name: '스탠리 공원' }] } },
+        { day: 8, title: '밴쿠버 - 스탠리 공원 - 개스타운', supplierOriginal: { items: [{ text: '캘거리' }, { text: '밴쿠버' }] } },
+        { day: 9, title: '장가계 출발 · 귀국', supplierOriginal: { items: [{ text: '인천' }] } },
+      ],
+      [],
+      'canada',
+      { titleVsItems: true },
+    )
+    expect(days[0]!.title).toMatchObject({ value: '밴쿠버 - 스탠리 공원' })
+    expect(reasonOf(days[1]!.title)).toBe('AMBIGUOUS_IN_RAW')
+    expect(days[2]!.title).toMatchObject({ value: '장가계 출발 · 귀국' })
+  })
+
+  it("식사 칸이 '조식' 이름뿐이면 포함·불포함 미저장 → RAW_NOT_STORED (라이브 원문 '조식 불포함')", async () => {
+    const { storedDaysToSpec } = await import('@/lib/parse2/common/stored')
+    const [d] = storedDaysToSpec([{ day: 8, breakfastText: '조식' }], [], 'canada')
+    expect(reasonOf(d!.meals)).toBe('RAW_NOT_STORED')
+    const [e] = storedDaysToSpec([{ day: 2, breakfastText: '로키마운티니어 특급 요리' }], [], 'canada')
+    expect(e!.meals).toMatchObject({ value: { breakfast: '로키마운티니어 특급 요리' } })
+  })
+
+  it('구간 편명이 비면 같은 구간 원문 줄의 편명, 날짜 요일 괄호는 뗌 (AVP241260605VNB)', async () => {
+    const { storedFlightsToSpec } = await import('@/lib/parse2/common/stored')
+    const f = storedFlightsToSpec(
+      {
+        outbound: { flightNo: null, departureDate: '2026-06-05 (금)', departureTime: '10:35', arrivalDate: '2026-06-05 (금)', arrivalTime: '18:40' },
+        inbound: { flightNo: 'VN0416', departureDate: '2026-06-09 (화)', departureTime: '23:35' },
+        debug: { selectedOutRaw: '출발 : 2026.06.05(금) 10:35 2026.06.05(금) 18:40 VN0409총 10시간 05분 소요(경유 1회)' },
+      },
+      null,
+      ['VN0409 인천 국제공항 → 떤선녓 국제공항 / VN0836 씨엠립 앙코르 국제공항 → 노이바이 국제공항'],
+      '베트남항공',
+    )
+    const out = (f.out as { value: { flightNo: unknown; depAt: unknown } }).value
+    expect(out.flightNo).toMatchObject({ value: 'VN0409' })
+    expect(out.depAt).toMatchObject({ value: '2026-06-05 10:35' })
   })
 })

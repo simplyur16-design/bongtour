@@ -154,7 +154,7 @@ export function parseHanatourStoredToSpec(row: HanatourStoredRow, todayIso: stri
   const { deps: departures, cmp } = departuresToSpec(row, textRows, adultOnly)
   const future = departures.filter((d) => d.date >= todayIso && hasValue(d.adult))
   const sch = row.sch ?? []
-  const days = storedDaysToSpec(sch, row.idays, row.countryKey)
+  const days = storedDaysToSpec(sch, row.idays, row.countryKey, { titleVsItems: true })
   const { dayCount, nightCount } = storedDayCount(row.duration, row.title, days.length)
   const local = isHanatourLocalTourCode(row.code)
   const codeDate = hanatourCodeDepartureDate(row.code)
