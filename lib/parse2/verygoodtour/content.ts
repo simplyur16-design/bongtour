@@ -37,7 +37,7 @@ export type VgDaySection = {
 }
 
 const HEAD_RE = /(\d{1,2})일차\s*\d{4}년\s*\d{1,2}월\s*\d{1,2}일\s*\([^)]\)\s*/g
-const DINNER = String.raw`((?:[^\s()]|\([^)]*\))+(?:\s*(?:또는|\+|\/)\s*(?:[^\s()]|\([^)]*\))+)*)`
+const DINNER = String.raw`((?:[^\s()]|\([^)]*\)|\([^\s)]*)+(?:\s*(?:또는|\+|\/)\s*(?:[^\s()]|\([^)]*\)|\([^\s)]*)+)*)`
 const MEAL_TAIL_RE = new RegExp(String.raw`식사\s*조식\s+(.+?)\s+중식\s+(.+?)\s+석식\s+${DINNER}`)
 /** '호텔' 뒤가 호텔 이름이 아닌 경우(이름 안의 'OR 동급' 이음말·그날 일정 줄의 '호텔 투숙 및 휴식') */
 const HOTEL_NOT_NAME_RE = /^(?:OR\b|or\b|또는|\/|및|동급|급|\(|투숙|이동|휴식|체크인|내\s|조식|에서)/u
@@ -116,6 +116,9 @@ export function verygoodFreeDay(s: Pick<VgDaySection, 'route' | 'body'>): Parse2
 
 export function verygoodStay(s: Pick<VgDaySection, 'route' | 'hotelRaw'>, isLastDay: boolean): Parse2Stay {
   // 참좋은 경로는 '나트랑-인천'(공백 없는 하이픈) — 공통 함수는 ' - ' 구분이라 맞춰 넘긴다
+  const S0: RawRef = at('일차 호텔 줄')
+  // 기내박(밤 비행)인 날은 경로 끝 도시가 도착지여도 그날 밤은 비행기 안이라 머무는 도시가 없다
+  if (!isLastDay && /기내\s*박/u.test(String(s.hotelRaw ?? ''))) return { city: why('NOT_IN_RAW', '기내박 — 그날 머무는 도시 없음', S0), country: why('NOT_IN_RAW', '기내박', S0) }
   const toks = String(s.route ?? '').split('-').map((x) => x.trim()).filter(Boolean)
   const g = deriveStayFromCities(toks.join(' - '), s.hotelRaw, isLastDay)
   const S: RawRef = at('일차 경로')
@@ -175,7 +178,9 @@ function singleRoom(text: string, inc: string[], exc: string[]): Parse2SingleRoo
 
 export type StoredOptRow = { name?: string | null; raw?: string | null; adultPrice?: number | null; currency?: string | null }
 
-const COST_RE = /(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(유로|달러|엔|위안|바트|원|\$|USD|EUR|AUD|JPY|CNY|THB)(?!\S)/gu
+const COST_UNIT = String.raw`(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(유로|달러|엔|위안|바트|원|\$|USD|EUR|AUD|JPY|CNY|THB)`
+/** 비용 칸 바로 뒤에 소요시간('약 1시간 30분'·'1시간')이 오는 곳 — 설명 글 속의 숫자·시간과 구분한다 */
+const COST_DUR_RE = new RegExp(String.raw`${COST_UNIT}\s+(?:약\s*)?\d+\s*(?:분|시간)`, 'gu')
 const DURATION_RE = /약\s*\d+\s*(?:분|시간)|\d+\s*(?:분|시간)/u
 
 function optionalTours(text: string, stored: StoredOptRow[]): Parse2Content['optionalTours'] {
@@ -197,18 +202,20 @@ function optionalTours(text: string, stored: StoredOptRow[]): Parse2Content['opt
   const rows: Parse2OptionalTour[] = marks.map((mk, i) => {
     const R = at(`선택관광 ${mk.n}번`)
     const row = body.slice(mk.end, i + 1 < marks.length ? marks[i + 1]!.start : body.length).trim()
-    const dur = DURATION_RE.exec(row)
-    const head = dur ? row.slice(0, dur.index) : row
-    const costs = [...head.matchAll(COST_RE)]
-    const c = costs[costs.length - 1]
+    const cds = [...row.matchAll(COST_DUR_RE)]
+    const cd = cds[cds.length - 1]
+    const dur = cd ? null : DURATION_RE.exec(row)
+    const head = cd ? row.slice(0, cd.index) : dur ? row.slice(0, dur.index) : row
+    const c = cd ?? null
     const norm = (s: string) => s.replace(/\s+/g, '')
     const anchor = stored.map((s) => nz(s.name)).find((nm) => nm && norm(row).startsWith(norm(nm)))
     const name = anchor ?? head.slice(0, 40).trim()
     const amount = c ? Number(c[1]!.replace(/,/g, '')) : null
     const currency = c ? readCurrencyFromPriceText(c[2]) ?? (c[2] === '원' ? 'KRW' : null) : null
+    const costText = c ? `${c[1]}${c[2]}` : ''
     const st = stored.find((s) => nz(s.name) === name)
     const mismatches: string[] = []
-    if (st && currency && nz(st.currency) && nz(st.currency) !== currency) mismatches.push(`저장 통화 '${nz(st.currency)}' ≠ 원문 '${c![0]}'(${currency})`)
+    if (st && currency && nz(st.currency) && nz(st.currency) !== currency) mismatches.push(`저장 통화 '${nz(st.currency)}' ≠ 원문 '${costText}'(${currency})`)
     if (st && amount != null && typeof st.adultPrice === 'number' && st.adultPrice !== amount) mismatches.push(`저장 금액 ${st.adultPrice} ≠ 원문 ${amount}`)
     return {
       name,
@@ -220,6 +227,11 @@ function optionalTours(text: string, stored: StoredOptRow[]): Parse2Content['opt
     }
   })
   return { count: rows.length ? val(rows.length, at('선택관광리스트')) : why('NOT_IN_RAW', '목록 머리만 있고 행 없음', PAGE), rows }
+}
+
+/** 저장 선택관광 행 중 선택관광이 아닌 것(쇼핑 안내 줄이 선택관광으로 저장된 옛 코드 버그: lib/verygoodtour-register-api-detail.ts 의 선택관광 표 파서가 쇼핑 문구도 행으로 읽음) */
+export function storedOptionalJunk(stored: StoredOptRow[]): string[] {
+  return stored.map((x) => nz(x.name) || nz(x.raw)).filter((n) => /^[▶▷■●]?\s*쇼핑\s*센터|쇼핑\s*\d*\s*회|쇼핑\s*안내/u.test(n))
 }
 
 const GENERIC_PLACE_RE = /^(?:샵|센터|면세점|매장|시내|현지|시내현지|쇼핑센터|휴게소)$/u
@@ -259,14 +271,29 @@ function shopping(text: string): Parse2Content['shopping'] {
   }
   const items: string[] = []
   const places: string[] = []
+  const prefixes: string[] = []
   marks.forEach((mk, i) => {
     const row = rows.slice(mk.end, i + 1 < marks.length ? marks[i + 1]!.start : rows.length).trim()
     const d = DURATION_RE.exec(row)
-    if (!d) return
-    const sp = splitShoppingRow(row.slice(0, d.index).trim())
+    if (d) prefixes.push(row.slice(0, d.index).trim())
+  })
+  // 모든 행이 같은 장소로 끝나면('이도백하 또는 연길') 그 공통 끝말이 장소다 — 행마다 품목/장소 경계를 글로만 짐작하지 않는다
+  const sufTok = prefixes.map((x) => x.split(/\s+/))
+  let common = 0
+  if (sufTok.length >= 2) {
+    while (sufTok.every((t) => t.length - common > 1) && sufTok.every((t) => t[t.length - 1 - common] === sufTok[0]![sufTok[0]!.length - 1 - common])) common++
+  }
+  for (const pre of prefixes) {
+    if (common > 0) {
+      const t = pre.split(/\s+/)
+      items.push(t.slice(0, t.length - common).join(' '))
+      places.push(t.slice(t.length - common).join(' '))
+      continue
+    }
+    const sp = splitShoppingRow(pre)
     if (sp.item) items.push(sp.item)
     if (sp.place) places.push(sp.place)
-  })
+  }
   const S = at('쇼핑안내리스트')
   return {
     count: val(count, at('쇼핑횟수')),
@@ -308,7 +335,7 @@ function contentDays(sections: VgDaySection[]): Parse2ContentDay[] {
   })
 }
 
-export type VerygoodContentResult = Parse2Content & { sections: VgDaySection[]; free: Parse2FreeDay[]; stays: Parse2Stay[] }
+export type VerygoodContentResult = Parse2Content & { storedOptionalJunk: string[]; sections: VgDaySection[]; free: Parse2FreeDay[]; stays: Parse2Stay[] }
 
 export function parseVerygoodContentFromText(inp: VerygoodContentInput): VerygoodContentResult {
   const text = decodeEntities(inp.text).replace(/\s+/g, ' ')
@@ -337,6 +364,7 @@ export function parseVerygoodContentFromText(inp: VerygoodContentInput): Verygoo
       reservationNotice: reserve ? why('AMBIGUOUS_IN_RAW', '예약 안내 제목만 확인(본문 범위 불명)', PAGE) : why('NOT_IN_RAW', '원문에 예약 안내 칸 없음', PAGE),
       childAgeBasis: why('NOT_IN_RAW', '원문에 아동 나이 기준 칸 없음', PAGE),
     },
+    storedOptionalJunk: storedOptionalJunk(inp.optstruct ?? []),
     sections,
     free: sections.map((s) => verygoodFreeDay(s)),
     stays: sections.map((s, i) => verygoodStay(s, i === sections.length - 1)),
