@@ -5,6 +5,7 @@
  * 이미 저장된 칸을 바꾸거나 지우는 동작은 여기 없다 — manifest
  */
 import { isAttributionRequiredLicense } from '@/lib/product-image-source-policy'
+import { isNoAttributionCommonsLicense } from '@/lib/photo-autofill-cc0'
 
 export type BlockedAutoFillReason = 'unsplash' | 'wikimedia' | 'cc_by'
 
@@ -28,12 +29,18 @@ export function isBlockedAutoFillOrigin(input: {
   license?: string | null
   description?: string | null
   poolOriginSource?: string | null
+  /** Wikimedia 마지막 단계 후보(Commons 라이선스 메타 CC0·PD 확인분) — description 이 CC0·PD 일 때만 Wikimedia 차단 예외 */
+  wikimediaPdLastResort?: boolean | null
 }): { blocked: true; reason: BlockedAutoFillReason } | { blocked: false; reason: null } {
   const source = `${input.source ?? ''} ${input.poolOriginSource ?? ''}`
   const urls = `${input.url ?? ''} ${input.originalLink ?? ''} ${input.pageUrl ?? ''}`
   const license = `${input.license ?? ''} ${input.description ?? ''}`
   if (isUnsplashOrigin(source, urls)) return { blocked: true, reason: 'unsplash' }
-  if (isWikimediaOrWikipediaOrigin(source, urls)) return { blocked: true, reason: 'wikimedia' }
+  // 사장님 2026-12-06 13:41: 자동 힐 사진 순서 ① 가진 사진 ② Pixabay ③ Openverse(cc0·pdm) ④ 그래도 없을 때만 Wikimedia(CC0·PD).
+  // ④ 단계 후보(Commons 라이선스 메타가 CC0·PD)만 예외. 그 밖의 Wikimedia·Wikipedia 새 후보는 계속 거부.
+  // REGRESSION-FREEZE[pending-heal-wikimedia-last-1206]: Wikimedia 는 CC0·PD 마지막 단계 후보만 — manifest
+  const wikiPdLast = input.wikimediaPdLastResort === true && isNoAttributionCommonsLicense(input.description)
+  if (!wikiPdLast && isWikimediaOrWikipediaOrigin(source, urls)) return { blocked: true, reason: 'wikimedia' }
   if (isAttributionRequiredLicense(license) || isAttributionRequiredLicense(source)) {
     return { blocked: true, reason: 'cc_by' }
   }

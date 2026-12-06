@@ -1,6 +1,8 @@
 import { isPexelsPaused } from '@/lib/pexels-pause'
 /**
  * 사진 자동 채움·자가 힐·야간 점검이 같이 쓰는 후보 찾기(외부 호출은 주입).
+ * 등록대기 자동 힐 순서(사장님 2026-12-06 12:32·13:41 확정): ① 저장된 기존 사진(풀·다른 상품 같은 장소, 기존 Pexels 포함) ② Pixabay ③ Openverse(cc0·pdm)
+ *   ④ 그래도 없을 때만 Wikimedia(CC0·PD, 고해상도, 일차 칸만 — deps.searchWikimediaPd). 구글 스토리지는 연결하지 않는다. 새 Pexels 호출은 2026-12-21까지 멈춤.
  * 순서(R03-06·R03-17·R03-25·R03-26): 풀 → Pexels → Pixabay → 출처불필요 CC0·PD. Unsplash 는 가져오는 경로 없음(사장님 2026-12-05 13:25). iStock 신규 연동 없음(기존 구매분만). 공공누리 연동 없음. Gemini·AI 금지, 못 찾으면 비움.
  * 호출 규칙: 동시 호출 없음(순차), 호출마다 간격+지터(pause), 읽기 재시도 최대 1회, 외부 장애·한도는 사유만 남기고 다음으로.
  * 칸당 확인하는 후보는 AUTOFILL_MAX_CANDIDATES_PER_SLOT(5)개까지 — 넘으면 예외 목록으로.
@@ -65,6 +67,12 @@ export type AcquireDeps = {
   lookupOwned?: (sight: string, cityTerms: readonly string[]) => Promise<AutofillCandidate[]>
   /** 표기 의무 없는 CC0·퍼블릭도메인. 없으면 이 단계는 건너뛴다. */
   searchCc0?: (query: string, perPage: number) => Promise<AutofillCandidate[]>
+  /**
+   * ④ 마지막 단계 — 앞 단계(가진 사진·Pixabay·Openverse)를 모든 명소에 다 돌고도 못 찾은 일차 칸만 Wikimedia Commons(CC0·PD, 고해상도만).
+   * 사장님 2026-12-06 12:32 '그리고도 안되면 위키메디아다', 13:41 순서 확정(구글 스토리지 연결 안 함). 없으면 생략. 대표 칸은 쓰지 않는다.
+   * REGRESSION-FREEZE[pending-heal-wikimedia-last-1206] — manifest
+   */
+  searchWikimediaPd?: (query: string, perPage: number) => Promise<AutofillCandidate[]>
   /** 재고가 하나도 없을 때만 1장. null 이면 예외 '생성 대상'. */
   generate?: (input: { sight: string; cityTerms: readonly string[] }) => Promise<AutofillCandidate | null>
   /** 흑백 판정(사장님 11/22: 대표·일차 모두 흑백 금지). true 면 저장 전에 버린다. 판정 실패는 false(막지 않음). */
@@ -75,7 +83,7 @@ export type AcquireDeps = {
 /** 실사진 출처를 모두 돌고도 못 찾은 칸(생성 없음) — 오늘 우선 상한 뒤로 보내는 표시 */
 export const NO_REAL_PHOTO_NOTE = 'no_real_photo'
 
-export type AcquireTried = { tier: StockTier | 'pool' | 'owned' | 'cc0' | 'generate'; query: string; id: string; outcome: 'rejected' | 'commit_failed' | 'stored_rejected' | 'adopted'; reasons: string[] }
+export type AcquireTried = { tier: StockTier | 'pool' | 'owned' | 'cc0' | 'wikimedia' | 'generate'; query: string; id: string; outcome: 'rejected' | 'commit_failed' | 'stored_rejected' | 'adopted'; reasons: string[] }
 
 export type AcquireInput = {
   productId: string
@@ -120,7 +128,13 @@ export type GateTrialPhoto = {
   tags: string[]
   /** 후보 판정에 쓴 출처 설명(altText). 가진 사진(owned)은 우리 라벨이 섞여 있어 넣지 않는다 */
   alt: string | null
+  /** 찾은 단계·라이선스(내부 기록) — 게이트가 Wikimedia 마지막 단계 CC0·PD 를 알아본다 */
+  via: string
+  license: string
 }
+
+/** Wikimedia 마지막 단계 최소 가로(고해상도만, 사장님 12:32 '고화질만') */
+export const WIKIMEDIA_LAST_MIN_WIDTH = 1920
 
 /** 후보의 출처 설명(관문이 읽은 altText) — 가진 사진은 우리 라벨(sight·sightMatch)이 섞여 있어 근거로 저장하지 않는다 */
 function candidateAlt(c: Pick<AutofillCandidate, 'altText'>, tier: string): string | null {
@@ -184,7 +198,9 @@ export function isPhotoPageLink(link: string | null | undefined): boolean {
 }
 
 /** 넣는 사진의 라이선스 이름(내부 기록). 출처 표기 의무 없는 출처만 여기까지 온다. */
-export function photoLicenseOf(source: string, c?: Pick<AutofillCandidate, 'description' | 'poolOriginSource'> | null): string {
+export function photoLicenseOf(source: string, c?: Pick<AutofillCandidate, 'description' | 'poolOriginSource' | 'wikimediaPdLastResort'> | null): string {
+  // Wikimedia 마지막 단계: Commons 라이선스 이름 그대로(CC0·Public domain) — 게이트 예외 판정이 이 값을 본다
+  if (c?.wikimediaPdLastResort) return String(c.description ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'unknown'
   const s = String(c?.poolOriginSource || source || '').trim().toLowerCase()
   if (s === 'pexels') return 'Pexels License'
   if (s === 'pixabay') return 'Pixabay Content License'
@@ -298,6 +314,8 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
           title: candidateTitle(c),
           tags: candidateTags(c),
           alt: candidateAlt(c, tier),
+          via: tier,
+          license: photoLicenseOf(String(c.poolOriginSource || c.source), c),
         })
         if (gateReasons.length > 0) {
           for (const r of gateReasons) bump(`gate_${r}`)
@@ -375,6 +393,8 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
           sight: sightLabel,
           matched: p.matched ?? sightLabel,
           ...meta,
+          via: tier,
+          license: photoLicenseOf(res.source, p.candidate),
         })
         if (gateReasons.length > 0) {
           for (const r of gateReasons) bump(`stored_gate_${r}`)
@@ -536,6 +556,32 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
       if (hit) return hit
     }
     if (capped) break
+  }
+
+  // ④ 마지막 단계: 모든 명소에서 ①②③ 을 다 돌고도 못 찾은 일차 칸만 Wikimedia CC0·PD(고해상도). 대표 칸 제외.
+  // REGRESSION-FREEZE[pending-heal-wikimedia-last-1206]: 순서 ① 가진 사진 ② Pixabay ③ Openverse ④ Wikimedia(CC0·PD), 구글 스토리지 없음 — manifest
+  if (input.kind === 'day' && deps.searchWikimediaPd && evaluated < max) {
+    wikiLoop: for (const sight of sights.slice(0, MAX_SIGHTS_PER_SLOT)) {
+      const profile = sightProfile(sight)
+      if (profile.kind !== 'sight' && profile.kind !== 'generic') continue
+      for (const query of slashHeadFirst(sight, sightSearchQueriesWithNative(sight))) {
+        if (/[가-힣]/.test(query)) continue
+        lastQuery = query
+        await deps.pause()
+        let cands: AutofillCandidate[]
+        try {
+          cands = await deps.searchWikimediaPd(query, PER_PAGE)
+        } catch {
+          limitNotes.add('wikimedia_error')
+          continue
+        }
+        const hi = cands.filter((c) => c.wikimediaPdLastResort === true && c.width >= WIKIMEDIA_LAST_MIN_WIDTH)
+        if (cands.length > hi.length) for (let i = 0; i < cands.length - hi.length; i++) bump('wikimedia_low_res_or_unverified')
+        const hit = await consider(hi, 'wikimedia', query, profile, sight)
+        if (hit === 'cap') break wikiLoop
+        if (hit) return hit
+      }
+    }
   }
 
   // REGRESSION-FREEZE[no-ai-photo-1127] / PHOTO-RULES 5: Gemini·AI 생성 금지. 실사진을 다 돌고도 못 찾으면 빈칸(no_real_photo) — manifest

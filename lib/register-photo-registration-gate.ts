@@ -195,7 +195,7 @@ export function evaluateRegistrationPhotos(input: RegistrationPhotoInput): { ok:
       const keys = photoIdentityKeys({ url, externalId: String(src.externalId ?? ''), originalLink: link })
       const dup = keys.some((k) => seenKeys.has(k))
       for (const k of keys) seenKeys.add(k)
-      if (photoIsBannedSource({ url, source: src.source ?? raw.imageSourceType, originalLink: link })) {
+      if (photoIsBannedSource({ url, source: src.source ?? raw.imageSourceType, originalLink: link, via: src.via, license: src.license })) {
         push({ kind: 'day', day, reason: 'photo_banned_source', detail: `banned source: ${String(src.source ?? link ?? url).slice(0, 60)}` })
       }
       if (locked) continue

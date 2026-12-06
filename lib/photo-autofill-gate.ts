@@ -45,6 +45,11 @@ export type AutofillCandidate = {
   generatedBuffer?: Buffer
   /** 사진 풀 행의 원 출처(Pexels·CC0 등, Unsplash 는 차단). 채택 시 이 이름으로 기록한다. */
   poolOriginSource?: string | null
+  /**
+   * Wikimedia Commons 마지막 단계 후보(사장님 2026-12-06 12:32·13:41 '그래도 없을 때만 위키메디아').
+   * Commons API 라이선스 메타(LicenseShortName)로 CC0·퍼블릭도메인만 통과한 후보에만 붙는다(lib/photo-autofill-cc0). 표기 의무 없음.
+   */
+  wikimediaPdLastResort?: boolean
 }
 
 export type AutofillRejectReason =
@@ -381,6 +386,7 @@ export function evaluateAutofillCandidate(input: AutofillGateInput): AutofillGat
       pageUrl: c.pageUrl,
       description: c.description,
       poolOriginSource: c.poolOriginSource,
+      wikimediaPdLastResort: c.wikimediaPdLastResort,
     }).blocked
   ) {
     reasons.add('blocked_auto_source')

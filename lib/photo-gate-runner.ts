@@ -200,6 +200,8 @@ export async function runPhotoHealForProduct(
     probe,
     countryKey: p.countryKey ?? null,
     lookupOwned: createOwnedPhotoLookup({ prisma, probe, excludeProductId: p.id }),
+    // ④ 그래도 없을 때만 Wikimedia(CC0·PD, 고해상도) — 사장님 2026-12-06 13:41. 구글 스토리지는 연결하지 않는다.
+    wikimediaLastResort: true,
   })
   const heal = await healBlockedSlots(
     {

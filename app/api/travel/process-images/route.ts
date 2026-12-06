@@ -943,6 +943,8 @@ export async function POST(req: Request) {
           countryKey: (product as { countryKey?: string | null }).countryKey ?? null,
           // ① 가진 사진: 풀 다음 다른 상품 일정의 같은 방문지 저장본(R03-28, 12/05 18:06)
           lookupOwned: createOwnedPhotoLookup({ prisma, probe: (u) => probeStoredImage(u), excludeProductId: String(product.id) }),
+          // ④ 그래도 없을 때만 Wikimedia(CC0·PD, 고해상도) — 등록대기만(사장님 2026-12-06 13:41 순서 확정, 공개 상품 제외). 구글 스토리지 연결 없음
+          wikimediaLastResort: String((product as { registrationStatus?: string | null }).registrationStatus ?? '') !== 'registered',
         })
       : null
     const strictPublicUsage = strictAutofill ? await loadPublicPhotoUsageCached(prisma) : null

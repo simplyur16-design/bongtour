@@ -21,6 +21,8 @@ import { buildOwnedPhotoIndex, ownedCandidatesForSight } from '@/lib/photo-owned
 import { dayPhotoGateTrial } from '@/lib/photo-gate-trial-1206'
 import { pendingWrongPhotoBlocks } from '@/lib/photo-replace-wrong-1128'
 import { evaluateRegistrationPhotos } from '@/lib/register-photo-registration-gate'
+import { photoIsBannedSource } from '@/lib/photo-banned-source-1129'
+import { isBlockedAutoFillOrigin } from '@/lib/photo-autofill-blocked-origin'
 
 const NCLOUD = 'https://kr.object.ncloudstorage.com/bongtour/photo-pool/'
 const DEST = ['이스탄불', '터키', 'istanbul']
@@ -171,5 +173,72 @@ describe('등록대기 힐 배선', () => {
     const route = fs.readFileSync(path.join(process.cwd(), 'app/api/travel/process-images/route.ts'), 'utf8')
     expect(route).toContain('dayPhotoGateTrial({ productId: String(product.id)')
     expect(route).toContain('title: res.photo.title,')
+  })
+})
+
+/** Commons 후보(라이선스 메타 CC0 확인분, 마지막 단계 표시) */
+function wikiCand(id: string, width: number, flag = true, lic = 'CC0'): AutofillCandidate {
+  return {
+    id: `wm-${id}`,
+    source: 'CC0',
+    url: `https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Blue_Mosque_Istanbul_${id}.jpg/2048px-Blue_Mosque_Istanbul_${id}.jpg`,
+    width,
+    height: Math.round(width * 0.66),
+    photographer: 'Commons user',
+    originalLink: `https://commons.wikimedia.org/wiki/File:Blue_Mosque_Istanbul_${id}.jpg`,
+    altText: 'Blue Mosque Istanbul exterior',
+    title: `Blue Mosque Istanbul ${id}`,
+    description: lic,
+    ...(flag ? { wikimediaPdLastResort: true } : {}),
+  }
+}
+
+describe('④ 마지막 단계 Wikimedia(CC0·PD) — 사장님 2026-12-06 13:41 순서 확정(구글 스토리지 없음)', () => {
+  it('가진 사진·Pixabay·Openverse 가 없으면 고해상도 CC0 Commons 사진으로 교체되고 게이트를 통과한다', async () => {
+    const schedule = JSON.stringify([day1(WRONG)])
+    const calls: string[] = []
+    const { res, schedule: after } = await heal(
+      schedule,
+      deps([], {
+        searchCc0: async () => (calls.push('openverse'), []),
+        searchWikimediaPd: async () => (calls.push('wikimedia'), [wikiCand('lo', 1280), wikiCand('hi', 2048)]),
+      }),
+    )
+    expect(calls[0]).toBe('openverse')
+    expect(calls).toContain('wikimedia')
+    expect(res.replaced.map((r) => r.day)).toEqual([1])
+    const src = JSON.parse(after)[0].imageSource
+    expect(src.externalId).toBe('wm-hi') // 1280 폭은 고해상도 기준 미달로 제외
+    expect(src.via).toBe('wikimedia')
+    expect(src.license).toBe('CC0')
+    expect(gate(after)).toEqual([])
+  })
+
+  it('앞 단계(Pixabay)에서 찾으면 Wikimedia 는 부르지 않는다', async () => {
+    const schedule = JSON.stringify([day1(WRONG)])
+    let wiki = 0
+    const c = pxCand('5101', 'turkey-landmark-dome-architecture', ['blue mosque', 'istanbul', 'turkey'])
+    const { res } = await heal(schedule, deps([c], { searchWikimediaPd: async () => (wiki++, [wikiCand('x', 2048)]) }))
+    expect(res.replaced).toHaveLength(1)
+    expect(wiki).toBe(0)
+  })
+
+  it('예외는 마지막 단계 CC0·PD 만: 표시 없는 Wikimedia 후보·CC BY·기록 없는 기존 Wikimedia 칸은 계속 막힌다', () => {
+    expect(isBlockedAutoFillOrigin({ ...wikiCand('a', 2048, false) }).blocked).toBe(true)
+    expect(isBlockedAutoFillOrigin({ ...wikiCand('b', 2048, true, 'CC BY-SA 4.0') }).blocked).toBe(true)
+    expect(isBlockedAutoFillOrigin({ ...wikiCand('c', 2048, true, 'Public domain') }).blocked).toBe(false)
+    const link = 'https://commons.wikimedia.org/wiki/File:Blue_Mosque.jpg'
+    expect(photoIsBannedSource({ source: 'CC0', originalLink: link })).toBe(true)
+    expect(photoIsBannedSource({ source: 'CC0', originalLink: link, via: 'cc0', license: 'CC0' })).toBe(true)
+    expect(photoIsBannedSource({ source: 'CC0', originalLink: link, via: 'wikimedia', license: 'CC BY 4.0' })).toBe(true)
+    expect(photoIsBannedSource({ source: 'CC0', originalLink: link, via: 'wikimedia', license: 'CC0' })).toBe(false)
+  })
+
+  it('등록대기 힐 배선은 wikimediaLastResort 를 켜고, 공개 상품(registered) 채움은 끈다', () => {
+    const runner = fs.readFileSync(path.join(process.cwd(), 'lib/photo-gate-runner.ts'), 'utf8')
+    const fn = runner.slice(runner.indexOf('export async function runPhotoHealForProduct'), runner.indexOf('export type PublicWrongPhotoReplaceResult'))
+    expect(fn).toContain('wikimediaLastResort: true')
+    const route = fs.readFileSync(path.join(process.cwd(), 'app/api/travel/process-images/route.ts'), 'utf8')
+    expect(route).toContain("registrationStatus ?? '') !== 'registered'")
   })
 })

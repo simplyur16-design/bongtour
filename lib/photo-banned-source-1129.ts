@@ -22,10 +22,26 @@ export type PhotoSourceFacts = {
   source?: unknown
   originalLink?: unknown
   sourcePageUrl?: unknown
+  /** 넣을 때 저장한 단계·라이선스(내부 기록). via 'wikimedia' + CC0·PD 만 아래 예외 */
+  via?: unknown
+  license?: unknown
+}
+
+/**
+ * 자동 힐 ④ 마지막 단계(사장님 2026-12-06 12:32·13:41)로 넣은 Wikimedia CC0·퍼블릭도메인 사진인가.
+ * 저장 칸에 via 'wikimedia' 와 Commons 라이선스(CC0·PD)가 함께 기록된 것만 — 기존 Wikimedia 칸(기록 없음)은 그대로 교체 대상.
+ * REGRESSION-FREEZE[pending-heal-wikimedia-last-1206]: 마지막 단계 CC0·PD 만 예외 — manifest
+ */
+export function isWikimediaPdLastResortPhoto(p: PhotoSourceFacts): boolean {
+  if (String(p.via ?? '').trim().toLowerCase() !== 'wikimedia') return false
+  const lic = String(p.license ?? '').replace(/\s+/g, ' ').trim()
+  if (!lic || /cc\s*-?\s*by|gfdl/i.test(lic)) return false
+  return /^(cc0\b.*|public domain(?: mark)?|pdm|pd)$/i.test(lic)
 }
 
 /** Wikimedia·Wikipedia·Commons 에서 온 사진인가(URL 호스트·원본 링크 호스트·source 이름) */
 export function photoIsBannedSource(p: PhotoSourceFacts): boolean {
+  if (isWikimediaPdLastResortPhoto(p)) return false
   if (BANNED_HOST_RE.test(hostOf(p.url))) return true
   if (BANNED_HOST_RE.test(hostOf(p.originalLink))) return true
   if (BANNED_HOST_RE.test(hostOf(p.sourcePageUrl))) return true

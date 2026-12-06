@@ -34,7 +34,7 @@ function metaValue(info: Record<string, unknown>, key: string): string {
   return stripHtml(String(row?.value ?? ''))
 }
 
-export function commonsPagesToCandidates(data: unknown): AutofillCandidate[] {
+export function commonsPagesToCandidates(data: unknown, opts: { thumbWidth?: number } = {}): AutofillCandidate[] {
   const pages = (data as { query?: { pages?: Record<string, unknown> } })?.query?.pages
   if (!pages || typeof pages !== 'object') return []
   const out: AutofillCandidate[] = []
@@ -47,9 +47,11 @@ export function commonsPagesToCandidates(data: unknown): AutofillCandidate[] {
     if (mime && !/^image\/(jpeg|png|webp)$/i.test(mime)) continue
     const short = metaValue(info, 'LicenseShortName')
     if (!isNoAttributionCommonsLicense(short)) continue
-    const url = String(info.url ?? '').trim()
-    const width = Math.floor(Number(info.width) || 0)
-    const height = Math.floor(Number(info.height) || 0)
+    // 썸네일 폭을 요청했으면 그 주소(원본 수십 MB 대신 thumbWidth 폭 저장본)와 그 크기를 쓴다
+    const thumb = opts.thumbWidth ? String(info.thumburl ?? '').trim() : ''
+    const url = thumb || String(info.url ?? '').trim()
+    const width = Math.floor(Number(thumb ? info.thumbwidth : info.width) || 0)
+    const height = Math.floor(Number(thumb ? info.thumbheight : info.height) || 0)
     if (!url || width <= 0) continue
     const title = stripHtml(String(p.title ?? '').replace(/^File:/i, '').replace(/\.[a-z0-9]{2,5}$/i, ' '))
     const desc = metaValue(info, 'ImageDescription') || metaValue(info, 'ObjectName') || title
@@ -74,6 +76,7 @@ export async function searchWikimediaCc0(
   query: string,
   perPage: number,
   fetchImpl: typeof fetch = fetch,
+  opts: { thumbWidth?: number } = {},
 ): Promise<AutofillCandidate[]> {
   const q = query.trim()
   if (!q) return []
@@ -86,10 +89,11 @@ export async function searchWikimediaCc0(
   u.searchParams.set('gsrlimit', String(Math.max(1, Math.min(15, perPage))))
   u.searchParams.set('prop', 'imageinfo')
   u.searchParams.set('iiprop', 'url|size|mime|extmetadata')
+  if (opts.thumbWidth) u.searchParams.set('iiurlwidth', String(Math.floor(opts.thumbWidth)))
   const res = await fetchImpl(u.toString(), {
     headers: { 'User-Agent': COMMONS_USER_AGENT, Accept: 'application/json' },
     signal: AbortSignal.timeout(20000),
   })
   if (!res.ok) throw new Error(`commons_http_${res.status}`)
-  return commonsPagesToCandidates(await res.json())
+  return commonsPagesToCandidates(await res.json(), opts)
 }
