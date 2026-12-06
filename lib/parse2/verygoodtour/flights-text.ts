@@ -86,17 +86,65 @@ export type VgTextFlights = {
   ship: boolean
 }
 
+const DAY_HEAD_RE = /(\d{1,2})일차\s*(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일/g
+export type VgDayHead = { day: number; date: string; idx: number }
+/** 일정 본문 일차 머리 'N일차 YYYY년 MM월 DD일' 위치 */
+export function verygoodDayHeads(text: string): VgDayHead[] {
+  const out: VgDayHead[] = []
+  for (const m of text.matchAll(DAY_HEAD_RE))
+    out.push({ day: Number(m[1]), date: `${m[2]}-${m[3].padStart(2, '0')}-${m[4].padStart(2, '0')}`, idx: m.index ?? 0 })
+  return out
+}
+
+function prevYmd(ymd: string): string {
+  const d = new Date(`${ymd}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - 1)
+  return d.toISOString().slice(0, 10)
+}
+
+/** 중국 고속열차(D1820·G123 등) — 앞뒤에 열차 문맥이면 편명 아님 (CPP9357 '14:13 D1881 계림출발 … 고속열차 이용') */
+function isTrainToken(text: string, idx: number): boolean {
+  return /열차|기차|고속철|역으로/.test(text.slice(Math.max(0, idx - 25), idx + 45))
+}
+
+/**
+ * 편명 방향: 1) 편명이 들어 있는 일차의 날짜가 요약 블록 가는편 출발일이면 가는편, 오는편 출발일이면 오는편,
+ * 둘 다 아니면 현지 연결편으로 보고 고르지 않는다(CPP9357 2일차 열차·현지 이동).
+ *    자정 넘어 출발하는 편은 일차 날짜가 하루 어긋나므로 마지막 일차 → 오는편, 1일차 → 가는편.
+ * 2) 일차 머리 앞(안내 문단)이거나 가는·오는 출발일이 같으면 tokenSide(공항 도시 거리)로 정한다.
+ * 기존 lib/verygoodtour-register-api-detail.ts 는 첫 편명을 가는편으로 둬 CPP4007-2611268L6 오는편 DR5039 를 가는편으로 저장했다.
+ */
+export function verygoodTokenSideByDay(
+  text: string,
+  idx: number,
+  summary: VgSummary,
+  heads: VgDayHead[],
+): 'out' | 'back' | null {
+  const h = heads.filter((x) => x.idx <= idx).pop()
+  if (h && summary.out.depDate !== summary.back.depDate) {
+    if (h.date === summary.out.depDate) return 'out'
+    if (h.date === summary.back.depDate) return 'back'
+    // 자정 넘어 출발(오는편 00:35 등)은 전날 일차에 '공항으로 이동 후 출국수속 [TW038]'로 적힌다(TPPT101 4일차 12/20 → 12/21 00:35 출발)
+    if (summary.back.depTime < '06:00' && h.date === prevYmd(summary.back.depDate)) return 'back'
+    if (summary.out.depTime < '06:00' && h.date === prevYmd(summary.out.depDate)) return 'out'
+    const lastDay = Math.max(...heads.map((x) => x.day))
+    if (h.day === lastDay) return 'back'
+    if (h.day === 1) return 'out'
+    return null
+  }
+  return tokenSide(text, idx, head(summary.out.depAirport), head(summary.back.depAirport))
+}
+
 export function parseVerygoodFlightsFromText(text: string): VgTextFlights {
   const summary = parseVerygoodSummaryFlights(text)
-  const toks = verygoodFlightTokens(text)
+  const toks = verygoodFlightTokens(text).filter((t) => !isTrainToken(text, t.idx))
   const tokens = [...new Set(toks.map((t) => t.no))]
   const ship = !tokens.length && SHIP_RE.test(text)
   let outNo: string | null = null
   let backNo: string | null = null
   if (summary && toks.length) {
-    const outCity = head(summary.out.depAirport)
-    const backCity = head(summary.back.depAirport)
-    const sides = toks.map((t) => ({ t, side: tokenSide(text, t.idx, outCity, backCity) }))
+    const heads = verygoodDayHeads(text)
+    const sides = toks.map((t) => ({ t, side: verygoodTokenSideByDay(text, t.idx, summary, heads) }))
     outNo = sides.find((x) => x.side === 'out')?.t.no ?? null
     const backs = sides.filter((x) => x.side === 'back' && x.t.no !== outNo)
     backNo = backs.length ? backs[backs.length - 1].t.no : null
