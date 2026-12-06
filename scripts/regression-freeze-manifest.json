@@ -7067,9 +7067,12 @@
             "registerSupplierSweepCrons",
             "startInstrumentationModetourSweepCron",
             "startInstrumentationKyowontourSweepCron",
-            "startInstrumentationNaeiltourSweepCron",
+            "SUPPLIER-SCHEDULE-RETIRED[naeiltour]",
             "startInstrumentationHanjintourSweepCron",
             "7공급사"
+          ],
+          "mustNotInclude": [
+            "startInstrumentationNaeiltourSweepCron()"
           ]
         },
         {
@@ -18341,19 +18344,21 @@
       "tier": [
         "ci"
       ],
-      "summary": "ybtour CIP1107 대만 — tour-detail 선택관광·shopInfo 쇼핑·미리보기 live",
+      "summary": "ybtour CIP1107 대만 — tour-detail 선택관광·shopInfo 쇼핑·미리보기 (2026-12-06 실서버 호출 → 녹화 원문 재생, 사장님 21:23 '저장 원문 테스트로 바꿔')",
       "npmScripts": [
-        "verify:register-ybtour-taiwan-live-gate"
+        "verify:register-ybtour-taiwan-fixture-gate"
       ],
       "checks": [
         {
-          "file": "scripts/verify-register-ybtour-taiwan-live-gate.ts",
+          "file": "scripts/verify-register-ybtour-taiwan-fixture-gate.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[ybtour-register-taiwan-live-gate]",
             "CIP1107",
             "registerFlightCollectLooksComplete",
             "optionalToursStructured",
-            "shoppingStops"
+            "shoppingStops",
+            "createReplayFetch",
+            "ybtour-cip1107-taiwan-gate/exchanges.json"
           ]
         },
         {
