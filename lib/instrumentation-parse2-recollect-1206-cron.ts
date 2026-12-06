@@ -64,7 +64,7 @@ async function tickParse2Recollect1206Cron() {
         })
       }
     }
-    // 한진 내용 전용(요청 행 parse2-recollect-1206c-hanjin-content3:request 가 있고 hanjin1 실행이 끝난 뒤에만, 평생 1번, DB 는 실행 행만)
+    // 한진 내용 전용(요청 행 parse2-recollect-1206c-hanjin-content4:request 가 있고 hanjin1 실행이 끝난 뒤에만, 평생 1번, DB 는 실행 행만)
     const { tickRecollect1206cContent } = await import('@/lib/parse2/recollect/trigger-1206c-hanjin-content')
     const { createLiveHanjinContentOps } = await import('@/lib/parse2/recollect/ops-live-1206c-content')
     const r4 = await tickRecollect1206cContent(prisma, () => createLiveHanjinContentOps(prisma))
@@ -77,6 +77,13 @@ async function tickParse2Recollect1206Cron() {
     const r5 = await tickRecollect1207YbtourContent(prisma, (httpCalls) => createLiveYbtourContentOps(prisma, httpCalls))
     if (r5.ran) {
       console.log('[parse2-recollect-1206-cron] 1207 ybtour content done', { jobsRun: r5.report.jobsRun, httpCalls: r5.report.httpCalls, stop: r5.report.stop?.reason ?? null, counts: r5.report.counts })
+    }
+    // 모두투어 내용 전용(요청 행 parse2-recollect-1207-modetour-content:request 가 있을 때만, 평생 1번, DB 는 실행 행만)
+    const { tickRecollect1207ModetourContent } = await import('@/lib/parse2/recollect/trigger-1207-modetour-content')
+    const { createLiveModetourContentOps } = await import('@/lib/parse2/recollect/ops-live-1207-modetour-content')
+    const r6 = await tickRecollect1207ModetourContent(prisma, (httpCalls) => createLiveModetourContentOps(prisma, httpCalls))
+    if (r6.ran) {
+      console.log('[parse2-recollect-1206-cron] 1207 modetour content done', { jobsRun: r6.report.jobsRun, httpCalls: r6.report.httpCalls, stop: r6.report.stop?.reason ?? null, counts: r6.report.counts })
     }
   } catch (e) {
     console.error('[parse2-recollect-1206-cron] error', e instanceof Error ? e.message : String(e))
