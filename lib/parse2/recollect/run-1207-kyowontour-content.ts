@@ -10,6 +10,7 @@
  * - 횟수 상한으로 멈추지 않는다(트리거의 안전 상한은 코드 오류 폭주 방지용). 코드 오류 3상품 연속이면 실행기 고장으로 멈춘다.
  */
 import { RecollectHardStopError, recollectEndpointPath, type RecollectStopDetail, type RecollectStopInfo } from '@/lib/parse2/recollect/guard'
+import type { ListingDiag } from '@/lib/parse2/recollect/listing-diag'
 import { rawObjectKey } from '@/lib/parse2/recollect/run-1206'
 import { stripModetourImages } from '@/lib/parse2/recollect/run-1207-modetour-content'
 
@@ -17,7 +18,7 @@ export type KyowonSlot = { id: string; searchWord: string; kind: 'package' | 'ai
 
 /** 목록 찾기(Playwright)가 비었거나 실패 — 막힘 신호와 같은 취급(재시도 없이 정지) */
 export class KyowonListingStopError extends Error {
-  constructor(readonly reason: 'listing_empty' | 'listing_error', readonly slotId: string, readonly detail?: RecollectStopDetail) {
+  constructor(readonly reason: 'listing_empty' | 'listing_error', readonly slotId: string, readonly detail?: RecollectStopDetail, readonly diag?: ListingDiag) {
     super(`kyowon_listing_stop reason=${reason}`)
     this.name = 'KyowonListingStopError'
   }
@@ -69,7 +70,7 @@ export type KyowonContentRow = {
 
 export type KyowonPriceCheck = { tourCode: string; ymds: string[]; rawKey: string | null; status: 'saved' | 'skipped' | 'stopped' | 'error' | 'not_run'; detail?: string }
 
-export type KyowonStop = { reason: string; url: string; detail?: RecollectStopDetail; info?: RecollectStopInfo; stage?: string }
+export type KyowonStop = { reason: string; url: string; detail?: RecollectStopDetail; info?: RecollectStopInfo & { /** 목록 찾기 실패 때만: 단계별 시각·마지막 stderr 한 줄(걸러짐) */ listingDiag?: ListingDiag }; stage?: string }
 
 export type KyowonContentReport = {
   runId: string
@@ -149,7 +150,7 @@ export async function runKyowonContent(
   const stopFromError = (e: unknown, where: string): KyowonStop | null => {
     if (e instanceof RecollectHardStopError) return { reason: e.reason, url: e.url, ...(e.detail ? { detail: e.detail } : {}), ...(e.info ? { info: e.info } : {}), stage: where }
     if (e instanceof KyowonListingStopError)
-      return { reason: e.reason, url: '', ...(e.detail ? { detail: e.detail } : {}), info: { seq: ops.httpCalls(), path: `playwright:listing:${e.slotId}`, at: ops.now().toISOString() }, stage: where }
+      return { reason: e.reason, url: '', ...(e.detail ? { detail: e.detail } : {}), info: { seq: ops.httpCalls(), path: `playwright:listing:${e.slotId}`, at: ops.now().toISOString(), ...(e.diag ? { listingDiag: e.diag } : {}) }, stage: where }
     return null
   }
 

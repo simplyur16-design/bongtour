@@ -61,11 +61,13 @@ export async function waitKyowontourListingHumanPause(): Promise<void> {
 
 export async function fetchKyowontourListingDetailUrlMap(
   slots: Array<{ id: string; searchWord: string; seedOriginUrl: string }>,
+  opts?: { onDiag?: Parameters<typeof spawnListingDiscoverPython>[0]['onDiag'] },
 ): Promise<Map<string, string[]>> {
   const rows = await spawnListingDiscoverPython({
     module: KYOWONTOUR_LISTING_DISCOVER_MODULE,
     slots,
     timeoutMs: KYOWONTOUR_LISTING_PLAYWRIGHT_TIMEOUT_MS,
+    ...(opts?.onDiag ? { onDiag: opts.onDiag } : {}),
   })
   return new Map(rows.map((r) => [r.id, r.urls]))
 }
