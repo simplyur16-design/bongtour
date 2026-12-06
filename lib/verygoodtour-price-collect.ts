@@ -73,13 +73,16 @@ export function pickVerygoodCalendarJsonRowsForTripDuration(
   rows: readonly VerygoodCalendarProductJsonRow[],
   expected: SupplierTripDuration,
   seedProCode: string | null | undefined,
-): { inputs: DepartureInput[]; droppedMismatch: number; droppedClosed: number; keptUnknown: number } {
+): { inputs: DepartureInput[]; droppedMismatch: number; droppedClosed: number; keptUnknown: number; droppedSeedClosed?: number } {
   const seedSuffix = verygoodProCodeSuffix(seedProCode)
   const seedMaster = seedProCode ? parseVerygoodProCodeMasterCode(seedProCode) : null
   let droppedMismatch = 0
   let droppedClosed = 0
   let keptUnknown = 0
+  let droppedSeedClosed = 0
   const byDate = new Map<string, VerygoodCalendarProductJsonRow[]>()
+  // 시드 상품코드 자신의 행이 마감이면 그 날짜는 비운다 — 같은 날 다른 상품(다른 항공·접미) 가격으로 채우지 않음(2026-12-06 페이지 성인가≠저장가)
+  const seedClosedDates = new Set<string>()
   for (const r of rows) {
     if (!(r.adultPrice > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(r.date)) continue
     const got = verygoodCalendarJsonRowTripDuration(r)
@@ -90,6 +93,10 @@ export function pickVerygoodCalendarJsonRowsForTripDuration(
     if (!got) keptUnknown += 1
     if (!isVerygoodCalendarJsonRowOnSale(r)) {
       droppedClosed += 1
+      if (seedMaster && seedSuffix) {
+        const own = `${seedMaster}-${r.date.slice(2, 4)}${r.date.slice(5, 7)}${r.date.slice(8, 10)}${seedSuffix}`.toUpperCase()
+        if (String(r.proCode ?? '').trim().toUpperCase() === own) seedClosedDates.add(r.date)
+      }
       continue
     }
     const list = byDate.get(r.date) ?? []
@@ -98,6 +105,10 @@ export function pickVerygoodCalendarJsonRowsForTripDuration(
   }
   const inputs: DepartureInput[] = []
   for (const [date, group] of [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    if (seedClosedDates.has(date)) {
+      droppedSeedClosed += 1
+      continue
+    }
     // 2026-12-06: 같은 날짜에 다른 MasterCode 행이 섞이면(접미가 같은 AGP4946-261125RF35·AGP5380-261125RF35) 최저가 행이
     // 다른 상품 가격으로 저장됐다(상세 표 799,000 vs 저장 749,000). 시드와 같은 상품코드(마스터+날짜+접미) → 같은 마스터·접미 → 같은 접미 순.
     const exact = seedMaster && seedSuffix ? `${seedMaster}-${date.slice(2, 4)}${date.slice(5, 7)}${date.slice(8, 10)}${seedSuffix}`.toUpperCase() : null
@@ -119,7 +130,7 @@ export function pickVerygoodCalendarJsonRowsForTripDuration(
       carrierName: pick.carrierText,
     })
   }
-  return { inputs, droppedMismatch, droppedClosed, keptUnknown }
+  return { inputs, droppedMismatch, droppedClosed, keptUnknown, droppedSeedClosed }
 }
 
 const VERYGOOD_FETCH_HEADERS = {

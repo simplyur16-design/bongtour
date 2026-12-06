@@ -42,6 +42,15 @@ describe('참좋은 달력: 같은 날짜 여러 행에서 시드 상품코드 �
   })
 })
 
+describe('참좋은 달력: 시드 상품 자신이 마감이거나 기간을 모를 때도 다른 상품 가격으로 채우지 않는다', () => {
+  it('시드(APP1982-261125BX35) 행이 마감이면 그 날짜는 비운다 — 같은 날 다른 접미(RF35) 최저가로 대체 안 함', () => {
+    const closed = { ...row('APP1982-261125BX35', 1249000), statusRaw: '예약마감' }
+    const r = pickVerygoodCalendarJsonRowsForTripDuration([closed, row('APP1982-261125RF35', 1099000)], { nights: 3, days: 5 }, 'APP1982-261125BX35')
+    expect(r.inputs).toHaveLength(0)
+    expect(r.droppedSeedClosed).toBe(1)
+  })
+})
+
 describe('참좋은 출발 저장: 아동가가 원문에 없으면 성인가로 채우지 않는다', () => {
   it('upsert 에 성인가 대입이 없다', () => {
     const src = fs.readFileSync(path.join(process.cwd(), 'lib/upsert-product-departures-verygoodtour.ts'), 'utf8')
