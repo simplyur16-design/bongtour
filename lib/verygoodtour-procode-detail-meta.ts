@@ -5,6 +5,7 @@
  */
 import { departureInputToYmd } from '@/lib/scrape-date-bounds'
 import type { DepartureInput } from '@/lib/upsert-product-departures-verygoodtour'
+import { htmlToVerygoodPlainText, parseVerygoodTierPricesFromText } from '@/lib/verygoodtour-tier-prices-text'
 
 const VERYGOODTOUR_BASE = process.env.VERYGOODTOUR_BASE_URL ?? 'https://www.verygoodtour.com'
 
@@ -15,6 +16,9 @@ export type VerygoodProCodeDetailMeta = {
   minPax: number | null
   carrierName: string | null
   adultPrice: number | null
+  /** 상세 '상품가격' 표의 아동·유아 원문 금액(없으면 null) — 2026-12-06 유아가 빈칸 원인 수정 */
+  childPrice?: number | null
+  infantPrice?: number | null
 }
 
 export function parseVerygoodProCodeVariant(proCode: string): { master: string; yymmdd: string; suffix: string } | null {
@@ -64,6 +68,8 @@ export function parseVerygoodProCodeDetailMetaFromHtml(
   const airline = String(parsed.airline ?? '').trim() || null
   const minPax = positiveInt(parsed.minimum_booking_count)
   const adultPrice = positiveInt(parsed.price)
+  // productJson 에는 성인가(price)만 있다 — 아동·유아는 같은 페이지 '상품가격' 표에서 읽는다
+  const tiers = parseVerygoodTierPricesFromText(htmlToVerygoodPlainText(html))
 
   return {
     proCode: code || proCode.trim(),
@@ -72,6 +78,8 @@ export function parseVerygoodProCodeDetailMetaFromHtml(
     minPax,
     carrierName: airline,
     adultPrice,
+    childPrice: tiers?.child ?? null,
+    infantPrice: tiers?.infant ?? null,
   }
 }
 
@@ -133,6 +141,9 @@ function mergeVerygoodProCodeMetaIntoInput(
     minPax: input.minPax ?? meta.minPax,
     carrierName: input.carrierName?.trim() || meta.carrierName,
     adultPrice: input.adultPrice ?? meta.adultPrice ?? input.adultPrice,
+    childBedPrice: input.childBedPrice ?? meta.childPrice ?? null,
+    childNoBedPrice: input.childNoBedPrice ?? meta.childPrice ?? null,
+    infantPrice: input.infantPrice ?? meta.infantPrice ?? null,
   }
 }
 
