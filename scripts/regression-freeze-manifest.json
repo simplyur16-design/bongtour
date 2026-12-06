@@ -37414,7 +37414,8 @@
           "file": "lib/photo-slot-apply.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[pending-heal-gate-trial-1206]",
-            "...(photo.tags && photo.tags.length > 0 ? { tags: [...photo.tags] } : {}),"
+            "...(photo.tags && photo.tags.length > 0 ? { tags: [...photo.tags] } : {}),",
+            "...(photo.alt ? { alt: photo.alt } : {}),"
           ]
         },
         {

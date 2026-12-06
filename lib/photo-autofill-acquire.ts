@@ -118,6 +118,15 @@ export type GateTrialPhoto = {
   matched: string
   title: string | null
   tags: string[]
+  /** 후보 판정에 쓴 출처 설명(altText). 가진 사진(owned)은 우리 라벨이 섞여 있어 넣지 않는다 */
+  alt: string | null
+}
+
+/** 후보의 출처 설명(관문이 읽은 altText) — 가진 사진은 우리 라벨(sight·sightMatch)이 섞여 있어 근거로 저장하지 않는다 */
+function candidateAlt(c: Pick<AutofillCandidate, 'altText'>, tier: string): string | null {
+  if (tier === 'owned') return null
+  const t = String(c.altText ?? '').trim()
+  return t ? t.slice(0, 300) : null
 }
 
 /** 후보의 출처 메타(제목·태그) — 저장해서 게이트가 같은 근거를 읽게 한다 */
@@ -133,7 +142,7 @@ function candidateTags(c: AutofillCandidate): string[] {
 export type AcquireOk = {
   ok: true
   /** license·filledAt: 넣는 사진의 내부 기록(화면 출처 표기 없음, 사장님 12/05 18:18 '출처하고 내용들 다') */
-  photo: AcquireCommitOk & { sight: string; matched: string; query: string; via: AcquireTried['tier']; license: string; filledAt: string; title: string | null; tags: string[] }
+  photo: AcquireCommitOk & { sight: string; matched: string; query: string; via: AcquireTried['tier']; license: string; filledAt: string; title: string | null; tags: string[]; alt: string | null }
   tried: AcquireTried[]
 }
 export type AcquireFail = {
@@ -288,6 +297,7 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
           matched: verdict.matched ?? sightLabel,
           title: candidateTitle(c),
           tags: candidateTags(c),
+          alt: candidateAlt(c, tier),
         })
         if (gateReasons.length > 0) {
           for (const r of gateReasons) bump(`gate_${r}`)
@@ -352,7 +362,9 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
       const prevId = String(p.candidate.id || '').trim()
       const storedId = String(res.externalId || '').trim()
       const swapped = (storedLink && prevLink && storedLink !== prevLink) || (storedId && prevId && storedId !== prevId)
-      const meta = swapped ? { title: null as string | null, tags: [] as string[] } : { title: candidateTitle(p.candidate), tags: candidateTags(p.candidate) }
+      const meta = swapped
+        ? { title: null as string | null, tags: [] as string[], alt: null as string | null }
+        : { title: candidateTitle(p.candidate), tags: candidateTags(p.candidate), alt: candidateAlt(p.candidate, tier) }
       if (input.gateTrial) {
         const gateReasons = input.gateTrial({
           url: res.url,

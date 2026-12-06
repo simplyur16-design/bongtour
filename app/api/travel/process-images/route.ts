@@ -184,6 +184,7 @@ type PhotoResult = {
   /** 후보 판정에 쓴 출처 메타(원본 제목·태그) — 등록 게이트가 같은 근거를 읽는다(12/06, 화면 표기 없음) */
   title?: string | null
   tags?: string[]
+  alt?: string | null
 }
 
 type ItineraryRowLite = {
@@ -1339,6 +1340,7 @@ export async function POST(req: Request) {
           via: res.photo.via,
           title: res.photo.title,
           tags: res.photo.tags,
+          alt: res.photo.alt,
         }
         strictAdopt(adopted, 'day')
         keywordUsed = res.photo.sight
@@ -1714,6 +1716,7 @@ export async function POST(req: Request) {
               ...(photo.via ? { via: photo.via } : {}),
               ...(photo.title ? { title: photo.title } : {}),
               ...(photo.tags && photo.tags.length > 0 ? { tags: photo.tags } : {}),
+              ...(photo.alt ? { alt: photo.alt } : {}),
               ...(photo.aiLabel ? photo.aiLabel : {}),
             }
           : item.imageSource,

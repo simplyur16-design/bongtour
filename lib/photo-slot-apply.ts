@@ -22,6 +22,8 @@ export type ReplacementPhoto = {
    */
   title?: string | null
   tags?: readonly string[] | null
+  /** 후보 판정에 쓴 출처 설명(altText) — 게이트는 title 이 없으면 alt 를 근거로 읽는다 */
+  alt?: string | null
   license?: string
   query?: string
   filledAt?: string
@@ -81,6 +83,7 @@ export function applyDayPhotoReplacement(
             ...(photo.matched ? { sightMatch: photo.matched } : {}),
             ...(photo.title ? { title: photo.title } : {}),
             ...(photo.tags && photo.tags.length > 0 ? { tags: [...photo.tags] } : {}),
+            ...(photo.alt ? { alt: photo.alt } : {}),
             ...(photo.license ? { license: photo.license } : {}),
             ...(photo.query ? { query: photo.query } : {}),
             ...(photo.filledAt ? { filledAt: photo.filledAt } : {}),

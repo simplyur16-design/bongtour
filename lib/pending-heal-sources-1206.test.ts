@@ -95,6 +95,7 @@ describe('힐이 넣은 사진을 다음 판정에서 게이트가 다시 막지
     expect(row.imageSource.tags).toEqual(expect.arrayContaining(['blue mosque', 'istanbul']))
     expect(row.imageSource.title).toBe('turkey landmark dome architecture')
     expect(row.imageSource.via).toBe('pixabay')
+    expect(String(row.imageSource.alt)).toContain('blue mosque')
     expect(row.imageSource.license).toBe('Pixabay Content License')
     expect(gate(after)).toEqual([])
   })
