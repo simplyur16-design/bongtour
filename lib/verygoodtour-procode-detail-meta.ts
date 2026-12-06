@@ -3,6 +3,7 @@
  *
  * REGRESSION-FREEZE[verygoodtour-hxr-departure-collect]: ProCode별 PackageDetail 메타 — manifest
  */
+import { seqGap } from '@/lib/supplier-sequential'
 import { departureInputToYmd } from '@/lib/scrape-date-bounds'
 import type { DepartureInput } from '@/lib/upsert-product-departures-verygoodtour'
 import { htmlToVerygoodPlainText, parseVerygoodTierPricesFromText } from '@/lib/verygoodtour-tier-prices-text'
@@ -84,8 +85,8 @@ export function parseVerygoodProCodeDetailMetaFromHtml(
 }
 
 function verygoodProCodeEnrichPauseMs(): number {
-  const raw = Number(process.env.VERYGOOD_PROCODE_ENRICH_PAUSE_MS ?? '150')
-  return Number.isFinite(raw) && raw >= 0 ? raw : 150
+  // 공급사 요청 간격 규칙(참좋은 5~8초, lib/supplier-sequential.ts): 환경값으로 줄일 수 없다. 옵션 pauseMs 를 명시한 호출만 그 값을 쓴다.
+  return -1
 }
 
 function verygoodProCodeEnrichConcurrency(): number {
@@ -157,7 +158,7 @@ export async function enrichVerygoodDepartureInputsWithProCodeDetail(
   if (inputs.length === 0) return inputs
 
   const concurrency = Math.max(1, options?.concurrency ?? verygoodProCodeEnrichConcurrency())
-  const pauseMs = Math.max(0, options?.pauseMs ?? verygoodProCodeEnrichPauseMs())
+  const pauseMs = options?.pauseMs != null ? Math.max(0, options.pauseMs) : verygoodProCodeEnrichPauseMs()
   const cache = new Map<string, VerygoodProCodeDetailMeta | null>()
   const jobs: Array<{ index: number; proCode: string }> = []
 
@@ -177,8 +178,9 @@ export async function enrichVerygoodDepartureInputsWithProCodeDetail(
     if (!cache.has(proCode)) {
       cache.set(proCode, await fetchVerygoodProCodeDetailMeta(proCode, refererUrl))
     }
-    if (start + 1 < uniqueCodes.length && pauseMs > 0) {
-      await sleepMs(pauseMs)
+    if (start + 1 < uniqueCodes.length) {
+      if (pauseMs >= 0) await sleepMs(pauseMs)
+      else await seqGap('verygoodtour')
     }
   }
 

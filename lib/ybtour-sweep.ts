@@ -39,6 +39,7 @@ import {
   mergeYbtourPriceRecheckIntoRawMeta,
 } from '@/lib/ybtour-price-recheck-meta'
 import {
+  loadYbtourStoredTierByEvCd,
   upsertProductDepartures,
   type DepartureInput,
 } from '@/lib/upsert-product-departures-ybtour'
@@ -298,7 +299,11 @@ export async function sweepDueYbtourProducts(
         product.originCode,
         fromYmd,
         toYmd,
-        { expectedTripDuration: resolveSupplierProductTripDuration(product) },
+        {
+          expectedTripDuration: resolveSupplierProductTripDuration(product),
+          // 저장된 아동·유아가가 있는 출발일은 evCd /price 를 다시 요청하지 않는다(봉실장 06:24)
+          storedTierByEvCd: await loadYbtourStoredTierByEvCd(prisma, product.id),
+        },
       )
 
       if (collected.source === 'e2e') {

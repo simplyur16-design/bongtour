@@ -11,6 +11,7 @@ export function naeiltourDetailHtmlLooksUnsellable(html: string | null | undefin
   const t = String(html ?? '')
   return /판매가\s*되지\s*않는\s*상품|판매가\s*종료된\s*상품|존재하지\s*않는\s*상품/i.test(t)
 }
+import { seqGap } from '@/lib/supplier-sequential'
 import {
   airlineKoFromIata,
   iataFromSupplierAirlineName,
@@ -83,7 +84,8 @@ export type NaeiltourParsedScheduleDay = RegisterFactScheduleDay & {
 }
 
 function pace(): Promise<void> {
-  return new Promise((r) => setTimeout(r, NAEILTOUR_REGISTER_DETAIL_PACE_MS))
+  // 공급사 요청 간격 규칙(내일 5~8초): 옛 280ms 대신 seqGap
+  return seqGap('naeiltour')
 }
 
 export function stripNaeiltourHtmlText(html: string): string {

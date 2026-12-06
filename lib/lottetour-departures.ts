@@ -744,7 +744,7 @@ async function fetchEvtListAjaxPage(args: {
         signal,
       })
       if (res.status >= 500 && attempt < args.maxRetries) {
-        await new Promise((r) => setTimeout(r, 450 * attempt))
+        await seqGap('lottetour')
         continue
       }
       if (!res.ok) {
@@ -755,7 +755,7 @@ async function fetchEvtListAjaxPage(args: {
     } catch (e) {
       lastErr = e
       if (attempt >= args.maxRetries) throw e
-      await new Promise((r) => setTimeout(r, 450 * attempt))
+      await seqGap('lottetour')
     }
   }
   throw lastErr instanceof Error ? lastErr : new Error(String(lastErr))

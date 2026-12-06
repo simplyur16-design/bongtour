@@ -3,6 +3,7 @@
  *
  * REGRESSION-FREEZE[kyowontour-tourcode-detail-meta]: tourCode detail SSR meta — manifest
  */
+import { seqGap } from '@/lib/supplier-sequential'
 import type { KyowontourCalendarRow } from '@/lib/kyowontour-departures'
 import { parseKyowontourTourCodeDateAndVariant } from '@/lib/kyowontour-tourcode-line'
 const KYOWONTOUR_BASE = process.env.KYOWONTOUR_BASE_URL ?? 'https://www.kyowontour.com'
@@ -114,8 +115,8 @@ export function buildKyowontourGoodsEventDetailUrl(tourCode: string, menuCode: s
 }
 
 function kyowontourTourCodeEnrichPauseMs(): number {
-  const raw = Number(process.env.KYOWONTOUR_TOURCODE_ENRICH_PAUSE_MS ?? '180')
-  return Number.isFinite(raw) && raw >= 0 ? raw : 180
+  // 공급사 요청 간격 규칙(교원 5~8초, lib/supplier-sequential.ts): 환경값으로 줄일 수 없다. 옵션 pauseMs 를 명시한 호출만 그 값을 쓴다.
+  return -1
 }
 
 function kyowontourTourCodeEnrichConcurrency(): number {
@@ -261,7 +262,7 @@ export async function enrichKyowontourCalendarRowsWithTourCodeDetail(
   if (rows.length === 0) return rows
 
   const concurrency = Math.max(1, options.concurrency ?? kyowontourTourCodeEnrichConcurrency())
-  const pauseMs = Math.max(0, options.pauseMs ?? kyowontourTourCodeEnrichPauseMs())
+  const pauseMs = options.pauseMs != null ? Math.max(0, options.pauseMs) : kyowontourTourCodeEnrichPauseMs()
   const cache = new Map<string, KyowontourTourCodeDetailMeta | null>()
   const uniqueCodes = [...new Set(rows.map((r) => r.tourCode.trim()).filter(Boolean))]
 
@@ -272,8 +273,9 @@ export async function enrichKyowontourCalendarRowsWithTourCodeDetail(
     if (!cache.has(tourCode)) {
       cache.set(tourCode, await fetchKyowontourTourCodeDetailMeta(tourCode, options.menuCode, options.refererUrl))
     }
-    if (start + 1 < uniqueCodes.length && pauseMs > 0) {
-      await sleepMs(pauseMs)
+    if (start + 1 < uniqueCodes.length) {
+      if (pauseMs >= 0) await sleepMs(pauseMs)
+      else await seqGap('kyowontour')
     }
   }
 

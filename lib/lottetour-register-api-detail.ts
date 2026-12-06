@@ -3,6 +3,7 @@
  *
  * REGRESSION-FREEZE[lottetour-register-detail-collect]: basicAjax·coreInfo 매핑·godId-only evtCd resolve — manifest
  */
+import { seqGap } from '@/lib/supplier-sequential'
 import {
   departDateFromLottetourEvtCd,
   enrichLottetourEvtListCollectionHintsFromDetailPage,
@@ -53,7 +54,8 @@ function lottetourRegisterHeaders(referer: string): HeadersInit {
 }
 
 function paceBetweenLottetourRegisterFetches(): Promise<void> {
-  return new Promise((r) => setTimeout(r, LOTTETOUR_REGISTER_DETAIL_PACE_MS))
+  // 공급사 요청 간격 규칙(롯데 5~8초): 옛 220ms 대신 seqGap
+  return seqGap('lottetour')
 }
 
 async function fetchLottetourRegisterHtml(path: string, referer: string): Promise<string | null> {
