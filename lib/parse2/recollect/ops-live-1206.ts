@@ -114,9 +114,8 @@ export function createLiveRecollectOps(prisma: PrismaClient, opts: LiveRecollect
     },
 
     async snapshotTargetFields(target) {
-      if (target.kind === 'hanjin-flight') {
-        return prisma.product.findUnique({ where: { id: target.productId }, select: { id: true, rawMeta: true } })
-      }
+      // 한진(hanjin-flight)은 상품 칸을 쓰지 않으므로 백업할 칸이 없다
+      if (target.kind === 'hanjin-flight') return null
       const [product, departures] = await Promise.all([
         prisma.product.findUnique({ where: { id: target.productId }, select: { id: true, ...PRODUCT_CACHE_SELECT } }),
         prisma.productDeparture.findMany({ where: { productId: target.productId }, orderBy: { departureDate: 'asc' } }),
@@ -179,27 +178,6 @@ export function createLiveRecollectOps(prisma: PrismaClient, opts: LiveRecollect
       } finally {
         await session.close()
       }
-    },
-
-    async writeHanjinFlight(productId, flight, meta) {
-      await prisma.$transaction(async (tx) => {
-        const row = await tx.product.findUnique({ where: { id: productId }, select: { rawMeta: true } })
-        let rm: Record<string, unknown> = {}
-        try {
-          const parsed = row?.rawMeta ? (JSON.parse(row.rawMeta) as unknown) : {}
-          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) rm = parsed as Record<string, unknown>
-        } catch {
-          throw new Error(`rawMeta_not_json ${productId}`)
-        }
-        const ss = (rm.structuredSignals && typeof rm.structuredSignals === 'object' ? rm.structuredSignals : {}) as Record<string, unknown>
-        const f = flight as { outbound?: { flightNo?: string | null } | null; inbound?: { flightNo?: string | null } | null; airlineName?: string | null }
-        const nextSs: Record<string, unknown> = { ...ss, flightStructured: flight }
-        if (!ss.outboundFlightNo && f.outbound?.flightNo) nextSs.outboundFlightNo = f.outbound.flightNo
-        if (!ss.inboundFlightNo && f.inbound?.flightNo) nextSs.inboundFlightNo = f.inbound.flightNo
-        if (!ss.airlineName && f.airlineName) nextSs.airlineName = f.airlineName
-        const next = { ...rm, structuredSignals: nextSs, parse2Recollect1206: { at: meta.at, rawKeys: meta.rawKeys } }
-        await tx.product.update({ where: { id: productId }, data: { rawMeta: JSON.stringify(next) } })
-      })
     },
 
     async collectDepartures(target, _fetchImpl) {

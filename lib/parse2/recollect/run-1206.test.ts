@@ -39,7 +39,6 @@ function harness(statusFor: (url: string) => number, opts?: { depsEmpty?: boolea
       await fx(`https://www.hanjintravel.com/event/${t.evtNo}`)
       return { flight: { outbound: { flightNo: 'KE1' }, inbound: { flightNo: 'KE2' } } }
     },
-    writeHanjinFlight: async (id) => void events.push(`writeFlight:${id}`),
     collectDepartures: async (t) => {
       // 수집 함수는 전역 fetch 를 쓴다 → 여기서는 guard.fetch 로 흉내. 오류를 안에서 삼키는 경우도 흉내.
       try {
@@ -91,13 +90,17 @@ describe('재수집 대상·상한', () => {
 })
 
 describe('재수집 실행', () => {
-  it('정상: 원문 저장 → 백업 → 쓰기 순서, 노랑 일정은 원문만(schedule 쓰기 0)', async () => {
+  it('정상: 한진은 원문 저장만(상품 칸 쓰기 0·백업 없음), 나머지는 원문 저장 → 백업 → 쓰기 순서, 노랑 일정은 원문만(schedule 쓰기 0)', async () => {
     const h = harness(() => 200)
     const r = await runRecollect1206(h.ops, h.guard, T(4))
-    expect(r.counts.written).toBe(4)
+    expect(r.counts.written).toBe(3)
+    expect(r.counts.raw_saved).toBe(1)
+    expect(r.rows[0]!.status).toBe('raw_saved')
+    expect(r.rows[0]!.written).toEqual({})
+    expect(r.rows[0]!.backupKey).toBeNull()
     expect(r.httpCalls).toBe(5)
     expect(h.events).toEqual([
-      'put:hanjintour', 'put:parse2-recollect-1206:backup', 'writeFlight:p1',
+      'put:hanjintour',
       'put:hanatour', 'put:parse2-recollect-1206:backup', 'writeDeps:p2',
       'put:ybtour', 'put:parse2-recollect-1206:backup', 'writeDeps:p3', 'put:ybtour',
       'put:verygoodtour', 'put:parse2-recollect-1206:backup', 'writeDeps:p4',
@@ -112,7 +115,7 @@ describe('재수집 실행', () => {
   it('403 한 번이면 그 작업은 정지, 남은 작업은 공급사에 안 가고 not_run, 쓰기 0', async () => {
     const h = harness((u) => (u.includes('hanatour') ? 403 : 200))
     const r = await runRecollect1206(h.ops, h.guard, T(4))
-    expect(r.rows.map((x) => x.status)).toEqual(['written', 'stopped', 'not_run', 'not_run'])
+    expect(r.rows.map((x) => x.status)).toEqual(['raw_saved', 'stopped', 'not_run', 'not_run'])
     expect(r.stop?.reason).toBe('http_403')
     expect(r.httpCalls).toBe(2)
     expect(h.events.filter((e) => e.startsWith('writeDeps'))).toEqual([])
@@ -130,7 +133,8 @@ describe('재수집 실행', () => {
   it('백업 저장이 실패하면 쓰지 않고 멈춘다', async () => {
     const h = harness(() => 200, { backupFails: true })
     const r = await runRecollect1206(h.ops, h.guard, T(3))
-    expect(r.rows.map((x) => x.status)).toEqual(['error', 'not_run', 'not_run'])
+    // 한진(첫 작업)은 이제 백업·쓰기 없이 원문 저장만이라 성공, 백업이 필요한 하나투어에서 실패해 멈춘다
+    expect(r.rows.map((x) => x.status)).toEqual(['raw_saved', 'error', 'not_run'])
     expect(h.events.some((e) => e.startsWith('write'))).toBe(false)
   })
 
@@ -187,5 +191,22 @@ describe('1회 플래그', () => {
     expect((store.get(RECOLLECT_1206_RUN_KEY) as { lastFinishedAt?: Date }).lastFinishedAt).toBeInstanceOf(Date)
     const second = await tickRecollect1206(db, () => h.ops, { swapGlobalFetch: false })
     expect(second).toEqual({ ran: false, why: 'already_claimed' })
+  })
+})
+
+describe('한진 화면 실행은 상품 칸을 쓰지 않는다(코드로 보장)', () => {
+  it('실행 인터페이스·운영 구현에 한진 상품 칸 쓰기 함수가 없다', async () => {
+    const { createLiveRecollectOps } = await import('@/lib/parse2/recollect/ops-live-1206')
+    const ops = createLiveRecollectOps({} as never)
+    expect('writeHanjinFlight' in ops).toBe(false)
+  })
+  it('한진 실행 소스(run-1206·ops-live-1206·ops-live-1206c-content)에 상품 칸 쓰기 호출이 없다', async () => {
+    const { readFileSync } = await import('node:fs')
+    for (const f of ['lib/parse2/recollect/run-1206.ts', 'lib/parse2/recollect/ops-live-1206.ts', 'lib/parse2/recollect/ops-live-1206c-content.ts']) {
+      const src = readFileSync(f, 'utf8')
+      expect(src, f).not.toMatch(/writeHanjinFlight/)
+      expect(src, f).not.toMatch(/\.product\.(update|updateMany|upsert|create|createMany|delete|deleteMany)\s*\(/)
+      expect(src, f).not.toMatch(/\$executeRaw|\$queryRawUnsafe/)
+    }
   })
 })
