@@ -380,7 +380,7 @@ export function extractKyowontourMonthEvtDepartYmds(root: Record<string, unknown
   return [...new Set(out)]
 }
 
-function buildKyowontourDepartDateHeaders(
+export function buildKyowontourDepartDateHeaders(
   options?: KyowontourCalendarRangeOptions,
 ): Record<string, string> {
   const referer = (options?.refererUrl ?? '').trim()
@@ -396,7 +396,7 @@ function buildKyowontourDepartDateHeaders(
   }
 }
 
-async function postDifferentDepartDateMonth(args: {
+export async function postDifferentDepartDateMonth(args: {
   masterCode: string
   departMonth: string
   departDate: string
