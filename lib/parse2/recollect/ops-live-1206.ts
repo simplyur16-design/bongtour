@@ -7,6 +7,7 @@
 import type { PrismaClient } from '@prisma/client'
 import { createHanjintourScreenSession } from '@/lib/hanjintour-screen/collect'
 import { createScreenPacer } from '@/lib/hanjintour-screen/guard'
+import { createHanjintourScreenBlockSink } from '@/lib/hanjintour-screen/raw-store'
 import { parseHanjintourFlightsFromEventDetail } from '@/lib/flight-parser-hanjintour'
 import { addDaysUtcYmd, kstTodayYmd } from '@/lib/calendar-ymd'
 import { RULE_A_WINDOW_DAYS } from '@/lib/product-sales-policy'
@@ -83,7 +84,21 @@ function upsertModule(supplier: DepTarget['supplier']) {
   return updYbtour
 }
 
-export function createLiveRecollectOps(prisma: PrismaClient): RecollectOps {
+export type LiveRecollectOpsOptions = {
+  /**
+   * 한진 화면 범위. 기본 { months: 0, schedule: false } = 상세 화면만(항공).
+   * 1206c 첫 1건 시험은 { months: 1, schedule: true } 로 달력 첫 달 칸·카드·일정까지 남겨 비교표(출발일 수·성인/아동/유아·상태·항공)를 만든다.
+   */
+  hanjinScreen?: { months: number; schedule: boolean }
+}
+
+/** 막힘 화면 저장(비공개) — hanjintour-screen-block/<코드>/<시각>.html·.png·.json */
+const hanjinBlockSink = createHanjintourScreenBlockSink((objectKey, body, contentType) =>
+  uploadStorageObjectPrivate({ objectKey, body, contentType }),
+)
+
+export function createLiveRecollectOps(prisma: PrismaClient, opts: LiveRecollectOpsOptions = {}): RecollectOps {
+  const hanjinScope = opts.hanjinScreen ?? { months: 0, schedule: false }
   const window = () => {
     const from = kstTodayYmd()
     return { from, to: addDaysUtcYmd(from, RULE_A_WINDOW_DAYS) }
@@ -115,10 +130,15 @@ export function createLiveRecollectOps(prisma: PrismaClient): RecollectOps {
     },
 
     async collectHanjinFlight(target) {
-      // 상세 화면(gdsNo+evtNo)을 사람처럼 열고, 화면이 받은 행사 상세(event-detail) 원문에서 항공을 읽는다. 달력은 누르지 않음(항공만).
-      const session = createHanjintourScreenSession({ pacer: hanjinScreenPacer })
+      // 상세 화면(gdsNo+evtNo)을 사람처럼 열고, 화면이 받은 행사 상세(event-detail) 원문에서 항공을 읽는다.
+      const session = createHanjintourScreenSession({ pacer: hanjinScreenPacer, blockSink: hanjinBlockSink })
       try {
-        const raw = await session.collect({ gdsNo: target.code, evtNo: target.evtNo, months: 0, schedule: false })
+        const raw = await session.collect({
+          gdsNo: target.code,
+          evtNo: target.evtNo,
+          months: hanjinScope.months,
+          schedule: hanjinScope.schedule,
+        })
         const hit = [...raw.network]
           .reverse()
           .find((n) => n.status === 200 && n.path === '/api/v1/dp/display/event-detail' && (n.query ?? '').includes(target.evtNo) && n.json != null)
@@ -126,6 +146,8 @@ export function createLiveRecollectOps(prisma: PrismaClient): RecollectOps {
           flight: hit ? parseHanjintourFlightsFromEventDetail(hit.json) : null,
           screenRaw: raw,
           screenStop: raw.stop?.reason ?? null,
+          screenStopUrl: raw.stop?.url ?? null,
+          screenBlockKeys: raw.stop?.artifacts ?? [],
         }
       } finally {
         await session.close()

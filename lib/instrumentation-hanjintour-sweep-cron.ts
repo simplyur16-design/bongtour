@@ -41,9 +41,11 @@ async function tickHanjintourSweepCron() {
     if (await deferIfRecollect1206Active('hanjintour-sweep-cron', prisma)) return
     // 한진은 화면 방식(사장님 22:37 '한진은 API가 안될거야 화면녹화형으로 변경해'): 사람처럼 화면을 열고 누른다. 화면 원문은 NCloud hanjintour/<코드>/<해시>.json
     const { createHanjintourScreenClient } = await import('@/lib/hanjintour-screen/screen-client')
-    const { saveHanjintourScreenRaw } = await import('@/lib/hanjintour-screen/raw-store')
+    const { saveHanjintourScreenRaw, createHanjintourScreenBlockSink } = await import('@/lib/hanjintour-screen/raw-store')
     const { uploadStorageObjectPrivate } = await import('@/lib/object-storage')
     const client = createHanjintourScreenClient({
+      // 막히면 그 화면 HTML·스크린샷을 hanjintour-screen-block/<코드>/<시각>.html·.png 로 남긴다
+      blockSink: createHanjintourScreenBlockSink((objectKey, body, contentType) => uploadStorageObjectPrivate({ objectKey, body, contentType })),
       rawSink: async (raw) => {
         try {
           await saveHanjintourScreenRaw(raw, (objectKey, value) =>
@@ -76,6 +78,7 @@ async function tickHanjintourSweepCron() {
       skipped: summary.skipped,
       skipReasons: summary.skipReasons,
       stoppedReason: summary.stoppedReason,
+      screenBlockArtifacts: client.blockArtifacts(),
       held: summary.held,
       excluded: summary.excluded,
     })

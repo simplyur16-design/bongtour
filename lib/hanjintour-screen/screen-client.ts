@@ -11,7 +11,7 @@
  * 막힘(403·429·차단 페이지·빈 화면·상세 미표시)이면 HanjintourBlockedError 로 바꿔 던져 기존 '멈춤 사유'(hanjinWalkStopReason) 가 그대로 멈추게 한다.
  */
 import { HanjintourBlockedError, HANJINTOUR_SITE_NO, type HanjintourCallLog, type HanjintourClient } from '@/lib/hanjintour-http'
-import { createHanjintourScreenSession, HANJINTOUR_SCREEN_BASE, type HanjintourScreenSession } from '@/lib/hanjintour-screen/collect'
+import { createHanjintourScreenSession, HANJINTOUR_SCREEN_BASE, type HanjintourScreenSession, type ScreenSessionDeps } from '@/lib/hanjintour-screen/collect'
 import type { HanjintourScreenNetworkRow, HanjintourScreenRaw } from '@/lib/hanjintour-screen/types'
 
 export class HanjintourScreenMissingError extends Error {
@@ -27,6 +27,8 @@ export type ScreenClientOptions = {
   months?: number
   /** 상품 화면 원문을 받을 곳(NCloud 저장 등) */
   rawSink?: (raw: HanjintourScreenRaw) => Promise<void>
+  /** 막힘 화면 HTML·스크린샷 저장(세션을 직접 넘기지 않을 때만 씀) */
+  blockSink?: ScreenSessionDeps['blockSink']
 }
 
 function stopToBlocked(reason: string, part: string): HanjintourBlockedError {
@@ -38,8 +40,10 @@ function pick(rows: HanjintourScreenNetworkRow[], path: string, ok?: (r: Hanjint
   return hit ? hit.json : undefined
 }
 
-export function createHanjintourScreenClient(opts: ScreenClientOptions = {}): HanjintourClient & { close: () => Promise<void> } {
-  const session = opts.session ?? createHanjintourScreenSession()
+export function createHanjintourScreenClient(
+  opts: ScreenClientOptions = {},
+): HanjintourClient & { close: () => Promise<void>; blockArtifacts: () => string[] } {
+  const session = opts.session ?? createHanjintourScreenSession(opts.blockSink ? { blockSink: opts.blockSink } : {})
   const log: HanjintourCallLog[] = []
   let calls = 0
   let current: { gdsNo: string; raw: HanjintourScreenRaw } | null = null
@@ -129,5 +133,7 @@ export function createHanjintourScreenClient(opts: ScreenClientOptions = {}): Ha
       return product(gdsNo, evtNo)
     },
     close: () => session.close(),
-  } as HanjintourClient & { close: () => Promise<void>; openDetail: (g: string, e: string | null) => Promise<HanjintourScreenRaw> }
+    /** 막힘 화면 저장 키(hanjintour-screen-block/…) */
+    blockArtifacts: (): string[] => (typeof session.blockArtifacts === 'function' ? session.blockArtifacts() : []),
+  } as HanjintourClient & { close: () => Promise<void>; blockArtifacts: () => string[]; openDetail: (g: string, e: string | null) => Promise<HanjintourScreenRaw> }
 }

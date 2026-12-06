@@ -48,5 +48,17 @@ export type HanjintourScreenRaw = {
   network: HanjintourScreenNetworkRow[]
   log: string[]
   failures: string[]
-  stop: { reason: string; url: string; at: string } | null
+  /** 막힘 사유. artifacts = 그 화면 HTML·스크린샷 NCloud 키(hanjintour-screen-block/<코드>/<시각>.html·.png) */
+  stop: { reason: string; url: string; at: string; artifacts?: string[] } | null
+}
+
+/** 막힘(차단·메인 넘어감·빈 화면 등)으로 멈춘 그 순간의 화면 */
+export type HanjintourScreenBlockCapture = {
+  gdsNo: string | null
+  reason: string
+  url: string
+  finalUrl: string | null
+  at: string
+  html: string | null
+  png: Buffer | null
 }

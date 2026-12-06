@@ -61,6 +61,7 @@ import type {
   HanjintourScreenMonth,
   HanjintourScreenNetworkRow,
   HanjintourScreenRaw,
+  HanjintourScreenBlockCapture,
 } from '@/lib/hanjintour-screen/types'
 
 export const HANJINTOUR_SCREEN_BASE = 'https://www.hanjintravel.com'
@@ -87,6 +88,8 @@ export type ScreenSessionDeps = {
   launch?: () => Promise<Browser>
   pacer?: ScreenPacer
   now?: () => Date
+  /** 막힘으로 멈출 때 그 화면 HTML·스크린샷을 받아 저장하고 저장 키를 돌려준다(raw-store.ts createHanjintourScreenBlockSink) */
+  blockSink?: (c: HanjintourScreenBlockCapture) => Promise<string[]>
 }
 
 async function defaultLaunch(): Promise<Browser> {
@@ -101,7 +104,8 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
   let browser: Browser | null = null
   let ctx: BrowserContext | null = null
   let page: Page | null = null
-  let stopped: { reason: ScreenStopReason; url: string; at: string } | null = null
+  let stopped: { reason: ScreenStopReason; url: string; at: string; artifacts?: string[] } | null = null
+  let blockCaptured = false
   let busy = false
   let net: HanjintourScreenNetworkRow[] = []
   const pending: Promise<void>[] = []
@@ -152,6 +156,27 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
       )
     })
     return page
+  }
+
+  /** 멈춘 그 화면을 한 번만 남긴다(로컬 브라우저 안의 HTML·스크린샷이라 공급사 요청이 아님) */
+  async function captureBlock(gdsNo: string | null, log?: string[]): Promise<void> {
+    if (!stopped || blockCaptured) return
+    blockCaptured = true
+    let html: string | null = null
+    let png: Buffer | null = null
+    let finalUrl: string | null = null
+    if (page) {
+      finalUrl = page.url()
+      html = await page.content().catch(() => null)
+      png = await page.screenshot({ fullPage: true, timeout: 15_000 }).catch(() => null)
+    }
+    if (!deps.blockSink) return
+    try {
+      const keys = await deps.blockSink({ gdsNo, reason: stopped.reason, url: stopped.url, finalUrl, at: stopped.at, html, png })
+      stopped.artifacts = keys
+    } catch (e) {
+      log?.push(`block_capture_save_failed:${e instanceof Error ? e.name : 'error'}`)
+    }
   }
 
   /** 모든 화면 동작(열기·클릭)은 이 문을 지난다: 정지 확인 → 간격 → 동작 → 정지 확인 */
@@ -472,6 +497,7 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
       if (!(e instanceof HanjintourScreenStopError)) failures.push(`scrape_error: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       await Promise.allSettled(pending.splice(0))
+      await captureBlock(opts.gdsNo, log)
       raw.stop = stopped
       busy = false
     }
@@ -503,9 +529,11 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
       return { network: rows, pageText, finalUrl: p.url(), stop: stopped }
     } catch (e) {
       if (e instanceof HanjintourScreenStopError) return { network: rows, pageText: '', finalUrl: url, stop: stopped }
+      // (막힘 화면은 finally 의 captureBlock 이 남기고, 돌려준 stop 객체에 artifacts 가 채워진다)
       throw e
     } finally {
       await Promise.allSettled(pending.splice(0))
+      await captureBlock(null)
       busy = false
     }
   }
@@ -514,6 +542,8 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
     collect,
     visit,
     stopped: () => stopped,
+    /** 막힘 화면 저장 키(없으면 빈 배열) */
+    blockArtifacts: () => stopped?.artifacts ?? [],
     actionCount: () => pacer.actionCount(),
     async close() {
       await ctx?.close().catch(() => undefined)
