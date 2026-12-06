@@ -112,4 +112,34 @@ describe('참좋은 내용 파서 — 저장 원문(페이지 본문) 5샘플 �
     expect(why(run('JPP843-261119LJW').optionalTours.count)).toBe('NOT_IN_RAW')
     expect(why(run('CPP255-270401').optionalTours.count)).toBe('NOT_IN_RAW')
   })
+
+  it('안내 칸: 미팅·최소 출발 인원·인솔자·예약 안내·아동 기준·선택관광 안내를 페이지 문구에서 읽고, 없으면 NOT_IN_RAW(미파싱 사유 0)', () => {
+    const n = (c: string) => run(c).notices
+    expect(v(n('APP9274-261118TW5').meeting)).toBe('대구국제공항 2층 미팅 카운터 (19시00분) · 여정 표기: 대구공항 2층 미팅테이블 참좋은여행')
+    expect(v(n('CPP255-270401').meeting)).toMatch(/^인천국제공항 제 2터미널 3층 1번 출입구 17-18번 카운터 \(06:00\)/)
+    expect(v(n('EPP4119-261201EK').meeting)).toBe('인천국제공항 제1터미널(T1) 3층 N카운터 14번 출입구 앞 (20:00)')
+    expect(v(n('JPP843-261119LJW').meeting)).toBe('부산 김해국제공항 2층 5번 GATE 앞 (출발 2시간전)')
+    expect(why(n('APP1982-2612037C35').meeting)).toBe('NOT_IN_RAW') // 자유여행: 「공항 미팅 없습니다」
+    expect(['APP1982-2612037C35', 'APP9274-261118TW5', 'CPP255-270401', 'EPP4119-261201EK', 'JPP843-261119LJW'].map((c) => v(n(c).minimumDeparture))).toEqual([undefined, '최소 2명', undefined, '최소 20명 (최대 45명)', undefined])
+    expect(v(n('CPP255-270401').guideLeader)).toMatch(/인솔자는 동반하지 않습니다$/)
+    expect(v(n('EPP4119-261201EK').guideLeader)).toBe('인솔자 전 일정 (인천공항 출국 ~ 귀국 시까지) 동행')
+    expect(v(n('JPP843-261119LJW').guideLeader)).toBe('가이드 동행 (*10명 이상 출발 조건)')
+    expect(v(n('JPP843-261119LJW').childAgeBasis)).toMatch(/^아동요금 기준 .*6세미만 성인요금의 90% 적용됩니다/)
+    expect(v(n('APP9274-261118TW5').reservationNotice)).toMatch(/^예약 시 주의사항 \*최소출발 인원은 2명/)
+    expect(v(n('APP9274-261118TW5').reservationNotice)).not.toMatch(/선택관광 안내/)
+    expect(v(n('APP1982-2612037C35').mustKnow)).toBe(1)
+    expect(v(n('EPP4119-261201EK').highlight)).toMatch(/^1\. 유럽 전문 인솔자 전 일정/)
+    expect(v(n('APP9274-261118TW5').shoppingNotice)).toMatch(/^▶쇼핑센터\(3회 방문\)/)
+    for (const c of Object.keys(fx)) {
+      expect(v(n(c).optionalNotice), c).toMatch(/선택관광 참여여부는 자유롭게/)
+      for (const [k, g] of Object.entries(n(c))) expect(['RAW_HAS_VALUE_PARSED_EMPTY', 'AMBIGUOUS_IN_RAW', 'RAW_NOT_STORED'], `${c}.${k}`).not.toContain(why(g))
+    }
+  })
+
+  it('머무는 도시·나라: EPP4119 크란·오토차츠·그라츠도 나라가 값(사전 보충 3줄)', () => {
+    const st = run('EPP4119-261201EK').stays
+    expect(st.map((x) => v(x.city))).toEqual([undefined, '프라하', '체스키부데요비치', '크란', '오토차츠', '그라츠', '비엔나', '부다페스트', undefined, '인천'])
+    expect([3, 4, 5].map((i) => v(st[i]!.country))).toEqual(['슬로베니아', '크로아티아', '오스트리아'])
+  })
 })
+

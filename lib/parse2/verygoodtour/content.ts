@@ -302,6 +302,61 @@ function shopping(text: string): Parse2Content['shopping'] {
   }
 }
 
+/* ───────────── 안내 칸(미팅·최소 인원·인솔자·예약·아동·유의·핵심) ───────────── */
+
+const clipText = (t: string, n: number): string => {
+  const x = t.split(/\s*선택관광\s*안내\s*쇼핑\s*안내/u)[0]!.replace(/\s+/g, ' ').trim()
+  return x.length <= n ? x : x.slice(0, n).replace(/\s+\S*$/u, '').trim()
+}
+
+const DAY_MEET_RE = /미팅\s*시간\s*:\s*(.+?)\s+미팅\s*장소\s*:\s*(.+?)(?=\s+"|\s+미팅\s*피\s*켓|\s+담\s*당|\s+인\s*솔\s*자|\s+연락처|\s+현지\s*피켓|$)/u
+const HDR_MEET_RE = /미팅\s*장소\s+(.+?)\s+미팅\s*장소\s*보기/u
+const MIN_DEP_RE = /최소\s*출발\s*인원(?:은|이)?\s*(\d+)\s*명(?:\s*이상)?(?:\s*~\s*(\d+)\s*명\s*이하)?/u
+const NO_LEADER_RE = /[^.]{0,30}인솔자(?:는|가)?\s*동반하지\s*않습니다/u
+const LEADER_RE = /인솔자\s*전\s*일정\s*(?:\([^)]{0,30}\)\s*)?동행|가이드\s*동행\s*\(\*[^)]{1,20}\)/u
+
+export function verygoodNotices(text: string, ss: Record<string, unknown>): Parse2Content['notices'] {
+  const hit = (re: RegExp): RegExpExecArray | null => re.exec(text)
+  const N = (d: string): Got<string> => why<string>('NOT_IN_RAW', d, PAGE)
+  const day = hit(DAY_MEET_RE)
+  const hdr = hit(HDR_MEET_RE)
+  const dayPlace = day?.[2]?.trim()
+  const meetParts = [day ? `${dayPlace} (${day[1]!.trim()})` : null, hdr && !(dayPlace ?? '').includes(hdr[1]!.trim()) ? `여정 표기: ${hdr[1]!.trim().replace(/"/g, '')}` : null].filter((x): x is string => !!x)
+  const meeting: Got<string> = meetParts.length
+    ? val(meetParts.join(' · '), at('일차 미팅시간·미팅장소 / 여행여정 미팅장소'))
+    : /공항\s*미팅\s*(?:은\s*)?없/u.test(text)
+      ? N('자유여행: 원문에 「공항 미팅 없습니다」(미팅 안내 자체가 없음)')
+      : /미팅\s*(?:장소|시간)/u.test(text)
+        ? why<string>('RAW_HAS_VALUE_PARSED_EMPTY', '미팅 문구가 있는데 시간·장소 형식을 못 읽음', PAGE)
+        : N('원문에 미팅 안내 없음')
+  const mi = hit(MIN_DEP_RE)
+  const minimumDeparture: Got<string> = mi
+    ? val(`최소 ${mi[1]}명${mi[2] ? ` (최대 ${mi[2]}명)` : ''}`, at('예약 시 주의사항·최소 출발 인원'))
+    : N('원문 「최소 출발인원」 문구에 인원 숫자 없음(미달 시 처리 안내뿐)')
+  const no = hit(NO_LEADER_RE)
+  const yes = hit(LEADER_RE)
+  const guideLeader: Got<string> = no ? val(no[0].trim(), at('상품 안내(인솔자 동반 여부)')) : yes ? val(yes[0].trim(), at('상품 안내(인솔자·가이드 동행)')) : N('원문에 인솔자 동반 여부 문구 없음')
+  const rsv = hit(/예약\s*시\s*주의\s*사항\s*(.{0,420})/u)
+  const age = hit(/■\s*아동요금\s*기준\s*(.{0,260})/u)
+  const opt = hit(/\[선택관광\]\s*(.+?)(?=\s*가이드\s*및\s*인솔자가|\s*쇼핑\s*안내|$)/u)
+  const shop = hit(/▶\s*쇼핑센터[^▶]*?(?=\s+(?:고객상품평|이\s*상품은|여행상품은|1\.\s*구입하신)|$)/u)
+  const hl = hit(/추천\s*포인트\s*(.+?)(?=\s*(?:&radic;|√)?\s*Check\s*\d|$)/u)
+  const must = (text.match(/\[필독\]/g) ?? []).length
+  const ssOpt = typeof ss.optionalTourDisplayNoticeFinal === 'string' && ss.optionalTourDisplayNoticeFinal.trim() ? ss.optionalTourDisplayNoticeFinal.trim() : null
+  return {
+    mustKnow: must > 0 ? val(must, at('[필독] 안내')) : why<number>('NOT_IN_RAW', '원문에 [필독] 안내 없음', PAGE),
+    highlight: hl ? val(clipText(hl[1]!.replace(/&radic;|√/g, ''), 220), at('추천 포인트')) : N('원문에 추천 포인트 칸 없음'),
+    meeting,
+    optionalNotice: opt ? val(clipText(opt[1]!, 260), at('선택관광 안내')) : ssOpt ? val(ssOpt, { raw: 'db:rawMeta.structuredSignals.optionalTourDisplayNoticeFinal' }) : N('선택관광 안내 없음'),
+    shoppingNotice: shop ? val(clipText(shop[0], 260), at('▶쇼핑센터 안내')) : N('원문에 쇼핑센터 안내 줄 없음'),
+    hotelSummary: N('원문에 호텔 요약 칸 없음(호텔은 일차마다)'),
+    minimumDeparture,
+    guideLeader,
+    reservationNotice: rsv ? val(`예약 시 주의사항 ${clipText(rsv[1]!, 300)}`, at('예약 시 주의사항')) : N('원문에 예약 시 주의사항 칸 없음'),
+    childAgeBasis: age ? val(clipText(`아동요금 기준 ${age[1]!}`, 200), at('■ 아동요금 기준')) : N('원문에 아동요금 나이 기준 칸 없음'),
+  }
+}
+
 /* ───────────── 호출 ───────────── */
 
 export type VerygoodContentInput = {
@@ -344,7 +399,7 @@ export function parseVerygoodContentFromText(inp: VerygoodContentInput): Verygoo
   const ss = inp.ss ?? {}
   const textGot = (v: unknown, S: RawRef, none: string): Got<string> => (nz(v) ? val(nz(v), S) : why('NOT_IN_RAW', none, S))
   const mk = (a: string[], what: string): Got<string[]> => (a.length ? val(a, at(what)) : why('NOT_IN_RAW', `원문에 ${what} 없음`, PAGE))
-  const reserve = /예약\s*시\s*주의\s*사항|예약\s*안내/u.exec(text)
+  const N = verygoodNotices(text, ss)
   return {
     days: contentDays(sections),
     included: mk(ie.included, '포함사항'),
@@ -352,18 +407,7 @@ export function parseVerygoodContentFromText(inp: VerygoodContentInput): Verygoo
     singleRoom: singleRoom(text, ie.included, ie.excluded),
     optionalTours: optionalTours(text, inp.optstruct ?? []),
     shopping: shopping(text),
-    notices: {
-      mustKnow: why('NOT_IN_RAW', '원문 본문에 「꼭 확인」 항목 칸 없음', PAGE),
-      highlight: why('NOT_IN_RAW', '원문 본문에 핵심 포인트 칸 없음', PAGE),
-      meeting: /미팅\s*(?:장소|시간)|집결/u.test(text) ? why('AMBIGUOUS_IN_RAW', '미팅 문구가 일정 본문에 섞여 있음', PAGE) : why('NOT_IN_RAW', '원문에 미팅 안내 칸 없음', PAGE),
-      optionalNotice: textGot(ss.optionalTourDisplayNoticeFinal, { raw: 'db:rawMeta.structuredSignals.optionalTourDisplayNoticeFinal' }, '선택관광 안내 없음'),
-      shoppingNotice: textGot(ss.shoppingNoticeRaw, { raw: 'db:rawMeta.structuredSignals.shoppingNoticeRaw' }, '쇼핑 안내 없음'),
-      hotelSummary: why('NOT_IN_RAW', '원문에 호텔 요약 칸 없음(호텔은 일차마다)', PAGE),
-      minimumDeparture: textGot(ss.minimumDepartureText, { raw: 'db:rawMeta.structuredSignals.minimumDepartureText' }, '최소 출발 인원 없음'),
-      guideLeader: why('NOT_IN_RAW', '원문에 인솔자·가이드 안내 칸 없음', PAGE),
-      reservationNotice: reserve ? why('AMBIGUOUS_IN_RAW', '예약 안내 제목만 확인(본문 범위 불명)', PAGE) : why('NOT_IN_RAW', '원문에 예약 안내 칸 없음', PAGE),
-      childAgeBasis: why('NOT_IN_RAW', '원문에 아동 나이 기준 칸 없음', PAGE),
-    },
+    notices: N,
     storedOptionalJunk: storedOptionalJunk(inp.optstruct ?? []),
     sections,
     free: sections.map((s) => verygoodFreeDay(s)),
