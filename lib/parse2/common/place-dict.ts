@@ -71,6 +71,7 @@ export const PLACE_DICT_COUNTRIES: Record<string, string> = {
   "saipan": "사이판",
   "saudi-arabia": "사우디아라비아",
   "singapore": "싱가포르",
+  "slovakia": "슬로바키아",
   "slovenia": "슬로베니아",
   "south-africa": "남아프리카공화국",
   "spain": "스페인",
@@ -688,6 +689,15 @@ export const PLACE_DICT_SUPPLEMENT: Record<string, string> = {
   "이즈모": "japan",
   "옌뜨": "vietnam",
   "야나가와": "japan",
+  // 2026-12-07 한진 KW42678·KW42693 일차 도시 중 사전에 없던 도시(근거는 PR 본문 표: 한진 행사상세 나라 + 도시 소속 국가)
+  "플리트비체": "croatia",
+  "마카르스카": "croatia",
+  "린츠": "austria",
+  "브라티슬라바": "slovakia",
+  "크렘스안데어도나우": "austria",
+  "빌스호펜 안 데어 도나우": "germany",
+  "입스 안 데어 도나우": "austria",
+  "보히니": "slovenia",
 }
 /** 한국 출발 공항·지역(일정 도시 줄에 나오지만 방문지가 아님) */
 export const PLACE_DICT_KOREA_ORIGINS: readonly string[] = ["인천", "대구", "청주", "김해", "청주 출발", "부산", "김포", "제주", "광주", "무안", "양양"]
