@@ -20,6 +20,25 @@ export const RECOLLECT_FIXED_USER_AGENT =
 
 const SUPPLIER_HOST_RE = /(^|\.)(hanjintravel\.com|hanatour\.com|modetour\.com|ybtour\.co\.kr|verygoodtour\.com)$/i
 
+/** 공급사 코드(targets 의 supplier) ↔ 호스트 */
+const SUPPLIER_BY_DOMAIN: Record<string, string> = {
+  'hanjintravel.com': 'hanjintour',
+  'hanatour.com': 'hanatour',
+  'modetour.com': 'modetour',
+  'ybtour.co.kr': 'ybtour',
+  'verygoodtour.com': 'verygoodtour',
+}
+
+/** 공급사 요청이면 공급사 코드, 아니면 null */
+export function recollectSupplierOfUrl(url: string): string | null {
+  try {
+    const m = new URL(url).hostname.match(SUPPLIER_HOST_RE)
+    return m ? (SUPPLIER_BY_DOMAIN[m[2]!.toLowerCase()] ?? null) : null
+  } catch {
+    return null
+  }
+}
+
 export function isRecollectSupplierHost(url: string): boolean {
   try {
     return SUPPLIER_HOST_RE.test(new URL(url).hostname)
@@ -59,6 +78,15 @@ export type RecollectGuardDeps = {
    */
   isOwner?: () => boolean
   waitNonOwner?: () => Promise<void>
+  /**
+   * 'all'(기본, 1차 실행 1206): 어느 공급사든 막힘 신호 1번이면 전체 정지.
+   * 'supplier'(2차 실행 1206b, 봉실장 22:35): 막힌 공급사만 정지, 다른 공급사는 계속.
+   */
+  stopScope?: 'all' | 'supplier'
+  /** 공급사별 요청 간격(ms) — 없으면 RECOLLECT_GAP_MIN/MAX_MS */
+  gapBySupplier?: Record<string, { minMs: number; maxMs: number }>
+  /** 공급사별 시간당 상한 — 닿으면 멈추지 않고 가장 오래된 요청이 1시간을 넘길 때까지 기다린다 */
+  hourlyCapBySupplier?: Record<string, number>
 }
 
 function requestUrl(input: Parameters<typeof fetch>[0]): string {
@@ -77,24 +105,49 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
   let held = 0
   let lastEndMs = 0
   let stopped: { reason: RecollectStopReason; url: string } | null = null
+  const stoppedBySupplier = new Map<string, { reason: RecollectStopReason; url: string }>()
+  const sentAtBySupplier = new Map<string, number[]>()
+  const perSupplier = deps.stopScope === 'supplier'
   const log: RecollectHttpLogRow[] = []
   let captured: RecollectCapturedResponse[] = []
 
+  const stopOf = (url: string) => (perSupplier ? stoppedBySupplier.get(recollectSupplierOfUrl(url) ?? '') ?? null : stopped)
+
   const stop = (reason: RecollectStopReason, url: string): never => {
     if (!stopped) stopped = { reason, url }
+    const sup = recollectSupplierOfUrl(url) ?? ''
+    if (!stoppedBySupplier.has(sup)) stoppedBySupplier.set(sup, { reason, url })
     log.push({ url, status: null, at: now().toISOString(), stop: reason })
     throw new RecollectHardStopError(reason, url)
   }
 
+  const waitHourly = async (sup: string) => {
+    const limit = deps.hourlyCapBySupplier?.[sup]
+    if (!limit) return
+    const list = sentAtBySupplier.get(sup) ?? []
+    for (;;) {
+      const t = now().getTime()
+      while (list.length > 0 && t - list[0]! >= 3_600_000) list.shift()
+      if (list.length < limit) break
+      await sleep(list[0]! + 3_600_000 - t + 1_000)
+    }
+    sentAtBySupplier.set(sup, list)
+  }
+
   const one = async (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> => {
     const url = requestUrl(input)
-    if (stopped) return stop(stopped.reason, url)
+    const sup = recollectSupplierOfUrl(url) ?? ''
+    const already = stopOf(url)
+    if (already) return stop(already.reason, url)
     if (calls >= cap) return stop('http_cap', url)
+    await waitHourly(sup)
     if (lastEndMs > 0) {
-      const gap = RECOLLECT_GAP_MIN_MS + Math.floor(random() * (RECOLLECT_GAP_MAX_MS - RECOLLECT_GAP_MIN_MS + 1))
+      const g = deps.gapBySupplier?.[sup] ?? { minMs: RECOLLECT_GAP_MIN_MS, maxMs: RECOLLECT_GAP_MAX_MS }
+      const gap = g.minMs + Math.floor(random() * (g.maxMs - g.minMs + 1))
       await sleep(gap)
     }
     calls += 1
+    if (deps.hourlyCapBySupplier?.[sup]) sentAtBySupplier.set(sup, [...(sentAtBySupplier.get(sup) ?? []), now().getTime()])
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
     headers.set('User-Agent', RECOLLECT_FIXED_USER_AGENT)
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
@@ -138,6 +191,10 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
     /** 실행 동안 붙잡았던 다른 정기 작업 요청 수(재수집 요청 수에 안 들어감) */
     heldCount: () => held,
     stopped: () => stopped,
+    /** 이 공급사가 막혔는지(stopScope 'all' 이면 전체 정지 여부와 같음) */
+    stoppedFor: (supplier: string) => (perSupplier ? stoppedBySupplier.get(supplier) ?? null : stopped),
+    /** 막힌 공급사별 정지 사유 */
+    stops: () => Object.fromEntries(stoppedBySupplier),
     log: () => [...log],
     /** 작업 하나가 끝날 때 그 작업 동안 받은 원문을 넘기고 비운다 */
     takeCaptured: (): RecollectCapturedResponse[] => {
