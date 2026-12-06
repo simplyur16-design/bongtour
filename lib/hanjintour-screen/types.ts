@@ -28,6 +28,18 @@ export type HanjintourScreenMonth = {
   clicks: HanjintourScreenDateClick[]
 }
 
+/** 내용 전용 수집(contentTabs)에서 탭 하나를 눌러 읽은 화면 */
+export type HanjintourScreenTabSnap = {
+  label: string
+  /** 그 탭 글자를 가진 누를 곳을 찾아 눌렀는가 */
+  clicked: boolean
+  at: string
+  /** 누른 뒤 화면 본문 글자 */
+  text: string | null
+  /** 누른 뒤 화면 HTML 전체(선택관광·쇼핑정보·준비물&유의사항 탭만 저장, 나머지는 null) */
+  html: string | null
+}
+
 /** NCloud `hanjintour/<코드>/<해시>.json` 으로 저장되는 화면 원문 한 건 */
 export type HanjintourScreenRaw = {
   kind: 'hanjintour-screen'
@@ -45,6 +57,8 @@ export type HanjintourScreenRaw = {
   modalHtml: string | null
   months: HanjintourScreenMonth[]
   scheduleText: string | null
+  /** 내용 전용 수집에서 눌러 읽은 탭들(일정표·호텔&관광정보·선택관광·쇼핑정보·준비물&유의사항). 없으면 undefined */
+  tabs?: HanjintourScreenTabSnap[]
   network: HanjintourScreenNetworkRow[]
   log: string[]
   failures: string[]

@@ -9,6 +9,12 @@
  * - 노랑 출발별 일정 2건은 원문 수집·저장과 출발일 upsert 까지만. Product.schedule 덮어쓰기는 일차 사진 칸을 지우므로
  *   이 실행기에서 하지 않는다(새 노랑 파서 PR 에서 저장 원문으로 반영).
  */
+import { stripHanjintourScreenImages } from '@/lib/hanjintour-screen/strip-images'
+import type { HanjintourScreenRaw } from '@/lib/hanjintour-screen/types'
+
+function isHanjinScreenRaw(x: unknown): x is HanjintourScreenRaw {
+  return !!x && typeof x === 'object' && (x as { kind?: unknown }).kind === 'hanjintour-screen' && Array.isArray((x as { network?: unknown }).network)
+}
 import { createHash } from 'node:crypto'
 import { RECOLLECT_1206_TARGETS, type RecollectTarget } from '@/lib/parse2/recollect/targets-1206'
 import {
@@ -203,9 +209,11 @@ export async function runRecollect1206(
         const got = await ops.collectHanjinFlight(target, guard.fetch)
         // 한진은 화면 방식(사장님 22:37): 화면 원문은 브라우저가 받아 guard 를 거치지 않으므로 여기서 따로 저장한다.
         if (got.screenRaw !== undefined) {
-          const body = JSON.stringify(got.screenRaw)
+          // 공급사 사진 주소는 저장하지 않는다(lib/hanjintour-screen/strip-images.ts)
+          const stripped = isHanjinScreenRaw(got.screenRaw) ? stripHanjintourScreenImages(got.screenRaw).raw : got.screenRaw
+          const body = JSON.stringify(stripped)
           const key = rawObjectKey(target.supplier, target.code, body)
-          await ops.putPrivateJson(key, got.screenRaw)
+          await ops.putPrivateJson(key, stripped)
           row.rawKeys.push(key)
         }
         // 막힘(차단·메인 넘어감·빈 화면)이면 그 화면 HTML·스크린샷 경로를 남기고 정지(1206b 이후: 그 공급사만)

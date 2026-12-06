@@ -23,11 +23,14 @@ import {
   screenKindOfUrl,
   NO_CARDS_FAILURE,
   OPEN_MODAL_CLICKER_SELECTOR,
+  limitDateCells,
   OPEN_MODAL_FAILURE,
   PWD_NUDGE_BUTTON_RE,
   SCHEDULE_BLOCK_SELECTOR,
   SCHEDULE_EXPAND_SELECTOR,
   SCHEDULE_TAB_SELECTOR,
+  CONTENT_TABS,
+  findContentTabIndex,
   VIEWPORT,
   assertHanjintravelUrl,
   calendarCellDedupeKey,
@@ -68,6 +71,7 @@ import type {
   HanjintourScreenMonth,
   HanjintourScreenNetworkRow,
   HanjintourScreenRaw,
+  HanjintourScreenTabSnap,
   HanjintourScreenBlockCapture,
 } from '@/lib/hanjintour-screen/types'
 
@@ -108,6 +112,13 @@ export type ScreenCollectOptions = {
   months: number
   /** 일정 탭 글자도 읽을지 */
   schedule?: boolean
+  /**
+   * 내용 전용(1206c-hanjin-content): 상세 화면을 열고 일정표·호텔&관광정보·선택관광·쇼핑정보·준비물&유의사항 탭을 차례로 눌러 그 화면 글자(와 HTML)를 남긴다.
+   * 출발일 변경 모달·달력·날짜 클릭은 하지 않는다(months 는 0 으로 쓴다).
+   */
+  contentTabs?: boolean
+  /** 달력에서 실제로 누르는 출발일 수 상한(사장님 01:07 「출발일 최대 3개만」). 없으면 그 달 가격 칸 전부 */
+  maxDateClicks?: number
 }
 
 export type ScreenSessionDeps = {
@@ -334,6 +345,7 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
     prevYm: string | null,
     clickCounter: { n: number },
     failures: string[],
+    maxClicks?: number,
   ): Promise<HanjintourScreenMonth> {
     const modal = calendarModal(p)
     const root = (await modal.locator(CALENDAR_MODAL_MARKER).count()) ? modal.locator(CALENDAR_MODAL_MARKER).first() : modal
@@ -373,7 +385,9 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
       const prev = byText.get(tkey)
       if (!prev || c.depth > prev.depth) byText.set(tkey, c)
     }
-    const cells = [...byText.values()].sort((a, b) => a.i - b.i)
+    const allCells = [...byText.values()].sort((a, b) => a.i - b.i)
+    // 상한은 한 상품 전체 기준(남은 칸 수만큼만 누른다)
+    const cells = limitDateCells(allCells, maxClicks, clickCounter.n)
     const month: HanjintourScreenMonth = { ym: ymFromCalendarHeader(calendarText) ?? ymFromText(calendarText) ?? prevYm, calendarText, clicks: [] }
     let inferredYm = month.ym
     for (const c of cells) {
@@ -487,6 +501,36 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
     return null
   }
 
+  /** 내용 탭들을 사람처럼 하나씩 누르고 그 화면을 남긴다. 탭을 못 찾거나 못 눌러도 정지가 아니라 failures 에 적고 다음 탭으로(막힘 신호는 act 가 던진다) */
+  async function readContentTabs(p: Page, log: string[], failures: string[]): Promise<HanjintourScreenTabSnap[]> {
+    const out: HanjintourScreenTabSnap[] = []
+    for (const tab of CONTENT_TABS) {
+      const snap: HanjintourScreenTabSnap = { label: tab.label, clicked: false, at: now().toISOString(), text: null, html: null }
+      out.push(snap)
+      try {
+        const els = p.locator(SCHEDULE_TAB_SELECTOR)
+        const texts = await els.evaluateAll((list) => list.map((el) => el.textContent ?? ''))
+        const idx = findContentTabIndex(texts, tab.re)
+        if (idx < 0) {
+          failures.push(`content_tab_not_found: ${tab.label}`)
+          continue
+        }
+        const el = els.nth(idx)
+        await el.scrollIntoViewIfNeeded({ timeout: 10_000 }).catch(() => undefined)
+        await act(() => el.click({ timeout: 10_000 }), LEGACY_WAITS_MS.scheduleAfterTab)
+        snap.clicked = true
+        snap.at = now().toISOString()
+        snap.text = await bodyText(p)
+        if (tab.keepHtml) snap.html = await p.content()
+        log.push(`content_tab_clicked:${tab.label}`)
+      } catch (e) {
+        if (e instanceof HanjintourScreenStopError) throw e
+        failures.push(`content_tab: ${tab.label} / ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`)
+      }
+    }
+    return out
+  }
+
   async function collect(opts: ScreenCollectOptions): Promise<HanjintourScreenRaw> {
     if (busy) throw new Error('hanjintour screen: 동시 수집 금지(세션당 1개)')
     busy = true
@@ -554,7 +598,7 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
             const counter = { n: 0 }
             let ym: string | null = ymFromCalendarHeader(raw.modalText) ?? ymFromText(raw.modalText)
             for (let m = 0; m < opts.months; m++) {
-              const month = await walkMonth(p, url, ym, counter, failures)
+              const month = await walkMonth(p, url, ym, counter, failures, opts.maxDateClicks)
               raw.months.push(month)
               ym = month.ym
               if (m + 1 >= opts.months) break
@@ -570,6 +614,7 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
         }
       }
       if (opts.schedule) raw.scheduleText = await readSchedule(p, log)
+      if (opts.contentTabs) raw.tabs = await readContentTabs(p, log, failures)
     } catch (e) {
       if (!(e instanceof HanjintourScreenStopError)) failures.push(`scrape_error: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
