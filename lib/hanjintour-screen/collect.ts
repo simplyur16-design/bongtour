@@ -121,6 +121,11 @@ export type ScreenCollectOptions = {
   contentTabs?: boolean
   /** 달력에서 실제로 누르는 출발일 수 상한(사장님 01:07 「출발일 최대 3개만」). 없으면 그 달 가격 칸 전부 */
   maxDateClicks?: number
+  /**
+   * 상품 하나의 상세가 안 열린 것(detail_not_rendered: 마감·노출 안 됨 등 — 차단 신호가 아님)이면, 그 상품의 정지 화면·사유를 남기고 세션은 계속 쓴다(다음 상품을 열 수 있음).
+   * 403·429·5xx·차단 페이지·빈 화면 등 나머지 정지는 이 옵션과 무관하게 세션 전체를 멈춘다.
+   */
+  continueAfterDetailNotRendered?: boolean
 }
 
 export type ScreenSessionDeps = {
@@ -579,6 +584,7 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
     const url = hanjintourDetailUrl(opts.gdsNo, opts.evtNo, opts.dspCtgNo)
     assertHanjintravelUrl(url)
     net = []
+    diag.length = 0 // 진단은 상품마다 따로(막힘 저장 json 에 그 상품 화면 것만)
     const log: string[] = []
     const failures: string[] = []
     const raw: HanjintourScreenRaw = {
@@ -665,6 +671,10 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
       if (!raw.finalUrl && page) raw.finalUrl = page.url()
       await captureBlock(opts.gdsNo, log)
       raw.stop = stopped
+      if (opts.continueAfterDetailNotRendered && stopped?.reason === 'detail_not_rendered') {
+        stopped = null
+        blockCaptured = false
+      }
       busy = false
     }
     return raw

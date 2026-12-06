@@ -43,7 +43,7 @@ const rawFor = (code: string, over: Partial<HanjintourScreenRaw> = {}): Hanjinto
   ...over,
 })
 
-function makeOps(opts: { stopAt?: string; throwAt?: Set<string>; registered?: Set<string> } = {}) {
+function makeOps(opts: { stopAt?: string; stopReason?: string; throwAt?: Set<string>; registered?: Set<string> } = {}) {
   const puts = new Map<string, unknown>()
   const opened: string[] = []
   const ops: HanjinContentOps = {
@@ -52,8 +52,10 @@ function makeOps(opts: { stopAt?: string; throwAt?: Set<string>; registered?: Se
     collect: async (t) => {
       opened.push(t.code)
       if (opts.throwAt?.has(t.code)) throw new Error('boom')
-      if (t.code === opts.stopAt)
-        return { raw: rawFor(t.code, { stop: { reason: 'detail_not_rendered', url: 'u', at: 't' } }), stop: { reason: 'detail_not_rendered', url: 'u', blockKeys: ['hanjintour-screen-block/x.html'] } }
+      if (t.code === opts.stopAt) {
+        const reason = opts.stopReason ?? 'http_403'
+        return { raw: rawFor(t.code, { stop: { reason: reason as never, url: 'u', at: 't' } }), stop: { reason, url: 'u', blockKeys: ['hanjintour-screen-block/x.html'] } }
+      }
       return { raw: rawFor(t.code) }
     },
     putPrivateJson: async (k, v) => void puts.set(k, v),
@@ -69,9 +71,9 @@ describe('한진 내용 전용 수집 실행기 (공급사 요청·DB 상품 쓰
     expect(targets.map((t) => t.code)).not.toContain('KW41B17')
     expect(targets.length).toBe(5)
   })
-  it('일회용 키는 content3(content2 는 03:25 empty_screen 으로 닫혀 못 씀), 대상 5개는 그대로, 정기 수집 미루기 표시 키도 같은 이름', () => {
-    expect(RECOLLECT_1206C_HANJIN_CONTENT.requestKey).toBe('parse2-recollect-1206c-hanjin-content3:request')
-    expect(RECOLLECT_1206C_HANJIN_CONTENT.runKey).toBe('parse2-recollect-1206c-hanjin-content3:run')
+  it('일회용 키는 content4(content2 03:25 empty_screen·content3 03:55 detail_not_rendered 로 닫혀 못 씀), 대상 5개는 그대로, 정기 수집 미루기 표시 키도 같은 이름', () => {
+    expect(RECOLLECT_1206C_HANJIN_CONTENT.requestKey).toBe('parse2-recollect-1206c-hanjin-content4:request')
+    expect(RECOLLECT_1206C_HANJIN_CONTENT.runKey).toBe('parse2-recollect-1206c-hanjin-content4:run')
     expect(RECOLLECT_1206C_HANJIN_CONTENT.runKey).toBe(RECOLLECT_1206C_HANJIN_CONTENT_RUN_STATE_KEY)
     expect(targets.map((t) => t.code).sort()).toEqual(['KW41285', 'KW41B02', 'KW41C10', 'KW42678', 'KW42693'])
   })
@@ -91,9 +93,27 @@ describe('한진 내용 전용 수집 실행기 (공급사 요청·DB 상품 쓰
     const rep = await runHanjinContent(ops, three, { runId: 'r', reportKey: 'r/report.json' })
     expect(opened).toEqual([three[0]!.code, three[1]!.code])
     expect(rep.rows.map((r) => r.status)).toEqual(['saved', 'stopped', 'not_run'])
-    expect(rep.stop?.reason).toBe('detail_not_rendered')
+    expect(rep.stop?.reason).toBe('http_403')
     expect(rep.rows[1]!.blockKeys.length).toBe(1)
     expect([...puts.keys()].filter((k) => k.startsWith('hanjintour/')).length).toBe(2)
+  })
+  it.each(['empty_screen', 'block_page', 'http_429', 'http_500'])('차단 신호 %s 는 전체 정지', async (reason) => {
+    const { ops, opened } = makeOps({ stopAt: three[0]!.code, stopReason: reason })
+    const rep = await runHanjinContent(ops, three, { runId: 'r', reportKey: 'r/report.json' })
+    expect(opened).toEqual([three[0]!.code])
+    expect(rep.rows.map((r) => r.status)).toEqual(['stopped', 'not_run', 'not_run'])
+    expect(rep.stop?.reason).toBe(reason)
+  })
+  it('상세가 안 열린 상품(detail_not_rendered·마감)은 그 상품만 사유 기록(skipped)하고 다음 상품으로 계속, 같은 상품 재시도 없음, 전체 정지 아님', async () => {
+    const { ops, opened, puts } = makeOps({ stopAt: three[0]!.code, stopReason: 'detail_not_rendered' })
+    const rep = await runHanjinContent(ops, three, { runId: 'r', reportKey: 'r/report.json' })
+    expect(opened).toEqual(three.map((t) => t.code))
+    expect(rep.rows.map((r) => r.status)).toEqual(['skipped', 'saved', 'saved'])
+    expect(rep.rows[0]!.detail).toContain('detail_not_rendered')
+    expect(rep.rows[0]!.blockKeys.length).toBe(1)
+    expect(rep.stop).toBeNull()
+    expect(rep.dbProductWrites).toBe(0)
+    expect([...puts.keys()].filter((k) => k.startsWith('hanjintour/')).length).toBe(3)
   })
   it('오류는 재시도 없이 다음 상품으로, 3연속이면 멈춘다', async () => {
     const { ops, opened } = makeOps({ throwAt: new Set(targets.slice(0, 4).map((t) => t.code)) })
