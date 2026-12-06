@@ -915,6 +915,8 @@ export function hanatourItnrSchdToFactDays(schdInfoList: HanatourItnrSchdDay[]):
     const optionalPlaces: string[] = []
     const supplierBits: string[] = []
     const cities: string[] = []
+    const placeCities: Array<string | null> = []
+    let currentCity: string | null = null
     for (const main of dayRow.schdMainInfoList ?? []) {
       const cat = String(main.schdCatgNm ?? '').trim()
       if (isHanatourItnrNonRouteCard(main)) continue
@@ -935,6 +937,7 @@ export function hanatourItnrSchdToFactDays(schdInfoList: HanatourItnrSchdDay[]):
         for (const c of [main.depCityNm, main.arriveCityNm]) {
           const t = String(c ?? '').trim()
           if (t && !cities.includes(t)) cities.push(t)
+          if (t) currentCity = t
         }
         const transport = hanatourItnrTransportLine(main)
         if (transport) {
@@ -947,7 +950,10 @@ export function hanatourItnrSchdToFactDays(schdInfoList: HanatourItnrSchdDay[]):
         for (const label of labels) fact.hotels.push(label)
         continue
       }
-      for (const label of labels) fact.places.push(label)
+      for (const label of labels) {
+        fact.places.push(label)
+        placeCities.push(currentCity)
+      }
       const sum = hanatourCardDaySummary(main)
       if (sum) supplierBits.push(sum)
     }
@@ -960,12 +966,14 @@ export function hanatourItnrSchdToFactDays(schdInfoList: HanatourItnrSchdDay[]):
     if (fact.places.length === 0 && optionalPlaces.length > 0) {
       // 문과장 1106: 원문 schdCatgNm=선택관광 — 포함 일정처럼 보이지 않도록 원문 구분 표기 유지
       fact.places.push(...optionalPlaces.slice(0, 7))
+      placeCities.length = 0
       fact.optionalTourOnly = true
     }
     if (supplierBits.length) {
       fact.supplierText = supplierBits.slice(0, 2).join(' ').replace(/\s+/g, ' ').trim().slice(0, 720)
     }
     if (cities.length) fact.cities = cities
+    if (placeCities.length === fact.places.length && placeCities.some(Boolean)) fact.placeCities = placeCities
     rows.push(fact)
   }
   return rows.sort((a, b) => a.day - b.day)

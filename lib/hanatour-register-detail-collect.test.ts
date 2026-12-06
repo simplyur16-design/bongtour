@@ -398,3 +398,25 @@ describe('hanatour register detail collect', () => {
     expect(rows[2]).toMatchObject({ currency: null, adultPrice: 0 })
   })
 })
+
+describe('하나투어 일차 방문지별 도시(이동 줄 순서)', () => {
+  it('방문지 카드는 그 앞 도시간이동 줄의 도시를 placeCities 로 가진다', async () => {
+    const { buildScheduleDaySupplierOriginalFromFactDay } = await import('./schedule-day-supplier-original')
+    const days = hanatourItnrSchdToFactDays([
+      {
+        schdDay: 3,
+        schdMainInfoList: [
+          { schdCatgNm: '도시간이동', depCityNm: '오타루' },
+          { schdCatgNm: '관광지', cardNm: '오타루 운하' },
+          { schdCatgNm: '도시간이동', depCityNm: '오타루', arriveCityNm: '삿포로' },
+          { schdCatgNm: '관광지', cardNm: '홋카이도 시계탑' },
+        ],
+      },
+    ] as never)
+    const d = days[0]!
+    expect(d.places.length).toBe(2)
+    expect(d.placeCities).toEqual(['오타루', '삿포로'])
+    const so = buildScheduleDaySupplierOriginalFromFactDay(d, 'hanatour')!
+    expect(so.items.filter((x) => x.name).map((x) => `${x.name}|${x.city}`)).toEqual(['오타루 운하|오타루', '홋카이도 시계탑|삿포로'])
+  })
+})

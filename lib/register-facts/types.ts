@@ -15,6 +15,8 @@ export type SupplierRegisterFactSource =
 export type RegisterFactScheduleDay = {
   day: number
   places: string[]
+  /** places 와 같은 순서 — 그 방문지를 만난 시점의 원문 도시(이동 줄 순서). 없으면 null */
+  placeCities?: Array<string | null>
   hotels: string[]
   meals: string[]
   transportNote: string | null

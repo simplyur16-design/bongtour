@@ -4,6 +4,7 @@
  * 일차·장소·일수·대상·항공 구간 변환을 여기서 한 번만 정의하고, 공급사 고유 판정(가격 원문·코드 규칙)은 공급사 파서에서 한다.
  * 값은 저장 원문에서 읽은 것만. 가격 추정·LLM 보정·다른 칸 대입 없음.
  */
+import { extractDayPlaces, isKoreaOrigin, placeCountryLabel } from './places'
 import { detectDomesticKoreaProduct } from '@/lib/register-ingest-reject-domestic-korea'
 import { isHealComposed } from '@/lib/parse2/hanjintour/parse'
 import { rawDayCountHints, rawFlightNoTokens } from '@/lib/parse2/common/validate'
@@ -29,7 +30,7 @@ export type StoredScheduleDay = {
   lunchText?: string | null
   dinnerText?: string | null
   supplierOriginal?: {
-    items?: Array<{ name?: string | null; text?: string | null; label?: string | null }> | null
+    items?: Array<{ name?: string | null; text?: string | null; label?: string | null; city?: string | null }> | null
     hotelText?: string | null
     breakfastText?: string | null
     lunchText?: string | null
@@ -154,6 +155,41 @@ export function storedDayTitle(title: string | null | undefined, rawItems: strin
   return miss.length ? why('AMBIGUOUS_IN_RAW', `저장 제목 토큰이 원문 items 에 없음: ${miss.join('·')}`, S) : val(t, S)
 }
 
+
+/**
+ * 일차 설명(우리가 다시 쓴 글)이 원문 사실과 어긋나는지 — 틀 문장(register-schedule-day-summary-finalize.ts:169·271-272·294-296·320-327)이 말하는
+ * 숙소·식사·출발/도착 도시·방문지가 저장 원문(items·hotelText·식사)에 있는지만 본다. 어긋난 항목 목록(비면 0).
+ */
+export function dayBodyFactCheck(desc: string, raw: { names: string[]; cities: string[]; hotel: string; meals: string[] }): string[] {
+  const n = (x: string) => x.replace(/\([^)]*\)/g, '').replace(/[\s·,/]+/g, '').toLowerCase()
+  const out: string[] = []
+  desc = desc.replace(/\([^)]*\)/g, ' ')
+  const hotelN = n(raw.hotel)
+  const m1 = desc.match(/숙소는\s*(.+?)입니다/u)
+  if (m1 && hotelN && !hotelN.includes(n(m1[1]!)) && !n(m1[1]!).includes(hotelN)) out.push(`숙소 '${m1[1]}' ≠ 원문 '${raw.hotel}'`)
+  if (m1 && !hotelN) out.push(`숙소 '${m1[1]}' 인데 원문 숙소 없음`)
+  const m2 = desc.match(/식사는\s*(.+?)(?:입니다|으로\s*제공됩니다)/u)
+  if (m2) {
+    const mealN = n(raw.meals.join(''))
+    for (const part of m2[1]!.split(/[,/]|\s{2,}/).map((x) => x.trim()).filter(Boolean)) {
+      const t = n(part.replace(/^(조식|중식|석식)\s*/, ''))
+      if (t && !mealN.includes(t)) out.push(`식사 '${part}' 가 원문 식사에 없음`)
+    }
+  }
+  const cityN = raw.cities.flatMap((c) => c.split(/\s+-\s+/)).map(n)
+  for (const m of desc.matchAll(/([^\s.]+?)에서\s*출발해\s*([^\s.]+?)(?:에|에서)\s*도착합니다/gu)) {
+    for (const c of [m[1]!, m[2]!]) if (!cityN.some((x) => x && (x.includes(n(c)) || n(c).includes(x))) && !isKoreaOrigin(c)) out.push(`도시 '${c}' 가 원문 도시 줄에 없음`)
+  }
+  const nameN = raw.names.map(n)
+  for (const m of desc.matchAll(/(?:^|\.\s*|이어서\s*)([^.]+?)(?:을|를|도)\s*(?:이어서\s*)?(?:둘러봅니다|방문합니다)/gu)) {
+    for (const tok of m[1]!.split(/(?<=[가-힣A-Za-z0-9])(?:와|과)\s+|,\s*|\s+및\s+/u).map((x) => x.replace(/^\[선택관광\]\s*/, '').replace(/^이어서\s*/, '').trim()).filter(Boolean)) {
+      const t = n(tok)
+      if (t.length >= 2 && !/[)(]/.test(tok) && !nameN.some((x) => x.includes(t) || t.includes(x)) && !cityN.some((x) => x.includes(t) || t.includes(x))) out.push(`방문지 '${tok}' 가 원문 방문지 줄에 없음`)
+    }
+  }
+  return out
+}
+
 export function storedDaysToSpec(
   sch: StoredScheduleDay[] | null | undefined,
   idays: StoredItineraryDay[] | null | undefined,
@@ -161,6 +197,7 @@ export function storedDaysToSpec(
   opts?: { titleVsItems?: boolean },
 ): Parse2Day[] {
   const country = countryKey ? val(countryKey, { raw: 'db:Product.countryKey' }) : why<string>('NOT_IN_RAW', 'countryKey 없음')
+  let prevCity: string | null = null
   return (sch ?? [])
     .slice()
     .sort((a, b) => a.day - b.day)
@@ -168,28 +205,26 @@ export function storedDaysToSpec(
       const S: RawRef = { raw: 'db:Product.schedule', path: `day${d.day}` }
       const so = d.supplierOriginal ?? null
       const items = so?.items ?? []
+      const route = items.length ? [] : String(d.routeText ?? '').split(/\s+-\s+/).map((x) => x.trim()).filter(Boolean)
+      const placeItems = items.length ? items : route.map((n) => ({ name: n, text: null as string | null }))
       const names = items.map((x) => String(x?.name ?? '').trim()).filter(Boolean)
-      const cityLines = items.filter((x) => !String(x?.name ?? '').trim()).map((x) => String(x?.text ?? '').trim()).filter(Boolean)
-      const cities = [...new Set(cityLines.flatMap((l) => l.split(/\s+-\s+/)).map((x) => x.trim()).filter(Boolean))]
-      const route = names.length || cities.length ? [] : String(d.routeText ?? '').split(/\s+-\s+/).map((x) => x.trim()).filter(Boolean)
-      const SO: RawRef = { ...S, path: `day${d.day} supplierOriginal.items` }
-      const RT: RawRef = { ...S, path: `day${d.day} routeText` }
-      const places = [
-        ...names.map((n) => ({
-          country,
-          city: cities.length === 1 ? val(cities[0]!, SO) : why<string>(cities.length ? 'AMBIGUOUS_IN_RAW' : 'NOT_IN_RAW', cities.length ? `도시 줄 ${cities.join('·')}` : undefined, SO),
-          name: val(n, SO),
-        })),
-        ...(names.length ? [] : cities.map((c) => ({ country, city: val(c, SO), name: why<string>('NOT_IN_RAW', '관광지 없음(도시 줄만)', SO) }))),
-        ...route.map((n) => ({ country, city: why<string>('AMBIGUOUS_IN_RAW', '원문 경로에 도시·관광지 구분 없음', RT), name: val(n, RT) })),
-      ]
+      const notes = items.map((x) => String(x?.text ?? '').trim()).filter(Boolean)
+      const cities = [...new Set(items.filter((x) => !String(x?.name ?? '').trim()).map((x) => String(x?.text ?? '').trim()).filter(Boolean).flatMap((l) => l.split(/\s+-\s+/)).map((x) => x.trim()).filter(Boolean))]
+      const ext = extractDayPlaces({ day: d.day, items: placeItems, routeText: d.routeText, prevCity, countryKey: country, S })
+      prevCity = ext.lastCity
+      const places = ext.places
+      const kwPlace = places.find((x) => hasValue(x.name) && hasValue(x.city) && x.name.value !== x.city.value) ?? places.find((x) => hasValue(x.name))
+      const imageKeyword: Got<string> = kwPlace && hasValue(kwPlace.name)
+        ? val(
+            [kwPlace.name.value, hasValue(kwPlace.city) && kwPlace.city.value !== kwPlace.name.value ? kwPlace.city.value : null, hasValue(kwPlace.country) ? placeCountryLabel(kwPlace.country.value) : null].filter(Boolean).join(' '),
+            { ...S, path: `day${d.day} places` },
+          )
+        : why<string>('NOT_IN_RAW', '일정 원문에 장소 없음', S)
       const desc = String(d.description ?? '').trim()
       const iday = (idays ?? []).find((x) => x.day === d.day)
-      const body: Got<string> = !desc
-        ? why('NOT_IN_RAW', undefined, S)
-        : isComposedScheduleBody(desc)
-          ? why('RAW_NOT_STORED', '저장값이 등록 마무리·자가힐 합성문(register-schedule-day-summary-finalize.ts·register-pre-photo-self-heal.ts:1986) — 공급사 본문 미저장', S)
-          : val(desc, S)
+      // 일정 요약·설명은 우리가 원문 사실로 다시 쓰는 글이다(사장님 11/7·12/7 기준). 원문과 같은지가 아니라 원문 사실과 어긋나는 것이 없는지로 판정한다.
+      const bodyFacts = desc ? dayBodyFactCheck(desc, { names: [...names, ...notes], cities, hotel: String(so?.hotelText ?? d.hotelText ?? iday?.hotel ?? ''), meals: [so?.breakfastText ?? d.breakfastText, so?.lunchText ?? d.lunchText, so?.dinnerText ?? d.dinnerText].map((x) => String(x ?? '')) }) : null
+      const body: Got<string> = !desc ? why('NOT_IN_RAW', undefined, S) : val(desc, S)
       const b = so?.breakfastText ?? d.breakfastText ?? null
       const l = so?.lunchText ?? d.lunchText ?? null
       const dn = so?.dinnerText ?? d.dinnerText ?? null
@@ -205,6 +240,8 @@ export function storedDaysToSpec(
             : val({ breakfast: b, lunch: l, dinner: dn }, S),
         hotel: hotel ? val(hotel, S) : why('NOT_IN_RAW', undefined, S),
         places,
+        imageKeyword,
+        ...(bodyFacts ? { bodyFacts: { composed: isComposedScheduleBody(desc), contradictions: bodyFacts } } : {}),
         ...(places.length ? {} : { placesReason: so == null && !d.routeText ? ('RAW_NOT_STORED' as const) : ('NOT_IN_RAW' as const) }),
       }
     })

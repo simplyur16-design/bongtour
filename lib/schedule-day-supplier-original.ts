@@ -17,6 +17,8 @@ export type ScheduleDaySupplierOriginalItem = {
   label?: string | null
   name?: string | null
   text?: string | null
+  /** 방문지를 만난 시점의 원문 도시(이동 줄 순서). 새 파서가 방문지마다 도시를 정확히 읽는 데 쓴다 */
+  city?: string | null
 }
 
 export type ScheduleDaySupplierOriginal = {
@@ -50,7 +52,8 @@ export function parseScheduleDaySupplierOriginal(raw: unknown): ScheduleDaySuppl
     const name = str(r.name)
     const text = str(r.text)
     if (!name && !text) continue
-    items.push({ label: str(r.label), name, text })
+    const city = str(r.city)
+    items.push(city ? { label: str(r.label), name, text, city } : { label: str(r.label), name, text })
   }
   const out: ScheduleDaySupplierOriginal = {
     v: 1,
@@ -77,10 +80,11 @@ export function buildScheduleDaySupplierOriginalFromFactDay(
     const t = seg.replace(/<[^>]+>/g, ' ').replace(/[ \t]+/g, ' ').trim()
     if (t) items.push({ label: null, name: null, text: t })
   }
-  for (const p of d.places ?? []) {
+  ;(d.places ?? []).forEach((p, i) => {
     const t = String(p ?? '').trim()
-    if (t) items.push({ label: null, name: t, text: null })
-  }
+    const city = String(d.placeCities?.[i] ?? '').trim()
+    if (t) items.push(city ? { label: null, name: t, text: null, city } : { label: null, name: t, text: null })
+  })
   const hotels = (d.hotels ?? []).map((h) => String(h ?? '').trim()).filter(Boolean)
   const meals = parseFactMealsListToScheduleFields(d.meals ?? [])
   return parseScheduleDaySupplierOriginal({
