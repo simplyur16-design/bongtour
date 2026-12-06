@@ -326,7 +326,7 @@ describe('photo-replace-wrong-1128: 정적 가드', () => {
     expect(job).toContain('photo-replace-wrong-continued')
     // 빈칸 채움 목록(1시간 넘게 걸림)보다 먼저 교체 단계가 돈다
     expect(job.indexOf('await runPublicWrongPhotoReplaceLive(')).toBeGreaterThan(0)
-    expect(job.indexOf('await runPublicWrongPhotoReplaceLive(')).toBeLessThan(job.indexOf('for (const row of queue)'))
+    expect(job.indexOf('await runPublicWrongPhotoReplaceLive(')).toBeLessThan(job.indexOf('await processPendingRows('))
     const runner = src('lib/photo-gate-runner.ts')
     expect(runner).toContain("registrationStatus: 'registered'")
     expect(runner).toContain('publicWrongPhotoBlocks')

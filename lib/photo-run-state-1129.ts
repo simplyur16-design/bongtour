@@ -5,7 +5,7 @@
  *
  * 저장 위치(스키마 변경 없음): ScraperSupplierState(supplierKey 기본키, lastStartedAt, lastFinishedAt).
  *   'photo-autofill:run'                      회차 행. lastStartedAt = 회차 시작(= 회차 ID, epoch ms), lastFinishedAt = 종료(끝나기 전·비정상 종료면 NULL).
- *   'photo-autofill:stage:<단계>:<stopReason>' 단계 행. 같은 키는 다음 회차에 덮어쓴다(키 수 상한: 단계 9 × 사유 8. 'switches' 단계 = 이번 회차 스위치 상태 코드).
+ *   'photo-autofill:stage:<단계>:<stopReason>' 단계 행. 같은 키는 다음 회차에 덮어쓴다(키 수 상한: 단계 10 × 사유 8. 'switches' 단계 = 이번 회차 스위치 상태 코드).
  *                                              lastStartedAt/lastFinishedAt = 그 단계가 그 사유로 마지막에 돈 시각.
  * 확인 SELECT:
  *   select "supplierKey","lastStartedAt","lastFinishedAt" from "ScraperSupplierState"
@@ -34,6 +34,7 @@ export type PhotoRunStage =
   | 'public-wrong'
   | 'pending-wrong'
   | 'pending-wrong-continued'
+  | 'pending-register'
   | 'fill'
   | 'nightly'
   | 'public-wrong-continued'

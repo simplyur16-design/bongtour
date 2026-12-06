@@ -39,21 +39,15 @@ export function mergeClearedSlotPriorityPicks<T extends { id: string }>(
 
 
 /**
- * REGRESSION-FREEZE[cleared-slot-queue-front-1122]: 우선 채움 공개 상품(점검·수동으로 비운 칸)을 등록대기 처리보다 앞에 둔다.
- * 등록대기 50개 처리가 1시간을 넘겨 공개 채움 단계에 닿지 못하던 원인(11/22 09:30·10:30 실행) 교정 — manifest
+ * REGRESSION-FREEZE[cleared-slot-queue-front-1122]: 우선 채움 공개 상품(점검·수동으로 비운 칸)을 공개 채움 단계 맨 앞에 둔다.
+ * 사장님 12/06 10:42 "공개상품이 등록과정에 왜 확인되어야하는데?"로 등록대기 처리와 공개 채움은 서로 다른 단계가 되었다 —
+ * 이 함수는 공개 채움 큐만 만든다(등록대기는 큐에 없다). 비운 칸 우선은 공개 채움 단계 안에서 그대로 지킨다.
+ * (11/22 원인: 등록대기 50개 처리가 1시간을 넘겨 공개 채움 단계에 닿지 못함 — 이제 단계가 분리되어 서로 밀지 않는다)
  */
-export function orderQueueClearedSlotsFirst<P extends { id: string }, Q extends { id: string }>(
-  pending: readonly P[],
-  publicRows: readonly Q[],
-  frontIds: ReadonlySet<string>,
-): Array<(P & { publicRow: false }) | (Q & { publicRow: true })> {
+export function orderPublicQueueClearedSlotsFirst<Q extends { id: string }>(publicRows: readonly Q[], frontIds: ReadonlySet<string>): Q[] {
   const front = publicRows.filter((r) => frontIds.has(r.id))
   const rest = publicRows.filter((r) => !frontIds.has(r.id))
-  return [
-    ...front.map((r) => ({ ...r, publicRow: true as const })),
-    ...pending.map((r) => ({ ...r, publicRow: false as const })),
-    ...rest.map((r) => ({ ...r, publicRow: true as const })),
-  ]
+  return [...front, ...rest]
 }
 
 /**

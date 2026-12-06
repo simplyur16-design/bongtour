@@ -2,6 +2,9 @@
  * 2026-12-06 b안(봉실장 01:29): 점검·공개 단계가 50분 한도를 다 쓰려 해도 등록대기 단계(틀린 칸·이어하기·빈칸 채움)가 매 회차 자기 시간을 받는다.
  * 12/06 00:30 회차 실측: site-health 5.5분 + 공개 19.7분 + 공개 이어하기 12.0분 → 등록대기 틀린 칸 8분에 1칸, 빈칸 채움은 시작하자마자 한도 소진(pending 365→366, 등록 0).
  * 가짜 시계·가짜 단계만 쓴다(운영 DB·네트워크 없음). 각 가짜 단계는 받은 마감까지 시간을 전부 쓴다(최악).
+ * 사장님 12/06 10:42·10:43 지시(봉실장 10:44 전달)로 이 작업에서 공개 상품 처리를 끔(photo-job-public-off-1206): 점검·공개 단계 호출은 0회가 되었고,
+ * 아래 가짜 시계 회차는 "등록대기 틀린 칸 8분·이어하기 5분 뒤 남은 회차 시간 전부를 등록대기 채움·힐·판정이 쓴다"와 "공개 호출 0회"를 검사한다.
+ * 시간 배분 순수 함수 검사는 그대로(함수는 남아 있고 꺼진 공개 단계 분기가 쓴다).
  * REGRESSION-FREEZE[photo-run-pending-share-1206]: 점검 3분 상한 + 공개 단계는 등록대기 보장 시간을 남기고 멈춘다 — manifest
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -112,37 +115,30 @@ describe('시간 배분 함수(순수)', () => {
   })
 })
 
-describe('가짜 시계 회차 — 점검·공개 단계가 한도를 다 쓰려 해도 등록대기 단계가 돈다', () => {
-  it('worker 기본(FILL=1): 점검 ≤3분, 공개 틀린 칸은 32분 안에 멈추고 등록대기 틀린 칸 8분·이어하기 5분·빈칸 채움이 각자 자기 시간을 받는다', async () => {
-    const { endMs } = await runOnce({ BONGTOUR_AUTO_PHOTO_FILL: '1' }, 20_000)
-    const at = (ms: number) => (ms - START) / MIN
-    // 점검
-    expect(st.site).toHaveLength(1)
-    expect(st.site[0]!.deadlineAtMs - st.site[0]!.startMs).toBeLessThanOrEqual(3 * MIN)
-    // 공개 틀린 칸: 회차 시작 +32분 이전 마감(등록대기 18분 보장)
-    expect(st.pub[0]!.deadlineAtMs - START).toBeLessThanOrEqual(32 * MIN + TICK)
-    // 등록대기 틀린 칸: 자기 한도 8분을 온전히 받는다
+describe('가짜 시계 회차 — 공개 단계는 호출 0회, 남은 회차 시간은 모두 등록대기가 쓴다', () => {
+  it('worker 기본(FILL=1): 점검·공개 호출 0회, 등록대기 틀린 칸 8분·이어하기 5분 뒤 남은 시간 전부 채움·힐·판정', async () => {
+    const { result, endMs } = await runOnce({ BONGTOUR_AUTO_PHOTO_FILL: '1' }, 20_000)
+    // 공개·점검 호출 0회
+    expect(st.site).toHaveLength(0)
+    expect(st.pub).toHaveLength(0)
+    expect(result.publicScanned).toBe(0)
+    // 등록대기 틀린 칸: 자기 한도 8분, 이어하기 5분을 그대로 받는다(기존 한도 불변)
     expect(st.pend).toHaveLength(2)
     expect(st.pend[0]!.deadlineAtMs - st.pend[0]!.startMs).toBeGreaterThanOrEqual(PENDING_WRONG_STAGE_BUDGET_MS - 10)
-    // 이어하기 5분
     expect(st.pend[1]!.only).toEqual(['pend-left'])
     expect(st.pend[1]!.deadlineAtMs - st.pend[1]!.startMs).toBeGreaterThanOrEqual(PENDING_WRONG_CONTINUED_STAGE_BUDGET_MS - 10)
-    // 공개 이어하기는 있어도 채움 단계 한도(5분)를 남기고 멈춘다
-    const pubCont = st.pub.find((p) => p.only)!
-    expect(pubCont.deadlineAtMs - START).toBeLessThanOrEqual(45 * MIN + TICK)
-    // 빈칸 채움: 5분 안에 상품당 20초 → 최소 13개 이상 실제로 호출(원래 회차는 0개)
-    expect(st.fillPosts.length).toBeGreaterThanOrEqual(13)
-    expect(at(st.fillPosts[0]!)).toBeLessThan(45.5)
-    // 04b 힐·등록 판정 경로도 돈다
-    expect(st.heal).toBeGreaterThanOrEqual(13)
-    // 전체 50분 한도는 그대로(마감 종료 예산 9초 포함)
+    // 그 뒤 남은 시간 전부: 채움 한도(5분 = 15개)에 묶이지 않고 50개 전부 채움 호출·힐·판정
+    expect(result.scanned).toBe(50)
+    expect(st.fillPosts.length).toBe(50)
+    expect(st.heal).toBe(50)
+    expect(st.fillPosts[0]! - START).toBeLessThanOrEqual(13 * MIN + 10 * TICK) // 틀린 칸 13분 직후 시작
+    // 전체 50분 한도는 그대로
     expect(endMs - START).toBeLessThanOrEqual(PHOTO_RUN_TOTAL_BUDGET_MS)
   })
 
-  it('채움 단계 시간을 env(BONGTOUR_AUTO_PHOTO_FILL_STAGE_MIN=15)로 늘려도 전체 50분을 넘지 않고, 채움이 15분 몫을 받는다', async () => {
+  it('채움 단계 env 한도(FILL_STAGE_MIN=15)에 묶이지 않는다: 상품당 20초 50개(16.7분)가 전부 처리되고 50분 한도는 그대로', async () => {
     const { endMs } = await runOnce({ BONGTOUR_AUTO_PHOTO_FILL: '1', BONGTOUR_AUTO_PHOTO_FILL_STAGE_MIN: '15' }, 20_000)
-    expect(st.pub[0]!.deadlineAtMs - START).toBeLessThanOrEqual(22 * MIN + TICK)
-    expect(st.fillPosts.length).toBeGreaterThanOrEqual(40)
+    expect(st.fillPosts.length).toBe(50) // 기존 15분 한도였다면 45개에서 멈췄다
     expect(endMs - START).toBeLessThanOrEqual(PHOTO_RUN_TOTAL_BUDGET_MS)
   })
 

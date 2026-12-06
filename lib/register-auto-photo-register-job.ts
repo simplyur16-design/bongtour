@@ -21,7 +21,7 @@ import { runSiteHealthHourly } from '@/lib/site-health-run'
 import {
   CLEARED_SLOT_PRIORITY_DAYS,
   mergeClearedSlotPriorityPicks,
-  orderQueueClearedSlotsFirst,
+  orderPublicQueueClearedSlotsFirst,
   clearedSlotProductsFirst,
 } from '@/lib/cleared-slot-refill-priority'
 import {
@@ -33,6 +33,8 @@ import {
 import { prisma } from '@/lib/prisma'
 import { getAdminServiceBearerSecret } from '@/lib/admin-secrets'
 import { REGISTER_PRE_PHOTO_PENDING_QUEUE_WHERE } from '@/lib/register-pre-photo-pending-queue-query'
+import { PUBLIC_PHOTO_STAGES_IN_REGISTER_JOB } from '@/lib/photo-job-public-off-1206'
+import { orderPendingQuickFirst } from '@/lib/photo-pending-register-order-1206'
 import { refreshRegisterPrePhotoQueueFlagsForProductId } from '@/lib/register-pre-photo-queue-flags'
 import { isRegisterPendingPhotosReady } from '@/lib/register-pending-photos-ready'
 import { loadRegisterPublishFacts } from '@/lib/register-publish-facts'
@@ -292,254 +294,14 @@ export async function runAutoPhotoRegisterJob(opts?: {
   )
   const ids = idRows.map((r) => ({ id: r.id, bgImageUrl: r.bgImageUrl, schedule: r.schedule, destination: r.destination }))
   const publicLimit = Math.max(0, Math.min(50, opts?.publicLimit ?? 10))
-  // REGRESSION-FREEZE[site-health-hourly-1122]: 점검이 비운 칸의 상품을 같은 실행 공개 채움 맨 앞에 — manifest
-  let healthRefillIds: string[] = []
-  if (opts?.siteHealth && sw.fill) {
-    // REGRESSION-FREEZE[photo-run-cap-all-1130]: siteHealth 도 작업 마감·최소 여유를 보고 시작하고, 루프에 deadline 을 넘긴다 — manifest
-    if (shouldSkipItemForOverallCap(nowMs(), workDeadline)) {
-      await runRec.stage('site-health', 'time_budget', nowMs())
-    } else {
-    try {
-      // REGRESSION-FREEZE[photo-run-pending-share-1206]: 점검은 최대 3분(12/06 00:30 회차 5.5분) — 등록대기 단계 시간을 먹지 않는다 — manifest
-      const h = await runSiteHealthHourly({ origin: appOrigin(env), now: opts?.now, fetchImpl: f, clearBudget: publicLimit, deadlineAtMs: siteHealthDeadlineAtMs(nowMs(), workDeadline), nowMs })
-      result.siteHealth = h.totals
-      healthRefillIds = h.refillIds
-      await runRec.stage('site-health', 'done', nowMs())
-    } catch (e) {
-      await runRec.stage('site-health', 'error', nowMs())
-      console.warn('[site-health] skipped', e instanceof Error ? e.name : 'Error')
-    }
-    }
-  }
-  // 공개 상품 잘못 채워진 칸 교체: 사진 칸만, 실사진만, 못 찾으면 기존 유지 + 예외 사유
-  // REGRESSION-FREEZE[photo-replace-wrong-1128]: 빈칸 채움 목록(점검 재채움 수백 개)보다 먼저 돈다 — 목록이 1시간을 넘겨 교체 단계에 닿지 못하던 01:30 실행 교정 — manifest
-  let wrongRemainingIds: string[] = []
-  let pendingRemainingIds: string[] = []
-  // REGRESSION-FREEZE[photo-run-budget-judge-1129]: 공개·등록대기 틀린 칸 단계는 시간 한도를 나눠 쓴다(등록대기는 공개 단계가 끝난 시각부터 새 한도) — 공유하던 한도를 공개가 다 써서 등록대기가 0건이던 22:30 회차 교정 — manifest
-  if (sw.fill && publicLimit > 0) {
-    const publicStartedAtMs = nowMs()
-    if (shouldSkipStageForOverallCap(publicStartedAtMs, runDeadlineAtMs) || shouldSkipItemForOverallCap(publicStartedAtMs, workDeadline)) {
-      await runRec.stage('public-wrong', 'time_budget', publicStartedAtMs)
-      wrongRemainingIds = await loadRunCursor(runStateStore, 'public-wrong')
-    } else {
-    try {
-      const publicResume = await loadRunCursor(runStateStore, 'public-wrong')
-      const w = await runPublicWrongPhotoReplaceLive(prisma, (u) => probeStoredImage(u, f), {
-        now: opts?.now,
-        nowMs,
-        resumeProductIds: publicResume,
-        // REGRESSION-FREEZE[photo-run-pending-share-1206]: 공개 틀린 칸은 등록대기 단계(틀린 칸+이어하기+채움) 보장 시간을 남기고 멈춘다 — manifest
-        deadlineAtMs: Math.min(clipDeadlineAtMs(publicStartedAtMs, PUBLIC_WRONG_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline, publicWrongCapAtMs(runDeadlineAtMs, autoPhotoFillStageBudgetMs(env))),
-      })
-      await runRec.stage('public-wrong', w.stopReason, publicStartedAtMs)
-      wrongRemainingIds = w.remainingProductIds
-      await saveRunCursor(runStateStore, 'public-wrong', wrongRemainingIds, nowMs, runDeadlineAtMs)
-      result.wrongPhotoReplace = { scanned: w.scanned, targets: w.targets, replaced: w.replaced.length, kept: w.kept.length, deferred: w.deferred, rounds: w.rounds, waitedMs: w.waitedMs, stopReason: w.stopReason }
-      // 칸별 결과 한 줄(상품·일차·사유만, 키 없음) — 교체 결과 확인 근거
-      console.log(JSON.stringify({ kind: 'photo-replace-wrong-done', scanned: w.scanned, targets: w.targets, replaced: w.replaced, kept: w.kept, deferred: w.deferred, rounds: w.rounds, waitedMs: w.waitedMs, stopReason: w.stopReason }))
-      result.photoExceptions += w.kept.length
-    } catch (err) {
-      await runRec.stage('public-wrong', 'error', publicStartedAtMs)
-      logAutoPhotoAttempt({
-        productId: 'public-wrong-photo',
-        day: null,
-        gate: 'photo-replace-wrong',
-        providerErrorClass: providerErrorClass(err),
-        attemptAt: new Date().toISOString(),
-        result: 'failed',
-      })
-    }
-    }
-  }
-
-  // 등록대기(pending) 틀린 칸 교체 — 공개 경로와 같은 원칙: 50상품 창·교체 예산 없이, 틀린 칸 가진 상품 먼저, 가드에 막히면 대기 후 재개. auto_unpublished 는 범위 밖.
-  // REGRESSION-FREEZE[self-heal-no-cap-1128]: 등록대기도 상한 없이 틀린 칸 상품 우선 — 빈칸 채움 반복문보다 먼저 돈다 — manifest
-  if (sw.fill) {
-    const pendingStartedAtMs = nowMs()
-    if (shouldSkipStageForOverallCap(pendingStartedAtMs, runDeadlineAtMs) || shouldSkipItemForOverallCap(pendingStartedAtMs, workDeadline)) {
-      await runRec.stage('pending-wrong', 'time_budget', pendingStartedAtMs)
-      pendingRemainingIds = await loadRunCursor(runStateStore, 'pending-wrong')
-    } else {
-    try {
-      const pendingResume = await loadRunCursor(runStateStore, 'pending-wrong')
-      const pw = await runPendingWrongPhotoReplaceLive(prisma, (u) => probeStoredImage(u, f), {
-        now: opts?.now,
-        nowMs,
-        resumeProductIds: pendingResume,
-        deadlineAtMs: Math.min(clipDeadlineAtMs(pendingStartedAtMs, PENDING_WRONG_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline),
-      })
-      await runRec.stage('pending-wrong', pw.stopReason, pendingStartedAtMs)
-      pendingRemainingIds = pw.remainingProductIds
-      await saveRunCursor(runStateStore, 'pending-wrong', pendingRemainingIds, nowMs, runDeadlineAtMs)
-      result.pendingWrongPhotoReplace = { scanned: pw.scanned, targetProducts: pw.targetProducts, targets: pw.targets, replaced: pw.replaced, kept: pw.kept, deferred: pw.deferred, rounds: pw.rounds, waitedMs: pw.waitedMs, stopReason: pw.stopReason }
-      console.log(JSON.stringify({ kind: 'photo-replace-wrong-pending-done', ...result.pendingWrongPhotoReplace }))
-      result.photoExceptions += pw.kept
-    } catch (err) {
-      await runRec.stage('pending-wrong', 'error', pendingStartedAtMs)
-      logAutoPhotoAttempt({
-        productId: 'pending-wrong-photo',
-        day: null,
-        gate: 'photo-replace-wrong-pending',
-        providerErrorClass: providerErrorClass(err),
-        attemptAt: new Date().toISOString(),
-        result: 'failed',
-      })
-    }
-    }
-  }
-
-  // REGRESSION-FREEZE[photo-run-budget-judge-1129]: 등록대기 이어서 처리는 빈칸 채움 반복문 앞에서(반복문이 1시간을 넘겨도 등록대기가 먼저 처리된다) — manifest
-  if (pendingRemainingIds.length > 0 && sw.fill) {
-    const pendingContinuedStartedAtMs = nowMs()
-    if (shouldSkipStageForOverallCap(pendingContinuedStartedAtMs, runDeadlineAtMs) || shouldSkipItemForOverallCap(pendingContinuedStartedAtMs, workDeadline)) {
-      await runRec.stage('pending-wrong-continued', 'time_budget', pendingContinuedStartedAtMs)
-    } else {
-    try {
-      const c = await runPendingWrongPhotoReplaceLive(prisma, (u) => probeStoredImage(u, f), {
-        now: opts?.now,
-        onlyProductIds: pendingRemainingIds,
-        nowMs,
-        deadlineAtMs: Math.min(clipDeadlineAtMs(pendingContinuedStartedAtMs, PENDING_WRONG_CONTINUED_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline),
-      })
-      await runRec.stage('pending-wrong-continued', c.stopReason, pendingContinuedStartedAtMs)
-      pendingRemainingIds = c.remainingProductIds
-      await saveRunCursor(runStateStore, 'pending-wrong', pendingRemainingIds, nowMs, runDeadlineAtMs)
-      if (result.pendingWrongPhotoReplace) {
-        result.pendingWrongPhotoReplace.continued = { replaced: c.replaced, deferred: c.deferred }
-        result.pendingWrongPhotoReplace.replaced += c.replaced
-        result.pendingWrongPhotoReplace.kept += c.kept
-        result.pendingWrongPhotoReplace.deferred = c.deferred
-        result.pendingWrongPhotoReplace.stopReason = c.stopReason
-      }
-      console.log(JSON.stringify({ kind: 'photo-replace-wrong-pending-continued', replaced: c.replaced, kept: c.kept, deferred: c.deferred, rounds: c.rounds, waitedMs: c.waitedMs, stopReason: c.stopReason }))
-      result.photoExceptions += c.kept
-    } catch (err) {
-      await runRec.stage('pending-wrong-continued', 'error', pendingContinuedStartedAtMs)
-      logAutoPhotoAttempt({
-        productId: 'pending-wrong-photo',
-        day: null,
-        gate: 'photo-replace-wrong-pending-continue',
-        providerErrorClass: providerErrorClass(err),
-        attemptAt: new Date().toISOString(),
-        result: 'failed',
-      })
-    }
-    }
-  }
-
-  // REGRESSION-FREEZE[photo-run-order-cap-1129]: 공개 잔여(Wikimedia·확정 불일치·출처 메타 불일치) 이어서 처리는 빈칸 채움보다 앞 — manifest
-  if (wrongRemainingIds.length > 0 && sw.fill) {
-    const publicContinuedStartedAtMs = nowMs()
-    if (shouldSkipStageForOverallCap(publicContinuedStartedAtMs, runDeadlineAtMs) || shouldSkipItemForOverallCap(publicContinuedStartedAtMs, workDeadline)) {
-      await runRec.stage('public-wrong-continued', 'time_budget', publicContinuedStartedAtMs)
-    } else {
-    try {
-      const c = await runPublicWrongPhotoReplaceLive(prisma, (u) => probeStoredImage(u, f), {
-        now: opts?.now,
-        nowMs,
-        onlyProductIds: wrongRemainingIds,
-        // REGRESSION-FREEZE[photo-run-pending-share-1206]: 공개 이어하기는 채움 단계 한도를 남기고 멈춘다 — manifest
-        deadlineAtMs: Math.min(clipDeadlineAtMs(publicContinuedStartedAtMs, PUBLIC_WRONG_CONTINUED_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline, publicContinuedCapAtMs(runDeadlineAtMs, autoPhotoFillStageBudgetMs(env))),
-      })
-      await runRec.stage('public-wrong-continued', c.stopReason, publicContinuedStartedAtMs)
-      await saveRunCursor(runStateStore, 'public-wrong', c.remainingProductIds, nowMs, runDeadlineAtMs)
-      if (result.wrongPhotoReplace) {
-        result.wrongPhotoReplace.continued = { replaced: c.replaced.length, deferred: c.deferred }
-        result.wrongPhotoReplace.replaced += c.replaced.length
-        result.wrongPhotoReplace.kept += c.kept.length
-        result.wrongPhotoReplace.deferred = c.deferred
-        result.wrongPhotoReplace.stopReason = c.stopReason
-      }
-      console.log(JSON.stringify({ kind: 'photo-replace-wrong-continued', replaced: c.replaced, kept: c.kept, deferred: c.deferred, rounds: c.rounds, waitedMs: c.waitedMs, stopReason: c.stopReason }))
-      result.photoExceptions += c.kept.length
-    } catch (err) {
-      await runRec.stage('public-wrong-continued', 'error', publicContinuedStartedAtMs)
-      logAutoPhotoAttempt({
-        productId: 'public-wrong-photo',
-        day: null,
-        gate: 'photo-replace-wrong-continue',
-        providerErrorClass: providerErrorClass(err),
-        attemptAt: new Date().toISOString(),
-        result: 'failed',
-      })
-    }
-    }
-  }
-
-  const fillGateAtMs = nowMs()
-  const skipFillList = (shouldSkipStageForOverallCap(fillGateAtMs, runDeadlineAtMs) || shouldSkipItemForOverallCap(fillGateAtMs, workDeadline))
-  const picked =
-    sw.fill && publicLimit > 0 && !skipFillList
-      ? await pickPublicMissingDayProducts(publicLimit, opts?.now ?? new Date(), healthRefillIds)
-      : { rows: [], frontIds: new Set<string>() }
-  // REGRESSION-FREEZE[cleared-slot-queue-front-1122]: 비운 칸 공개 상품을 등록대기보다 먼저 채운다 — manifest
-  const queue: Array<(typeof ids)[number] & { publicRow: boolean }> = orderQueueClearedSlotsFirst(ids, picked.rows, picked.frontIds)
-
-  const fillStartedAtMs = nowMs()
+  const pixabayFillRun = new HealPhotoFillRun(undefined, healPhotoProductCap())
   // 채움 단계 예산은 env로 조절(기본 5분, 최대 40분). 회차 50분 상한·workDeadline은 그대로 적용.
   // 지역 변수 이름을 FILL_STAGE_BUDGET_MS로 두어 REGRESSION-FREEZE[photo-run-order-cap-1129] 정적 마커를 유지한다.
   const FILL_STAGE_BUDGET_MS = autoPhotoFillStageBudgetMs(env)
-  const fillDeadlineAtMs = Math.min(clipDeadlineAtMs(fillStartedAtMs, FILL_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline)
-  const fillResume = await loadRunCursor(runStateStore, 'fill')
-  let fillStop: 'done' | 'time_budget' = 'done'
-  const fillRemaining: string[] = []
-  // REGRESSION-FREEZE[photo-run-cap-fix-1129]: 상한 뒤 fill 목록·루프는 건너뛰고, 기존 fill 커서는 다시 쓰지 않는다 — manifest
-  const skippedFill = skipFillList || (shouldSkipStageForOverallCap(fillStartedAtMs, runDeadlineAtMs) || shouldSkipItemForOverallCap(fillStartedAtMs, workDeadline))
-  let rewriteFillCursors = true
-  if (skippedFill) {
-    fillStop = 'time_budget'
-    rewriteFillCursors = shouldRewriteFillCursorsOnCapSkip(fillResume.length, queue.length)
-    if (rewriteFillCursors) fillRemaining.push(...(fillResume.length > 0 ? fillResume : queue.map((r) => r.id)))
-  } else {
-  if (fillResume.length > 0) {
-    const head = new Set(fillResume)
-    const front = queue.filter((r) => head.has(r.id))
-    const rest = queue.filter((r) => !head.has(r.id))
-    queue.splice(0, queue.length, ...front, ...rest)
-  }
-  const pixabayFillRun = new HealPhotoFillRun(undefined, healPhotoProductCap())
-  for (const row of queue) {
-    if (shouldSkipStageForOverallCap(nowMs(), fillDeadlineAtMs)) {
-      fillStop = 'time_budget'
-      fillRemaining.push(row.id)
-      continue
-    }
-    const { id, bgImageUrl } = row
-    let schedule = row.schedule
-    if (!row.publicRow && domesticPendingIds.has(id)) continue
-    if (row.publicRow) result.publicScanned++
-    else result.scanned++
-    // REGRESSION-FREEZE[register-photo-travel-day-1121]: 사진이 빈 출국·귀국·이동일 키워드만 그날 동선으로 — manifest
-    if (sw.fill) {
-      const travel = scheduleApplyingTravelDayKeywords(schedule, row.destination)
-      if (travel?.changed) {
-        const wrote = await prisma.product.updateMany({
-          where: { id, schedule: row.schedule ?? undefined },
-          data: { schedule: travel.json },
-        })
-        if (wrote.count === 1) schedule = travel.json
-      }
-    }
-    if (!row.publicRow && (sw.fill || sw.record || sw.flip)) {
-      const replaced = scheduleReplacingLodgingKeywords(schedule, row.destination)
-      if (replaced?.changed) {
-        const wrote = await prisma.product.updateMany({
-          where: {
-            id,
-            OR: [{ registrationStatus: 'pending' }, { registrationStatus: 'pre_photo_blocked' }],
-          },
-          data: { schedule: replaced.json },
-        })
-        if (wrote.count === 1) schedule = replaced.json
-      }
-    }
-    // 03·04: 사진 채움. 대표가 있어도 당일 키워드가 있는 빈 일차만 채운다.
-    // 대시보드 큐 조건에는 차단 상품이 없다. 이 작업은 차단 상품의 숙소 키워드와 빈 사진만 다룬다. queueReady 는 바꾸지 않는다.
-    // REGRESSION-FREEZE[auto-photo-missing-day-fill]: missing-day-only — manifest
-    const hasMainPhoto = String(bgImageUrl ?? '').trim() !== ''
-    const missingDay = scheduleHasMissingEligiblePhotoSlot(schedule)
-    // REGRESSION-FREEZE[photo-job-cover-only-fill-1206]: 일차는 다 찼는데 대표만 빈 등록대기도 같은 process-images(가진 사진→Pixabay) 로 대표를 채운다 — manifest
-    if (sw.fill && autoPhotoNeedsProcessImages({ missingDay, hasMainPhoto, publicRow: row.publicRow })) {
+  type PendingRow = (typeof ids)[number]
+
+  // 사진 채움 호출(process-images). 등록대기 처리와 공개 채움 단계가 같은 호출을 쓴다(호출 코드 하나).
+  const fillByProcessImages = async (id: string, hasMainPhoto: boolean, forPublic: boolean): Promise<void> => {
       const attemptAt = new Date().toISOString()
       const secret = getAdminServiceBearerSecret()
       if (!secret) {
@@ -590,7 +352,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
             })
             result.filled += filledCount
             // REGRESSION-FREEZE[autofill-public-payload-rebuild-1122]: 공개 상품 칸을 채우면 상세 공개 payload·캐시를 다시 만든다(안 하면 다음 날 00:05 재빌드 전까지 옛 사진) — manifest
-            if (row.publicRow) {
+            if (forPublic) {
               const { revalidateProductDetailCaches } = await import('@/lib/revalidate-product-detail-caches')
               await revalidateProductDetailCaches(id).catch(() => {})
             }
@@ -631,9 +393,59 @@ export async function runAutoPhotoRegisterJob(opts?: {
       // REGRESSION-FREEZE[photo-run-cap-all-1130]: 상품 사이 대기는 작업 마감까지 남은 시간으로만 줄인다 — manifest
       const gapLeft = remainingTimeoutMs(nowMs(), workDeadline, gapMs)
       if (gapLeft > 0) await sleep(gapLeft)
+  }
+
+  // 출국·귀국·이동일 키워드 보정(등록대기·공개 공통, 기존 동작 그대로).
+  const applyTravelDayKeywordsToRow = async (row: PendingRow): Promise<string | null> => {
+    let schedule = row.schedule
+    const id = row.id
+    // REGRESSION-FREEZE[register-photo-travel-day-1121]: 사진이 빈 출국·귀국·이동일 키워드만 그날 동선으로 — manifest
+    if (sw.fill) {
+      const travel = scheduleApplyingTravelDayKeywords(schedule, row.destination)
+      if (travel?.changed) {
+        const wrote = await prisma.product.updateMany({
+          where: { id, schedule: row.schedule ?? undefined },
+          data: { schedule: travel.json },
+        })
+        if (wrote.count === 1) schedule = travel.json
+      }
     }
-    // 공개 상품은 빈 일차 사진 채움까지만. 힐·검사·상태 전환은 하지 않는다.
-    if (row.publicRow) continue
+    return schedule
+  }
+
+  // REGRESSION-FREEZE[photo-pending-register-stage-1206]: 등록대기 처리(사진 힐·자동 검사·등록 판정·autoRegisterCheckedAt 기록)는 등록대기 상품만 대상으로 하는 별도 단계 — 공개 상품은 이 큐·이 시간 예산에 들어가지 않는다. 사장님 12/06 10:42 "공개상품이 등록과정에 왜 확인되어야하는데?" (비운 칸 우선 가드 cleared-slot-queue-front-1122 는 공개 채움 단계 안으로 옮김) — manifest
+  const processPendingRows = async (rows: PendingRow[], loopDeadlineAtMs: number, onStop: (id: string) => void): Promise<void> => {
+  for (const row of rows) {
+    if (shouldSkipStageForOverallCap(nowMs(), loopDeadlineAtMs)) {
+      onStop(row.id)
+      continue
+    }
+    const { id, bgImageUrl } = row
+    if (domesticPendingIds.has(id)) continue
+    result.scanned++
+    let schedule = (await applyTravelDayKeywordsToRow(row)) ?? row.schedule
+    if (sw.fill || sw.record || sw.flip) {
+      const replaced = scheduleReplacingLodgingKeywords(schedule, row.destination)
+      if (replaced?.changed) {
+        const wrote = await prisma.product.updateMany({
+          where: {
+            id,
+            OR: [{ registrationStatus: 'pending' }, { registrationStatus: 'pre_photo_blocked' }],
+          },
+          data: { schedule: replaced.json },
+        })
+        if (wrote.count === 1) schedule = replaced.json
+      }
+    }
+    // 03·04: 사진 채움. 대표가 있어도 당일 키워드가 있는 빈 일차만 채운다.
+    // 대시보드 큐 조건에는 차단 상품이 없다. 이 작업은 차단 상품의 숙소 키워드와 빈 사진만 다룬다. queueReady 는 바꾸지 않는다.
+    // REGRESSION-FREEZE[auto-photo-missing-day-fill]: missing-day-only — manifest
+    const hasMainPhoto = String(bgImageUrl ?? '').trim() !== ''
+    const missingDay = scheduleHasMissingEligiblePhotoSlot(schedule)
+    // REGRESSION-FREEZE[photo-job-cover-only-fill-1206]: 일차는 다 찼는데 대표만 빈 등록대기도 같은 process-images(가진 사진→Pixabay) 로 대표를 채운다 — manifest
+    if (sw.fill && autoPhotoNeedsProcessImages({ missingDay, hasMainPhoto, publicRow: false })) {
+      await fillByProcessImages(id, hasMainPhoto, false)
+    }
 
     // 04b: 등록 전 사진 게이트가 막은 칸은 다음 후보(칸당 5개)로 자가 힐. 못 고친 칸은 예외 목록 + 이 상품만 보류.
     // REGRESSION-FREEZE[photo-registration-gate-wiring]: 힐 → 게이트 → 보류 사유 기록 — manifest
@@ -880,7 +692,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
             let attemptsDone = 0
             for (const attempt of attempts) {
               // 슬롯 도중에도 채움 마감을 확인해 한 상품이 예산을 몇 분씩 넘기지 않게 한다.
-              if (shouldSkipStageForOverallCap(nowMs(), fillDeadlineAtMs)) break
+              if (shouldSkipStageForOverallCap(nowMs(), loopDeadlineAtMs)) break
               if (!(await pixabayFillRun.waitForNextCall())) break
               const rawRows = attempt.v2?.lang ? await searchPixabayCandidates(attempt.q, 10, { lang: attempt.v2.lang }) : await searchPixabayCandidates(attempt.q, 10)
               attemptsDone++
@@ -950,7 +762,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
               continue
             }
             // 사진 내려받기는 직전 요청과 2~3초 간격·분당 80회 상한을 지킨다(사장님 16:10, 18:20).
-            if (shouldSkipStageForOverallCap(nowMs(), fillDeadlineAtMs)) break
+            if (shouldSkipStageForOverallCap(nowMs(), loopDeadlineAtMs)) break
             if (!(await pixabayFillRun.waitForImageDownload())) break
             const img = await f(pick.url, { signal: AbortSignal.timeout(20000) })
             if (img.ok) pixabayFillRun.noteImageNot429()
@@ -1241,6 +1053,259 @@ export async function runAutoPhotoRegisterJob(opts?: {
       }
     }
   }
+  }
+
+
+  // 공개 상품 일차 사진 채우기·비운 칸 재채움: 등록 처리 밖의 별도 단계(채움 단계). 힐·검사·상태 전환은 하지 않는다.
+  const processPublicFillRows = async (rows: PendingRow[], loopDeadlineAtMs: number, onStop: (id: string) => void): Promise<void> => {
+    for (const row of rows) {
+      if (shouldSkipStageForOverallCap(nowMs(), loopDeadlineAtMs)) {
+        onStop(row.id)
+        continue
+      }
+      result.publicScanned++
+      const schedule = (await applyTravelDayKeywordsToRow(row)) ?? row.schedule
+      const hasMainPhoto = String(row.bgImageUrl ?? '').trim() !== ''
+      const missingDay = scheduleHasMissingEligiblePhotoSlot(schedule)
+      if (sw.fill && autoPhotoNeedsProcessImages({ missingDay, hasMainPhoto, publicRow: true })) {
+        await fillByProcessImages(row.id, hasMainPhoto, true)
+      }
+    }
+  }
+
+  // REGRESSION-FREEZE[site-health-hourly-1122]: 점검이 비운 칸의 상품을 같은 실행 공개 채움 맨 앞에 — manifest
+  let healthRefillIds: string[] = []
+  if (PUBLIC_PHOTO_STAGES_IN_REGISTER_JOB && opts?.siteHealth && sw.fill) {
+    // REGRESSION-FREEZE[photo-run-cap-all-1130]: siteHealth 도 작업 마감·최소 여유를 보고 시작하고, 루프에 deadline 을 넘긴다 — manifest
+    if (shouldSkipItemForOverallCap(nowMs(), workDeadline)) {
+      await runRec.stage('site-health', 'time_budget', nowMs())
+    } else {
+    try {
+      // REGRESSION-FREEZE[photo-run-pending-share-1206]: 점검은 최대 3분(12/06 00:30 회차 5.5분) — 등록대기 단계 시간을 먹지 않는다 — manifest
+      const h = await runSiteHealthHourly({ origin: appOrigin(env), now: opts?.now, fetchImpl: f, clearBudget: publicLimit, deadlineAtMs: siteHealthDeadlineAtMs(nowMs(), workDeadline), nowMs })
+      result.siteHealth = h.totals
+      healthRefillIds = h.refillIds
+      await runRec.stage('site-health', 'done', nowMs())
+    } catch (e) {
+      await runRec.stage('site-health', 'error', nowMs())
+      console.warn('[site-health] skipped', e instanceof Error ? e.name : 'Error')
+    }
+    }
+  }
+  // 공개 상품 잘못 채워진 칸 교체: 사진 칸만, 실사진만, 못 찾으면 기존 유지 + 예외 사유
+  // REGRESSION-FREEZE[photo-replace-wrong-1128]: 빈칸 채움 목록(점검 재채움 수백 개)보다 먼저 돈다 — 목록이 1시간을 넘겨 교체 단계에 닿지 못하던 01:30 실행 교정 — manifest
+  let wrongRemainingIds: string[] = []
+  let pendingRemainingIds: string[] = []
+  // REGRESSION-FREEZE[photo-run-budget-judge-1129]: 공개·등록대기 틀린 칸 단계는 시간 한도를 나눠 쓴다(등록대기는 공개 단계가 끝난 시각부터 새 한도) — 공유하던 한도를 공개가 다 써서 등록대기가 0건이던 22:30 회차 교정 — manifest
+  if (PUBLIC_PHOTO_STAGES_IN_REGISTER_JOB && sw.fill && publicLimit > 0) {
+    const publicStartedAtMs = nowMs()
+    if (shouldSkipStageForOverallCap(publicStartedAtMs, runDeadlineAtMs) || shouldSkipItemForOverallCap(publicStartedAtMs, workDeadline)) {
+      await runRec.stage('public-wrong', 'time_budget', publicStartedAtMs)
+      wrongRemainingIds = await loadRunCursor(runStateStore, 'public-wrong')
+    } else {
+    try {
+      const publicResume = await loadRunCursor(runStateStore, 'public-wrong')
+      const w = await runPublicWrongPhotoReplaceLive(prisma, (u) => probeStoredImage(u, f), {
+        now: opts?.now,
+        nowMs,
+        resumeProductIds: publicResume,
+        // REGRESSION-FREEZE[photo-run-pending-share-1206]: 공개 틀린 칸은 등록대기 단계(틀린 칸+이어하기+채움) 보장 시간을 남기고 멈춘다 — manifest
+        deadlineAtMs: Math.min(clipDeadlineAtMs(publicStartedAtMs, PUBLIC_WRONG_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline, publicWrongCapAtMs(runDeadlineAtMs, autoPhotoFillStageBudgetMs(env))),
+      })
+      await runRec.stage('public-wrong', w.stopReason, publicStartedAtMs)
+      wrongRemainingIds = w.remainingProductIds
+      await saveRunCursor(runStateStore, 'public-wrong', wrongRemainingIds, nowMs, runDeadlineAtMs)
+      result.wrongPhotoReplace = { scanned: w.scanned, targets: w.targets, replaced: w.replaced.length, kept: w.kept.length, deferred: w.deferred, rounds: w.rounds, waitedMs: w.waitedMs, stopReason: w.stopReason }
+      // 칸별 결과 한 줄(상품·일차·사유만, 키 없음) — 교체 결과 확인 근거
+      console.log(JSON.stringify({ kind: 'photo-replace-wrong-done', scanned: w.scanned, targets: w.targets, replaced: w.replaced, kept: w.kept, deferred: w.deferred, rounds: w.rounds, waitedMs: w.waitedMs, stopReason: w.stopReason }))
+      result.photoExceptions += w.kept.length
+    } catch (err) {
+      await runRec.stage('public-wrong', 'error', publicStartedAtMs)
+      logAutoPhotoAttempt({
+        productId: 'public-wrong-photo',
+        day: null,
+        gate: 'photo-replace-wrong',
+        providerErrorClass: providerErrorClass(err),
+        attemptAt: new Date().toISOString(),
+        result: 'failed',
+      })
+    }
+    }
+  }
+
+  // 등록대기(pending) 틀린 칸 교체 — 공개 경로와 같은 원칙: 50상품 창·교체 예산 없이, 틀린 칸 가진 상품 먼저, 가드에 막히면 대기 후 재개. auto_unpublished 는 범위 밖.
+  // REGRESSION-FREEZE[self-heal-no-cap-1128]: 등록대기도 상한 없이 틀린 칸 상품 우선 — 빈칸 채움 반복문보다 먼저 돈다 — manifest
+  if (sw.fill) {
+    const pendingStartedAtMs = nowMs()
+    if (shouldSkipStageForOverallCap(pendingStartedAtMs, runDeadlineAtMs) || shouldSkipItemForOverallCap(pendingStartedAtMs, workDeadline)) {
+      await runRec.stage('pending-wrong', 'time_budget', pendingStartedAtMs)
+      pendingRemainingIds = await loadRunCursor(runStateStore, 'pending-wrong')
+    } else {
+    try {
+      const pendingResume = await loadRunCursor(runStateStore, 'pending-wrong')
+      const pw = await runPendingWrongPhotoReplaceLive(prisma, (u) => probeStoredImage(u, f), {
+        now: opts?.now,
+        nowMs,
+        resumeProductIds: pendingResume,
+        deadlineAtMs: Math.min(clipDeadlineAtMs(pendingStartedAtMs, PENDING_WRONG_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline),
+      })
+      await runRec.stage('pending-wrong', pw.stopReason, pendingStartedAtMs)
+      pendingRemainingIds = pw.remainingProductIds
+      await saveRunCursor(runStateStore, 'pending-wrong', pendingRemainingIds, nowMs, runDeadlineAtMs)
+      result.pendingWrongPhotoReplace = { scanned: pw.scanned, targetProducts: pw.targetProducts, targets: pw.targets, replaced: pw.replaced, kept: pw.kept, deferred: pw.deferred, rounds: pw.rounds, waitedMs: pw.waitedMs, stopReason: pw.stopReason }
+      console.log(JSON.stringify({ kind: 'photo-replace-wrong-pending-done', ...result.pendingWrongPhotoReplace }))
+      result.photoExceptions += pw.kept
+    } catch (err) {
+      await runRec.stage('pending-wrong', 'error', pendingStartedAtMs)
+      logAutoPhotoAttempt({
+        productId: 'pending-wrong-photo',
+        day: null,
+        gate: 'photo-replace-wrong-pending',
+        providerErrorClass: providerErrorClass(err),
+        attemptAt: new Date().toISOString(),
+        result: 'failed',
+      })
+    }
+    }
+  }
+
+  // REGRESSION-FREEZE[photo-run-budget-judge-1129]: 등록대기 이어서 처리는 빈칸 채움 반복문 앞에서(반복문이 1시간을 넘겨도 등록대기가 먼저 처리된다) — manifest
+  if (pendingRemainingIds.length > 0 && sw.fill) {
+    const pendingContinuedStartedAtMs = nowMs()
+    if (shouldSkipStageForOverallCap(pendingContinuedStartedAtMs, runDeadlineAtMs) || shouldSkipItemForOverallCap(pendingContinuedStartedAtMs, workDeadline)) {
+      await runRec.stage('pending-wrong-continued', 'time_budget', pendingContinuedStartedAtMs)
+    } else {
+    try {
+      const c = await runPendingWrongPhotoReplaceLive(prisma, (u) => probeStoredImage(u, f), {
+        now: opts?.now,
+        onlyProductIds: pendingRemainingIds,
+        nowMs,
+        deadlineAtMs: Math.min(clipDeadlineAtMs(pendingContinuedStartedAtMs, PENDING_WRONG_CONTINUED_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline),
+      })
+      await runRec.stage('pending-wrong-continued', c.stopReason, pendingContinuedStartedAtMs)
+      pendingRemainingIds = c.remainingProductIds
+      await saveRunCursor(runStateStore, 'pending-wrong', pendingRemainingIds, nowMs, runDeadlineAtMs)
+      if (result.pendingWrongPhotoReplace) {
+        result.pendingWrongPhotoReplace.continued = { replaced: c.replaced, deferred: c.deferred }
+        result.pendingWrongPhotoReplace.replaced += c.replaced
+        result.pendingWrongPhotoReplace.kept += c.kept
+        result.pendingWrongPhotoReplace.deferred = c.deferred
+        result.pendingWrongPhotoReplace.stopReason = c.stopReason
+      }
+      console.log(JSON.stringify({ kind: 'photo-replace-wrong-pending-continued', replaced: c.replaced, kept: c.kept, deferred: c.deferred, rounds: c.rounds, waitedMs: c.waitedMs, stopReason: c.stopReason }))
+      result.photoExceptions += c.kept
+    } catch (err) {
+      await runRec.stage('pending-wrong-continued', 'error', pendingContinuedStartedAtMs)
+      logAutoPhotoAttempt({
+        productId: 'pending-wrong-photo',
+        day: null,
+        gate: 'photo-replace-wrong-pending-continue',
+        providerErrorClass: providerErrorClass(err),
+        attemptAt: new Date().toISOString(),
+        result: 'failed',
+      })
+    }
+    }
+  }
+
+  // REGRESSION-FREEZE[photo-run-order-cap-1129]: 공개 잔여(Wikimedia·확정 불일치·출처 메타 불일치) 이어서 처리는 빈칸 채움보다 앞 — manifest
+  if (PUBLIC_PHOTO_STAGES_IN_REGISTER_JOB && wrongRemainingIds.length > 0 && sw.fill) {
+    const publicContinuedStartedAtMs = nowMs()
+    if (shouldSkipStageForOverallCap(publicContinuedStartedAtMs, runDeadlineAtMs) || shouldSkipItemForOverallCap(publicContinuedStartedAtMs, workDeadline)) {
+      await runRec.stage('public-wrong-continued', 'time_budget', publicContinuedStartedAtMs)
+    } else {
+    try {
+      const c = await runPublicWrongPhotoReplaceLive(prisma, (u) => probeStoredImage(u, f), {
+        now: opts?.now,
+        nowMs,
+        onlyProductIds: wrongRemainingIds,
+        // REGRESSION-FREEZE[photo-run-pending-share-1206]: 공개 이어하기는 채움 단계 한도를 남기고 멈춘다 — manifest
+        deadlineAtMs: Math.min(clipDeadlineAtMs(publicContinuedStartedAtMs, PUBLIC_WRONG_CONTINUED_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline, publicContinuedCapAtMs(runDeadlineAtMs, autoPhotoFillStageBudgetMs(env))),
+      })
+      await runRec.stage('public-wrong-continued', c.stopReason, publicContinuedStartedAtMs)
+      await saveRunCursor(runStateStore, 'public-wrong', c.remainingProductIds, nowMs, runDeadlineAtMs)
+      if (result.wrongPhotoReplace) {
+        result.wrongPhotoReplace.continued = { replaced: c.replaced.length, deferred: c.deferred }
+        result.wrongPhotoReplace.replaced += c.replaced.length
+        result.wrongPhotoReplace.kept += c.kept.length
+        result.wrongPhotoReplace.deferred = c.deferred
+        result.wrongPhotoReplace.stopReason = c.stopReason
+      }
+      console.log(JSON.stringify({ kind: 'photo-replace-wrong-continued', replaced: c.replaced, kept: c.kept, deferred: c.deferred, rounds: c.rounds, waitedMs: c.waitedMs, stopReason: c.stopReason }))
+      result.photoExceptions += c.kept.length
+    } catch (err) {
+      await runRec.stage('public-wrong-continued', 'error', publicContinuedStartedAtMs)
+      logAutoPhotoAttempt({
+        productId: 'public-wrong-photo',
+        day: null,
+        gate: 'photo-replace-wrong-continue',
+        providerErrorClass: providerErrorClass(err),
+        attemptAt: new Date().toISOString(),
+        result: 'failed',
+      })
+    }
+    }
+  }
+
+  // REGRESSION-FREEZE[photo-pending-register-stage-1206]: 등록대기 처리 단계(사진 채움·힐·자동 검사·등록 판정·autoRegisterCheckedAt 기록) — 등록대기 상품만 대상. 공개 상품은 이 작업에서 호출 0회(photo-job-public-off-1206)이므로 틀린 칸 교체 단계 뒤 남은 회차 시간(작업 마감까지)을 모두 쓴다. 채움 호출 없는 빠른 행 먼저 — manifest
+  {
+    const registerStartedAtMs = nowMs()
+    if (ids.length > 0) {
+      if (shouldSkipItemForOverallCap(registerStartedAtMs, workDeadline)) {
+        await runRec.stage('pending-register', 'time_budget', registerStartedAtMs)
+      } else {
+        let registerStop = 'done'
+        try {
+          await processPendingRows(
+            orderPendingQuickFirst(ids, (r) =>
+              autoPhotoNeedsProcessImages({ missingDay: scheduleHasMissingEligiblePhotoSlot(r.schedule), hasMainPhoto: String(r.bgImageUrl ?? '').trim() !== '', publicRow: false }),
+            ),
+            workDeadline,
+            () => {
+              registerStop = 'time_budget'
+            },
+          )
+        } catch (err) {
+          registerStop = 'error'
+          console.warn('[pending-register] stopped', err instanceof Error ? err.name : 'Error')
+        }
+        await runRec.stage('pending-register', registerStop, registerStartedAtMs)
+      }
+    }
+  }
+
+  const fillGateAtMs = nowMs()
+  const skipFillList = (shouldSkipStageForOverallCap(fillGateAtMs, runDeadlineAtMs) || shouldSkipItemForOverallCap(fillGateAtMs, workDeadline))
+  const picked =
+    PUBLIC_PHOTO_STAGES_IN_REGISTER_JOB && sw.fill && publicLimit > 0 && !skipFillList
+      ? await pickPublicMissingDayProducts(publicLimit, opts?.now ?? new Date(), healthRefillIds)
+      : { rows: [], frontIds: new Set<string>() }
+  // REGRESSION-FREEZE[cleared-slot-queue-front-1122]: 사장님 12/06 10:42 지시로 구조 변경 — 공개 채움 단계 안에서 비운 칸 공개 상품을 맨 앞에 둔다(등록대기는 이 큐에 없다) — manifest
+  const queue: PendingRow[] = orderPublicQueueClearedSlotsFirst(picked.rows, picked.frontIds)
+
+  const fillStartedAtMs = nowMs()
+  const fillDeadlineAtMs = Math.min(clipDeadlineAtMs(fillStartedAtMs, FILL_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline)
+  const fillResume = await loadRunCursor(runStateStore, 'fill')
+  let fillStop: 'done' | 'time_budget' = 'done'
+  const fillRemaining: string[] = []
+  // REGRESSION-FREEZE[photo-run-cap-fix-1129]: 상한 뒤 fill 목록·루프는 건너뛰고, 기존 fill 커서는 다시 쓰지 않는다 — manifest
+  const skippedFill = skipFillList || (shouldSkipStageForOverallCap(fillStartedAtMs, runDeadlineAtMs) || shouldSkipItemForOverallCap(fillStartedAtMs, workDeadline))
+  let rewriteFillCursors = true
+  if (skippedFill) {
+    fillStop = 'time_budget'
+    rewriteFillCursors = shouldRewriteFillCursorsOnCapSkip(fillResume.length, queue.length)
+    if (rewriteFillCursors) fillRemaining.push(...(fillResume.length > 0 ? fillResume : queue.map((r) => r.id)))
+  } else {
+  if (fillResume.length > 0) {
+    const head = new Set(fillResume)
+    const front = queue.filter((r) => head.has(r.id))
+    const rest = queue.filter((r) => !head.has(r.id))
+    queue.splice(0, queue.length, ...front, ...rest)
+  }
+  await processPublicFillRows(queue, fillDeadlineAtMs, (id) => {
+    fillStop = 'time_budget'
+    fillRemaining.push(id)
+  })
 
   }
   if (rewriteFillCursors) await saveRunCursor(runStateStore, 'fill', fillRemaining, nowMs)
@@ -1249,7 +1314,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
   // 야간 점검: 기존 스케줄(KST 22시~06시 구간 실행)에 붙는 단계. 공개 상품은 사진 칸만 교체하고, 외부 장애는 건너뛴다.
   // REGRESSION-FREEZE[photo-nightly-audit]: 야간 구간에서만, 실패해도 job 은 계속 — manifest
   // REGRESSION-FREEZE[photo-nightly-audit-cap-1130]: 진입은 shouldSkipStageForOverallCap(30초 최소 잔여), 점검은 deadlineAtMs, 상한 뒤 커서 재저장 없음 — manifest
-  if (sw.fill && isNightlyAuditWindowKst(new Date())) {
+  if (PUBLIC_PHOTO_STAGES_IN_REGISTER_JOB && sw.fill && isNightlyAuditWindowKst(new Date())) {
     if (!shouldSkipStageForOverallCap(nowMs(), runDeadlineAtMs)) {
       try {
         const n = await runPublicPhotoNightlyAuditLive(prisma, (u) => probeStoredImage(u, f), f, {

@@ -143,6 +143,6 @@ describe('공개 상품 칸을 채우면 상세 payload 를 다시 만든다', (
     const i = JOB.indexOf("result.filled += filledCount")
     expect(i).toBeGreaterThan(0)
     const block = JOB.slice(i, i + 600)
-    expect(block).toMatch(/if \(row\.publicRow\) \{[\s\S]*revalidateProductDetailCaches\(id\)/)
+    expect(block).toMatch(/if \(forPublic\) \{[\s\S]*revalidateProductDetailCaches\(id\)/)
   })
 })

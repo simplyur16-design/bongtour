@@ -250,7 +250,7 @@ describe('작업 소스', () => {
     const cap = readFileSync(new URL('./photo-run-order-cap-1129.ts', import.meta.url), 'utf8')
     expect(cap).toContain('REGRESSION-FREEZE[photo-run-order-cap-1129]')
     expect(job).toContain('REGRESSION-FREEZE[photo-run-order-cap-1129]')
-    const fillLoop = job.indexOf('for (const row of queue) {')
+    const fillLoop = job.indexOf('await processPendingRows(')
     const pubCont = job.indexOf("kind: 'photo-replace-wrong-continued'")
     const pendCont = job.indexOf("kind: 'photo-replace-wrong-pending-continued'")
     expect(pubCont).toBeGreaterThan(0)
@@ -276,7 +276,8 @@ describe('작업 소스', () => {
     expect(job).toContain('shouldSkipStageForOverallCap(fillStartedAtMs, runDeadlineAtMs)')
     expect(job).toContain('shouldRewriteFillCursorsOnCapSkip(fillResume.length, queue.length)')
     expect(job).toContain("if (rewriteFillCursors) await saveRunCursor(runStateStore, 'fill', fillRemaining, nowMs)")
-    expect(job).toContain('shouldSkipStageForOverallCap(nowMs(), fillDeadlineAtMs)')
+    expect(job).toContain('shouldSkipStageForOverallCap(nowMs(), loopDeadlineAtMs)') // 행 처리 루프(등록대기·공개 채움 공통)의 마감 검사
+    expect(job).toContain('await processPublicFillRows(queue, fillDeadlineAtMs,') // 공개 채움 마감은 꺼진 단계에서도 기존 값 그대로
     expect(job).toContain('REGRESSION-FREEZE[photo-run-cap-fix-1129]')
     expect(job).toContain('} finally {')
     expect(job).toContain('await runRec.finish()')

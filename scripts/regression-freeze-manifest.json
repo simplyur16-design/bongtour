@@ -31449,7 +31449,7 @@
         "prebuild",
         "ci"
       ],
-      "summary": "사장님 11/22 00:12: 매시 자동 점검 공용 틀(항목 추가형). 사진(빈 일차·중복·용량·공항/기내·흑백·깨짐·대표사진 없음)은 데이터만 자동 수정(재채움 가능 일차만 비우고 같은 실행에서 다시 채움), SEO·AEO(title·description·JSON-LD·canonical·sitemap·alt·FAQ·eSIM 문구)는 기록만. AI 토큰 없음",
+      "summary": "[사장님 12/06 10:42·10:43 지시(봉실장 10:44 전달)로 사진·등록 작업(register-auto-photo-register-job)은 공개 상품 처리를 호출하지 않음 — photo-job-public-off-1206. 이 가드가 지키던 동작의 코드는 남기고 호출만 끈 구조에 맞게 검사 문자열을 옮김, 약화 아님] 사장님 11/22 00:12: 매시 자동 점검 공용 틀(항목 추가형). 사진(빈 일차·중복·용량·공항/기내·흑백·깨짐·대표사진 없음)은 데이터만 자동 수정(재채움 가능 일차만 비우고 같은 실행에서 다시 채움), SEO·AEO(title·description·JSON-LD·canonical·sitemap·alt·FAQ·eSIM 문구)는 기록만. AI 토큰 없음",
       "checks": [
         {
           "file": "lib/site-health-registry.ts",
@@ -31489,7 +31489,7 @@
           "file": "lib/register-auto-photo-register-job.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[site-health-hourly-1122]",
-            "if (opts?.siteHealth && sw.fill)"
+            "if (PUBLIC_PHOTO_STAGES_IN_REGISTER_JOB && opts?.siteHealth && sw.fill)"
           ]
         },
         {
@@ -32124,7 +32124,7 @@
           "file": "lib/register-auto-photo-register-job.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[domestic-pending-exclude-1127]",
-            "if (!row.publicRow && domesticPendingIds.has(id)) continue"
+            "if (domesticPendingIds.has(id)) continue"
           ]
         },
         {
@@ -32166,21 +32166,21 @@
         "prebuild",
         "ci"
       ],
-      "summary": "사장님 11/22 11:09(봉실장 전달): 비운 사진 칸 공개 상품을 등록대기 50개 처리보다 앞에 두어 :30 자동 채움이 실제로 닿게 함(등록대기 처리 1시간 초과로 공개 채움 미도달 원인 교정)",
+      "summary": "[사장님 12/06 10:42·10:43 지시(봉실장 10:44 전달)로 사진·등록 작업(register-auto-photo-register-job)은 공개 상품 처리를 호출하지 않음 — photo-job-public-off-1206. 이 가드가 지키던 동작의 코드는 남기고 호출만 끈 구조에 맞게 검사 문자열을 옮김, 약화 아님] 비운 칸 우선 재채움은 공개 채움 큐(orderPublicQueueClearedSlotsFirst) 안에서 계속 지킴(등록대기는 이 큐에 없음). 사장님 11/22 11:09(봉실장 전달): 비운 사진 칸 공개 상품을 등록대기 50개 처리보다 앞에 두어 :30 자동 채움이 실제로 닿게 함(등록대기 처리 1시간 초과로 공개 채움 미도달 원인 교정)",
       "checks": [
         {
           "file": "lib/cleared-slot-refill-priority.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[cleared-slot-queue-front-1122]",
-            "export function orderQueueClearedSlotsFirst",
-            "...front.map((r) => ({ ...r, publicRow: true as const })),"
+            "export function orderPublicQueueClearedSlotsFirst",
+            "return [...front, ...rest]"
           ]
         },
         {
           "file": "lib/register-auto-photo-register-job.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[cleared-slot-queue-front-1122]",
-            "orderQueueClearedSlotsFirst(ids, picked.rows, picked.frontIds)"
+            "orderPublicQueueClearedSlotsFirst(picked.rows, picked.frontIds)"
           ]
         }
       ]
@@ -32217,7 +32217,7 @@
         "prebuild",
         "ci"
       ],
-      "summary": "사장님 11/21: 출국일=첫 목적지 대표, 귀국일=마지막 체류지 대표, 이동일=설명·교통수단(기차·국내선·크루즈) 느낌 사진. 공항·기내 사진 금지. 글은 그대로, 사진이 빈 날의 키워드만. 공개 상품 빈 일차도 자동 채움(상태 전환 없음)",
+      "summary": "[사장님 12/06 10:42·10:43 지시(봉실장 10:44 전달)로 사진·등록 작업(register-auto-photo-register-job)은 공개 상품 처리를 호출하지 않음 — photo-job-public-off-1206. 이 가드가 지키던 동작의 코드는 남기고 호출만 끈 구조에 맞게 검사 문자열을 옮김, 약화 아님] (공개 빈 일차 자동 채움 호출은 꺼짐, 등록대기는 그대로) 사장님 11/21: 출국일=첫 목적지 대표, 귀국일=마지막 체류지 대표, 이동일=설명·교통수단(기차·국내선·크루즈) 느낌 사진. 공항·기내 사진 금지. 글은 그대로, 사진이 빈 날의 키워드만. 공개 상품 빈 일차도 자동 채움(상태 전환 없음)",
       "checks": [
         {
           "file": "lib/register-day-photo-travel-day.ts",
@@ -32246,7 +32246,7 @@
           "mustInclude": [
             "REGRESSION-FREEZE[register-photo-travel-day-1121]",
             "pickPublicMissingDayProducts",
-            "if (row.publicRow) continue"
+            "PUBLIC_PHOTO_STAGES_IN_REGISTER_JOB && sw.fill && publicLimit > 0 && !skipFillList"
           ]
         }
       ]
@@ -35823,7 +35823,7 @@
             "REGRESSION-FREEZE[photo-run-cap-fix-1129]",
             "shouldRewriteFillCursorsOnCapSkip(fillResume.length, queue.length)",
             "if (rewriteFillCursors) await saveRunCursor(runStateStore, 'fill', fillRemaining, nowMs)",
-            "shouldSkipStageForOverallCap(nowMs(), fillDeadlineAtMs)",
+            "shouldSkipStageForOverallCap(nowMs(), loopDeadlineAtMs)",
             "} finally {",
             "await runRec.finish()"
           ]
@@ -37216,7 +37216,7 @@
           "file": "lib/register-auto-photo-register-job.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[photo-job-cover-only-fill-1206]",
-            "if (sw.fill && autoPhotoNeedsProcessImages({ missingDay, hasMainPhoto, publicRow: row.publicRow }))"
+            "if (sw.fill && autoPhotoNeedsProcessImages({ missingDay, hasMainPhoto, publicRow: false }))"
           ]
         }
       ]
@@ -37281,6 +37281,60 @@
           "file": "lib/photo-run-order-cap-1129.ts",
           "mustInclude": [
             "export const PHOTO_RUN_TOTAL_BUDGET_MS = 50 * 60 * 1000"
+          ]
+        }
+      ]
+    }
+    ,{
+      "id": "photo-job-public-off-1206",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "사장님 12/06 10:42 '공개상품이 등록과정에 왜 확인되어야하는데?', 10:43 '공개상품은 사진도 완료된거잖아'(봉실장 10:44 전달): 사진·등록 작업(register-auto-photo-register-job)에서 공개 상품 처리(site-health 점검, 공개 틀린 칸 교체·이어하기, 공개 빈 칸 채움·공개 resume·pickPublicMissingDayProducts, 야간 공개 점검)를 호출하지 않는다. 코드는 남기고 호출만 스위치(PUBLIC_PHOTO_STAGES_IN_REGISTER_JOB=false)로 끈다. 12/06 09:30 회차는 공개 단계가 시간을 먼저 쓰고 등록 판정이 공개 채움 루프 뒤에 있어 등록대기 판정 0건·등록 0이었다.",
+      "checks": [
+        {
+          "file": "lib/photo-job-public-off-1206.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-job-public-off-1206]",
+            "PUBLIC_PHOTO_STAGES_IN_REGISTER_JOB = false"
+          ]
+        },
+        {
+          "file": "lib/register-auto-photo-register-job.ts",
+          "mustInclude": [
+            "PUBLIC_PHOTO_STAGES_IN_REGISTER_JOB && opts?.siteHealth && sw.fill",
+            "PUBLIC_PHOTO_STAGES_IN_REGISTER_JOB && sw.fill && publicLimit > 0) {",
+            "PUBLIC_PHOTO_STAGES_IN_REGISTER_JOB && wrongRemainingIds.length > 0 && sw.fill",
+            "PUBLIC_PHOTO_STAGES_IN_REGISTER_JOB && sw.fill && publicLimit > 0 && !skipFillList",
+            "PUBLIC_PHOTO_STAGES_IN_REGISTER_JOB && sw.fill && isNightlyAuditWindowKst"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "photo-pending-register-stage-1206",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "등록대기 처리 단계(봉실장 12/06 10:25~10:44): 사진 힐·자동 검사·등록 판정·autoRegisterCheckedAt 기록은 등록대기 상품만 대상인 별도 단계(processPendingRows)로, 등록대기 틀린 칸 교체·이어하기 뒤 남은 회차 시간(작업 마감까지)을 모두 쓴다. 채움 호출이 필요 없는 빠른 행을 먼저 판정한다. 공개 상품은 큐에 없다. 채움 한도·사진 게이트·등록 조건·50분 cap 불변. 12/06 09:30 회차에서 판정이 공개 채움 루프 안에만 있어 등록대기 50개가 한 개도 판정되지 않았다(autoRegisterCheckedAt 12/05 14:38 UTC 이후 0건).",
+      "checks": [
+        {
+          "file": "lib/photo-pending-register-order-1206.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-pending-register-stage-1206]",
+            "export function orderPendingQuickFirst"
+          ]
+        },
+        {
+          "file": "lib/register-auto-photo-register-job.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-pending-register-stage-1206]",
+            "const processPendingRows = async (",
+            "runRec.stage('pending-register'",
+            "orderPendingQuickFirst(ids, (r) =>",
+            "            workDeadline,\n"
           ]
         }
       ]
@@ -37956,6 +38010,16 @@
       "summary": "점검·공개 단계가 한도를 다 쓰려 해도 등록대기 틀린 칸·이어하기·빈칸 채움이 매 회차 자기 시간을 받는다(가짜 시계, 50분 불변)",
       "files": [
         "lib/photo-run-pending-share-1206.test.ts"
+      ]
+    },
+    {
+      "id": "photo-pending-register-stage-1206-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "한 회차 재현(가짜 시계·가짜 DB): publicScanned 0·공개 호출 0회, 등록대기 scanned>0·autoRegisterCheckedAt 기록, 남은 회차 시간 전부 등록대기가 사용(구 코드에서 실패)",
+      "files": [
+        "lib/photo-pending-register-stage-1206.test.ts"
       ]
     }
   ]
