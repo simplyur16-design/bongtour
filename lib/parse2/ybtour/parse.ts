@@ -12,12 +12,16 @@
  * 가격 추정·보정·다른 칸 대입 없음.
  */
 import { parseYbtourDepartureYmdFromEvCd } from '@/lib/ybtour-api-departures'
+import { isKoreaOrigin, placeCountryOf } from '@/lib/parse2/common/places'
+import { PLACE_DICT_COUNTRIES } from '@/lib/parse2/common/place-dict'
+import { dedupeYbtourScheduleRoutePlaces } from '@/lib/ybtour-register-api-schedule'
 import { hanjintourStatusCode } from '@/lib/parse2/hanjintour/parse'
 import {
   pos,
   storedDayCount,
   storedDaysToSpec,
   storedFlightsToSpec,
+  storedImageKeyword,
   storedKind,
   storedTarget,
   type StoredFlightManualCorrection,
@@ -95,6 +99,40 @@ function departuresToSpec(row: YbtourStoredRow): Parse2Departure[] {
   })
 }
 
+/**
+ * 저장 일정 items(공급사 TM 제목 그대로)에서 방문지만 남긴다 — 옛 등록 코드의 방문지 판정을 그대로 쓴다
+ * (lib/ybtour-register-api-schedule.ts dedupeYbtourScheduleRoutePlaces: TM 제목 → 장소 후보 → 노이즈 제외(식사·체크인·공항·안내 문구 등)·중복 제거).
+ * 도시 줄(name 없음)은 그대로 둔다. 방문지가 아닌 줄(예: '호텔 조식 후 체크아웃', '▶중식: …')은 장소로 만들지 않는다.
+ */
+/** 방문지가 아닌 이동·시설 줄: 항공 구간('A 출발 / B 향발'), 공항, 선착장, 쇼핑센터 — 이미지 키워드·장소로 쓰지 않는다 */
+const YBTOUR_TRANSIT_LABEL_RE = /향발|공항|선착장|쇼핑\s*센터|^인천$|^(?:부산|대구|청주|김해|김포|제주)(?:\s*출발)?$|메뉴|무제한|제공$|제작되었으며|^[ㄱ-ㅎ]|"[^"]*$|\([^)]*$|진행$|하루\s*자유|일차\s*자유|전일\s*자유/u
+const COUNTRY_LABELS = new Set(Object.values(PLACE_DICT_COUNTRIES))
+
+export function ybtourPlaceItems(sch: StoredScheduleDay[] | null | undefined): StoredScheduleDay[] | null {
+  if (!sch) return null
+  return sch.map((d) => {
+    const so = d.supplierOriginal
+    if (!so?.items) return d
+    const items: NonNullable<typeof so.items> = []
+    for (const it of so.items) {
+      const name = String(it?.name ?? '').trim()
+      if (!name) {
+        items.push(it)
+        continue
+      }
+      for (const label of dedupeYbtourScheduleRoutePlaces([name])) {
+        if (YBTOUR_TRANSIT_LABEL_RE.test(label) || COUNTRY_LABELS.has(label)) continue
+        // 'A 이동' 줄은 방문지가 아니라 도시 이동 줄 — 도시 줄로 둔다
+        const mv = label.match(/^(.{2,12}?)\s*(?:으로|로)?\s*이동$/u)
+        if (mv && placeCountryOf(mv[1]!)) items.push({ name: null, text: mv[1]!, label: null })
+        else items.push({ ...it, name: label })
+      }
+    }
+    // 방문지는 items 에서만 만든다 — items 가 비어도 routeText(상품 제목 조각이 섞일 수 있음)로 되돌아가지 않는다
+    return { ...d, routeText: null, supplierOriginal: { ...so, items } }
+  })
+}
+
 export type YbtourParseExtra = { codeDate: string | null; flightDateMatchesCode: boolean | null; depRows: number; pricedRows: number; itineraryDayRows: number }
 
 export function parseYbtourStoredToSpec(row: YbtourStoredRow, todayIso: string): Parse2Product & { extra: YbtourParseExtra } {
@@ -102,7 +140,17 @@ export function parseYbtourStoredToSpec(row: YbtourStoredRow, todayIso: string):
   const departures = departuresToSpec(row)
   const future = departures.filter((d) => d.date >= todayIso && hasValue(d.adult))
   const sch = row.sch ?? []
-  const days = storedDaysToSpec(sch, row.idays, row.countryKey)
+  const days = storedDaysToSpec(ybtourPlaceItems(sch) ?? [], row.idays, row.countryKey, { cityFromItineraryDay: true }).map((d) => {
+    // 도시를 못 정한 방문지의 나라: 상품 기본 나라(호주/뉴질랜드 묶음 등 여러 나라 상품에서 틀림) 대신, 그날 도시 줄이 모두 같은 나라(장소 사전)면 그 나라
+    const dayCities = String((row.idays ?? []).find((x) => x.day === d.day)?.city ?? '').split(/\s+-\s+/u).map((x) => x.trim()).filter((x) => x && !isKoreaOrigin(x))
+    const ctrs = [...new Set(dayCities.map((c) => placeCountryOf(c)).filter((c): c is string => !!c))]
+    if (ctrs.length !== 1 || ctrs.length !== new Set(dayCities.map((c) => placeCountryOf(c) ?? '?')).size) return d
+    const only = ctrs[0]!
+    const places = d.places.map((p) =>
+      hasValue(p.country) && p.country.src.raw === 'db:Product.countryKey' && p.country.value !== only ? { ...p, country: val(only, { raw: 'dict:place-dict', path: dayCities.join(' - ') }) } : p,
+    )
+    return { ...d, places, imageKeyword: storedImageKeyword(places, d.day, { raw: 'db:Product.schedule', path: `day${d.day}` }) }
+  })
   const { dayCount, nightCount } = storedDayCount(row.duration, row.title, days.length)
   const urlEv = String(row.originUrl ?? '').match(/[?&]evCd=([A-Za-z0-9-]+)/)?.[1] ?? null
   const codeDate = ybtourEvCdDate(urlEv)
