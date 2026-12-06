@@ -66,7 +66,7 @@ export type RecollectOps = {
   collectHanjinFlight(
     target: Extract<RecollectTarget, { kind: 'hanjin-flight' }>,
     fetchImpl: typeof fetch,
-  ): Promise<{ flight: unknown | null }>
+  ): Promise<{ flight: unknown | null; screenRaw?: unknown; screenStop?: string | null }>
   writeHanjinFlight(productId: string, flight: unknown, meta: { rawKeys: string[]; at: string }): Promise<void>
   /** 가격: 공급사 API 수집만(E2E 없음). 오늘~180일 창 안 출발 행 */
   collectDepartures(
@@ -163,8 +163,16 @@ export async function runRecollect1206(
       }
       if (target.kind === 'hanjin-flight') {
         const got = await ops.collectHanjinFlight(target, guard.fetch)
+        // 한진은 화면 방식(사장님 22:37): 화면 원문은 브라우저가 받아 guard 를 거치지 않으므로 여기서 따로 저장하고, 막힘이면 멈춘다
+        if (got.screenRaw !== undefined) {
+          const body = JSON.stringify(got.screenRaw)
+          const key = rawObjectKey(target.supplier, target.code, body)
+          await ops.putPrivateJson(key, got.screenRaw)
+          row.rawKeys.push(key)
+        }
+        if (got.screenStop) throw new Error(`hanjintour_screen_stop reason=${got.screenStop}`)
         throwIfStopped(guard)
-        row.rawKeys = await saveRaw(ops, target, guard.takeCaptured())
+        row.rawKeys.push(...(await saveRaw(ops, target, guard.takeCaptured())))
         if (!got.flight) {
           row.status = 'no_value'
           row.detail = 'event-detail 에 항공 구간 없음'

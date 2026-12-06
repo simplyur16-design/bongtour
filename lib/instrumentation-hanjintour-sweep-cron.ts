@@ -29,6 +29,7 @@ export function startInstrumentationHanjintourSweepCron(): void {
 }
 
 async function tickHanjintourSweepCron() {
+  let closeScreen: (() => Promise<void>) | null = null
   try {
     if (!(process.env.DATABASE_URL ?? '').trim()) {
       console.warn('[hanjintour-sweep-cron] skip: DATABASE_URL')
@@ -38,12 +39,27 @@ async function tickHanjintourSweepCron() {
     // 승인 재수집(parse2-recollect-1206) 실행 중이면 이번 회차는 건너뛰고 다음 정기 시각에 돈다(봉실장 21:56)
     const { deferIfRecollect1206Active } = await import('@/lib/parse2/recollect/active-1206')
     if (await deferIfRecollect1206Active('hanjintour-sweep-cron', prisma)) return
-    const { createHanjintourClient } = await import('@/lib/hanjintour-http')
+    // 한진은 화면 방식(사장님 22:37 '한진은 API가 안될거야 화면녹화형으로 변경해'): 사람처럼 화면을 열고 누른다. 화면 원문은 NCloud hanjintour/<코드>/<해시>.json
+    const { createHanjintourScreenClient } = await import('@/lib/hanjintour-screen/screen-client')
+    const { saveHanjintourScreenRaw } = await import('@/lib/hanjintour-screen/raw-store')
+    const { uploadStorageObjectPrivate } = await import('@/lib/object-storage')
+    const client = createHanjintourScreenClient({
+      rawSink: async (raw) => {
+        try {
+          await saveHanjintourScreenRaw(raw, (objectKey, value) =>
+            uploadStorageObjectPrivate({ objectKey, body: Buffer.from(JSON.stringify(value), 'utf8'), contentType: 'application/json; charset=utf-8' }),
+          )
+        } catch (e) {
+          console.warn('[hanjintour-sweep-cron] screen raw save failed', e instanceof Error ? e.name : 'error')
+        }
+      },
+    })
+    closeScreen = client.close
     const { HANJINTOUR_EXISTING_SUPPLIERS } = await import('@/lib/hanjintour-region-filter')
     const { handleParseAndRegisterHanjintourRequest } = await import('@/lib/parse-and-register-hanjintour-handler')
     const { runHanjintourIngestPending } = await import('../scripts/hanjintour-ingest-pending')
     const summary = await runHanjintourIngestPending({
-      client: createHanjintourClient(),
+      client,
       apply: true,
       limit: HANJINTOUR_DAILY_INGEST_LIMIT,
       loadExistingRows: async () =>
@@ -65,5 +81,7 @@ async function tickHanjintourSweepCron() {
     })
   } catch (e) {
     console.error('[hanjintour-sweep-cron] skip', e instanceof Error ? e.name : 'error')
+  } finally {
+    if (closeScreen) await closeScreen().catch(() => undefined)
   }
 }

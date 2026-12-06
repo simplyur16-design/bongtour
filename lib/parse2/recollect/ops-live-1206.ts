@@ -1,12 +1,12 @@
 /**
  * 재수집 1회 실행기의 운영 구현. 공급사 요청은 모두 guard 로 들어간다:
- * - 한진: createHanjintourClient({ fetchImpl })
+ * - 한진: 화면 방식(lib/hanjintour-screen, 사장님 22:37 '한진은 API가 안될거야 화면녹화형으로 변경해') — 브라우저 1개·동시 1·4~7초·고정 UA·막힘 즉시 멈춤
  * - 하나·모두·참좋은·노랑: 수집 함수가 전역 fetch 를 쓰므로 실행기(trigger-1206.ts)가 실행 동안 전역 fetch 를 guard 로 바꾼다.
  * 가격은 공급사 API 수집 함수만 쓴다(E2E·Playwright 폴백 함수는 import 하지 않음). 출발 행은 upsert 만(prune 없음).
  */
 import type { PrismaClient } from '@prisma/client'
-import { createHanjintourClient } from '@/lib/hanjintour-http'
-import { fetchHanjintourEventDetail } from '@/lib/hanjintour-api'
+import { createHanjintourScreenSession } from '@/lib/hanjintour-screen/collect'
+import { createScreenPacer } from '@/lib/hanjintour-screen/guard'
 import { parseHanjintourFlightsFromEventDetail } from '@/lib/flight-parser-hanjintour'
 import { addDaysUtcYmd, kstTodayYmd } from '@/lib/calendar-ymd'
 import { RULE_A_WINDOW_DAYS } from '@/lib/product-sales-policy'
@@ -32,6 +32,9 @@ import { uploadStorageObjectPrivate } from '@/lib/object-storage'
 import { buildDetailUrl } from '@/lib/admin-departure-rescrape'
 import type { RecollectOps } from '@/lib/parse2/recollect/run-1206'
 import type { RecollectTarget } from '@/lib/parse2/recollect/targets-1206'
+
+/** 한진 화면 동작 간격은 대상 사이에도 이어진다(브라우저를 대상마다 새로 띄워도 간격·시간당 상한 유지) */
+const hanjinScreenPacer = createScreenPacer()
 
 type DepTarget = Extract<RecollectTarget, { kind: 'departure-price' | 'ybtour-schedule' }>
 type DepInput = updHanatour.DepartureInput
@@ -111,10 +114,22 @@ export function createLiveRecollectOps(prisma: PrismaClient): RecollectOps {
       })
     },
 
-    async collectHanjinFlight(target, fetchImpl) {
-      const client = createHanjintourClient({ fetchImpl })
-      const body = await fetchHanjintourEventDetail(client, target.evtNo)
-      return { flight: parseHanjintourFlightsFromEventDetail(body) }
+    async collectHanjinFlight(target) {
+      // 상세 화면(gdsNo+evtNo)을 사람처럼 열고, 화면이 받은 행사 상세(event-detail) 원문에서 항공을 읽는다. 달력은 누르지 않음(항공만).
+      const session = createHanjintourScreenSession({ pacer: hanjinScreenPacer })
+      try {
+        const raw = await session.collect({ gdsNo: target.code, evtNo: target.evtNo, months: 0, schedule: false })
+        const hit = [...raw.network]
+          .reverse()
+          .find((n) => n.status === 200 && n.path === '/api/v1/dp/display/event-detail' && (n.query ?? '').includes(target.evtNo) && n.json != null)
+        return {
+          flight: hit ? parseHanjintourFlightsFromEventDetail(hit.json) : null,
+          screenRaw: raw,
+          screenStop: raw.stop?.reason ?? null,
+        }
+      } finally {
+        await session.close()
+      }
     },
 
     async writeHanjinFlight(productId, flight, meta) {
