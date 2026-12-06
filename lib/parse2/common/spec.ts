@@ -31,7 +31,7 @@ export const hasValue = <T>(g: Got<T> | undefined | null): g is { value: T; src:
 export const reasonOf = (g: Got<unknown> | undefined | null): Parse2Reason | null =>
   g && 'reason' in g ? g.reason : null
 
-export type Parse2Supplier = 'hanatour' | 'modetour' | 'verygoodtour' | 'ybtour' | 'hanjintour'
+export type Parse2Supplier = 'hanatour' | 'modetour' | 'verygoodtour' | 'ybtour' | 'hanjintour' | 'kyowontour' | 'lottetour'
 export type Parse2Target = 'package' | 'land_only' | 'airtel' | 'domestic' | 'other'
 export type Parse2DepartureStatus = 'available' | 'confirmed' | 'soldout' | 'closed' | 'other'
 
@@ -76,6 +76,8 @@ export type Parse2Product = {
   departures: Parse2Departure[]
   departuresReason?: Parse2Reason
   departuresDetail?: string
+  /** 대표 가격: 남은 출발일 성인 원문 가격 중 최저(추정 없음). 없으면 사유 */
+  priceFrom?: Got<number>
   dayCount: Got<number>
   nightCount: Got<number>
   days: Parse2Day[]

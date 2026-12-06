@@ -22,7 +22,9 @@ import {
   type FlightStructured,
 } from '@/lib/flight-parser-hanjintour'
 import { isHanjintourDomesticListing } from '@/lib/hanjintour-category'
-import { rawDayCountHints, rawFlightNoTokens } from '@/lib/parse2/common/validate'
+import { departureStatusCode } from '@/lib/parse2/common/departures'
+import { isHealComposed, rawDayCountHints, rawFlightNoTokens } from '@/lib/parse2/common/validate'
+export { isHealComposed } from '@/lib/parse2/common/validate'
 import { parseHanjintourFlightsFromDayTexts, type TextFlights, type TextLeg } from '@/lib/parse2/hanjintour/flights-text'
 import {
   hasValue,
@@ -40,15 +42,8 @@ import {
 
 /** 한진 출발일 상태 원문 → 공통 상태 */
 export function hanjintourStatusCode(raw: string | null | undefined): Parse2DepartureStatus {
-  const s = String(raw ?? '').replace(/\s+/g, '')
-  if (!s) return 'other'
-  if (/출발확정|확정/.test(s)) return 'confirmed'
-  if (/마감|완료|종료/.test(s)) return 'closed'
-  if (/대기|매진/.test(s)) return 'soldout'
-  if (/예약가능|가능|모객/.test(s)) return 'available'
-  return 'other'
+  return departureStatusCode(raw)
 }
-
 type PriceSrc = { child: 'raw' | 'not_collected'; infant: 'raw' | 'not_collected' }
 
 function departureToSpec(d: HanjintourDeparture, src: RawRef, priceSrc: PriceSrc): Parse2Departure {
@@ -315,8 +310,3 @@ function textFlightsToSpec(tf: TextFlights, legacy: FlightStructured | null, air
   }
 }
 
-/** 자가힐이 공급사 문장 대신 써 넣은 합성문(원문 아님). 공급사 원문은 '_@@_'·'▣' 표식이나 시각을 가진다. */
-const HEAL_COMPOSED_RE = /에서 일정을 마무리한 뒤 귀국 이동으로 이어갑니다\.|(?:을|를) 둘러봅니다\.\s*\S.*(?:을|를) 이어서 방문합니다\./
-export function isHealComposed(body: string): boolean {
-  return !/_@@_|▣|\[\d{1,2}:\d{2}\]/.test(body) && HEAL_COMPOSED_RE.test(body)
-}
