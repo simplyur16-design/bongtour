@@ -5,6 +5,7 @@
  * npx tsx scripts/verify-register-modetour-samples-live-gate.ts
  */
 import './load-env-for-scripts'
+import './seq-gap-noop-for-live-gate'
 
 import assert from 'node:assert/strict'
 import { augmentModetourParsedWithDetailCollect } from '@/lib/modetour-register-detail-collect'

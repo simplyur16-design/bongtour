@@ -5,6 +5,7 @@
  * npx tsx scripts/verify-register-lottetour-xiamen-live-gate.ts
  */
 import assert from 'node:assert/strict'
+import './seq-gap-noop-for-live-gate'
 import { augmentLottetourParsedWithDetailCollect } from '@/lib/lottetour-register-detail-collect'
 import { buildRegisterAdminPreviewCardData } from '@/lib/register-admin-preview-card-build'
 import { registerFlightCollectLooksComplete } from '@/lib/register-detail-collect-flight-apply'

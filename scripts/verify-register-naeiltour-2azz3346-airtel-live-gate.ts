@@ -5,6 +5,7 @@
  * npx tsx scripts/verify-register-naeiltour-2azz3346-airtel-live-gate.ts
  */
 import './load-env-for-scripts'
+import './seq-gap-noop-for-live-gate'
 
 import assert from 'node:assert/strict'
 import { parseNaeiltourRegisterFromApi } from '@/lib/naeiltour-register-api-parse'

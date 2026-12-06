@@ -6,6 +6,7 @@
  * 실행: npm run verify:register-six-suppliers-live-gate
  */
 import assert from 'node:assert/strict'
+import './seq-gap-noop-for-live-gate'
 import { augmentVerygoodtourParsedWithDetailCollect } from '@/lib/verygoodtour-register-detail-collect'
 import { augmentYbtourParsedWithDetailCollect } from '@/lib/ybtour-register-detail-collect'
 import { augmentLottetourParsedWithDetailCollect } from '@/lib/lottetour-register-detail-collect'

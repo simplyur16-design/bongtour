@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { seqAll, seqGapRangeMs, seqMap, seqSkip } from '@/lib/supplier-sequential'
+import { seqAll, seqGap, seqGapRangeMs, seqMap, seqSkip, setSupplierSeqSleep } from '@/lib/supplier-sequential'
 import { fetchModetourRegisterDetailBundle } from '@/lib/modetour-register-api-detail'
 import { fetchYbtourRegisterDetailBundle } from '@/lib/ybtour-register-api-detail'
 import { fetchHanatourRegisterDetailBundle } from '@/lib/hanatour-register-api-detail'
@@ -106,5 +106,24 @@ describe('가짜 fetch 로 본 실제 경로 — 동시에 진행 중인 요청�
     await fetchHanatourRegisterDetailBundle('https://www.hanatour.com/trp/pkg/CHPC0PKG0000M200?pkgCd=AAP1234000').catch(() => null)
     expect(state.calls.length).toBeGreaterThanOrEqual(2)
     expect(state.maxInFlight).toBe(1)
+  })
+})
+
+describe('setSupplierSeqSleep (라이브 게이트 대기 주입)', () => {
+  afterEach(() => {
+    setSupplierSeqSleep(null)
+    vi.unstubAllEnvs()
+  })
+  it('VITEST 밖에서도 주입한 대기 함수가 실제 setTimeout 대신 불리고, 간격 범위는 그대로 전달된다', async () => {
+    vi.stubEnv('VITEST', '')
+    const waited: number[] = []
+    setSupplierSeqSleep(async (ms) => {
+      waited.push(ms)
+    })
+    await seqGap('modetour')
+    const { minMs, maxMs } = seqGapRangeMs('modetour')
+    expect(waited).toHaveLength(1)
+    expect(waited[0]).toBeGreaterThanOrEqual(minMs)
+    expect(waited[0]).toBeLessThanOrEqual(maxMs)
   })
 })
