@@ -475,3 +475,24 @@ export async function collectModetourRegisterFacts(
     ],
   }
 }
+
+/** 파서 원문 수집용(1회성 러너, lib/parse2/recollect/ops-live-1207-modetour-content.ts): 일정 API 응답을 가공 없이 돌려준다. */
+export async function fetchModetourScheduleListRaw(originUrl: string): Promise<unknown | null> {
+  const productNo = parseModetourPackageProductNoFromUrl(originUrl)
+  if (!productNo || productNo === '0') return null
+  const referer = originUrl.trim() || `https://www.modetour.com/package/${productNo}`
+  const base = MODETOUR_API_BASE.replace(/\/$/, '')
+  return fetchModetourJson<unknown>(`${base}/Package/GetScheduleList?productNo=${encodeURIComponent(productNo)}`, modetourHeaders(referer, productNo))
+}
+
+/** 파서 원문 수집용: 출발일 달력(GetOtherDepartureDates) 응답을 가공 없이 돌려준다(요청 1회). */
+export async function fetchModetourOtherDepartureDatesRaw(originUrl: string, fromYmd: string, toYmd: string): Promise<unknown | null> {
+  const productNo = parseModetourPackageProductNoFromUrl(originUrl)
+  if (!productNo || productNo === '0') return null
+  const referer = originUrl.trim() || `https://www.modetour.com/package/${productNo}`
+  const base = MODETOUR_API_BASE.replace(/\/$/, '')
+  return fetchModetourJson<unknown>(
+    `${base}/Package/GetOtherDepartureDates?productNo=${encodeURIComponent(productNo)}&searchFrom=${encodeURIComponent(fromYmd)}&searchTo=${encodeURIComponent(toYmd)}`,
+    modetourHeaders(referer, productNo),
+  )
+}

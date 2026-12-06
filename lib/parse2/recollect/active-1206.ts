@@ -23,6 +23,8 @@ export const RECOLLECT_1206C_HANJIN_RUN_STATE_KEYS = ['parse2-recollect-1206c-ha
 export const RECOLLECT_1206C_HANJIN_CONTENT_RUN_STATE_KEY = 'parse2-recollect-1206c-hanjin-content3:run'
 /** 노랑풍선 내용 수집(trigger-1207-ybtour-content.ts) 실행 행 — 같은 미루기 규칙 */
 export const RECOLLECT_1207_YBTOUR_CONTENT_RUN_STATE_KEY = 'parse2-recollect-1207-ybtour-content:run'
+/** 모두투어 내용 수집(trigger-1207-modetour-content.ts) 실행 행 — 같은 미루기 규칙 */
+export const RECOLLECT_1207_MODETOUR_CONTENT_RUN_STATE_KEY = 'parse2-recollect-1207-modetour-content:run'
 /** 실행 행이 끝 표시 없이 남아도(프로세스 재시작) 3시간 뒤엔 정기 수집을 다시 막지 않는다 */
 export const RECOLLECT_1206_ACTIVE_STALE_MS = 3 * 60 * 60 * 1000
 
@@ -65,7 +67,7 @@ type StateReader = Pick<PrismaClient, 'scraperSupplierState'>
 
 export async function isRecollect1206Active(db: StateReader, now: Date = new Date()): Promise<boolean> {
   if (isRecollect1206ActiveInProcess()) return true
-  for (const key of [RECOLLECT_1206_RUN_STATE_KEY, RECOLLECT_1206B_RUN_STATE_KEY, PRICE_WINDOW_RUN_STATE_KEY, ...RECOLLECT_1206C_HANJIN_RUN_STATE_KEYS, RECOLLECT_1206C_HANJIN_CONTENT_RUN_STATE_KEY, RECOLLECT_1207_YBTOUR_CONTENT_RUN_STATE_KEY]) {
+  for (const key of [RECOLLECT_1206_RUN_STATE_KEY, RECOLLECT_1206B_RUN_STATE_KEY, PRICE_WINDOW_RUN_STATE_KEY, ...RECOLLECT_1206C_HANJIN_RUN_STATE_KEYS, RECOLLECT_1206C_HANJIN_CONTENT_RUN_STATE_KEY, RECOLLECT_1207_YBTOUR_CONTENT_RUN_STATE_KEY, RECOLLECT_1207_MODETOUR_CONTENT_RUN_STATE_KEY]) {
     const row = await db.scraperSupplierState.findUnique({
       where: { supplierKey: key },
       select: { lastStartedAt: true, lastFinishedAt: true },
