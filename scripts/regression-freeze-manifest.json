@@ -37396,10 +37396,11 @@
       "tier": [
         "ci"
       ],
-      "summary": "reg2 사유 10종 대응·judgePhoto 기준(기존 상수와 같음, 해상도·용량·출처·Wikimedia·관리자 칸·중복·장소)·의심 4유형(Cam Ranh 군사 옛 사진, Savage 인물, 장가계 다른 협곡 유리다리, 예수상 칸 종교화)과 오탐 방지",
+      "summary": "reg2 사유 10종 대응·judgePhoto 기준(기존 상수와 같음, 해상도·용량·출처·Wikimedia·관리자 칸·중복·장소)·의심 4유형(Cam Ranh 군사 옛 사진, Savage 인물, 장가계 다른 협곡 유리다리, 예수상 칸 종교화)과 오탐 방지(12/06 379 대조 눈 확인), 기존 테스트 입력 360건 재생(기존 ①∪②∪③ 과 판정 같음·사유 빠짐 0)",
       "files": [
         "lib/reg2/reasons.test.ts",
-        "lib/reg2/photo-standard.test.ts"
+        "lib/reg2/photo-standard.test.ts",
+        "lib/reg2/photo-standard.legacy-replay.test.ts"
       ]
     },
     {

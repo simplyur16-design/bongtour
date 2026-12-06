@@ -23,11 +23,14 @@ import {
   AUTOFILL_COVER_MAX_BYTES,
   AUTOFILL_DAY_MAX_BYTES,
   AUTOFILL_MIN_WIDTH,
+  candidateText,
+  evaluateAutofillCandidate,
   photoIdentityKeys,
   photoSubjectIsIrrelevant,
   photoSubjectIsPerson,
   photoSubjectIsTextOrMap,
 } from '@/lib/photo-autofill-gate'
+import type { AutofillGateInput, AutofillRejectReason } from '@/lib/photo-autofill-gate'
 import {
   deriveDaySights,
   foldPhotoText,
@@ -119,9 +122,13 @@ export type DayPlaceContext = {
   schedule: string | null
   /** 저장 일정 행(그날 명소·다른 날 글자 계산에 쓴다) */
   rows: ReadonlyArray<Record<string, unknown>>
+  /** 상품 나라 키(countryKey) — 내용 규칙의 장소 별칭표는 나라가 맞을 때만 쓴다 */
+  country?: string | null
   /** 같은 상품 안에서 이 칸보다 앞(대표 → 1일차 → …)에 있는 사진 주소·식별 키 — 상품 안 중복 판정 */
   earlierUrls?: readonly string[]
   earlierKeys?: readonly string[]
+  /** 목적지 낱말을 이미 가진 호출(기존 evaluateRegistrationPhotos 의 destinationTerms)은 그대로 쓴다. 없으면 reg2DestinationTerms */
+  destinationTerms?: readonly string[]
 }
 
 export type PhotoFail = {
@@ -218,7 +225,7 @@ function judgeCover(meta: PhotoMeta, ctx: DayPlaceContext): PhotoFail[] {
   const fails: PhotoFail[] = []
   const push = (legacy: string, detail: string) => fails.push({ code: codeOf(legacy), legacy, detail })
   const locked = meta.locked ?? coverSourceIsLocked(meta.source)
-  const terms = reg2DestinationTerms(ctx)
+  const terms = ctx.destinationTerms ? [...ctx.destinationTerms] : reg2DestinationTerms(ctx)
 
   // ② 금지 출처(Wikimedia·Wikipedia·Commons)는 대표 사진에서는 라이선스와 관계없이 막는다(관리자 칸이어도)
   if (photoIsBannedSource({ url: meta.url, source: meta.source, originalLink: meta.originalLink })) {
@@ -257,6 +264,9 @@ function judgeCover(meta: PhotoMeta, ctx: DayPlaceContext): PhotoFail[] {
     // 대표 사진은 기존 기준이 '도시 일치'라 상품 목적지 이름도 장소 근거로 인정(일차 칸은 그날 명소만)
     sights: meta.placeLabel ? [meta.placeLabel, ...terms] : [],
     localNames: meta.sightLocalNames,
+    phraseEvidence: subjectPhrases(meta),
+    country: ctx.country ?? null,
+    cover: { productText: [ctx.title, ctx.destination, ctx.primaryDestination].filter(Boolean).join(' ') },
   })
   if (coverHit) push(coverHit.legacy, coverHit.detail)
   // ① 대표 사진 도시·명소 라벨이 상품 목적지·제목·일정에 있는지
@@ -288,6 +298,15 @@ function subjectEvidence(meta: PhotoMeta, raw: Record<string, unknown> = {}): st
     .join(' ')
 }
 
+/** 문장형 근거만(제목·alt·원본 주소) — 태그 나열은 낱말 순서가 뜻이 없어 '이름 + 종류' 판정에서 뺀다 */
+function subjectPhrases(meta: PhotoMeta, raw: Record<string, unknown> = {}): string {
+  const src = raw.imageSource && typeof raw.imageSource === 'object' ? (raw.imageSource as Record<string, unknown>) : {}
+  const link = meta.originalLink ?? meta.sourcePageUrl ?? null
+  return [meta.title ?? str(src.title), meta.alt ?? str(raw.imageAlt), link && !OUR_STORAGE_LINK_RE.test(link) ? link : '']
+    .filter((x): x is string => typeof x === 'string' && x.trim() !== '')
+    .join(' ')
+}
+
 /** CC0·퍼블릭 도메인 라이선스 표기(출처 표기 의무 없음) */
 const PUBLIC_DOMAIN_LICENSE_RE = /^(cc0(\s*1\.0)?|cc-?zero|public\s*domain|pdm(\s*1\.0)?|pd|pd-[a-z0-9-]+)$/i
 
@@ -308,7 +327,7 @@ function judgeDay(meta: PhotoMeta, ctx: DayPlaceContext): PhotoFail[] {
   const raw: Record<string, unknown> = idx >= 0 ? rows[idx]! : {}
   const day = meta.day ?? (idx >= 0 ? idx + 1 : 0)
   const locked = meta.locked === true
-  const terms = reg2DestinationTerms(ctx)
+  const terms = ctx.destinationTerms ? [...ctx.destinationTerms] : reg2DestinationTerms(ctx)
   const dayDestText = [ctx.destination, ctx.primaryDestination].filter(Boolean).join(' ')
   const link = meta.originalLink ?? meta.sourcePageUrl ?? null
   const anySource = meta.source ?? meta.sourceType ?? null
@@ -400,6 +419,8 @@ function judgeDay(meta: PhotoMeta, ctx: DayPlaceContext): PhotoFail[] {
     evidence: subjectEvidence(meta, raw),
     sights: expectedSights.length ? expectedSights : meta.sight ? [meta.sight] : [],
     localNames: meta.sightLocalNames,
+    phraseEvidence: subjectPhrases(meta, raw),
+    country: ctx.country ?? null,
   })
   if (subjectHit) push(subjectHit.legacy, subjectHit.detail)
   if (expectedSights.length > 0) {
@@ -455,6 +476,40 @@ function judgeDay(meta: PhotoMeta, ctx: DayPlaceContext): PhotoFail[] {
  * 칸 하나 판정 — 채우기(후보)와 검사(저장된 칸)가 같은 함수를 쓴다.
  * 통과(ok) 또는 사유 10종 중 대표 코드 + 칸의 모든 실패(기존 사유 문자열 포함).
  */
+/**
+ * 후보 사진(저장 전) 판정 — 기존 자동 채움 후보 관문 evaluateAutofillCandidate 를 그대로 부르고(완화 없음),
+ * reg2 내용 규칙(인물·역사/군사·그림·다른 장소)을 더한다. 저장 뒤에는 judgePhoto(측정값·저장 메타)로 같은 기준을 다시 본다.
+ * 후보 사유는 '이 후보를 못 씀'이라 10종 중 사진 쪽으로만 묶는다(칸 전체에 쓸 후보가 없으면 PHOTO_NOT_FOUND 는 부르는 쪽이 낸다).
+ */
+const CANDIDATE_REASON_CODE: Record<AutofillRejectReason, Reg2ReasonCode> = {
+  low_res: 'PHOTO_QUALITY',
+  portrait_orientation: 'PHOTO_QUALITY',
+  no_description: 'PHOTO_WRONG_PLACE',
+  missing_attribution: 'PHOTO_LICENSE',
+  no_sight_match: 'PHOTO_WRONG_PLACE',
+  city_only_match: 'PHOTO_WRONG_PLACE',
+  person_subject: 'PHOTO_QUALITY',
+  irrelevant_subject: 'PHOTO_QUALITY',
+  other_place: 'PHOTO_WRONG_PLACE',
+  public_duplicate: 'PHOTO_DUPLICATE',
+  supplier_unlicensed: 'PHOTO_LICENSE',
+  monochrome_text: 'PHOTO_QUALITY',
+  text_or_map: 'PHOTO_QUALITY',
+  blocked_auto_source: 'PHOTO_LICENSE',
+}
+
+export type CandidateJudgement = PhotoJudgement & { matched: string | null; legacyReasons: AutofillRejectReason[] }
+
+export function judgeCandidate(input: AutofillGateInput, opts: { sightLocalNames?: readonly string[]; country?: string | null } = {}): CandidateJudgement {
+  const legacy = evaluateAutofillCandidate(input)
+  const fails: PhotoFail[] = legacy.reasons.map((r) => ({ code: CANDIDATE_REASON_CODE[r], legacy: r, detail: `candidate ${input.candidate.id}` }))
+  const c = input.candidate
+  const evidence = [candidateText(c), (c.tags ?? []).join(' ')].join(' ')
+  const hit = evaluatePhotoSubjectRules({ evidence, phraseEvidence: candidateText(c), sights: [input.sight.name], localNames: opts.sightLocalNames, country: opts.country ?? null })
+  if (hit) fails.push({ code: codeOf(hit.legacy), legacy: hit.legacy, detail: hit.detail })
+  return { ...verdict(fails), matched: legacy.matched, legacyReasons: legacy.reasons }
+}
+
 export function judgePhoto(meta: PhotoMeta, ctx: DayPlaceContext): PhotoJudgement {
   if (!String(meta.url ?? '').trim()) {
     return verdict([{ code: 'PHOTO_NOT_FOUND', legacy: 'photo_needed', detail: meta.kind === 'cover' ? 'cover empty' : `day${meta.day ?? '?'} empty` }])
@@ -514,6 +569,8 @@ export type Reg2ProductPhotoInput = {
   bgImageCityName?: string | null
   /** 기존 heal 이 같이 받는 값(출발 태그·항공·rawMeta 등) — 앞 단계 수정이 5단계 목적지에 영향을 주므로 그대로 넘긴다 */
   legacyHealExtras?: Record<string, unknown>
+  /** 목적지 낱말을 이미 가진 호출은 그대로(DayPlaceContext.destinationTerms) */
+  destinationTerms?: readonly string[]
   probes: Record<string, { bytes: number | null; width: number | null } | undefined>
 }
 
@@ -553,6 +610,8 @@ export function judgeProductPhotos(p: Reg2ProductPhotoInput): ProductPhotoJudgem
     primaryDestination: p.primaryDestination,
     schedule: p.schedule,
     rows,
+    country: p.countryKey ?? p.country ?? null,
+    ...(p.destinationTerms ? { destinationTerms: p.destinationTerms } : {}),
   }
   const slots: SlotJudgement[] = []
   const missing: ProductPhotoJudgement['missing'] = []

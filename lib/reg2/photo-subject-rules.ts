@@ -3,7 +3,9 @@
  * 사장님 2026-12-06 16:00 "아니 새설계하라고"(봉실장 전달): 임시 PR(#226) 표본에서 나온 의심 4유형을 새 기준(judgePhoto)에서 막는다.
  *  1) 인물·초상: 'OOO 기념관' 칸에 그 인물 이름만 있는 사진(예: Michael Joseph Savage Memorial 칸에 Michael-joseph-savage.jpg)
  *  2) 역사·군사·옛 사진: 탄약 야적장·군 기지·1960년대 기록 사진(예: Cam Ranh Bay 칸에 Open storage area for ammunition)
- *  3) 다른 장소 같은 종류: 종류 낱말(유리다리)만 맞고 장소를 가리는 낱말(장가계)은 없는 사진(예: 波浪谷玻璃桥)
+ *  3) 다른 장소: 출처 글자에 '이름 + 종류'로 다른 곳이 적혀 있고(예: 波浪谷玻璃桥, batu caves) 그날 명소·현지어·포함 이름이 없는 사진.
+ *     이름 없는 일반 설명(view of a temple)은 메타로 장소를 알 수 없어 막지 않는다(12/06 379 대조 눈 확인 — 실제 그 장소인 사진 다수).
+ *  +) 몸·물건이 주제(페디큐어 발, 은식기) — 12/06 379 대조 눈 확인
  *  4) 다른 대상: 동상·기념물 칸에 그림·종교화 장면(예: Blessing Jesus Statue 칸에 dinner jesus emmaus eucharist)
  * 상품·사진 ID 로 막지 않는다. 낱말 규칙이며, 그 낱말이 그날 명소 이름 안에 있으면(예: War Remnants Museum 의 war) 막지 않는다.
  * 사유는 기존 10종 안: 1·2·4 → PHOTO_QUALITY(person_photo·irrelevant_subject·not_photo), 3 → PHOTO_WRONG_PLACE(other_place_landmark).
@@ -35,6 +37,10 @@ function hasWord(folded: string, w: string): boolean {
   return folded.includes(` ${stem} `)
 }
 
+/** 사람 몸 일부가 주제인 사진(괌·코나 칸의 발·페디큐어 사진, 12/06 379 대조 눈 확인) */
+const BODY_RE = /\b(pedicure|manicure|toenails?|toes|barefoot|bare feet)\b/
+/** 장소가 아니라 물건이 주제인 사진(일차 칸의 은식기 사진, 12/06 379 대조 눈 확인) */
+const OBJECT_RE = /\b(cutlery|silverware|tableware|flatware|knives|forks|spoons|teaspoons)\b/
 const PORTRAIT_RE = /\b(portrait|portraits|headshot|head shot|bust of|official photo|passport photo|selfie|mugshot)\b/
 /** 사람 이름 뒤에 붙어 '그 사람의 장소'를 뜻하는 종류 낱말 */
 const PERSON_PLACE_TYPES = ['memorial', 'monument', 'statue', 'tomb', 'mausoleum', 'grave', 'birthplace', 'residence']
@@ -50,7 +56,6 @@ const MILITARY_SIGHT_RE = /\b(war|military|army|navy|naval|fort|fortress|battle|
 const ARTWORK_RE = /\b(illustration|clipart|clip art|vector|cartoon|watercolou?r|oil on canvas|oil painting|painting by|copy of a painting|digital art|rendering)\b/
 /** 종교화 장면 낱말 — 동상·조각 낱말 없이 나오면 그림 장면으로 본다(예수상 칸에 최후의 만찬·엠마오) */
 const SCENE_RE = /\b(supper|emmaus|eucharist|nativity|crucifixion|annunciation|last judgment|pieta)\b/
-const STATUE_TYPES = ['statue', 'sculpture', 'monument', 'figure', 'colossus']
 const STATUE_EVIDENCE = ['statue', 'statues', 'sculpture', 'monument', 'figure', 'colossus', '像', '雕像', '동상', '석상', '像の']
 
 /** 장소 종류 낱말(장소를 가려 주지 못함) — 영어와 현지어(한자) 대응 */
@@ -94,10 +99,113 @@ const GENERIC_WORDS = new Set([
   'sea', 'harbor', 'harbour', 'port', 'coast', 'road', 'hall', 'house', 'site', 'ruins', 'temples', 'bridges',
 ])
 
-/** 명소 이름에서 종류 낱말 */
-function sightTypes(sightFolded: string): string[] {
-  return Object.keys(TYPE_WORDS).filter((t) => hasWord(sightFolded, t))
+const CJK_RE = /[\u3040-\u30ff\u3400-\u9fff]/
+/** 종류를 뜻하는 한자 낱말(寺·玻璃·栈道 등). 이 낱말 앞에 다른 한자가 붙으면 그 장소의 이름 */
+const CJK_TYPES = [...new Set(Object.values(TYPE_WORDS).flat().filter((w) => CJK_RE.test(w)))].sort((a, b) => b.length - a.length)
+/**
+ * 사진 설명에서 장소 이름 앞에 흔히 붙는 꾸밈 낱말(이름이 아님). 12/06 등록대기 379 스냅샷의 출처 글자에서
+ * 종류 낱말 바로 앞 낱말을 모두 뽑아 사람이 하나씩 보고 이름이 아닌 것만 넣었다(photo-standard.test 로 고정).
+ */
+const DESCRIPTIVE = new Set([
+  'a', 'an', 'and', 'the', 'with', 'from', 'into', 'over', 'near', 'for', 'its', 'this', 'that', 'inside', 'outside', 'under', 'above', 'along', 'across', 'behind', 'between', 'beside', 'front', 'aerial',
+  'stunning', 'beautiful', 'scenic', 'serene', 'traditional', 'ancient', 'winding', 'majestic', 'famous', 'historic', 'old', 'modern', 'tranquil', 'peaceful', 'colorful', 'colourful', 'lush', 'misty', 'foggy', 'snowy', 'sunny', 'rocky', 'sandy', 'tropical', 'wooden', 'stone', 'small', 'large', 'tall', 'high', 'huge', 'tiny', 'empty', 'busy', 'crowded', 'quiet', 'iconic', 'popular', 'local', 'urban', 'rural', 'natural', 'wild', 'green', 'blue', 'red', 'white', 'black', 'yellow', 'pink', 'orange', 'purple', 'turquoise', 'emerald', 'clear', 'calm', 'dramatic', 'picturesque', 'charming', 'lovely', 'amazing', 'breathtaking', 'magnificent', 'impressive', 'vibrant', 'illuminated', 'lit', 'night', 'evening', 'morning', 'sunset', 'sunrise', 'dusk', 'dawn', 'autumn', 'fall', 'spring', 'summer', 'winter', 'snow', 'frost', 'fog', 'mist', 'cloud', 'clouds', 'sky',
+  'chinese', 'japanese', 'korean', 'vietnamese', 'thai', 'asian', 'european', 'american', 'african', 'italian', 'french', 'spanish', 'german', 'swiss', 'austrian', 'english', 'british', 'greek', 'turkish', 'indian', 'balinese', 'malaysian', 'filipino', 'taiwanese', 'buddhist', 'hindu', 'christian', 'catholic', 'gothic', 'baroque', 'medieval', 'colonial', 'oriental',
+  'ridge', 'display', 'fireworks', 'theme', 'hand', 'hands', 'time', 'clock', 'cityscape', 'rope', 'alpine', 'sculpture', 'bustling', 'lot', 'railway', 'shopping', 'pavement', 'ships', 'exterior', 'flowerbed', 'wavy', 'north', 'south', 'east', 'west', 'brick', 'cottage', 'mine', 'shorebreak', 'shrubs', 'leaves', 'idyllic', 'archaeological', 'pillar', 'overlooking', 'housing', 'public', 'limestone', 'speedboat', 'roost',
+  'people', 'person', 'man', 'woman', 'tourists', 'tourist', 'crowd', 'boat', 'boats', 'ocean', 'water', 'trees', 'tree', 'forest', 'rocks', 'rock', 'cliff', 'cliffs', 'sand', 'grass', 'flowers', 'flower', 'landscape', 'nature', 'scenery', 'panorama', 'panoramic', 'architecture', 'building', 'buildings', 'skyline', 'houses', 'village', 'roof', 'pond', 'stream', 'waterfalls', 'peaks', 'peak', 'summit', 'valley', 'canyon', 'lakes', 'rivers', 'mountains', 'covered', 'surrounded', 'view', 'views', 'scene', 'photo', 'image', 'picture', 'shot', 'walking', 'standing', 'sitting', 'riding', 'reflection', 'reflections', 'lights', 'light', 'travel', 'trip', 'vacation', 'holiday', 'famous', 'tourism', 'background', 'way', 'path', 'trail', 'steps', 'stairs',
+])
+/** 이름과 종류 사이에 끼는 낱말(banff NATIONAL park, ha long BAY 의 앞 등) — 건너뛰고 그 앞 낱말을 이름으로 본다 */
+const NAME_INNER = new Set(['national', 'grand', 'great', 'old', 'new', 'royal', 'holy', 'saint', 'st', 'mount', 'mt', 'little', 'big', 'imperial', 'sacred', 'upper', 'lower', 'inner', 'outer', 'of', 'the', 'fort', 'fortress'])
+/** 나라 이름은 특정 장소를 가리지 않으므로 '이름'으로 보지 않는다(italy mountain, beach in vietnam) */
+const COUNTRY_WORDS = new Set([
+  'korea', 'japan', 'china', 'taiwan', 'vietnam', 'thailand', 'laos', 'cambodia', 'malaysia', 'singapore', 'indonesia', 'philippines', 'india', 'nepal', 'mongolia', 'macau', 'macao', 'australia', 'zealand', 'canada', 'usa', 'america', 'mexico', 'brazil', 'peru', 'argentina', 'chile',
+  'italy', 'france', 'spain', 'portugal', 'germany', 'austria', 'switzerland', 'czech', 'czechia', 'hungary', 'poland', 'croatia', 'slovenia', 'slovakia', 'greece', 'turkey', 'egypt', 'morocco', 'england', 'scotland', 'ireland', 'britain', 'netherlands', 'belgium', 'denmark', 'norway', 'sweden', 'finland', 'iceland', 'russia', 'kazakhstan', 'uzbekistan', 'georgia', 'dubai', 'uae',
+])
+/** 나라 영어 이름 ↔ 한글 이름(대표 사진 나라 비교용) */
+const COUNTRY_KO: Record<string, readonly string[]> = {
+  korea: ['한국'], japan: ['일본'], china: ['중국'], taiwan: ['대만'], vietnam: ['베트남'], thailand: ['태국'], laos: ['라오스'], cambodia: ['캄보디아'], malaysia: ['말레이시아'], singapore: ['싱가포르', '싱가폴'],
+  indonesia: ['인도네시아', '발리'], philippines: ['필리핀'], india: ['인도'], nepal: ['네팔'], mongolia: ['몽골'], macau: ['마카오'], macao: ['마카오'], australia: ['호주'], zealand: ['뉴질랜드'], canada: ['캐나다'],
+  usa: ['미국'], america: ['미국'], mexico: ['멕시코'], brazil: ['브라질'], peru: ['페루'], argentina: ['아르헨티나'], chile: ['칠레'], italy: ['이탈리아'], france: ['프랑스'], spain: ['스페인'], portugal: ['포르투갈'],
+  germany: ['독일'], austria: ['오스트리아'], switzerland: ['스위스'], czech: ['체코'], czechia: ['체코'], hungary: ['헝가리'], poland: ['폴란드'], croatia: ['크로아티아'], slovenia: ['슬로베니아'], slovakia: ['슬로바키아'],
+  greece: ['그리스'], turkey: ['튀르키예', '터키'], egypt: ['이집트'], morocco: ['모로코'], england: ['영국'], scotland: ['영국', '스코틀랜드'], ireland: ['아일랜드'], britain: ['영국'], netherlands: ['네덜란드'], belgium: ['벨기에'],
+  denmark: ['덴마크'], norway: ['노르웨이'], sweden: ['스웨덴'], finland: ['핀란드'], iceland: ['아이슬란드'], russia: ['러시아'], kazakhstan: ['카자흐스탄'], uzbekistan: ['우즈베키스탄'], georgia: ['조지아'], dubai: ['두바이'], uae: ['두바이', '아랍에미리트'],
 }
+const REGION_KO: Record<string, readonly string[]> = {
+  동유럽: ['czech', 'czechia', 'austria', 'hungary', 'slovakia', 'poland', 'croatia', 'slovenia', 'germany'],
+  서유럽: ['france', 'switzerland', 'italy', 'germany', 'england', 'britain', 'netherlands', 'belgium', 'austria'],
+  북유럽: ['norway', 'sweden', 'finland', 'denmark', 'iceland'],
+  남유럽: ['italy', 'spain', 'portugal', 'greece', 'france'],
+  발칸: ['croatia', 'slovenia', 'bosnia', 'montenegro', 'serbia', 'albania'],
+}
+function productCountryWords(country: string | null | undefined, productText: string): Set<string> {
+  const own = new Set<string>()
+  const c = String(country ?? '').trim().toLowerCase()
+  if (c) own.add(c)
+  for (const [en, kos] of Object.entries(COUNTRY_KO)) if (kos.some((k) => productText.includes(k))) own.add(en)
+  // 여러 나라 묶음 상품(동유럽 3국 등) — 묶음에 드는 나라는 모두 상품 나라로 본다(12/06 눈 확인: 동유럽 상품 대표의 멜크 수도원)
+  for (const [ko, ens] of Object.entries(REGION_KO)) if (productText.includes(ko)) for (const e of ens) own.add(e)
+  // australia 를 austria 로 잘못 적은 출처가 있다(12/06 눈 확인: 'opera house sydney austria' 가 실제 시드니 오페라하우스)
+  if (own.has('australia')) own.add('austria')
+  // 같은 나라의 다른 표기
+  if (own.has('czech') || own.has('czechia')) { own.add('czech'); own.add('czechia') }
+  if (own.has('usa') || own.has('america')) { own.add('usa'); own.add('america') }
+  if (own.has('england') || own.has('britain') || own.has('scotland')) { own.add('england'); own.add('britain'); own.add('scotland') }
+  if (own.has('macau') || own.has('macao')) { own.add('macau'); own.add('macao') }
+  return own
+}
+/** 출처 글자에서 '이름 + 종류' 의 이름 낱말(영어는 종류 낱말 바로 앞의 꾸밈 아닌 낱말, 한자는 종류 글자 앞에 붙은 글자) */
+export function namedPlaceTokens(folded: string): string[] {
+  const ws = words(folded)
+  const out = new Set<string>()
+  for (let i = 0; i < ws.length; i++) {
+    const w = ws[i]
+    if (CJK_RE.test(w)) {
+      // 南普陀寺 · 波浪谷玻璃桥 → 종류 글자 말고 다른 한자가 2자 이상 붙어 있으면 이름
+      if (!CJK_TYPES.some((t) => w.includes(t))) continue
+      let rest = w
+      for (const t of CJK_TYPES) rest = rest.split(t).join('')
+      if ([...rest].filter((c) => CJK_RE.test(c)).length >= 2) out.add(w)
+      continue
+    }
+    if (!Object.keys(TYPE_WORDS).some((t) => w === t || w === `${t}s` || (t.endsWith('s') && w === t.slice(0, -1)))) continue
+    for (let k = i - 1; k >= 0 && k >= i - 3; k--) {
+      const p = ws[k]
+      if (NAME_INNER.has(p) || Object.keys(TYPE_WORDS).some((t) => p === t || p === `${t}s`)) continue
+      if (p.length < 3 || /^\d+$/.test(p) || DESCRIPTIVE.has(p) || GENERIC_WORDS.has(p) || NOISE_WORDS.has(p) || COUNTRY_WORDS.has(p) || CJK_RE.test(p)) break
+      out.add(p)
+      break
+    }
+  }
+  return [...out]
+}
+
+/**
+ * 같은 곳을 가리키는 다른 이름(현지어·포함 관계). 나라 키가 맞을 때만 쓴다(같은 이름의 다른 나라 장소 방지, DESIGN §0 '나라 키 필수').
+ * PR-2 place-dict 가 들어오면 그쪽 현지어 이름으로 옮긴다. 12/06 379 대조 눈 확인에서 나온 오탐만 넣었다.
+ */
+const PLACE_ALIASES: ReadonlyArray<{ country: string; names: readonly string[] }> = [
+  { country: 'china', names: ['nanputuo', 'nanputuo temple', '南普陀寺', '남보타사', '남보타'] },
+  { country: 'china', names: ['zhangjiajie', '张家界', '張家界', '장가계', 'tianmen', 'tianmen mountain', '天门山', '천문산', 'tianzi', '天子山', '천자산', 'yuanjiajie', '袁家界', '원가계', 'avatar hallelujah', 'wulingyuan', '武陵源'] },
+  { country: 'canada', names: ['lake louise', 'banff', 'banff national park', '레이크 루이스', '밴프'] },
+  { country: 'japan', names: ['harajuku', '原宿', '하라주쿠'] },
+  { country: 'japan', names: ['arakurayama', 'arakurayama sengen park', 'chureito', 'chureito pagoda', '新倉山浅間公園', '忠霊塔'] },
+  { country: 'malaysia', names: ['tunku abdul rahman', 'sapi', 'sapi island', 'manukan', 'mamutik', 'gaya island'] },
+]
+export function placeAliasNames(country: string | null | undefined, sights: readonly string[]): string[] {
+  const c = String(country ?? '').trim().toLowerCase()
+  if (!c) return []
+  const hay = ` ${sights.map((x) => foldEvidence(x).trim()).join(' ')} `
+  const out: string[] = []
+  for (const g of PLACE_ALIASES) {
+    if (g.country !== c) continue
+    const hit = g.names.some((n) => {
+      const f = foldEvidence(n).trim()
+      return CJK_RE.test(f) ? hay.includes(f) : hay.includes(` ${f} `)
+    })
+    if (hit) out.push(...g.names)
+  }
+  return out
+}
+
 
 /** 명소 이름에서 장소를 가리는 낱말(종류·일반 낱말 제외, 3자 이상) */
 function distinctTokens(sightFolded: string): string[] {
@@ -116,6 +224,16 @@ export function evaluatePhotoSubjectRules(input: {
   evidence: string | null | undefined
   sights: readonly string[]
   localNames?: readonly string[]
+  /** 문장형 근거(제목·alt·원본 주소). 태그 나열은 낱말 순서가 뜻이 없어 '이름 + 종류' 판정에서 뺀다. 없으면 evidence */
+  phraseEvidence?: string | null
+  /** 상품 나라 키(countryKey). 장소 별칭표는 나라가 맞을 때만 쓴다 */
+  country?: string | null
+  /**
+   * 대표 사진: 다른 장소 판정을 '출처에 상품에 없는 나라 이름이 적힌 경우'로만 한다(대표는 일정 전체를 대표하고
+   * 일정은 한글이라 영어 명소 이름 비교가 오탐 — 12/06 눈 확인: 동유럽 3국 상품의 체스키크룸로프, 샤먼의 구랑위).
+   * productText = 상품 제목·목적지(한글 나라 이름을 찾는다)
+   */
+  cover?: { productText: string } | null
 }): SubjectRuleHit | null {
   const ev = foldEvidence(input.evidence)
   if (words(ev).length === 0) return null
@@ -125,6 +243,10 @@ export function evaluatePhotoSubjectRules(input: {
 
   // 1) 인물·초상
   if (PORTRAIT_RE.test(ev) && !PORTRAIT_RE.test(allSights)) return { legacy: 'person_photo', detail: `portrait: ${evShort}` }
+  const body = ev.match(BODY_RE)
+  if (body && !BODY_RE.test(allSights)) return { legacy: 'person_photo', detail: `body/person subject: ${body[0]} — ${evShort}` }
+  const obj = ev.match(OBJECT_RE)
+  if (obj && !OBJECT_RE.test(allSights)) return { legacy: 'irrelevant_subject', detail: `object, not a place: ${obj[0]} — ${evShort}` }
   for (const s of sightsF) {
     const type = PERSON_PLACE_TYPES.find((t) => hasWord(s, t))
     if (!type) continue
@@ -152,24 +274,32 @@ export function evaluatePhotoSubjectRules(input: {
   if (scene && !SCENE_RE.test(allSights) && !STATUE_EVIDENCE.some((w) => hasWord(ev, w))) {
     return { legacy: 'not_photo', detail: `painting scene: ${scene[0]} — ${evShort}` }
   }
-  for (const s of sightsF) {
-    if (!STATUE_TYPES.some((t) => hasWord(s, t))) continue
-    if (words(ev).filter((w) => w.length >= 3).length < 2) continue
-    if (!STATUE_EVIDENCE.some((w) => hasWord(ev, w) || ev.includes(w))) {
-      // 동상 이름 낱말이 하나도 없으면 아래 '다른 장소'가 판정한다. 이름 낱말은 있는데 동상이 아니면 다른 대상.
-      if (distinctTokens(s).some((w) => hasWord(ev, w))) return { legacy: 'other_place_landmark', detail: `other object (not the statue): ${evShort}` }
+  if (input.cover) {
+    const ownCountries = productCountryWords(input.country, input.cover.productText)
+    const named = words(foldEvidence(input.phraseEvidence ?? input.evidence)).filter((w) => COUNTRY_WORDS.has(w))
+    const foreign = named.filter((w) => !ownCountries.has(w))
+    if (foreign.length > 0 && !named.some((w) => ownCountries.has(w))) {
+      return { legacy: 'other_place_landmark', detail: `cover from another country: ${foreign[0]} — ${evShort}` }
     }
+    return null
   }
-  // 3) 종류 낱말만 맞고 장소를 가리는 낱말이 없음(다른 협곡의 유리다리 등)
-  const locals = (input.localNames ?? []).map((n) => String(n).trim()).filter((n) => n.length >= 2)
-  if (locals.some((n) => ev.includes(foldEvidence(n).trim()))) return null
-  let typeOnly = false
-  for (const s of sightsF) {
-    const distinct = distinctTokens(s)
-    if (distinct.length === 0) continue
-    if (distinct.some((w) => hasWord(ev, w))) return null
-    if (sightTypes(s).some((t) => evidenceHasType(ev, t))) typeOnly = true
-  }
-  if (typeOnly) return { legacy: 'other_place_landmark', detail: `same kind, other place: ${evShort} vs ${input.sights.slice(0, 2).join(' / ').slice(0, 60)}` }
+  // 3) 다른 장소: 출처 글자에 '이름 + 종류 낱말'(batu caves, 波浪谷玻璃桥)로 다른 곳이 적혀 있고 그날 명소·목적지·현지어 이름은 없음.
+  //    '종류 낱말만' 있는 일반 설명(mountain covered in snow, view of a temple)은 메타로 장소를 알 수 없으므로 여기서 막지 않는다
+  //    (12/06 379 대조 눈 확인: 일반 설명 사진 중 실제 그 장소인 것 다수 — 석림·천자산·다낭 용다리. 장소 확인은 기존 규칙 몫).
+  const locals = [...(input.localNames ?? []), ...placeAliasNames(input.country, [...input.sights])]
+    .map((n) => foldEvidence(n).trim())
+    .filter((n) => n.length >= 2)
+  if (locals.some((n) => ev.includes(` ${n} `) || (/[\u3040-\u30ff\u3400-\u9fff]/.test(n) && ev.includes(n)))) return null
+  if (sightsF.some((s) => distinctTokens(s).some((w) => hasWord(ev, w)))) return null
+  // 비교할 영어 명소 이름이 없으면(그날 명소 미정·한글 도시명만) 다른 장소라고 말할 근거가 없다
+  if (!sightsF.some((s) => distinctTokens(s).some((w) => /^[a-z]/.test(w)))) return null
+  // 그날 명소가 도시 단위(Da Lat ... highland city)면 그 도시 안 명소 사진을 '다른 장소'로 볼 수 없다
+  if (sightsF.every((s) => hasWord(s, 'city') || hasWord(s, 'downtown'))) return null
+  const phrase = foldEvidence(input.phraseEvidence ?? input.evidence)
+  const named = namedPlaceTokens(phrase)
+  if (named.length === 0) return null
+  const known = ` ${[...sightsF, ...locals].join(' ')} `
+  if (named.some((n) => (CJK_RE.test(n) ? known.includes(n) : hasWord(known, n)))) return null
+  return { legacy: 'other_place_landmark', detail: `other named place: ${named.slice(0, 3).join(', ')} — ${evShort} vs ${input.sights.slice(0, 2).join(' / ').slice(0, 60)}` }
   return null
 }
