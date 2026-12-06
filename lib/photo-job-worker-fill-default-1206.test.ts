@@ -149,11 +149,11 @@ describe('대표만 빈 상품 판정', () => {
 })
 
 describe('가짜 시계 회차 — FILL 미설정·FLIP 만 켜진 worker', () => {
-  it('틀린 칸 교체(등록대기·공개)·사이트 점검·04b 힐·빈 일차·대표만 빈 상품 채움이 모두 호출된다', async () => {
+  it('등록대기 틀린 칸 교체·04b 힐·빈 일차·대표만 빈 상품 채움이 호출되고, 사이트 점검·공개 틀린 칸 교체는 호출 0회(사장님 12/06 10:42·10:43 지시, photo-job-public-off-1206)', async () => {
     const { result, keys, posts } = await run({ BONGTOUR_AUTO_REGISTER_FLIP: '1' }, 'worker')
     expect(result.switches.fill).toBe(true)
-    expect(state.siteHealth).toBe(1)
-    expect(state.publicWrong).toBe(1)
+    expect(state.siteHealth).toBe(0)
+    expect(state.publicWrong).toBe(0)
     expect(state.pending).toBe(1)
     // 빈 일차 상품과 대표만 빈 상품은 process-images 를 부르고, 완결 상품은 부르지 않는다
     expect(posts.map((p) => p.productId).sort()).toEqual(['p-cover-only', 'p-missing-day'])
@@ -167,7 +167,7 @@ describe('가짜 시계 회차 — FILL 미설정·FLIP 만 켜진 worker', () =
     // 스위치 상태가 기존 기록 경로(ScraperSupplierState 단계 행)에 남는다
     expect(keys).toContain(photoRunStageKey('switches', 'fill_worker_default_flip_on'))
     expect(keys).toContain(photoRunStageKey('pending-wrong', 'done'))
-    expect(keys).toContain(photoRunStageKey('site-health', 'done'))
+    expect(keys).not.toContain(photoRunStageKey('site-health', 'done'))
   })
 
   it('FILL 미설정 경고를 한 번 남긴다(변수 이름만, 값 없음)', async () => {

@@ -288,7 +288,7 @@ describe('self-heal-no-cap-1128: 등록대기 단계 정적 가드', () => {
   const runner = readFileSync('lib/photo-gate-runner.ts', 'utf8')
   it('작업은 등록대기 틀린 칸 단계를 채움 반복문보다 먼저 돌리고, 끝에서 남은 상품을 이어서 처리한다', () => {
     expect(job).toContain('runPendingWrongPhotoReplaceLive')
-    expect(job.indexOf('runPendingWrongPhotoReplaceLive(prisma')).toBeLessThan(job.indexOf('for (const row of queue)'))
+    expect(job.indexOf('runPendingWrongPhotoReplaceLive(prisma')).toBeLessThan(job.indexOf('await processPendingRows('))
     expect(job).toContain('photo-replace-wrong-pending-continued')
     expect(job).not.toMatch(/createRunBudget|replaceBudget|takeRunBudget/)
   })

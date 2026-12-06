@@ -104,7 +104,7 @@ describe('1) 등록대기 단계 전용 시간 한도', () => {
     expect(job).toContain('clipDeadlineAtMs(publicStartedAtMs, PUBLIC_WRONG_STAGE_BUDGET_MS, runDeadlineAtMs)')
     expect(job).toContain('clipDeadlineAtMs(pendingStartedAtMs, PENDING_WRONG_STAGE_BUDGET_MS, runDeadlineAtMs)')
     const cont = job.indexOf("kind: 'photo-replace-wrong-pending-continued'")
-    const fillLoop = job.indexOf('for (const row of queue) {')
+    const fillLoop = job.indexOf('await processPendingRows(')
     const pubCont = job.indexOf("kind: 'photo-replace-wrong-continued'")
     expect(cont).toBeGreaterThan(0)
     expect(cont).toBeLessThan(fillLoop)

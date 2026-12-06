@@ -38,7 +38,7 @@ describe('작업 소스: Pixabay 페이스는 동시 확인과 분리', () => {
     expect(job).toContain('await searchPixabayCandidates(attempt.q, 10)')
     expect(job).toContain('p._count.itineraryDays > 0')
     expect(job).toContain('await probeManyInto(probes,')
-    expect(job).toContain('shouldSkipStageForOverallCap(nowMs(), fillDeadlineAtMs)')
+    expect(job).toContain('shouldSkipStageForOverallCap(nowMs(), loopDeadlineAtMs)')
 
     const pixabayStart = job.indexOf('for (const slot of stillOpen)')
     expect(pixabayStart).toBeGreaterThan(0)
