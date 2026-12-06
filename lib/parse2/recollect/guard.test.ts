@@ -6,6 +6,8 @@ import {
   RECOLLECT_HTTP_HARD_CAP,
   RecollectHardStopError,
   createRecollectGuard,
+  describeRecollectFetchError,
+  recollectStageOfCode,
   isRecollectSupplierHost,
 } from '@/lib/parse2/recollect/guard'
 
@@ -106,5 +108,58 @@ describe('recollect guard', () => {
     expect(g.callCount()).toBe(0)
     expect(g.stopped()).toBeNull()
     expect(seen[0].ua).toBeNull()
+  })
+})
+
+describe('연결 실패 원인 기록', () => {
+  it('Node fetch 오류: name·cause code·요청 단계만 남기고 message·URL·헤더 값은 어디에도 없다', async () => {
+    const cause = Object.assign(new Error('connect ECONNRESET 1.2.3.4:443 https://b2c-api.modetour.com/x?token=SECRETVALUE&a=1 authorization: Bearer ABC123'), { code: 'ECONNRESET' })
+    const f: typeof fetch = async () => {
+      throw Object.assign(new TypeError('fetch failed'), { cause })
+    }
+    const g = createRecollectGuard({ fetchImpl: f, sleep: async () => {} })
+    const err = (await g.fetch('https://b2c-api.modetour.com/x?k=v').catch((e) => e)) as RecollectHardStopError
+    expect(err).toBeInstanceOf(RecollectHardStopError)
+    expect(err.reason).toBe('network_error')
+    expect(err.detail).toEqual({ name: 'TypeError', stage: 'response_wait', cause: { name: 'Error', code: 'ECONNRESET' } })
+    const json = JSON.stringify(err.detail) + JSON.stringify(g.log().map((r) => r.detail))
+    expect(json).not.toMatch(/SECRETVALUE|ABC123|https?:|token|a=1|Bearer|1\.2\.3\.4|message/)
+    expect(g.log().at(-1)?.detail?.cause?.code).toBe('ECONNRESET')
+  })
+
+  it.each([
+    ['ENOTFOUND', 'dns'],
+    ['EAI_AGAIN', 'dns'],
+    ['ECONNREFUSED', 'connect'],
+    ['UND_ERR_CONNECT_TIMEOUT', 'connect'],
+    ['ETIMEDOUT', 'connect'],
+    ['CERT_HAS_EXPIRED', 'tls'],
+    ['ERR_TLS_CERT_ALTNAME_INVALID', 'tls'],
+    ['UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'tls'],
+    ['ECONNRESET', 'response_wait'],
+    ['UND_ERR_HEADERS_TIMEOUT', 'response_wait'],
+    ['WHATEVER_NEW', 'unknown'],
+    [undefined, 'unknown'],
+  ] as const)('요청 단계: %s → %s', (code, stage) => {
+    expect(recollectStageOfCode(code)).toBe(stage)
+  })
+
+  it('안전하지 않은 code·name 은 버리고, 문자열·null 오류도 단계 unknown 으로만', () => {
+    const d = describeRecollectFetchError(Object.assign(new Error('x'.repeat(500)), { code: 'bad code!', name: 'Weird Name' }))
+    expect(d).toEqual({ stage: 'unknown' })
+    expect(describeRecollectFetchError('boom')).toEqual({ stage: 'unknown' })
+    expect(describeRecollectFetchError(null)).toEqual({ stage: 'unknown' })
+  })
+
+  it('멈춤 규칙은 그대로: 원인을 적어도 1번에 멈추고 재시도·추가 전송이 없다', async () => {
+    let n = 0
+    const f: typeof fetch = async () => {
+      n += 1
+      throw new Error('net')
+    }
+    const g = createRecollectGuard({ fetchImpl: f, sleep: async () => {} })
+    await expect(g.fetch(H)).rejects.toThrow('network_error')
+    await expect(g.fetch(H)).rejects.toThrow('network_error')
+    expect(n).toBe(1)
   })
 })

@@ -53,8 +53,46 @@ export function isRecollectSupplierHost(url: string): boolean {
 
 export type RecollectStopReason = 'http_403' | 'http_429' | 'http_5xx' | 'empty_body' | 'network_error' | 'http_cap'
 
+/**
+ * 연결 실패(network_error) 원인 기록 — 봉실장 04:29: 오류 code·name·요청 단계(DNS·연결·TLS·응답 대기)만 남긴다.
+ * message 원문·헤더·값·키·URL 은 남기지 않는다(오류 메시지에 주소·토큰이 섞일 수 있어 아예 버린다).
+ */
+export type RecollectStopStage = 'dns' | 'connect' | 'tls' | 'response_wait' | 'unknown'
+export type RecollectStopDetail = { name?: string; code?: string; stage: RecollectStopStage; cause?: { name?: string; code?: string } }
+
+const SAFE_CODE_RE = /^[A-Za-z0-9_]{2,40}$/
+const SAFE_NAME_RE = /^[A-Za-z0-9_]{1,40}$/
+
+/** 오류 code 로 요청 단계를 가른다(코드가 없거나 모르는 값이면 unknown — 지어내지 않는다) */
+export function recollectStageOfCode(code: string | undefined): RecollectStopStage {
+  if (!code) return 'unknown'
+  if (/^(ENOTFOUND|EAI_AGAIN|EAI_FAIL|EAI_NODATA|EAI_NONAME)$/.test(code)) return 'dns'
+  if (/^(ECONNREFUSED|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|EADDRNOTAVAIL|UND_ERR_CONNECT_TIMEOUT)$/.test(code)) return 'connect'
+  if (/^(ERR_TLS_|ERR_SSL_|CERT_|UNABLE_TO_|DEPTH_ZERO|SELF_SIGNED|HOSTNAME_MISMATCH|ERR_OSSL)/.test(code) || /^EPROTO$/.test(code)) return 'tls'
+  if (/^(ECONNRESET|EPIPE|UND_ERR_HEADERS_TIMEOUT|UND_ERR_BODY_TIMEOUT|UND_ERR_SOCKET|UND_ERR_ABORTED|ERR_STREAM_PREMATURE_CLOSE)$/.test(code)) return 'response_wait'
+  return 'unknown'
+}
+
+function describeOne(e: unknown): { name?: string; code?: string } {
+  if (!e || typeof e !== 'object') return {}
+  const o = e as { name?: unknown; code?: unknown }
+  const out: { name?: string; code?: string } = {}
+  if (typeof o.name === 'string' && SAFE_NAME_RE.test(o.name)) out.name = o.name
+  if (typeof o.code === 'string' && SAFE_CODE_RE.test(o.code)) out.code = o.code
+  return out
+}
+
+/** fetch 가 던진 오류에서 name·code·단계만 뽑는다(Node fetch 는 `TypeError: fetch failed` 의 cause 에 실제 코드가 있다) */
+export function describeRecollectFetchError(e: unknown): RecollectStopDetail {
+  const top = describeOne(e)
+  const c = e && typeof e === 'object' ? (e as { cause?: unknown }).cause : undefined
+  const cause = c != null ? describeOne(c) : undefined
+  const stage = recollectStageOfCode(cause?.code ?? top.code)
+  return { ...top, stage, ...(cause && Object.keys(cause).length > 0 ? { cause } : {}) }
+}
+
 export class RecollectHardStopError extends Error {
-  constructor(readonly reason: RecollectStopReason, readonly url: string) {
+  constructor(readonly reason: RecollectStopReason, readonly url: string, readonly detail?: RecollectStopDetail) {
     super(`recollect_hard_stop reason=${reason}`)
     this.name = 'RecollectHardStopError'
   }
@@ -68,7 +106,7 @@ export type RecollectCapturedResponse = {
   body: string
 }
 
-export type RecollectHttpLogRow = { url: string; status: number | null; at: string; stop?: RecollectStopReason }
+export type RecollectHttpLogRow = { url: string; status: number | null; at: string; stop?: RecollectStopReason; detail?: RecollectStopDetail }
 
 export type RecollectGuardDeps = {
   fetchImpl: typeof fetch
@@ -117,12 +155,12 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
 
   const stopOf = (url: string) => (perSupplier ? stoppedBySupplier.get(recollectSupplierOfUrl(url) ?? '') ?? null : stopped)
 
-  const stop = (reason: RecollectStopReason, url: string): never => {
+  const stop = (reason: RecollectStopReason, url: string, detail?: RecollectStopDetail): never => {
     if (!stopped) stopped = { reason, url }
     const sup = recollectSupplierOfUrl(url) ?? ''
     if (!stoppedBySupplier.has(sup)) stoppedBySupplier.set(sup, { reason, url })
-    log.push({ url, status: null, at: now().toISOString(), stop: reason })
-    throw new RecollectHardStopError(reason, url)
+    log.push({ url, status: null, at: now().toISOString(), stop: reason, ...(detail ? { detail } : {}) })
+    throw new RecollectHardStopError(reason, url, detail)
   }
 
   const waitHourly = async (sup: string) => {
@@ -158,9 +196,9 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
     let res: Response
     try {
       res = await deps.fetchImpl(input, { ...init, headers })
-    } catch {
+    } catch (e) {
       lastEndMs = now().getTime()
-      return stop('network_error', url)
+      return stop('network_error', url, describeRecollectFetchError(e))
     } finally {
       lastEndMs = now().getTime()
     }
