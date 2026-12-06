@@ -4,6 +4,7 @@
  * 일차·장소·일수·대상·항공 구간 변환을 여기서 한 번만 정의하고, 공급사 고유 판정(가격 원문·코드 규칙)은 공급사 파서에서 한다.
  * 값은 저장 원문에서 읽은 것만. 가격 추정·LLM 보정·다른 칸 대입 없음.
  */
+import { deriveDayStay, detectFreeDay } from '@/lib/parse2/common/free-day'
 import { extractDayPlaces, isKoreaOrigin, placeCountryLabel } from './places'
 import { detectDomesticKoreaProduct } from '@/lib/register-ingest-reject-domestic-korea'
 import { isHealComposed } from '@/lib/parse2/hanjintour/parse'
@@ -240,6 +241,8 @@ export function storedDaysToSpec(
             : val({ breakfast: b, lunch: l, dinner: dn }, S),
         hotel: hotel ? val(hotel, S) : why('NOT_IN_RAW', undefined, S),
         places,
+        free: detectFreeDay({ title: d.title, route: String(d.routeText ?? ''), body: desc, spots: names }),
+        stay: deriveDayStay(places),
         imageKeyword,
         ...(bodyFacts ? { bodyFacts: { composed: isComposedScheduleBody(desc), contradictions: bodyFacts } } : {}),
         ...(places.length ? {} : { placesReason: so == null && !d.routeText ? ('RAW_NOT_STORED' as const) : ('NOT_IN_RAW' as const) }),

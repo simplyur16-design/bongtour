@@ -64,7 +64,7 @@ describe('한진 내용 전용 수집 실행기 (공급사 요청·DB 상품 쓰
   const targets = RECOLLECT_1206C_HANJIN_CONTENT.targets as readonly HanjinContentTarget[]
   const three = targets.slice(0, 3)
   it('대상은 등록 대기 5개 샘플(지역·유형 겹치지 않음), 1건 시험 KW41B17 제외, 38건 전부 받지 않음', () => {
-    expect(targets.map((t) => t.code)).toEqual(['KW41285', 'KW41293', 'KW41B02', 'KW42678', 'KW42693'].sort((a, b) => RECOLLECT_1206C_HANJIN_REST.targets.findIndex((t) => t.code === a) - RECOLLECT_1206C_HANJIN_REST.targets.findIndex((t) => t.code === b)))
+    expect(targets.map((t) => t.code)).toEqual(['KW41285', 'KW41C10', 'KW41B02', 'KW42678', 'KW42693'].sort((a, b) => RECOLLECT_1206C_HANJIN_REST.targets.findIndex((t) => t.code === a) - RECOLLECT_1206C_HANJIN_REST.targets.findIndex((t) => t.code === b)))
     expect(targets.map((t) => t.code)).not.toContain('KW41B17')
     expect(targets.length).toBe(5)
   })
