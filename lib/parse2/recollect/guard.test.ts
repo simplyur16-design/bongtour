@@ -127,6 +127,22 @@ describe('연결 실패 원인 기록', () => {
     expect(g.log().at(-1)?.detail?.cause?.code).toBe('ECONNRESET')
   })
 
+  it('이미 멈춘 뒤 들어온 요청(나머지 병렬 요청)이 먼저 던져져도 같은 원인(name·code·단계)을 싣는다', async () => {
+    const cause = Object.assign(new Error('x'), { code: 'ECONNRESET' })
+    let n = 0
+    const f: typeof fetch = async () => {
+      n += 1
+      throw Object.assign(new TypeError('fetch failed'), { cause })
+    }
+    const g = createRecollectGuard({ fetchImpl: f, sleep: async () => {} })
+    const first = (await g.fetch('https://b2c-api.modetour.com/a').catch((e) => e)) as RecollectHardStopError
+    const second = (await g.fetch('https://b2c-api.modetour.com/b').catch((e) => e)) as RecollectHardStopError
+    expect(n).toBe(1)
+    expect(second.url).toBe('https://b2c-api.modetour.com/b')
+    expect(second.detail).toEqual(first.detail)
+    expect(second.detail?.cause?.code).toBe('ECONNRESET')
+  })
+
   it.each([
     ['ENOTFOUND', 'dns'],
     ['EAI_AGAIN', 'dns'],

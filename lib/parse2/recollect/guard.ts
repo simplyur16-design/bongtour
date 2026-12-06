@@ -146,8 +146,8 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
   let calls = 0
   let held = 0
   let lastEndMs = 0
-  let stopped: { reason: RecollectStopReason; url: string } | null = null
-  const stoppedBySupplier = new Map<string, { reason: RecollectStopReason; url: string }>()
+  let stopped: { reason: RecollectStopReason; url: string; detail?: RecollectStopDetail } | null = null
+  const stoppedBySupplier = new Map<string, { reason: RecollectStopReason; url: string; detail?: RecollectStopDetail }>()
   const sentAtBySupplier = new Map<string, number[]>()
   const perSupplier = deps.stopScope === 'supplier'
   const log: RecollectHttpLogRow[] = []
@@ -156,9 +156,9 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
   const stopOf = (url: string) => (perSupplier ? stoppedBySupplier.get(recollectSupplierOfUrl(url) ?? '') ?? null : stopped)
 
   const stop = (reason: RecollectStopReason, url: string, detail?: RecollectStopDetail): never => {
-    if (!stopped) stopped = { reason, url }
+    if (!stopped) stopped = { reason, url, ...(detail ? { detail } : {}) }
     const sup = recollectSupplierOfUrl(url) ?? ''
-    if (!stoppedBySupplier.has(sup)) stoppedBySupplier.set(sup, { reason, url })
+    if (!stoppedBySupplier.has(sup)) stoppedBySupplier.set(sup, { reason, url, ...(detail ? { detail } : {}) })
     log.push({ url, status: null, at: now().toISOString(), stop: reason, ...(detail ? { detail } : {}) })
     throw new RecollectHardStopError(reason, url, detail)
   }
@@ -180,7 +180,7 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
     const url = requestUrl(input)
     const sup = recollectSupplierOfUrl(url) ?? ''
     const already = stopOf(url)
-    if (already) return stop(already.reason, url)
+    if (already) return stop(already.reason, url, already.detail)
     if (calls >= cap) return stop('http_cap', url)
     await waitHourly(sup)
     if (lastEndMs > 0) {
