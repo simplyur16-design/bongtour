@@ -362,6 +362,56 @@
   ],
   "staticGuards": [
     {
+      "id": "reg2-photo-standard-1206",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "reg2 새 등록 자동화 PR-1(사장님 12/06 15:42 '설계 승인', 16:00 '새설계하라고'): 사유 10종(lib/reg2/reasons.ts, 기존 162종 대응표)과 사진 단일 기준 judgePhoto(lib/reg2/photo-standard.ts). 기존 게이트 기준(1200px·대표 200,000B·일차 400,000B·출처 정책·Unsplash/AI/CC BY/새 iStock 금지·Wikimedia 대표 금지·일차 CC0·PD만·상품 안 중복·그날 명소 일치)을 완화 없이 옮기고, 인물·역사/군사·그림·같은 종류 다른 장소 사진을 낱말 규칙으로 거른다(ID 하드코딩 없음). 기존 코드에는 아직 연결하지 않음. 이 가드는 매니페스트 맨 앞에 두어 끝에 덧붙는 다른 PR과 충돌을 줄인다.",
+      "checks": [
+        {
+          "file": "lib/reg2/reasons.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[reg2-photo-standard-1206]",
+            "export const REG2_REASON_CODES",
+            "export function mapLegacyReason",
+            "'PHOTO_WRONG_PLACE'",
+            "'PHOTO_LICENSE'"
+          ]
+        },
+        {
+          "file": "lib/reg2/photo-standard.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[reg2-photo-standard-1206]",
+            "export function judgePhoto",
+            "export const REG2_MIN_WIDTH = 1200",
+            "export const REG2_COVER_MAX_BYTES = 200_000",
+            "export const REG2_DAY_MAX_BYTES = 400_000",
+            "evaluateImageCandidatePolicy",
+            "photoIsBannedSource",
+            "evaluatePhotoSubjectRules",
+            "export function wikimediaPublicDomainDay"
+          ],
+          "mustNotInclude": [
+            "unsplash: true",
+            "allowUnsplash",
+            "skipLicense"
+          ]
+        },
+        {
+          "file": "lib/reg2/photo-subject-rules.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[reg2-photo-standard-1206]",
+            "export function evaluatePhotoSubjectRules",
+            "ammunition",
+            "portrait",
+            "emmaus",
+            "other_place_landmark"
+          ]
+        }
+      ]
+    },
+    {
       "id": "curation-events-tab-copy",
       "tier": [
         "prebuild",
@@ -37341,6 +37391,18 @@
     }
   ],
   "vitestSuites": [
+    {
+      "id": "reg2-photo-standard-1206-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "reg2 사유 10종 대응·judgePhoto 기준(기존 상수와 같음, 해상도·용량·출처·Wikimedia·관리자 칸·중복·장소)·의심 4유형(Cam Ranh 군사 옛 사진, Savage 인물, 장가계 다른 협곡 유리다리, 예수상 칸 종교화)과 오탐 방지(12/06 379 대조 눈 확인), 기존 테스트 입력 360건 재생(기존 ①∪②∪③ 과 판정 같음·사유 빠짐 0)",
+      "files": [
+        "lib/reg2/reasons.test.ts",
+        "lib/reg2/photo-standard.test.ts",
+        "lib/reg2/photo-standard.legacy-replay.test.ts"
+      ]
+    },
     {
       "id": "vitest-regression-core",
       "tier": [
