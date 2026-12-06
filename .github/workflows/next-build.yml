@@ -1,0 +1,36 @@
+# 실제 배포와 같은 빌드(npm run build = prisma generate + next build)를 PR·main 에서 한 번 돌린다.
+# 이유: Regression Freeze(16샤드)는 vitest·가드만 돌려 webpack 번들 오류를 못 잡는다.
+#       #259(5f914dfe)가 node:async_hooks 를 화면 번들로 끌어들여 Railway 빌드가 실패했지만 CI 는 20/20 이었다(2026-12-07).
+# 시크릿을 쓰지 않는다. DB 주소는 빌드가 접속하지 않는 placeholder 이다.
+name: Next Build
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: next-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  next-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      NEXT_TELEMETRY_DISABLED: 1
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci?schema=public
+      DIRECT_URL: postgresql://ci:ci@127.0.0.1:5432/ci?schema=public
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci
+      - name: npm run build (placeholder env)
+        run: npm run build

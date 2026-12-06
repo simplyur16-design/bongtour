@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { seqAll, seqGap, seqGapRangeMs, seqMap, seqSkip, setSupplierSeqSleep } from '@/lib/supplier-sequential'
+import { readFileSync } from 'node:fs'
+import { seqAll, seqGap, seqGapRangeMs, seqMap, seqSkip, setSeqOwnerCheck, setSupplierSeqSleep } from '@/lib/supplier-sequential'
 import { fetchModetourRegisterDetailBundle } from '@/lib/modetour-register-api-detail'
 import { fetchYbtourRegisterDetailBundle } from '@/lib/ybtour-register-api-detail'
 import { fetchHanatourRegisterDetailBundle } from '@/lib/hanatour-register-api-detail'
@@ -125,5 +126,43 @@ describe('setSupplierSeqSleep (라이브 게이트 대기 주입)', () => {
     expect(waited).toHaveLength(1)
     expect(waited[0]).toBeGreaterThanOrEqual(minMs)
     expect(waited[0]).toBeLessThanOrEqual(maxMs)
+  })
+})
+
+describe('화면 번들 안전 — supplier-sequential 은 서버 전용 모듈을 import 하지 않는다', () => {
+  afterEach(() => {
+    setSeqOwnerCheck(() => false)
+    vi.unstubAllEnvs()
+  })
+  it('소스에 node:* · active-1206 import 가 없다(#259 배포 실패 재발 방지)', () => {
+    const src = readFileSync('lib/supplier-sequential.ts', 'utf8')
+    const imports = src.split('\n').filter((l) => /^\s*import\s/.test(l))
+    for (const l of imports) {
+      expect(l).not.toMatch(/node:/)
+      expect(l).not.toMatch(/active-1206/)
+    }
+  })
+  it('등록된 러너 판정이 true 면 VITEST 밖에서도 간격 없이 바로 지나간다(가드가 이미 쉬는 구간)', async () => {
+    vi.stubEnv('VITEST', '')
+    setSeqOwnerCheck(() => true)
+    const waited: number[] = []
+    setSupplierSeqSleep(async (ms) => {
+      waited.push(ms)
+    })
+    await seqGap('modetour')
+    setSupplierSeqSleep(null)
+    expect(waited).toHaveLength(0)
+  })
+  it('active-1206 을 불러오면 러너 안 판정이 등록되어 러너 안에서는 간격을 건너뛴다', async () => {
+    const { runAsRecollect1206Owner } = await import('@/lib/parse2/recollect/active-1206')
+    vi.stubEnv('VITEST', '')
+    const waited: number[] = []
+    setSupplierSeqSleep(async (ms) => {
+      waited.push(ms)
+    })
+    await runAsRecollect1206Owner(() => seqGap('modetour'))
+    await seqGap('modetour')
+    setSupplierSeqSleep(null)
+    expect(waited).toHaveLength(1)
   })
 })
