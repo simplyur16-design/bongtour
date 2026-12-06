@@ -24,6 +24,7 @@ import type { OptionalTourRowFields } from '@/lib/optional-tour-row-gate-hanatou
 import type { ShoppingStructured } from '@/lib/detail-body-parser-types'
 import type { RegisterScheduleDay } from '@/lib/register-llm-schema-hanatour'
 import { parseFactMealsListToScheduleFields } from '@/lib/register-schedule-meal-parse'
+import { readHanatourOptionPriceFromText } from '@/lib/hanatour-option-price-text'
 import { classifyHanatourScheduleCardDayKind } from '@/lib/hanatour-schedule-card-day-kind'
 import { shoppingStructuredRowToPersistStop } from '@/lib/shopping-structured-row-to-persist'
 import { addDaysUtcYmd } from '@/lib/calendar-ymd'
@@ -78,6 +79,8 @@ export type HanatourItnrSchdMain = {
   arriveCityNm?: string | null
   trfcMensNm?: string | null
   dtlMealDvNm?: string | null
+  /** 식사 포함 구분(예: '불포함'). 비어 있으면 mealCont(식사 내용)가 있는 포함 식사 */
+  mealTypeNm?: string | null
   mealCont?: string | null
   cmsInfoList?: HanatourItnrCmsInfoRow[] | null
 }
@@ -570,9 +573,18 @@ export function extractHanatourOptionalToursFromChcStsng(
     const name = normalizeHanatourOptionalTourDisplayName(String(row.chcStsngNm ?? ''))
     if (!name || seen.has(name)) continue
     seen.add(name)
-    const currency = String(row.currCd ?? '').trim().toUpperCase() || null
-    const adultPrice = Number.isFinite(Number(row.adtAmt)) ? Number(row.adtAmt) : null
-    const childPrice = Number.isFinite(Number(row.chdAmt)) ? Number(row.chdAmt) : null
+    let currency = String(row.currCd ?? '').trim().toUpperCase() || null
+    let adultPrice = Number.isFinite(Number(row.adtAmt)) ? Number(row.adtAmt) : null
+    let childPrice = Number.isFinite(Number(row.chdAmt)) ? Number(row.chdAmt) : null
+    // API 금액·통화 칸이 0·빈칸인데 설명 글에 '성인/아동 USD50' 처럼 통화와 금액이 명시된 경우만 글에서 읽는다(추정 아님)
+    if (!(adultPrice && adultPrice > 0) && !currency) {
+      const fromText = readHanatourOptionPriceFromText(stripHanatourHtmlText(String(row.chcStsngCont ?? '')))
+      if (fromText) {
+        currency = fromText.currency
+        adultPrice = fromText.adultPrice
+        childPrice = fromText.childPrice
+      }
+    }
     const tags: string[] = []
     if (String(row.spclStsngYn ?? '').toUpperCase() === 'Y') tags.push('스페셜포함')
     if (String(row.mrchRcmnYn ?? '').toUpperCase() === 'Y') tags.push('MD추천')
@@ -835,7 +847,11 @@ function pushHanatourItnrUniqueLabel(out: string[], raw: string | null | undefin
  * REGRESSION-FREEZE[hanatour-register-detail-collect]: itnr card field mapping — manifest */
 export function hanatourItnrMealLine(main: HanatourItnrSchdMain): string | null {
   const slot = String(main.dtlMealDvNm ?? '').trim()
-  const cont = String(main.mealCont ?? '').trim()
+  // 12-07 라이브 1상품(HCZ112270419ACZ) 대조: 원문 mealTypeNm('불포함')을 읽지 않아 '조식'·'중식'만 저장되어 포함 식사처럼 보였음
+  const cont = [main.mealTypeNm, main.mealCont]
+    .map((x) => String(x ?? '').trim())
+    .filter(Boolean)
+    .join(' ')
   if (slot && cont) return `${slot} ${cont}`.slice(0, 160)
   return slot || cont || null
 }

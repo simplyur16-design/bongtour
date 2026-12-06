@@ -11,6 +11,7 @@ import {
   selectHanatourScheduleHighlights,
   extractHanatourIncludedExcluded,
   extractHanatourOptionalToursFromChcStsng,
+  hanatourItnrMealLine,
 } from './hanatour-register-api-detail'
 import {
   needsHanatourExcludedCollect,
@@ -358,5 +359,42 @@ describe('hanatour register detail collect', () => {
     expect(fs?.inbound.flightNo).toBe('AK1623')
     expect(fs?.outbound.departureTime).toBe('09:20')
     expect(fs?.inbound.departureTime).toBe('01:55')
+  })
+  it('식사 줄 — 원문 mealTypeNm(불포함·호텔식)을 버리지 않는다 (12-07 라이브 1상품 HCZ112270419ACZ)', () => {
+    expect(hanatourItnrMealLine({ dtlMealDvNm: '중식', mealTypeNm: '불포함', mealCont: null })).toBe('중식 불포함')
+    expect(hanatourItnrMealLine({ dtlMealDvNm: '조식', mealTypeNm: '호텔식', mealCont: null })).toBe('조식 호텔식')
+    expect(hanatourItnrMealLine({ dtlMealDvNm: '석식', mealTypeNm: '불포함', mealCont: '자유식 진행' })).toBe('석식 불포함 자유식 진행')
+    // mealTypeNm 이 없으면 기존 동작 그대로
+    expect(hanatourItnrMealLine({ dtlMealDvNm: '조식', mealTypeNm: null, mealCont: '로키마운티니어 특급 요리' })).toBe('조식 로키마운티니어 특급 요리')
+    expect(hanatourItnrMealLine({ dtlMealDvNm: '조식' })).toBe('조식')
+    const facts = hanatourItnrSchdToFactDays([
+      {
+        schdDay: 1,
+        schdMainInfoList: [
+          { schdCatgNm: '식사', dtlMealDvNm: '조식', mealTypeNm: '불포함' },
+          { schdCatgNm: '식사', dtlMealDvNm: '중식', mealTypeNm: '호텔식' },
+        ],
+      },
+    ])
+    const sched = hanatourFactDaysToRegisterSchedule(facts)
+    expect(sched[0]?.breakfastText).toBe('불포함')
+    expect(sched[0]?.lunchText).toBe('호텔식')
+  })
+
+  it('선택관광 — API 금액·통화가 0·빈칸이고 설명 글에 통화와 금액이 명시되면 글에서 읽는다', () => {
+    const rows = extractHanatourOptionalToursFromChcStsng({
+      data: {
+        chcInfoList: [
+          { chcStsngNm: 'VIP 유람선 야경투어', adtAmt: 0, chdAmt: 0, currCd: '', chcStsngCont: '<p>■요금 - 성인/아동 USD50 ■포함사항 - 이동차량</p>' },
+          { chcStsngNm: '시티투어', adtAmt: 30, chdAmt: 25, currCd: 'USD', chcStsngCont: '성인 USD99' },
+          { chcStsngNm: '스페셜포함 마사지', adtAmt: 0, chdAmt: 0, currCd: '', chcStsngCont: '스페셜포함은 일정에 포함, 추가요금이 없습니다.' },
+        ],
+      },
+    })
+    expect(rows[0]).toMatchObject({ currency: 'USD', adultPrice: 50, childPrice: 50 })
+    // API 금액이 있으면 글로 덮어쓰지 않는다
+    expect(rows[1]).toMatchObject({ currency: 'USD', adultPrice: 30, childPrice: 25 })
+    // 글에 금액이 없으면 그대로(0·통화 없음)
+    expect(rows[2]).toMatchObject({ currency: null, adultPrice: 0 })
   })
 })
