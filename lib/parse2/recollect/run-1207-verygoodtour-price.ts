@@ -7,10 +7,45 @@
  */
 import { RecollectHardStopError, type RecollectStopDetail, type RecollectStopInfo } from '@/lib/parse2/recollect/guard'
 import { rawObjectKey } from '@/lib/parse2/recollect/run-1206'
-import { parseVerygoodCalendarProductListJson, parseVerygoodProCodeMasterCode, verygoodProCodeSuffix } from '@/lib/verygoodtour-calendar-hxr'
+import { parseVerygoodCalendarProductListJson, parseVerygoodProCodeMasterCode } from '@/lib/verygoodtour-calendar-hxr'
 import { htmlToVerygoodPlainText, parseVerygoodTierPricesFromText, type VerygoodTierPrices } from '@/lib/verygoodtour-tier-prices-text'
 
 export type VerygoodPriceTarget = { code: string; productId: string; originUrl: string }
+
+/** 저장된 출발 1행의 가격과(있으면) 그 출발이 저장한 자기 전체 상품코드(supplierDepartureCodeCandidate 등) */
+export type VerygoodStoredDeparture = VerygoodTierPrices & { ownCode?: string | null }
+
+export type VerygoodCalendarRowLite = { date: string; proCode: string | null; adultPrice: number; statusRaw: string | null; tourDays: number | null }
+
+/**
+ * 저장된 출발 ↔ 달력 행 맞추기 (봉실장 07:30). 상품은 기본 코드(마스터, 예 APP1982) 단위, 출발은 날짜 + 그 출발의 자기 전체 코드(끝자리).
+ * - 자기 전체 코드가 저장돼 있으면 같은 날짜의 같은 코드 행(own_code). 달력에 없으면 no_calendar_row — 다른 항공 행으로 채우지 않는다.
+ * - 자기 코드가 없으면 같은 날짜 행 중 저장 성인가와 같은 행(same_price). 후보가 2개 이상이면 ambiguous(고르지 않음), 0개면 no_price_match.
+ * 상품 하나의 시드 끝자리(예 7C35)는 출발의 자기 코드가 아니므로 쓰지 않는다(저장 출발에는 여러 항공·접미가 섞여 있다).
+ */
+export type VerygoodStoredMatch = {
+  how: 'own_code' | 'same_price' | 'ambiguous' | 'no_price_match' | 'no_calendar_row'
+  pick: VerygoodCalendarRowLite | null
+  /** 후보 상품코드(ambiguous 일 때 전부, 그 외 고른 1개) */
+  candidates: string[]
+}
+
+const FULL_PROCODE_RE = /^[A-Z0-9]+-\d{6}[A-Z0-9]+$/i
+
+export function matchVerygoodStoredDeparture(args: { date: string; calendarRows: readonly VerygoodCalendarRowLite[]; stored: VerygoodStoredDeparture | null; masterCode: string }): VerygoodStoredMatch {
+  const sameDay = args.calendarRows.filter((c) => c.date === args.date && c.proCode && parseVerygoodProCodeMasterCode(c.proCode) === args.masterCode)
+  if (sameDay.length === 0) return { how: 'no_calendar_row', pick: null, candidates: [] }
+  const own = (args.stored?.ownCode ?? '').trim()
+  if (own && FULL_PROCODE_RE.test(own)) {
+    const hit = sameDay.filter((c) => c.proCode!.toUpperCase() === own.toUpperCase())
+    return hit.length > 0 ? { how: 'own_code', pick: hit[0]!, candidates: [hit[0]!.proCode!] } : { how: 'no_calendar_row', pick: null, candidates: [] }
+  }
+  const adult = args.stored?.adult ?? null
+  const hit = adult != null ? sameDay.filter((c) => c.adultPrice === adult) : []
+  if (hit.length === 1) return { how: 'same_price', pick: hit[0]!, candidates: [hit[0]!.proCode!] }
+  if (hit.length > 1) return { how: 'ambiguous', pick: null, candidates: hit.map((h) => h.proCode!) }
+  return { how: 'no_price_match', pick: null, candidates: [] }
+}
 
 export type VerygoodPriceOps = {
   now: () => Date
@@ -19,7 +54,7 @@ export type VerygoodPriceOps = {
   /** 미래 출발일(YYYY-MM-DD) 최대 3개 — 첫·가운데·마지막. DB 읽기 */
   pickDates: (productId: string) => Promise<string[]>
   /** 같은 날짜의 저장 가격(읽기) — 원문과 비교용 */
-  storedPrices: (productId: string, dates: string[]) => Promise<Record<string, VerygoodTierPrices>>
+  storedPrices: (productId: string, dates: string[]) => Promise<Record<string, VerygoodStoredDeparture>>
   fetchDetailHtml: (url: string) => Promise<string>
   fetchCalendarHtml: (args: { masterCode: string; menuCode: string; year: number; month: number; referer: string }) => Promise<string>
   putPrivateJson: (objectKey: string, value: unknown) => Promise<void>
@@ -29,7 +64,10 @@ export type VerygoodPriceOps = {
 export type VerygoodPriceRow = {
   date: string
   proCode: string | null
-  status: 'saved' | 'no_calendar_row' | 'stopped' | 'error' | 'not_run'
+  status: 'saved' | 'no_calendar_row' | 'ambiguous' | 'no_price_match' | 'stopped' | 'error' | 'not_run'
+  /** 저장 출발 ↔ 달력 행 맞춘 방법과 후보 코드 */
+  matchHow?: VerygoodStoredMatch['how']
+  matchCandidates?: string[]
   calendarAdult: number | null
   calendarStatus: string | null
   detail: VerygoodTierPrices | null
@@ -81,22 +119,24 @@ export async function runVerygoodPriceCheck(ops: VerygoodPriceOps, target: Veryg
       else {
         const stored = await ops.storedPrices(target.productId, dates)
         const masterCode = parseVerygoodProCodeMasterCode(new URL(target.originUrl).searchParams.get('ProCode') ?? '')
-        const suffix = verygoodProCodeSuffix(new URL(target.originUrl).searchParams.get('ProCode'))
         for (const d of dates) rows.push({ date: d, proCode: null, status: 'not_run', calendarAdult: null, calendarStatus: null, detail: null, stored: stored[d] ?? null, calendarVsDetailAdultDiff: null, storedDiff: [] })
         const menuCode = extractVerygoodMenuCode(await ops.fetchDetailHtml(target.originUrl)) ?? ''
-        const calendarRows: Array<{ date: string; proCode: string | null; adultPrice: number; statusRaw: string | null; tourDays: number | null }> = []
+        const calendarRows: VerygoodCalendarRowLite[] = []
         for (const ym of [...new Set(dates.map((d) => d.slice(0, 7)))]) {
           const { year, month } = ymd(`${ym}-01`)
           const html = await ops.fetchCalendarHtml({ masterCode, menuCode, year, month, referer: target.originUrl })
-          for (const r of parseVerygoodCalendarProductListJson(html) ?? []) calendarRows.push({ date: r.date, proCode: r.proCode, adultPrice: r.adultPrice, statusRaw: r.statusRaw, tourDays: r.tourDays })
+          // 같은 상품코드·날짜 행은 한 번만(달마다 받은 응답이 겹쳐도 같은 행을 후보 2개로 세지 않는다)
+          for (const r of parseVerygoodCalendarProductListJson(html) ?? []) if (!calendarRows.some((c) => c.date === r.date && c.proCode === r.proCode)) calendarRows.push({ date: r.date, proCode: r.proCode, adultPrice: r.adultPrice, statusRaw: r.statusRaw, tourDays: r.tourDays })
         }
         const details: Array<{ date: string; proCode: string; text: string }> = []
         for (const row of rows) {
           try {
-            const cand = calendarRows.filter((c) => c.date === row.date && c.proCode && (!suffix || verygoodProCodeSuffix(c.proCode) === suffix))
-            const pick = cand[0]
+            const m = matchVerygoodStoredDeparture({ date: row.date, calendarRows, stored: stored[row.date] ?? null, masterCode })
+            row.matchHow = m.how
+            row.matchCandidates = m.candidates
+            const pick = m.pick
             if (!pick?.proCode) {
-              row.status = 'no_calendar_row'
+              row.status = m.how === 'ambiguous' ? 'ambiguous' : m.how === 'no_price_match' ? 'no_price_match' : 'no_calendar_row'
               continue
             }
             row.proCode = pick.proCode

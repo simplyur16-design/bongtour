@@ -27,6 +27,12 @@ export function verygoodPriceFirstDepartureUtc(now: Date): Date {
   return t
 }
 
+/** 저장 칸 값이 참좋은 전체 상품코드('APP1982-2612037C35')일 때만 그 값을 돌려준다 */
+function fullProCodeOf(v: string | null | undefined): string | null {
+  const t = (v ?? '').trim()
+  return /^[A-Z0-9]+-\d{6}[A-Z0-9]+$/i.test(t) ? t : null
+}
+
 export function createLiveVerygoodPriceOps(prisma: PrismaClient, httpCalls: () => number): VerygoodPriceOps {
   return {
     now: () => new Date(),
@@ -41,8 +47,8 @@ export function createLiveVerygoodPriceOps(prisma: PrismaClient, httpCalls: () =
       return [ds[0]!, ds[Math.floor(ds.length / 2)]!, ds[ds.length - 1]!]
     },
     async storedPrices(productId, dates) {
-      const rows = await prisma.productDeparture.findMany({ where: { productId, departureDate: { in: dates.map((d) => new Date(`${d}T00:00:00.000Z`)) } }, select: { departureDate: true, adultPrice: true, childBedPrice: true, infantPrice: true } })
-      return Object.fromEntries(rows.map((r) => [ymdOf(r.departureDate), { adult: r.adultPrice ?? null, child: r.childBedPrice ?? null, infant: r.infantPrice ?? null }]))
+      const rows = await prisma.productDeparture.findMany({ where: { productId, departureDate: { in: dates.map((d) => new Date(`${d}T00:00:00.000Z`)) } }, select: { departureDate: true, adultPrice: true, childBedPrice: true, infantPrice: true, supplierDepartureCodeCandidate: true, supplierPriceKey: true } })
+      return Object.fromEntries(rows.map((r) => [ymdOf(r.departureDate), { adult: r.adultPrice ?? null, child: r.childBedPrice ?? null, infant: r.infantPrice ?? null, ownCode: fullProCodeOf(r.supplierDepartureCodeCandidate) ?? fullProCodeOf(r.supplierPriceKey) }]))
     },
     fetchDetailHtml: (url) => getText(url, 'https://www.verygoodtour.com/'),
     fetchCalendarHtml: ({ masterCode, menuCode, year, month, referer }) => getText(buildVerygoodProductCalendarSearchUrl({ masterCode, menuCode, year, month }), referer),

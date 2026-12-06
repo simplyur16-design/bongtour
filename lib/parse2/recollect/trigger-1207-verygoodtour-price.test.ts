@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { RecollectHardStopError } from '@/lib/parse2/recollect/guard'
-import { runVerygoodPriceCheck, extractVerygoodMenuCode, type VerygoodPriceOps } from '@/lib/parse2/recollect/run-1207-verygoodtour-price'
+import { runVerygoodPriceCheck, extractVerygoodMenuCode, matchVerygoodStoredDeparture, type VerygoodCalendarRowLite, type VerygoodPriceOps } from '@/lib/parse2/recollect/run-1207-verygoodtour-price'
 import { RECOLLECT_1207_VERYGOODTOUR_CONTENT, tickRecollect1207VerygoodPrice, VERYGOODTOUR_PRICE_TARGET, VERYGOODTOUR_PRICE_GAP } from '@/lib/parse2/recollect/trigger-1207-verygoodtour-price'
 
 // 공급사 호출 0 — 가짜 DB·가짜 수집기·가짜 저장소만.
@@ -27,6 +27,9 @@ const cal = (rows: Array<{ d: string; code: string; price: number; days?: number
   `<script>var $calendarProductListJson = ${JSON.stringify(rows.map((r) => ({ DepartureDateToShortString: r.d, ProductCode: r.code, AdultPrice: r.price, TourDay: r.days ?? 5, TourNight: 3, BtnReserveAltTag: '예약가능' })))};</script>`
 const detailText = (adult: number, child: number, infant: number) => `<div>상품가격 성인 ${adult.toLocaleString()} 원 1 2 아동 ${child.toLocaleString()} 원 0 1 유아 ${infant.toLocaleString()} 원 총 금액 ${adult.toLocaleString()} 원 https://img.example/x.jpg</div>`
 
+// 같은 날짜 가격이 저장 성인가와 같은 행으로 맞춘다(저장 출발에는 자기 전체 코드가 없다) — 날짜별 저장 성인가 = 달력 7C35 행 가격
+const STORED_ADULT: Record<string, number> = { '2026-12-10': 1199000, '2026-12-20': 1200000, '2027-01-05': 1300000 }
+
 function makeOps(o: { stopAt?: 'detail' | 'calendar' | 'pro'; registered?: boolean; dates?: string[] } = {}) {
   const calls: string[] = []
   const saved: Array<[string, unknown]> = []
@@ -34,7 +37,7 @@ function makeOps(o: { stopAt?: 'detail' | 'calendar' | 'pro'; registered?: boole
     now: () => new Date('2026-12-07T00:00:00Z'),
     productState: async () => (o.registered ? 'registered' : 'pending'),
     pickDates: async () => o.dates ?? ['2026-12-10', '2026-12-20', '2027-01-05'],
-    storedPrices: async (_id, ds) => Object.fromEntries(ds.map((d) => [d, { adult: 1000000, child: 1000000, infant: null }])),
+    storedPrices: async (_id, ds) => Object.fromEntries(ds.map((d) => [d, { adult: STORED_ADULT[d] ?? 1000000, child: 1000000, infant: null }])),
     fetchDetailHtml: async (url) => {
       calls.push(`detail:${url.includes('ProCode=APP1982-2612037C35') ? 'base' : url.split('ProCode=')[1]}`)
       if (o.stopAt === 'detail' && url.includes('2612037C35')) throw new RecollectHardStopError('http_403', url)
@@ -101,9 +104,57 @@ describe('참좋은 가격 확인 러너', () => {
     expect(calls.filter((c) => c.startsWith('detail:APP')).length).toBe(1)
     expect(r.rows.map((x) => x.status)).toEqual(['stopped', 'not_run', 'not_run'])
   })
+  it('저장 가격과 같은 행이 둘 이상이면 고르지 않고 애매로 적으며 그 출발의 상세는 요청하지 않는다', async () => {
+    const { ops, calls } = makeOps({ dates: ['2026-12-10'] })
+    ops.storedPrices = async () => ({ '2026-12-10': { adult: 1199000, child: null, infant: null } })
+    ops.fetchCalendarHtml = async () => cal([
+      { d: '2026-12-10', code: 'APP1982-261210TW35', price: 1199000 },
+      { d: '2026-12-10', code: 'APP1982-261210ZE35', price: 1199000 },
+    ])
+    const r = await runVerygoodPriceCheck(ops, VERYGOODTOUR_PRICE_TARGET, opts)
+    expect(r.rows[0]).toMatchObject({ status: 'ambiguous', proCode: null, matchHow: 'ambiguous', matchCandidates: ['APP1982-261210TW35', 'APP1982-261210ZE35'] })
+    expect(calls.filter((c) => c.startsWith('detail:APP'))).toHaveLength(0)
+  })
   it('MenuCode 읽기', () => {
     expect(extractVerygoodMenuCode('x MenuCode: "1234"')).toBe('1234')
     expect(extractVerygoodMenuCode('없음')).toBeNull()
+  })
+})
+
+// 2026-12-07 저장 원문 verygoodtour-price/APP1982/67e37b548ad3d783.json 의 달력 행(사진·주소 없음)
+const RAW: VerygoodCalendarRowLite[] = [
+  ['2027-03-04', 'APP1982-270304TW35', 949000], ['2027-03-04', 'APP1982-270304LJ35', 999000], ['2027-03-04', 'APP1982-270304ZE35', 999000],
+  ['2027-03-04', 'APP1982-270304BX35', 1099000], ['2027-03-04', 'APP1982-270304VJD5', 1199000], ['2027-03-04', 'APP1982-270304KE', 1299000],
+  ['2027-05-29', 'APP1982-270529ZE35', 999000], ['2027-05-29', 'APP1982-270529VJD5', 1099000], ['2027-05-29', 'APP1982-270529BX35', 1149000], ['2027-05-29', 'APP1982-270529TW35', 1299000],
+].map(([date, proCode, adultPrice]) => ({ date: date as string, proCode: proCode as string, adultPrice: adultPrice as number, statusRaw: '예약가능', tourDays: 5 }))
+
+describe('저장 출발 ↔ 달력 행 맞추기 (기본 코드 APP1982 단위)', () => {
+  const m = (date: string, stored: { adult: number | null; ownCode?: string | null } | null) =>
+    matchVerygoodStoredDeparture({ date, calendarRows: RAW, stored: stored ? { adult: stored.adult, child: null, infant: null, ownCode: stored.ownCode } : null, masterCode: 'APP1982' })
+  it('자기 코드가 없으면 같은 날짜 행 중 가격이 같은 행 하나로 맞춘다(7C35 행이 없어도)', () => {
+    expect(m('2027-03-04', { adult: 949000 })).toMatchObject({ how: 'same_price', candidates: ['APP1982-270304TW35'] })
+    expect(m('2027-05-29', { adult: 999000 })).toMatchObject({ how: 'same_price', candidates: ['APP1982-270529ZE35'] })
+    expect(m('2027-03-04', { adult: 1099000 })).toMatchObject({ how: 'same_price', candidates: ['APP1982-270304BX35'] })
+  })
+  it('같은 가격 후보가 2개 이상이면 애매 — 고르지 않고 후보를 전부 적는다', () => {
+    const r = m('2027-03-04', { adult: 999000 })
+    expect(r).toMatchObject({ how: 'ambiguous', pick: null })
+    expect(r.candidates).toEqual(['APP1982-270304LJ35', 'APP1982-270304ZE35'])
+  })
+  it('가격이 같은 행이 없거나 저장 가격이 없으면 다른 항공 행으로 채우지 않는다', () => {
+    expect(m('2027-03-04', { adult: 1 })).toMatchObject({ how: 'no_price_match', pick: null })
+    expect(m('2027-03-04', null)).toMatchObject({ how: 'no_price_match', pick: null })
+  })
+  it('자기 전체 코드가 저장돼 있으면 가격과 상관없이 그 코드 행, 달력에 없으면 행 없음', () => {
+    expect(m('2027-03-04', { adult: 1, ownCode: 'APP1982-270304BX35' })).toMatchObject({ how: 'own_code', candidates: ['APP1982-270304BX35'] })
+    expect(m('2027-03-04', { adult: 949000, ownCode: 'APP1982-2703047C35' })).toMatchObject({ how: 'no_calendar_row', pick: null })
+  })
+  it('달력에 그 날짜 행이 하나도 없으면(12/08처럼 공급사에서 빠진 출발) 행 없음', () => {
+    expect(m('2026-12-08', { adult: 1299000 })).toMatchObject({ how: 'no_calendar_row', pick: null })
+  })
+  it('다른 기본 코드(마스터) 행은 후보가 아니다', () => {
+    const rows = [...RAW, { date: '2027-03-04', proCode: 'AGP4946-270304TW35', adultPrice: 949000, statusRaw: '예약가능', tourDays: 5 }]
+    expect(matchVerygoodStoredDeparture({ date: '2027-03-04', calendarRows: rows, stored: { adult: 949000, child: null, infant: null }, masterCode: 'APP1982' }).candidates).toEqual(['APP1982-270304TW35'])
   })
 })
 
