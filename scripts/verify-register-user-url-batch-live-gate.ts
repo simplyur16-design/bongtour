@@ -9,6 +9,7 @@
  * npx tsx scripts/verify-register-user-url-batch-live-gate.ts --urls-file scripts/data/operator-url-batch-2026-07.txt --json-out scripts/data/report.json
  */
 import './load-env-for-scripts'
+import './seq-gap-noop-for-live-gate'
 
 import fs from 'node:fs'
 import path from 'node:path'

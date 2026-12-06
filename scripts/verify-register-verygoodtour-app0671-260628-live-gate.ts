@@ -6,6 +6,7 @@
  * npx tsx scripts/verify-register-verygoodtour-app0671-260628-live-gate.ts
  */
 import assert from 'node:assert/strict'
+import './seq-gap-noop-for-live-gate'
 import { parseVerygoodtourRegisterFromApi } from '@/lib/verygoodtour-register-api-parse'
 import { buildRegisterAdminPreviewCardData } from '@/lib/register-admin-preview-card-build'
 import { registerFlightCollectLooksComplete } from '@/lib/register-detail-collect-flight-apply'

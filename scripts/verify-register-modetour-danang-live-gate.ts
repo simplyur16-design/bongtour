@@ -5,6 +5,7 @@
  * npx tsx scripts/verify-register-modetour-danang-live-gate.ts
  */
 import assert from 'node:assert/strict'
+import './seq-gap-noop-for-live-gate'
 import { augmentModetourParsedWithDetailCollect } from '@/lib/modetour-register-detail-collect'
 import { buildRegisterAdminPreviewCardData } from '@/lib/register-admin-preview-card-build'
 import { registerFlightCollectLooksComplete } from '@/lib/register-detail-collect-flight-apply'

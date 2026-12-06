@@ -16,13 +16,23 @@ export function seqGapRangeMs(supplier: SeqSupplier): { minMs: number; maxMs: nu
 
 export type SeqDeps = { sleep?: (ms: number) => Promise<void>; random?: () => number; skipGap?: boolean }
 
+/**
+ * 대기 함수 주입(라이브 게이트 스크립트 전용): CI 라이브 게이트가 실제 사이트에 요청을 보내며 간격 규칙(5~8초)을 진짜 시간으로 기다리면
+ * 샤드 하나가 4분 → 12분이 되므로(2026-12-07 #259 실측), 게이트는 이 함수로 대기만 건너뛴다. 요청은 여전히 한 번에 1개씩 순차다.
+ * 운영 코드에서는 호출하지 않는다.
+ */
+let sleepOverride: ((ms: number) => Promise<void>) | null = null
+export function setSupplierSeqSleep(fn: ((ms: number) => Promise<void>) | null): void {
+  sleepOverride = fn
+}
+
 /** 요청 사이 간격. 러너(가드가 간격을 둠)·단위 시험(VITEST) 안에서는 쉬지 않는다 */
 export async function seqGap(supplier: SeqSupplier, deps?: SeqDeps): Promise<void> {
   if (deps?.skipGap) return
   if (!deps?.sleep && (isRecollect1206OwnerContext() || process.env.VITEST)) return
   const { minMs, maxMs } = seqGapRangeMs(supplier)
   const ms = minMs + Math.floor((deps?.random ?? Math.random)() * (maxMs - minMs + 1))
-  await (deps?.sleep ?? ((t: number) => new Promise<void>((r) => setTimeout(r, t))))(ms)
+  await (deps?.sleep ?? sleepOverride ?? ((t: number) => new Promise<void>((r) => setTimeout(r, t))))(ms)
 }
 
 /** 보내지 않을 칸(조건부 요청이 꺼진 경우) — null 을 돌려주고 간격도 두지 않는다 */
