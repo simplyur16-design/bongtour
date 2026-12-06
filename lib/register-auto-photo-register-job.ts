@@ -21,7 +21,7 @@ import { runSiteHealthHourly } from '@/lib/site-health-run'
 import {
   CLEARED_SLOT_PRIORITY_DAYS,
   mergeClearedSlotPriorityPicks,
-  orderQueueClearedSlotsFirst,
+  orderPublicQueueClearedSlotsFirst,
   clearedSlotProductsFirst,
 } from '@/lib/cleared-slot-refill-priority'
 import {
@@ -33,7 +33,7 @@ import {
 import { prisma } from '@/lib/prisma'
 import { getAdminServiceBearerSecret } from '@/lib/admin-secrets'
 import { REGISTER_PRE_PHOTO_PENDING_QUEUE_WHERE } from '@/lib/register-pre-photo-pending-queue-query'
-import { orderFillQueuePendingFirst, pendingFillCapAtMs, pendingJudgeDeadlineAtMs } from '@/lib/photo-fill-pending-first-1206'
+import { orderPendingQuickFirst } from '@/lib/photo-pending-register-order-1206'
 import { refreshRegisterPrePhotoQueueFlagsForProductId } from '@/lib/register-pre-photo-queue-flags'
 import { isRegisterPendingPhotosReady } from '@/lib/register-pending-photos-ready'
 import { loadRegisterPublishFacts } from '@/lib/register-publish-facts'
@@ -293,63 +293,14 @@ export async function runAutoPhotoRegisterJob(opts?: {
   )
   const ids = idRows.map((r) => ({ id: r.id, bgImageUrl: r.bgImageUrl, schedule: r.schedule, destination: r.destination }))
   const publicLimit = Math.max(0, Math.min(50, opts?.publicLimit ?? 10))
-  const judgedPendingIds = new Set<string>()
   const pixabayFillRun = new HealPhotoFillRun(undefined, healPhotoProductCap())
-  // REGRESSION-FREEZE[photo-pending-judge-pass-1206]: 행 처리(채움·힐·등록 판정·기록)는 하나의 함수 — 등록대기 판정 패스와 채움 루프가 같은 코드를 쓴다(기준·가드 불변) — manifest
-  type FillRow = (typeof ids)[number] & { publicRow: boolean }
-  const processFillRows = async (
-    rows: FillRow[],
-    loopDeadlineAtMs: number,
-    hooks: { pendingCapAtMs?: number; onStop: (id: string) => void; judged?: Set<string> },
-  ): Promise<void> => {
-  const deferredPendingIds = new Set<string>()
-  for (const row of rows) {
-    if (shouldSkipStageForOverallCap(nowMs(), loopDeadlineAtMs)) {
-      hooks.onStop(row.id)
-      continue
-    }
-    if (hooks.pendingCapAtMs != null && !row.publicRow && !deferredPendingIds.has(row.id) && shouldSkipStageForOverallCap(nowMs(), hooks.pendingCapAtMs)) {
-      deferredPendingIds.add(row.id)
-      rows.push(row)
-      continue
-    }
-    if (!row.publicRow) hooks.judged?.add(row.id)
-    const { id, bgImageUrl } = row
-    let schedule = row.schedule
-    if (!row.publicRow && domesticPendingIds.has(id)) continue
-    if (row.publicRow) result.publicScanned++
-    else result.scanned++
-    // REGRESSION-FREEZE[register-photo-travel-day-1121]: 사진이 빈 출국·귀국·이동일 키워드만 그날 동선으로 — manifest
-    if (sw.fill) {
-      const travel = scheduleApplyingTravelDayKeywords(schedule, row.destination)
-      if (travel?.changed) {
-        const wrote = await prisma.product.updateMany({
-          where: { id, schedule: row.schedule ?? undefined },
-          data: { schedule: travel.json },
-        })
-        if (wrote.count === 1) schedule = travel.json
-      }
-    }
-    if (!row.publicRow && (sw.fill || sw.record || sw.flip)) {
-      const replaced = scheduleReplacingLodgingKeywords(schedule, row.destination)
-      if (replaced?.changed) {
-        const wrote = await prisma.product.updateMany({
-          where: {
-            id,
-            OR: [{ registrationStatus: 'pending' }, { registrationStatus: 'pre_photo_blocked' }],
-          },
-          data: { schedule: replaced.json },
-        })
-        if (wrote.count === 1) schedule = replaced.json
-      }
-    }
-    // 03·04: 사진 채움. 대표가 있어도 당일 키워드가 있는 빈 일차만 채운다.
-    // 대시보드 큐 조건에는 차단 상품이 없다. 이 작업은 차단 상품의 숙소 키워드와 빈 사진만 다룬다. queueReady 는 바꾸지 않는다.
-    // REGRESSION-FREEZE[auto-photo-missing-day-fill]: missing-day-only — manifest
-    const hasMainPhoto = String(bgImageUrl ?? '').trim() !== ''
-    const missingDay = scheduleHasMissingEligiblePhotoSlot(schedule)
-    // REGRESSION-FREEZE[photo-job-cover-only-fill-1206]: 일차는 다 찼는데 대표만 빈 등록대기도 같은 process-images(가진 사진→Pixabay) 로 대표를 채운다 — manifest
-    if (sw.fill && autoPhotoNeedsProcessImages({ missingDay, hasMainPhoto, publicRow: row.publicRow })) {
+  // 채움 단계 예산은 env로 조절(기본 5분, 최대 40분). 회차 50분 상한·workDeadline은 그대로 적용.
+  // 지역 변수 이름을 FILL_STAGE_BUDGET_MS로 두어 REGRESSION-FREEZE[photo-run-order-cap-1129] 정적 마커를 유지한다.
+  const FILL_STAGE_BUDGET_MS = autoPhotoFillStageBudgetMs(env)
+  type PendingRow = (typeof ids)[number]
+
+  // 사진 채움 호출(process-images). 등록대기 처리와 공개 채움 단계가 같은 호출을 쓴다(호출 코드 하나).
+  const fillByProcessImages = async (id: string, hasMainPhoto: boolean, forPublic: boolean): Promise<void> => {
       const attemptAt = new Date().toISOString()
       const secret = getAdminServiceBearerSecret()
       if (!secret) {
@@ -400,7 +351,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
             })
             result.filled += filledCount
             // REGRESSION-FREEZE[autofill-public-payload-rebuild-1122]: 공개 상품 칸을 채우면 상세 공개 payload·캐시를 다시 만든다(안 하면 다음 날 00:05 재빌드 전까지 옛 사진) — manifest
-            if (row.publicRow) {
+            if (forPublic) {
               const { revalidateProductDetailCaches } = await import('@/lib/revalidate-product-detail-caches')
               await revalidateProductDetailCaches(id).catch(() => {})
             }
@@ -441,9 +392,59 @@ export async function runAutoPhotoRegisterJob(opts?: {
       // REGRESSION-FREEZE[photo-run-cap-all-1130]: 상품 사이 대기는 작업 마감까지 남은 시간으로만 줄인다 — manifest
       const gapLeft = remainingTimeoutMs(nowMs(), workDeadline, gapMs)
       if (gapLeft > 0) await sleep(gapLeft)
+  }
+
+  // 출국·귀국·이동일 키워드 보정(등록대기·공개 공통, 기존 동작 그대로).
+  const applyTravelDayKeywordsToRow = async (row: PendingRow): Promise<string | null> => {
+    let schedule = row.schedule
+    const id = row.id
+    // REGRESSION-FREEZE[register-photo-travel-day-1121]: 사진이 빈 출국·귀국·이동일 키워드만 그날 동선으로 — manifest
+    if (sw.fill) {
+      const travel = scheduleApplyingTravelDayKeywords(schedule, row.destination)
+      if (travel?.changed) {
+        const wrote = await prisma.product.updateMany({
+          where: { id, schedule: row.schedule ?? undefined },
+          data: { schedule: travel.json },
+        })
+        if (wrote.count === 1) schedule = travel.json
+      }
     }
-    // 공개 상품은 빈 일차 사진 채움까지만. 힐·검사·상태 전환은 하지 않는다.
-    if (row.publicRow) continue
+    return schedule
+  }
+
+  // REGRESSION-FREEZE[photo-pending-register-stage-1206]: 등록대기 처리(사진 힐·자동 검사·등록 판정·autoRegisterCheckedAt 기록)는 등록대기 상품만 대상으로 하는 별도 단계 — 공개 상품은 이 큐·이 시간 예산에 들어가지 않는다. 사장님 12/06 10:42 "공개상품이 등록과정에 왜 확인되어야하는데?" (비운 칸 우선 가드 cleared-slot-queue-front-1122 는 공개 채움 단계 안으로 옮김) — manifest
+  const processPendingRows = async (rows: PendingRow[], loopDeadlineAtMs: number, onStop: (id: string) => void): Promise<void> => {
+  for (const row of rows) {
+    if (shouldSkipStageForOverallCap(nowMs(), loopDeadlineAtMs)) {
+      onStop(row.id)
+      continue
+    }
+    const { id, bgImageUrl } = row
+    if (domesticPendingIds.has(id)) continue
+    result.scanned++
+    let schedule = (await applyTravelDayKeywordsToRow(row)) ?? row.schedule
+    if (sw.fill || sw.record || sw.flip) {
+      const replaced = scheduleReplacingLodgingKeywords(schedule, row.destination)
+      if (replaced?.changed) {
+        const wrote = await prisma.product.updateMany({
+          where: {
+            id,
+            OR: [{ registrationStatus: 'pending' }, { registrationStatus: 'pre_photo_blocked' }],
+          },
+          data: { schedule: replaced.json },
+        })
+        if (wrote.count === 1) schedule = replaced.json
+      }
+    }
+    // 03·04: 사진 채움. 대표가 있어도 당일 키워드가 있는 빈 일차만 채운다.
+    // 대시보드 큐 조건에는 차단 상품이 없다. 이 작업은 차단 상품의 숙소 키워드와 빈 사진만 다룬다. queueReady 는 바꾸지 않는다.
+    // REGRESSION-FREEZE[auto-photo-missing-day-fill]: missing-day-only — manifest
+    const hasMainPhoto = String(bgImageUrl ?? '').trim() !== ''
+    const missingDay = scheduleHasMissingEligiblePhotoSlot(schedule)
+    // REGRESSION-FREEZE[photo-job-cover-only-fill-1206]: 일차는 다 찼는데 대표만 빈 등록대기도 같은 process-images(가진 사진→Pixabay) 로 대표를 채운다 — manifest
+    if (sw.fill && autoPhotoNeedsProcessImages({ missingDay, hasMainPhoto, publicRow: false })) {
+      await fillByProcessImages(id, hasMainPhoto, false)
+    }
 
     // 04b: 등록 전 사진 게이트가 막은 칸은 다음 후보(칸당 5개)로 자가 힐. 못 고친 칸은 예외 목록 + 이 상품만 보류.
     // REGRESSION-FREEZE[photo-registration-gate-wiring]: 힐 → 게이트 → 보류 사유 기록 — manifest
@@ -1053,6 +1054,24 @@ export async function runAutoPhotoRegisterJob(opts?: {
   }
   }
 
+
+  // 공개 상품 일차 사진 채우기·비운 칸 재채움: 등록 처리 밖의 별도 단계(채움 단계). 힐·검사·상태 전환은 하지 않는다.
+  const processPublicFillRows = async (rows: PendingRow[], loopDeadlineAtMs: number, onStop: (id: string) => void): Promise<void> => {
+    for (const row of rows) {
+      if (shouldSkipStageForOverallCap(nowMs(), loopDeadlineAtMs)) {
+        onStop(row.id)
+        continue
+      }
+      result.publicScanned++
+      const schedule = (await applyTravelDayKeywordsToRow(row)) ?? row.schedule
+      const hasMainPhoto = String(row.bgImageUrl ?? '').trim() !== ''
+      const missingDay = scheduleHasMissingEligiblePhotoSlot(schedule)
+      if (sw.fill && autoPhotoNeedsProcessImages({ missingDay, hasMainPhoto, publicRow: true })) {
+        await fillByProcessImages(row.id, hasMainPhoto, true)
+      }
+    }
+  }
+
   // REGRESSION-FREEZE[site-health-hourly-1122]: 점검이 비운 칸의 상품을 같은 실행 공개 채움 맨 앞에 — manifest
   let healthRefillIds: string[] = []
   if (opts?.siteHealth && sw.fill) {
@@ -1072,33 +1091,29 @@ export async function runAutoPhotoRegisterJob(opts?: {
     }
     }
   }
-  // REGRESSION-FREEZE[photo-pending-judge-pass-1206]: 등록대기 중 채움 호출이 필요 없는 행(빈 칸 없음·대표 있음)의 힐·검사·판정·기록은 공개 단계·채움 단계와 상관없이 매 회차 먼저 돈다(자체 6분, 전체 50분 한도 안). 채움 단계가 건너뛰어지거나 공개 채움이 예산을 다 써도 판정·autoRegisterCheckedAt 기록이 0건이 되지 않는다 — manifest
+  // REGRESSION-FREEZE[photo-pending-register-stage-1206]: 등록대기 처리 단계 — 공개 단계·공개 채움 단계와 상관없이 매 회차 공개 단계보다 먼저 돈다(채움 호출 없는 빠른 행 먼저). 예산은 기존 채움 단계 한도(autoPhotoFillStageBudgetMs)를 그대로 쓰고 전체 50분 한도 안이다. 공개 상품은 이 큐에 없다 — manifest
   {
-    const judgeStartedAtMs = nowMs()
-    const quickRows: FillRow[] = ids
-      .filter(
-        (r) =>
-          !domesticPendingIds.has(r.id) &&
-          !autoPhotoNeedsProcessImages({ missingDay: scheduleHasMissingEligiblePhotoSlot(r.schedule), hasMainPhoto: String(r.bgImageUrl ?? '').trim() !== '', publicRow: false }),
-      )
-      .map((r) => ({ ...r, publicRow: false }))
-    if (quickRows.length > 0) {
-      if (shouldSkipItemForOverallCap(judgeStartedAtMs, workDeadline)) {
-        await runRec.stage('pending-judge', 'time_budget', judgeStartedAtMs)
+    const registerStartedAtMs = nowMs()
+    if (ids.length > 0) {
+      if (shouldSkipItemForOverallCap(registerStartedAtMs, workDeadline)) {
+        await runRec.stage('pending-register', 'time_budget', registerStartedAtMs)
       } else {
-        let judgeStop = 'done'
+        let registerStop = 'done'
         try {
-          await processFillRows(quickRows, pendingJudgeDeadlineAtMs(judgeStartedAtMs, workDeadline), {
-            onStop: () => {
-              judgeStop = 'time_budget'
+          await processPendingRows(
+            orderPendingQuickFirst(ids, (r) =>
+              autoPhotoNeedsProcessImages({ missingDay: scheduleHasMissingEligiblePhotoSlot(r.schedule), hasMainPhoto: String(r.bgImageUrl ?? '').trim() !== '', publicRow: false }),
+            ),
+            Math.min(clipDeadlineAtMs(registerStartedAtMs, FILL_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline),
+            () => {
+              registerStop = 'time_budget'
             },
-            judged: judgedPendingIds,
-          })
+          )
         } catch (err) {
-          judgeStop = 'error'
-          console.warn('[pending-judge] stopped', err instanceof Error ? err.name : 'Error')
+          registerStop = 'error'
+          console.warn('[pending-register] stopped', err instanceof Error ? err.name : 'Error')
         }
-        await runRec.stage('pending-judge', judgeStop, judgeStartedAtMs)
+        await runRec.stage('pending-register', registerStop, registerStartedAtMs)
       }
     }
   }
@@ -1263,15 +1278,10 @@ export async function runAutoPhotoRegisterJob(opts?: {
     sw.fill && publicLimit > 0 && !skipFillList
       ? await pickPublicMissingDayProducts(publicLimit, opts?.now ?? new Date(), healthRefillIds)
       : { rows: [], frontIds: new Set<string>() }
-  // REGRESSION-FREEZE[cleared-slot-queue-front-1122]: 비운 칸 공개 상품을 등록대기보다 먼저 채운다 — manifest
-  const queue: Array<(typeof ids)[number] & { publicRow: boolean }> = orderQueueClearedSlotsFirst(ids, picked.rows, picked.frontIds).filter(
-    (r) => r.publicRow || !judgedPendingIds.has(r.id),
-  )
+  // REGRESSION-FREEZE[cleared-slot-queue-front-1122]: 사장님 12/06 10:42 지시로 구조 변경 — 공개 채움 단계 안에서 비운 칸 공개 상품을 맨 앞에 둔다(등록대기는 이 큐에 없다) — manifest
+  const queue: PendingRow[] = orderPublicQueueClearedSlotsFirst(picked.rows, picked.frontIds)
 
   const fillStartedAtMs = nowMs()
-  // 채움 단계 예산은 env로 조절(기본 5분, 최대 40분). 회차 50분 상한·workDeadline은 그대로 적용.
-  // 지역 변수 이름을 FILL_STAGE_BUDGET_MS로 두어 REGRESSION-FREEZE[photo-run-order-cap-1129] 정적 마커를 유지한다.
-  const FILL_STAGE_BUDGET_MS = autoPhotoFillStageBudgetMs(env)
   const fillDeadlineAtMs = Math.min(clipDeadlineAtMs(fillStartedAtMs, FILL_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline)
   const fillResume = await loadRunCursor(runStateStore, 'fill')
   let fillStop: 'done' | 'time_budget' = 'done'
@@ -1290,21 +1300,9 @@ export async function runAutoPhotoRegisterJob(opts?: {
     const rest = queue.filter((r) => !head.has(r.id))
     queue.splice(0, queue.length, ...front, ...rest)
   }
-  // REGRESSION-FREEZE[photo-fill-pending-first-1206]: 등록대기를 공개 상품(점검 재채움·비운 칸 우선 수백 개)보다 먼저 처리하고, 등록대기 몫(채움 구간의 절반)을 넘기면 남은 등록대기는 공개 뒤로 미뤄 남은 시간에 이어서 처리 — manifest
-  queue.splice(
-    0,
-    queue.length,
-    ...orderFillQueuePendingFirst(queue, (r) =>
-      autoPhotoNeedsProcessImages({ missingDay: scheduleHasMissingEligiblePhotoSlot(r.schedule), hasMainPhoto: String(r.bgImageUrl ?? '').trim() !== '', publicRow: false }),
-    ),
-  )
-  const pendingFillCapAt = pendingFillCapAtMs(fillStartedAtMs, fillDeadlineAtMs)
-  await processFillRows(queue, fillDeadlineAtMs, {
-    pendingCapAtMs: pendingFillCapAt,
-    onStop: (id) => {
-      fillStop = 'time_budget'
-      fillRemaining.push(id)
-    },
+  await processPublicFillRows(queue, fillDeadlineAtMs, (id) => {
+    fillStop = 'time_budget'
+    fillRemaining.push(id)
   })
 
   }

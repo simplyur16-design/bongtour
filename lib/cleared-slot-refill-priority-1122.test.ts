@@ -36,16 +36,17 @@ describe('cleared-slot-refill-priority-1122', () => {
   })
 })
 
-describe('orderQueueClearedSlotsFirst', () => {
-  it('비운 칸 공개 상품이 등록대기보다 먼저, 나머지 공개 상품은 뒤', async () => {
-    const { orderQueueClearedSlotsFirst } = await import('@/lib/cleared-slot-refill-priority')
-    const q = orderQueueClearedSlotsFirst([{ id: 'w1' }, { id: 'w2' }], [{ id: 'c1' }, { id: 'r1' }, { id: 'c2' }], new Set(['c1', 'c2']))
-    expect(q.map((r) => `${r.id}:${r.publicRow}`)).toEqual(['c1:true', 'c2:true', 'w1:false', 'w2:false', 'r1:true'])
+describe('orderPublicQueueClearedSlotsFirst', () => {
+  it('공개 채움 큐: 비운 칸 공개 상품이 먼저, 나머지 공개 상품은 뒤(사장님 12/06 10:42: 등록대기는 이 큐에 없다)', async () => {
+    const { orderPublicQueueClearedSlotsFirst } = await import('@/lib/cleared-slot-refill-priority')
+    const q = orderPublicQueueClearedSlotsFirst([{ id: 'c1' }, { id: 'r1' }, { id: 'c2' }], new Set(['c1', 'c2']))
+    expect(q.map((r) => r.id)).toEqual(['c1', 'c2', 'r1'])
   })
-  it('job 이 큐를 이 함수로 만든다', async () => {
+  it('job 이 공개 채움 큐를 이 함수로 만들고, 등록대기 행(ids)은 공개 큐에 넣지 않는다', async () => {
     const fs = await import('node:fs')
     const src = fs.readFileSync('lib/register-auto-photo-register-job.ts', 'utf8')
-    expect(src).toContain('orderQueueClearedSlotsFirst(ids, picked.rows, picked.frontIds)')
+    expect(src).toContain('orderPublicQueueClearedSlotsFirst(picked.rows, picked.frontIds)')
+    expect(src).not.toContain('orderQueueClearedSlotsFirst(ids,')
   })
 })
 

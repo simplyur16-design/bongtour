@@ -1,10 +1,10 @@
 /**
- * 2026-12-06 봉실장 10:25: 채움 단계에서 등록대기 상품이 공개 상품(점검 재채움 수백 개)에 밀려 한 개도 처리·판정되지 않던 문제.
- * 12/06 09:30 회차 실측: 채움 16분 동안 공개 상품만 돌고 fill 커서에 등록대기 50개 전부 남음, autoRegisterCheckedAt 12/05 14:38 UTC 이후 0건 → 등록 0.
- * 봉실장 10:45 보완: 등록대기 힐·검사·판정은 채움 단계가 건너뛰어지거나 공개 채움이 예산을 다 써도 매 회차 돌고 autoRegisterCheckedAt 을 기록한다(판정 패스).
+ * 2026-12-06 봉실장 10:25~10:43 / 사장님 10:42 "공개상품이 등록과정에 왜 확인되어야하는데?":
+ * 12/06 09:30 회차는 등록 판정이 채움 루프 안에서 공개 상품(점검 재채움 수백 개)과 같은 큐·같은 시간 예산을 써서 등록대기 50개가 한 개도 판정되지 않았다
+ * (autoRegisterCheckedAt 12/05 14:38 UTC 이후 0건, 등록 0).
+ * 이제 등록대기 처리(힐·검사·판정·기록)는 등록대기 상품만 대상으로 하는 별도 단계(pending-register)이고, 공개 채움은 그 뒤 별도 단계(fill)에서 남은 시간에 돈다.
  * 가짜 시계·가짜 DB·가짜 단계만 쓴다(운영 DB·네트워크 없음).
- * REGRESSION-FREEZE[photo-pending-judge-pass-1206]: 등록대기 판정 패스 + 재현 테스트 — manifest
- * REGRESSION-FREEZE[photo-fill-pending-first-1206]: 등록대기 먼저 + 등록대기 몫은 채움 구간의 절반, 못 끝낸 등록대기는 공개 뒤에 이어서 — manifest
+ * REGRESSION-FREEZE[photo-pending-register-stage-1206]: 등록대기 처리 단계 분리 + 재현 테스트 — manifest
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -69,7 +69,7 @@ vi.mock('@/lib/photo-gate-runner', () => {
 })
 
 import { runAutoPhotoRegisterJob } from '@/lib/register-auto-photo-register-job'
-import { FILL_PENDING_SHARE_PERCENT, orderFillQueuePendingFirst, pendingFillCapAtMs } from '@/lib/photo-fill-pending-first-1206'
+import { orderPendingQuickFirst } from '@/lib/photo-pending-register-order-1206'
 import type { RunStateStore } from '@/lib/photo-run-state-1129'
 
 const START = Date.parse('2026-12-06T10:30:00+09:00')
@@ -103,90 +103,77 @@ beforeEach(() => {
 })
 
 describe('순수 함수', () => {
-  it('등록대기 행이 앞, 공개 행은 기존 순서 그대로 뒤', () => {
-    const q = [
-      { id: 'u1', publicRow: true },
-      { id: 'p1', publicRow: false },
-      { id: 'u2', publicRow: true },
-      { id: 'p2', publicRow: false },
-    ]
-    expect(orderFillQueuePendingFirst(q).map((r) => r.id)).toEqual(['p1', 'p2', 'u1', 'u2'])
-  })
   it('등록대기 안에서 채움이 필요 없는 행(빠른 행)이 먼저, 필요 행이 뒤(각각 기존 순서)', () => {
     const q = [
-      { id: 'p1', publicRow: false, slow: true },
-      { id: 'u1', publicRow: true, slow: true },
-      { id: 'p2', publicRow: false, slow: false },
-      { id: 'p3', publicRow: false, slow: true },
-      { id: 'p4', publicRow: false, slow: false },
+      { id: 'p1', slow: true },
+      { id: 'p2', slow: false },
+      { id: 'p3', slow: true },
+      { id: 'p4', slow: false },
     ]
-    expect(orderFillQueuePendingFirst(q, (r) => r.slow).map((r) => r.id)).toEqual(['p2', 'p4', 'p1', 'p3', 'u1'])
-    expect(orderFillQueuePendingFirst(q).map((r) => r.id)).toEqual(['p1', 'p2', 'p3', 'p4', 'u1'])
-  })
-  it('등록대기 몫은 채움 구간의 50%, 채움 마감은 바꾸지 않는다', () => {
-    expect(FILL_PENDING_SHARE_PERCENT).toBe(50)
-    expect(pendingFillCapAtMs(1_000, 1_000 + 16 * MIN)).toBe(1_000 + 8 * MIN)
-    expect(pendingFillCapAtMs(5_000, 5_000)).toBe(5_000)
-    expect(pendingFillCapAtMs(9_000, 1_000)).toBe(9_000)
+    expect(orderPendingQuickFirst(q, (r) => r.slow).map((r) => r.id)).toEqual(['p2', 'p4', 'p1', 'p3'])
   })
 })
 
-describe('재현 — 12/06 09:30 회차: 채움이 건너뛰어지거나 공개가 시간을 다 써도 등록대기는 판정·기록된다', () => {
+describe('구조: 공개 상품은 등록대기 처리 코드·큐에 없다', () => {
+  it('job 소스에 등록·공개 합친 큐(orderQueueClearedSlotsFirst)·publicRow 행 분기가 없고, 등록대기 단계와 공개 채움 단계가 따로 있다', async () => {
+    const fs = await import('node:fs')
+    const src = fs.readFileSync('lib/register-auto-photo-register-job.ts', 'utf8')
+    expect(src).not.toContain('orderQueueClearedSlotsFirst')
+    expect(src).not.toContain('row.publicRow')
+    expect(src).toContain('processPendingRows(')
+    expect(src).toContain('processPublicFillRows(')
+    expect(src).toContain("runRec.stage('pending-register'")
+  })
+})
+
+describe('재현 — 12/06 09:30 회차: 공개 상품과 상관없이 등록대기는 판정·기록되고 공개 채움은 남은 시간에 돈다', () => {
   const full = (id: string) => ({ ...row(id), schedule: JSON.stringify([day(1)]) })
   const mixed = () => [...Array.from({ length: 20 }, (_, i) => row(`pend-${String(i).padStart(3, '0')}`)), ...Array.from({ length: 30 }, (_, i) => full(`ready-${String(i).padStart(3, '0')}`))]
+  const REC = { BONGTOUR_AUTO_REGISTER_RECORD: '1' }
 
-  it('재현①(채움 건너뜀): 공개 단계가 회차 상한 직전까지 써서 채움 루프가 시작도 못 해도, 채움 호출 없는 등록대기 30건은 스캔되고 autoRegisterCheckedAt 이 기록된다', async () => {
+  it('재현①(공개 단계가 회차 상한 직전까지 씀): 등록대기는 공개 단계보다 먼저 돌아 scanned>0·autoRegisterCheckedAt 기록, 공개 채움은 상한 때문에 건너뛰어도 등록대기는 영향 없다', async () => {
     st.pendRows = mixed()
     st.overrunPublic = true
-    const r = await runOnce({ BONGTOUR_AUTO_PHOTO_FILL: '1', BONGTOUR_AUTO_REGISTER_RECORD: '1' }, 40_000)
+    const r = await runOnce({ BONGTOUR_AUTO_PHOTO_FILL: '1', ...REC }, 40_000)
     st.overrunPublic = false
-    expect(st.posts.length).toBe(0) // 채움 단계는 실제로 건너뛰어졌다
-    expect(r.scanned).toBeGreaterThanOrEqual(30)
+    expect(r.scanned).toBeGreaterThan(0)
     expect(new Set(st.checked.filter((id) => id.startsWith('ready-'))).size).toBe(30)
-    expect(st.stageNames.some((k) => k.startsWith('photo-autofill:stage:pending-judge:'))).toBe(true)
+    expect(st.posts.filter((p) => p.id.startsWith('pub-')).length).toBe(0) // 공개 채움은 이 회차에 시간이 없어 못 돌았다(등록대기와 무관)
+    expect(st.stageNames.some((k) => k.startsWith('photo-autofill:stage:pending-register:'))).toBe(true)
   })
 
-  it('재현②(공개가 채움 시간을 다 씀): 앞쪽 공개 150건이 채움 구간을 다 쓰려 해도 판정 패스가 먼저 돌아 scanned>0·checkedAt 기록, 판정한 행은 채움 루프에서 다시 처리되지 않는다', async () => {
+  it('재현②(공개 150개 점검 재채움 목록): 공개 상품이 등록 큐에 0개 — 힐·판정·checkedAt 대상은 등록대기뿐이고 등록대기 50개 전부 판정된다', async () => {
     st.pendRows = mixed()
-    const r = await runOnce({ BONGTOUR_AUTO_PHOTO_FILL: '1', BONGTOUR_AUTO_PHOTO_FILL_STAGE_MIN: '16', BONGTOUR_AUTO_REGISTER_RECORD: '1' }, 40_000)
-    expect(r.scanned).toBeGreaterThanOrEqual(30)
-    expect(new Set(st.checked.filter((id) => id.startsWith('ready-'))).size).toBe(30)
-    expect(st.healOrder.slice(0, 30).every((id) => id.startsWith('ready-'))).toBe(true)
-    expect(st.healOrder.filter((id) => id.startsWith('ready-')).length).toBe(30) // 두 번 처리 없음
-    expect(st.checked.some((id) => id.startsWith('pend-'))).toBe(true) // 채움이 필요한 등록대기도 채움 루프에서 판정된다
+    const r = await runOnce({ BONGTOUR_AUTO_PHOTO_FILL: '1', BONGTOUR_AUTO_PHOTO_FILL_STAGE_MIN: '16', ...REC }, 40_000)
+    expect(r.scanned).toBe(50)
+    expect(st.healOrder.length).toBe(50)
+    expect(st.healOrder.every((id) => !id.startsWith('pub-'))).toBe(true)
+    expect(st.checked.every((id) => !id.startsWith('pub-'))).toBe(true)
+    expect(new Set(st.checked).size).toBe(50)
+    expect(st.healOrder.slice(0, 30).every((id) => id.startsWith('ready-'))).toBe(true) // 빠른 행(채움 호출 없음)이 먼저
   })
-})
 
-describe('가짜 시계 회차 — 앞쪽 공개 상품 150개가 시간을 다 쓰려 해도 등록대기가 처리·판정된다', () => {
-  it('공개 150(점검 재채움 우선) + 등록대기 50, 상품당 40초, 채움 16분: 등록대기가 먼저 처리되고(≥10개 판정 경로 진입) 공개도 몫을 받는다', async () => {
-    await runOnce({ BONGTOUR_AUTO_PHOTO_FILL: '1', BONGTOUR_AUTO_PHOTO_FILL_STAGE_MIN: '16' }, 40_000)
+  it('공개 채움 단계는 등록대기 처리가 끝난 뒤 남은 시간에 여전히 돈다(비운 칸 공개 상품도 공개 채움 큐 앞에서 처리)', async () => {
+    st.pendRows = mixed()
+    const r = await runOnce({ BONGTOUR_AUTO_PHOTO_FILL: '1', BONGTOUR_AUTO_PHOTO_FILL_STAGE_MIN: '16', ...REC }, 40_000)
     const pend = st.posts.filter((p) => p.id.startsWith('pend-'))
     const pub = st.posts.filter((p) => p.id.startsWith('pub-'))
-    expect(st.posts[0]!.id.startsWith('pend-')).toBe(true)
-    expect(pend.length).toBeGreaterThanOrEqual(10)
-    expect(st.healIds).toBeGreaterThanOrEqual(10) // 04b 힐 → 등록 판정 경로는 등록대기 행만 진입
-    expect(pub.length).toBeGreaterThanOrEqual(8) // 공개 상품도 남은 절반을 받는다
-    // 등록대기 몫(절반)을 넘긴 등록대기는 공개 뒤로 미뤄진다 — 공개 처리 시작 시각은 몫 마감 이전이 아니라 이후
-    expect(pend[0]!.at).toBeLessThan(pub[0]!.at)
+    expect(pend.length).toBe(20)
+    expect(pub.length).toBeGreaterThanOrEqual(10)
+    expect(r.publicScanned).toBeGreaterThanOrEqual(10)
+    expect(pend[pend.length - 1]!.at).toBeLessThan(pub[0]!.at) // 공개 채움은 등록대기 처리 뒤
+    expect(pub[0]!.id).toBe('pub-000') // 공개 채움 큐 순서(비운 칸 우선 → 나머지)는 그대로
   })
 
-  it('등록대기 중 빈 칸 없는 행 5개(DB 순서상 맨 뒤)가 채움 호출 없이 먼저 판정 경로에 들어간다', async () => {
-    const full = (id: string) => ({ ...row(id), schedule: JSON.stringify([day(1)]) })
-    st.pendRows = [...Array.from({ length: 45 }, (_, i) => row(`pend-${String(i).padStart(3, '0')}`)), ...Array.from({ length: 5 }, (_, i) => full(`ready-${i}`))]
-    await runOnce({ BONGTOUR_AUTO_PHOTO_FILL: '1', BONGTOUR_AUTO_PHOTO_FILL_STAGE_MIN: '16' }, 40_000)
-    expect(st.healOrder.slice(0, 5)).toEqual(['ready-0', 'ready-1', 'ready-2', 'ready-3', 'ready-4'])
-    expect(st.posts.some((p) => p.id.startsWith('ready-'))).toBe(false)
-  })
-
-  it('공개 행이 없으면 등록대기는 몫(절반)에서 멈추지 않고 채움 구간 전체를 쓴다(기존 처리량 유지)', async () => {
+  it('공개 행이 없어도 등록대기는 같은 방식으로 처리된다(기존 처리량 유지)', async () => {
     st.pubRows = []
     await runOnce({ BONGTOUR_AUTO_PHOTO_FILL: '1' }, 20_000)
     expect(st.posts.length).toBeGreaterThanOrEqual(13) // 기본 5분 / 20초 = 15
     expect(st.posts.every((p) => p.id.startsWith('pend-'))).toBe(true)
-    expect(new Set(st.posts.map((p) => p.id)).size).toBe(st.posts.length) // 미룬 행이 두 번 처리되지 않는다
+    expect(new Set(st.posts.map((p) => p.id)).size).toBe(st.posts.length)
   })
 
-  it('명시적 FILL=0 worker 는 채움 단계를 돌지 않는다(기존 동작)', async () => {
+  it('명시적 FILL=0 worker 는 공개 채움 단계를 돌지 않는다(기존 동작)', async () => {
     st.pendRows = st.pendRows.slice(0, 3)
     await runOnce({ BONGTOUR_AUTO_PHOTO_FILL: '0', BONGTOUR_AUTO_REGISTER_FLIP: '1' }, 20_000)
     expect(st.posts.filter((p) => p.id.startsWith('pub-')).length).toBe(0)

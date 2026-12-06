@@ -34,7 +34,7 @@ export type PhotoRunStage =
   | 'public-wrong'
   | 'pending-wrong'
   | 'pending-wrong-continued'
-  | 'pending-judge'
+  | 'pending-register'
   | 'fill'
   | 'nightly'
   | 'public-wrong-continued'
