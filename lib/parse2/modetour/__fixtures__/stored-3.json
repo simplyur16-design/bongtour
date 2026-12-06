@@ -1,0 +1,1418 @@
+[
+ {
+  "id": "cmwhvhte500cfuul3ywdqzrjk",
+  "code": "AIP100ZEB3",
+  "title": "[스노클링 천국] 마나도 베스트 웨스턴 호텔 [2일자유+부나켄호핑투어] 5일",
+  "duration": "5일",
+  "airline": "이스타항공",
+  "priceFrom": 699000,
+  "countryKey": "indonesia",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "localDepartureTag": [],
+  "originUrl": "https://www.modetour.com/package/107954647",
+  "tripNights": null,
+  "tripDays": null,
+  "st": "pending",
+  "sch": [
+   {
+    "day": 1,
+    "meals": "기내식 불포함",
+    "title": "베스트 웨스턴 마나도",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%A7%88%EB%82%98%EB%8F%84_Manado_Manado_Harbor_Sulawesi_Pixabay__mx0ks0c3.webp",
+    "hotelText": "예정 호텔(출발 전 확정)",
+    "imageUrl2": null,
+    "routeText": "마나도 - 베스트 웨스턴 마나도",
+    "dinnerText": "기내식 불포함",
+    "description": "인천에서 출발해 마나도에 도착합니다.",
+    "imageSource": {
+     "sight": "Manado Harbor Sulawesi",
+     "source": "Pixabay",
+     "cityMatch": "meta",
+     "externalId": "pb-10397471",
+     "sightMatch": "core:sulawesi",
+     "originalLink": "https://pixabay.com/photos/tarsier-sulawesi-jungle-rainforest-10397471/",
+     "photographer": "WildlifeOfIndonesia"
+    },
+    "imageKeyword": "Manado Harbor Sulawesi",
+    "imageKeyword2": null,
+    "mealSummaryText": "석식 - 기내식 불포함",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "인천",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "마나도",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "베스트 웨스턴 마나도",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "modetour",
+     "hotelText": "총 1개의 예정 호텔이 있습니다. 확정 되는대로(출발 1일전까지) 홈페이지, 이메일 또는 알림톡 등을 통해 안내 드리겠습니다.",
+     "lunchText": null,
+     "capturedAt": "2026-11-15T13:30:55.191Z",
+     "dinnerText": "기내식 불포함",
+     "breakfastText": null
+    },
+    "imagePhotographer": "WildlifeOfIndonesia",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://pixabay.com/photos/tarsier-sulawesi-jungle-rainforest-10397471/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "heal"
+   },
+   {
+    "day": 2,
+    "meals": "호텔식 / 불포함 / 불포함",
+    "title": "마나도",
+    "imageUrl": null,
+    "hotelText": "예정 호텔(출발 전 확정)",
+    "imageUrl2": null,
+    "lunchText": "불포함",
+    "routeText": "마나도",
+    "dinnerText": "불포함",
+    "description": "마나도를 둘러봅니다. 식사는 조식 호텔식입니다.",
+    "imageKeyword": "Likupang Beach",
+    "breakfastText": "호텔식",
+    "imageKeyword2": null,
+    "mealSummaryText": "조식 호텔식 / 중식 불포함 / 석식 불포함",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "마나도",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "modetour",
+     "hotelText": "총 1개의 예정 호텔이 있습니다. 확정 되는대로(출발 1일전까지) 홈페이지, 이메일 또는 알림톡 등을 통해 안내 드리겠습니다.",
+     "lunchText": "불포함",
+     "capturedAt": "2026-11-15T13:30:55.191Z",
+     "dinnerText": "불포함",
+     "breakfastText": "호텔식"
+    },
+    "imagePhotographer": null,
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": null,
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "itinerary_hero"
+   },
+   {
+    "day": 3,
+    "meals": "호텔식 / 현지식(호핑투어식) / 불포함",
+    "title": "마나도 · 부나켄 해양 국립공원",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%A7%88%EB%82%98%EB%8F%84_Manado_Bunaken_National_Marine_Park_Pexels__mwquf3kt.webp",
+    "hotelText": "예정 호텔(출발 전 확정)",
+    "imageUrl2": null,
+    "lunchText": "현지식(호핑투어식)",
+    "routeText": "마나도 - 부나켄 해양 국립공원",
+    "dinnerText": "불포함",
+    "description": "마나도와 부나켄 해양 국립공원을 둘러봅니다. 식사는 조식 호텔식, 중식 현지식(호핑투어식)입니다.",
+    "imageSource": {
+     "source": "PhotoPool",
+     "externalId": "35868489",
+     "originalLink": "https://www.pexels.com/photo/scenic-tropical-beach-with-speedboat-and-mountain-view-35868489/",
+     "photographer": "Noel Snpr"
+    },
+    "imageKeyword": "Bunaken National Marine Park",
+    "breakfastText": "호텔식",
+    "imageKeyword2": "Manado Bunaken National Marine Park",
+    "mealSummaryText": "현지식(호핑투어식) / 조식 호텔식 / 중식 현지식(호핑투어식) / 석식 불포함",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "마나도",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "부나켄 해양 국립공원",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "modetour",
+     "hotelText": "총 1개의 예정 호텔이 있습니다. 확정 되는대로(출발 1일전까지) 홈페이지, 이메일 또는 알림톡 등을 통해 안내 드리겠습니다.",
+     "lunchText": "현지식(호핑투어식)",
+     "capturedAt": "2026-11-15T13:30:55.191Z",
+     "dinnerText": "불포함",
+     "breakfastText": "호텔식"
+    },
+    "imagePhotographer": "Noel Snpr",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://www.pexels.com/photo/scenic-tropical-beach-with-speedboat-and-mountain-view-35868489/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "itinerary_hero"
+   },
+   {
+    "day": 4,
+    "meals": "호텔식 / 불포함 / 불포함",
+    "title": "마나도",
+    "imageUrl": null,
+    "hotelText": "예정 호텔(출발 전 확정)",
+    "imageUrl2": null,
+    "lunchText": "불포함",
+    "routeText": "마나도",
+    "dinnerText": "불포함",
+    "description": "마나도를 둘러봅니다. 식사는 조식 호텔식입니다.",
+    "imageKeyword": "Bunaken Island Dive Reef",
+    "breakfastText": "호텔식",
+    "imageKeyword2": "Likupang Beach Manado",
+    "mealSummaryText": "조식 호텔식 / 중식 불포함 / 석식 불포함",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": null,
+       "text": "마나도 국제공항으로 이동 (개별 이동 / 항공편 출발 2~3시간 전 공항 도착 권장)",
+       "label": null
+      },
+      {
+       "name": "마나도",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "modetour",
+     "hotelText": "총 1개의 예정 호텔이 있습니다. 확정 되는대로(출발 1일전까지) 홈페이지, 이메일 또는 알림톡 등을 통해 안내 드리겠습니다.",
+     "lunchText": "불포함",
+     "capturedAt": "2026-11-15T13:30:55.191Z",
+     "dinnerText": "불포함",
+     "breakfastText": "호텔식"
+    },
+    "imagePhotographer": null,
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": null,
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "chain-pixabay"
+   },
+   {
+    "day": 5,
+    "meals": "기내식 불포함",
+    "title": "마나도 출발 · 귀국",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%A7%88%EB%82%98%EB%8F%84_Manado_Harbor_Sulawesi_Pixabay__mwzsewg0.webp",
+    "imageUrl2": null,
+    "routeText": "마나도",
+    "description": "마나도에서 출발해 귀국합니다.",
+    "imageSource": {
+     "sight": "Manado Harbor Sulawesi",
+     "source": "Pixabay",
+     "cityMatch": "meta",
+     "externalId": "pb-6278398",
+     "sightMatch": "core:sulawesi",
+     "originalLink": "https://pixabay.com/photos/floating-mosque-architecture-6278398/",
+     "photographer": "Idritajannang"
+    },
+    "imageKeyword": "Manado",
+    "breakfastText": "기내식 불포함",
+    "imageKeyword2": null,
+    "mealSummaryText": "조식 - 기내식 불포함",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": null,
+       "text": "마나도 국제 공항 출발",
+       "label": null
+      },
+      {
+       "name": null,
+       "text": "인천 국제공항 도착 후 해산 💚모두투어를 이용해 주셔서 감사합니다💚",
+       "label": null
+      },
+      {
+       "name": "인천",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "modetour",
+     "hotelText": null,
+     "lunchText": null,
+     "capturedAt": "2026-11-15T13:30:55.191Z",
+     "dinnerText": null,
+     "breakfastText": "기내식 불포함"
+    },
+    "imagePhotographer": "Idritajannang",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://pixabay.com/photos/floating-mosque-architecture-6278398/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "heal"
+   }
+  ],
+  "ss": {
+   "airlineName": "이스타항공",
+   "routeRaw": "ZE535 인천 → 마나도 / ZE536 마나도 → 인천",
+   "flightRaw": null,
+   "productPriceTable": {
+    "adultPrice": 699000,
+    "infantPrice": 150000,
+    "childNoBedPrice": null,
+    "childExtraBedPrice": null
+   },
+   "flightStructured": {
+    "debug": {
+     "status": "success",
+     "selectedInRaw": "ZE536",
+     "candidateCount": 2,
+     "exposurePolicy": "public_full",
+     "selectedOutRaw": "ZE535",
+     "supplierBrandKey": "modetour",
+     "partialStructured": false,
+     "expectFlightNumber": true
+    },
+    "inbound": {
+     "flightNo": "ZE536",
+     "arrivalDate": "2026-11-21",
+     "arrivalTime": "08:50",
+     "durationText": null,
+     "departureDate": "2026-11-21",
+     "departureTime": "02:15",
+     "arrivalAirport": "인천",
+     "departureAirport": "마나도",
+     "arrivalAirportCode": null,
+     "departureAirportCode": null
+    },
+    "outbound": {
+     "flightNo": "ZE535",
+     "arrivalDate": "2026-11-18",
+     "arrivalTime": "01:15",
+     "durationText": null,
+     "departureDate": "2026-11-17",
+     "departureTime": "20:25",
+     "arrivalAirport": "마나도",
+     "departureAirport": "인천",
+     "arrivalAirportCode": null,
+     "departureAirportCode": null
+    },
+    "airlineName": "이스타항공",
+    "reviewNeeded": false,
+    "reviewReasons": [],
+    "rawFlightLines": []
+   },
+   "flightManualCorrection": {
+    "inbound": {
+     "auto": {
+      "airline": "이스타항공",
+      "flightNo": "ZE536",
+      "arrivalDate": "2026-11-21",
+      "arrivalTime": "08:50",
+      "departureDate": "2026-11-21",
+      "departureTime": "02:15",
+      "arrivalAirport": "인천",
+      "departureAirport": "마나도"
+     },
+     "final": null
+    },
+    "outbound": {
+     "auto": {
+      "airline": "이스타항공",
+      "flightNo": "ZE535",
+      "arrivalDate": "2026-11-18",
+      "arrivalTime": "01:15",
+      "departureDate": "2026-11-17",
+      "departureTime": "20:25",
+      "arrivalAirport": "마나도",
+      "departureAirport": "인천"
+     },
+     "final": null
+    }
+   }
+  },
+  "deps": [
+   {
+    "date": "2027-03-08",
+    "adult": 699000,
+    "childBed": 769000,
+    "childNoBed": 769000,
+    "infant": null,
+    "local": "modetour:pId=112129764",
+    "status": null,
+    "seats": null,
+    "confirmed": null,
+    "bookable": null,
+    "minPax": null,
+    "carrier": null,
+    "obNo": null,
+    "obAt": null,
+    "ibNo": null,
+    "ibAt": null,
+    "resv": null,
+    "seatCount": null,
+    "key": null
+   },
+   {
+    "date": "2026-12-07",
+    "adult": 909000,
+    "childBed": 729000,
+    "childNoBed": 729000,
+    "infant": null,
+    "local": "modetour:pId=107955655",
+    "status": null,
+    "seats": null,
+    "confirmed": null,
+    "bookable": null,
+    "minPax": null,
+    "carrier": null,
+    "obNo": null,
+    "obAt": null,
+    "ibNo": null,
+    "ibAt": null,
+    "resv": null,
+    "seatCount": null,
+    "key": null
+   },
+   {
+    "date": "2027-02-04",
+    "adult": 1179000,
+    "childBed": 1179000,
+    "childNoBed": 1179000,
+    "infant": null,
+    "local": "modetour:pId=112129829",
+    "status": null,
+    "seats": null,
+    "confirmed": null,
+    "bookable": null,
+    "minPax": null,
+    "carrier": null,
+    "obNo": null,
+    "obAt": null,
+    "ibNo": null,
+    "ibAt": null,
+    "resv": null,
+    "seatCount": null,
+    "key": null
+   }
+  ],
+  "idays": null
+ },
+ {
+  "id": "cmxb1rcug02sw7wqoqxd7rvc9",
+  "code": "ADP9037CM4P0SI",
+  "title": "[노쇼핑/101전망대] 대만/단수이/예류/스펀/지우펀 4일 (4성호텔/천등체험/특식4회)",
+  "duration": "4일",
+  "airline": "제주항공",
+  "priceFrom": 919900,
+  "countryKey": "taiwan",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "localDepartureTag": [],
+  "originUrl": "https://www.modetour.com/package/114758269",
+  "tripNights": null,
+  "tripDays": null,
+  "st": "pending",
+  "sch": [
+   {
+    "day": 1,
+    "meals": "불포함 / 현지식(현지 식당 브레이크 타임일 경우 스낵식으로 대체됩니다.) / 딘타이펑(딤섬특식)",
+    "title": "타이베이 101타워 전망대 · 스린 야시장",
+    "imageUrl": null,
+    "hotelText": "예정 호텔(출발 전 확정)",
+    "imageUrl2": null,
+    "lunchText": "현지식(현지 식당 브레이크 타임일 경우 스낵식으로 대체됩니다.)",
+    "routeText": "타이베이 101타워 전망대 - 국립 고궁박물관 - 용산사 - 스린 야시장",
+    "dinnerText": "딘타이펑(딤섬특식)",
+    "description": "국립 고궁박물관과 용산사를 둘러봅니다. 이어서 타이베이 101타워 전망대, 스린 야시장도 방문합니다. 식사는 석식 딘타이펑(딤섬특식)입니다.",
+    "imageKeyword": "Taipei 101",
+    "breakfastText": "불포함",
+    "imageKeyword2": "National Palace Museum",
+    "mealSummaryText": "조식 불포함 / 중식 현지식(현지 식당 브레이크 타임일 경우 스낵식으로 대체됩니다.) / 석식 딘타이펑(딤섬특식)",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": null,
+       "text": "호텔로이동 및 투숙",
+       "label": null
+      },
+      {
+       "name": "인천",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "타이베이",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "국립 고궁박물관",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "용산사",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "스린 야시장",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "타이베이 101타워 전망대",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "modetour",
+     "hotelText": "총 10개의 예정 호텔이 있습니다. 확정 되는대로(출발 1일전까지) 홈페이지, 이메일 또는 알림톡 등을 통해 안내 드리겠습니다.",
+     "lunchText": "현지식(현지 식당 브레이크 타임일 경우 스낵식으로 대체됩니다.)",
+     "capturedAt": "2026-12-05T23:31:31.741Z",
+     "dinnerText": "딘타이펑(딤섬특식)",
+     "breakfastText": "불포함"
+    }
+   },
+   {
+    "day": 2,
+    "meals": "호텔식 / 예류 해산물(현지식) / 불고기(특식)",
+    "title": "기륭(基隆) · 스펀 흔들다리(정안교)",
+    "imageUrl": null,
+    "hotelText": "예정 호텔(출발 전 확정)",
+    "imageUrl2": null,
+    "lunchText": "예류 해산물(현지식)",
+    "routeText": "기륭(基隆) - 타이베이 - 예류지질공원 - 지우펀 - 스펀 천등 - 스펀 흔들다리(정안교)",
+    "dinnerText": "불고기(특식)",
+    "description": "기륭과 타이베이를 둘러봅니다. 예류지질공원과 지우펀을 이어서 방문합니다. 이어서 스펀 천, 스펀 흔들다리도 방문합니다.",
+    "imageKeyword": "Jiufen",
+    "breakfastText": "호텔식",
+    "imageKeyword2": "Shifen",
+    "mealSummaryText": "조식 호텔식 / 중식 예류 해산물(현지식) / 석식 불고기(특식)",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": null,
+       "text": "호텔로 이동 및 투숙",
+       "label": null
+      },
+      {
+       "name": "기륭(基隆)",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "타이베이",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "예류지질공원",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "지우펀",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "스펀 천등",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "스펀 흔들다리(정안교)",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "modetour",
+     "hotelText": "총 10개의 예정 호텔이 있습니다. 확정 되는대로(출발 1일전까지) 홈페이지, 이메일 또는 알림톡 등을 통해 안내 드리겠습니다.",
+     "lunchText": "예류 해산물(현지식)",
+     "capturedAt": "2026-12-05T23:31:31.741Z",
+     "dinnerText": "불고기(특식)",
+     "breakfastText": "호텔식"
+    }
+   },
+   {
+    "day": 3,
+    "meals": "호텔식 / 현지식 / 샤브샤브(무제한)특식",
+    "title": "타이베이 · 서문정",
+    "imageUrl": null,
+    "hotelText": "예정 호텔(출발 전 확정)",
+    "imageUrl2": null,
+    "lunchText": "현지식",
+    "routeText": "타이베이 - 단수이(淡水) - 단수이 옛거리 - 홍마오청 - 진리대학 - 국립 중정기념당 - 서문정",
+    "dinnerText": "샤브샤브(무제한)특식",
+    "description": "타이베이와 단수이를 둘러봅니다. 단수이 옛거리와 홍마오청을 이어서 방문합니다. 이어서 진리대학, 국립 중정기념당, 서문정도 방문합니다.",
+    "imageKeyword": "Danshui",
+    "breakfastText": "호텔식",
+    "imageKeyword2": "Chiang Kai-shek Memorial Hall",
+    "mealSummaryText": "조식 호텔식 / 중식 현지식 / 석식 샤브샤브(무제한)특식",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": null,
+       "text": "영화 \"'말할수 없는 비밀\" 배경이 된 대만의 연인들의 데이트 코스",
+       "label": null
+      },
+      {
+       "name": "타이베이",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "단수이(淡水)",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "단수이 옛거리",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "홍마오청",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "진리대학",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "국립 중정기념당",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "서문정 (XIMENDING)",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "modetour",
+     "hotelText": "총 10개의 예정 호텔이 있습니다. 확정 되는대로(출발 1일전까지) 홈페이지, 이메일 또는 알림톡 등을 통해 안내 드리겠습니다.",
+     "lunchText": "현지식",
+     "capturedAt": "2026-12-05T23:31:31.741Z",
+     "dinnerText": "샤브샤브(무제한)특식",
+     "breakfastText": "호텔식"
+    }
+   },
+   {
+    "day": 4,
+    "meals": "호텔식 / 불포함",
+    "title": "가이드",
+    "imageUrl": null,
+    "hotelText": null,
+    "imageUrl2": null,
+    "lunchText": "불포함",
+    "routeText": "가이드",
+    "dinnerText": null,
+    "description": "가이드를 둘러봅니다. 타이베이에서 출발해 귀국합니다. 식사는 조식 호텔식입니다.",
+    "imageKeyword": "Longshan Temple",
+    "breakfastText": "호텔식",
+    "imageKeyword2": null,
+    "mealSummaryText": "조식 호텔식 / 중식 불포함",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": null,
+       "text": "💚모두투어를 이용해 주셔서 감사합니다💚",
+       "label": null
+      },
+      {
+       "name": "인천",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "modetour",
+     "hotelText": null,
+     "lunchText": "불포함",
+     "capturedAt": "2026-12-05T23:31:31.741Z",
+     "dinnerText": null,
+     "breakfastText": "호텔식"
+    }
+   }
+  ],
+  "ss": {
+   "airlineName": "제주항공",
+   "routeRaw": "7C6101 인천 → 타이베이-타오위안 / 7C6102 타이베이-타오위안 → 인천",
+   "flightRaw": null,
+   "productPriceTable": {
+    "adultPrice": 919900,
+    "infantPrice": 150000,
+    "childNoBedPrice": null,
+    "childExtraBedPrice": 919900
+   },
+   "flightStructured": {
+    "debug": {
+     "status": "success",
+     "selectedInRaw": "7C6102",
+     "candidateCount": 2,
+     "exposurePolicy": "public_full",
+     "selectedOutRaw": "7C6101",
+     "supplierBrandKey": "modetour",
+     "partialStructured": false,
+     "expectFlightNumber": true
+    },
+    "inbound": {
+     "flightNo": "7C6102",
+     "arrivalDate": "2026-12-09",
+     "arrivalTime": "17:00",
+     "durationText": null,
+     "departureDate": "2026-12-09",
+     "departureTime": "13:35",
+     "arrivalAirport": "인천",
+     "departureAirport": "타이베이-타오위안",
+     "arrivalAirportCode": null,
+     "departureAirportCode": null
+    },
+    "outbound": {
+     "flightNo": "7C6101",
+     "arrivalDate": "2026-12-06",
+     "arrivalTime": "12:35",
+     "durationText": null,
+     "departureDate": "2026-12-06",
+     "departureTime": "10:40",
+     "arrivalAirport": "타이베이-타오위안",
+     "departureAirport": "인천",
+     "arrivalAirportCode": null,
+     "departureAirportCode": null
+    },
+    "airlineName": "제주항공",
+    "reviewNeeded": false,
+    "reviewReasons": [],
+    "rawFlightLines": []
+   },
+   "flightManualCorrection": {
+    "inbound": {
+     "auto": {
+      "airline": "제주항공",
+      "flightNo": "7C6102",
+      "arrivalDate": "2026-12-09",
+      "arrivalTime": "17:00",
+      "departureDate": "2026-12-09",
+      "departureTime": "13:35",
+      "arrivalAirport": "인천",
+      "departureAirport": "타이베이-타오위안"
+     },
+     "final": null
+    },
+    "outbound": {
+     "auto": {
+      "airline": "제주항공",
+      "flightNo": "7C6101",
+      "arrivalDate": "2026-12-06",
+      "arrivalTime": "12:35",
+      "departureDate": "2026-12-06",
+      "departureTime": "10:40",
+      "arrivalAirport": "타이베이-타오위안",
+      "departureAirport": "인천"
+     },
+     "final": null
+    }
+   }
+  },
+  "deps": [
+   {
+    "date": "2026-12-06",
+    "adult": 919900,
+    "childBed": 919900,
+    "childNoBed": 919900,
+    "infant": 150000,
+    "local": null,
+    "status": "예약가능",
+    "seats": null,
+    "confirmed": null,
+    "bookable": true,
+    "minPax": null,
+    "carrier": "제주항공",
+    "obNo": "7C6101",
+    "obAt": "2026-12-06T10:40:00",
+    "ibNo": "7C6102",
+    "ibAt": "2026-12-09T13:35:00",
+    "resv": null,
+    "seatCount": null,
+    "key": null
+   }
+  ],
+  "idays": [
+   {
+    "day": 1,
+    "dateText": null,
+    "summary": "국립 고궁박물관과 용산사를 둘러봅니다. 이어서 타이베이 101타워 전망대, 스린 야시장도 방문합니다. 식사는 석식 딘타이펑(딤섬특식)입니다.",
+    "city": null,
+    "poi": "타이베이 101타워 전망대 - 국립 고궁박물관 - 용산사 - 스린 야시장",
+    "hotel": "예정 호텔(출발 전 확정)",
+    "meals": "조식 불포함 / 중식 현지식(현지 식당 브레이크 타임일 경우 스낵식으로 대체됩니다.) / 석식 딘타이펑(딤섬특식)",
+    "b": "불포함",
+    "l": "현지식(현지 식당 브레이크 타임일 경우 스낵식으로 대체됩니다.)",
+    "d": "딘타이펑(딤섬특식)",
+    "transport": null,
+    "raw": "{\"title\":\"타이베이 101타워 전망대 · 스린 야시장\",\"description\":\"국립 고궁박물관과 용산사를 둘러봅니다. 이어서 타이베이 101타워 전망대, 스린 야시장도 방문합니다. 식사는 석식 딘타이펑(딤섬특식)입니다.\",\"imageKeyword\":\"Taipei 101\",\"routeText\":\"타이베이 101타워 전망대 - 국립 고궁박물관 - 용산사 - 스린 야시장\"}"
+   },
+   {
+    "day": 2,
+    "dateText": null,
+    "summary": "기륭과 타이베이를 둘러봅니다. 예류지질공원과 지우펀을 이어서 방문합니다. 이어서 스펀 천, 스펀 흔들다리도 방문합니다.",
+    "city": null,
+    "poi": "기륭(基隆) - 타이베이 - 예류지질공원 - 지우펀 - 스펀 천등 - 스펀 흔들다리(정안교)",
+    "hotel": "예정 호텔(출발 전 확정)",
+    "meals": "조식 호텔식 / 중식 예류 해산물(현지식) / 석식 불고기(특식)",
+    "b": "호텔식",
+    "l": "예류 해산물(현지식)",
+    "d": "불고기(특식)",
+    "transport": null,
+    "raw": "{\"title\":\"기륭(基隆) · 스펀 흔들다리(정안교)\",\"description\":\"기륭과 타이베이를 둘러봅니다. 예류지질공원과 지우펀을 이어서 방문합니다. 이어서 스펀 천, 스펀 흔들다리도 방문합니다.\",\"imageKeyword\":\"Jiufen\",\"routeText\":\"기륭(基隆) - 타이베이 - 예류지질공원 - 지우펀 - 스펀 천등 - 스펀 흔들다리(정안교)\"}"
+   },
+   {
+    "day": 3,
+    "dateText": null,
+    "summary": "타이베이와 단수이를 둘러봅니다. 단수이 옛거리와 홍마오청을 이어서 방문합니다. 이어서 진리대학, 국립 중정기념당, 서문정도 방문합니다.",
+    "city": null,
+    "poi": "타이베이 - 단수이(淡水) - 단수이 옛거리 - 홍마오청 - 진리대학 - 국립 중정기념당 - 서문정",
+    "hotel": "예정 호텔(출발 전 확정)",
+    "meals": "조식 호텔식 / 중식 현지식 / 석식 샤브샤브(무제한)특식",
+    "b": "호텔식",
+    "l": "현지식",
+    "d": "샤브샤브(무제한)특식",
+    "transport": null,
+    "raw": "{\"title\":\"타이베이 · 서문정\",\"description\":\"타이베이와 단수이를 둘러봅니다. 단수이 옛거리와 홍마오청을 이어서 방문합니다. 이어서 진리대학, 국립 중정기념당, 서문정도 방문합니다.\",\"imageKeyword\":\"Danshui\",\"routeText\":\"타이베이 - 단수이(淡水) - 단수이 옛거리 - 홍마오청 - 진리대학 - 국립 중정기념당 - 서문정\"}"
+   },
+   {
+    "day": 4,
+    "dateText": null,
+    "summary": "가이드를 둘러봅니다. 타이베이에서 출발해 귀국합니다. 식사는 조식 호텔식입니다.",
+    "city": null,
+    "poi": "가이드",
+    "hotel": null,
+    "meals": "조식 호텔식 / 중식 불포함",
+    "b": "호텔식",
+    "l": "불포함",
+    "d": null,
+    "transport": null,
+    "raw": "{\"title\":\"가이드\",\"description\":\"가이드를 둘러봅니다. 타이베이에서 출발해 귀국합니다. 식사는 조식 호텔식입니다.\",\"imageKeyword\":\"\",\"routeText\":\"가이드\"}"
+   }
+  ]
+ },
+ {
+  "id": "cmwqopo8s032ulkhknlj8qgb2",
+  "code": "AIA803GAG6P0SI",
+  "title": "[대한항공탑승][자유여행+왕복픽업] 발리 특급 아야나 세가라 리조트뷰룸(짐바란) 4박6일",
+  "duration": "4박 6일",
+  "airline": "가루다 인도네시아",
+  "priceFrom": 1689000,
+  "countryKey": "indonesia",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "localDepartureTag": [],
+  "originUrl": "https://www.modetour.com/package/114656776",
+  "tripNights": null,
+  "tripDays": null,
+  "st": "pending",
+  "sch": [
+   {
+    "day": 1,
+    "meals": "기내식",
+    "title": "에어텔(발리) 미팅 정보",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%B0%9C%EB%A6%AC_%EC%97%90%EC%96%B4%ED%85%94%EB%B0%9C%EB%A6%AC_%EB%AF%B8%ED%8C%85_%EC%A0%95%EB%B3%B4_pixabay__mx9x65x3.webp",
+    "hotelText": "발리 특급 아야나 세가라 리조트(출발 전 확정)",
+    "imageUrl2": null,
+    "routeText": "발리 - 에어텔(발리) 미팅 정보",
+    "dinnerText": "기내식",
+    "description": "인천에서 출발해 발리에 도착합니다. 이어서 에어텔 미팅 정보도 방문합니다. 숙소는 발리 특급 아야나 세가라 리조트입니다.",
+    "imageSource": {
+     "tags": [
+      "scenery",
+      "tanah lot beach bali",
+      "towards the evening"
+     ],
+     "sight": "Tanah Lot Temple Bali sunset",
+     "title": "scenery tanah lot beach bali",
+     "source": "Pixabay",
+     "cityMatch": "meta",
+     "externalId": "pb-3054302",
+     "originalLink": "https://pixabay.com/photos/scenery-tanah-lot-beach-bali-3054302/"
+    },
+    "imageKeyword": "Padang Padang Beach",
+    "imageKeyword2": null,
+    "mealSummaryText": "석식 - 기내식",
+    "imageDisplayName": "에어텔(발리) 미팅 정보",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": null,
+       "text": "인천 국제공항 출발 (제2터미널) ※GA항공 및 KE항공 마일리지 적립불가 ※웹/모바일체크인 불가(사전 좌석지정 불가/발권이후 자동으로 좌석지정이 될 수 있으며, 사전 확인이 어려워 변경가능여부는 당일 공항에서 확인 가능함)",
+       "label": null
+      },
+      {
+       "name": null,
+       "text": "발리 덴파사 국제공항 도착",
+       "label": null
+      },
+      {
+       "name": "인천",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "발리",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "에어텔(발리) 미팅 정보",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "modetour",
+     "hotelText": "총 1개의 예정 호텔이 있습니다. 확정 되는대로(출발 1일전까지) 홈페이지, 이메일 또는 알림톡 등을 통해 안내 드리겠습니다.",
+     "lunchText": null,
+     "capturedAt": "2026-11-21T17:31:02.611Z",
+     "dinnerText": "기내식",
+     "breakfastText": null
+    },
+    "imagePhotographer": "nagageni44",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://pixabay.com/photos/scenery-tanah-lot-beach-bali-3054302/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "heal"
+   },
+   {
+    "day": 2,
+    "meals": "리조트식 / 불포함 / 불포함",
+    "title": "발리 · 에어텔 미팅 정보",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%B0%9C%EB%A6%AC_%EB%B0%9C%EB%A6%AC_3_Pexels__mvvmqhaj.webp",
+    "hotelText": "발리 특급 아야나 세가라 리조트(출발 전 확정)",
+    "imageUrl2": null,
+    "lunchText": "불포함",
+    "routeText": "발리 - 비치워크 쇼핑몰 - 에어텔 미팅 정보",
+    "dinnerText": "불포함",
+    "description": "비치워크 쇼핑몰을 둘러봅니다. 이어서 발리, 에어텔 미팅 정보도 방문합니다. 숙소는 발리 특급 아야나 세가라 리조트입니다.",
+    "imageSource": {
+     "source": "Pexels",
+     "externalId": "35422331",
+     "originalLink": "https://www.pexels.com/photo/scenic-clifftop-view-at-uluwatu-temple-bali-35422331/",
+     "photographer": "Nikhil Soni"
+    },
+    "imageKeyword": "Bali Uluwatu Temple Cliff",
+    "breakfastText": "리조트식",
+    "imageKeyword2": "Seminyak Beach Club",
+    "mealSummaryText": "조식 리조트식 / 중식 불포함 / 석식 불포함",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": null,
+       "text": "*선택관광 선포함시 항목당 $10 할인* *일정표상단 선택관광 리스트 참조*",
+       "label": null
+      },
+      {
+       "name": "발리",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "비치워크 쇼핑몰",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "modetour",
+     "hotelText": "총 1개의 예정 호텔이 있습니다. 확정 되는대로(출발 1일전까지) 홈페이지, 이메일 또는 알림톡 등을 통해 안내 드리겠습니다.",
+     "lunchText": "불포함",
+     "capturedAt": "2026-11-21T17:31:02.611Z",
+     "dinnerText": "불포함",
+     "breakfastText": "리조트식"
+    },
+    "imagePhotographer": "Nikhil Soni",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://www.pexels.com/photo/scenic-clifftop-view-at-uluwatu-temple-bali-35422331/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "chain-pexels"
+   },
+   {
+    "day": 3,
+    "meals": "리조트식 / 불포함 / 불포함",
+    "title": "발리",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%B0%9C%EB%A6%AC_Bali_Seminyak_Beach_Club_Bali_Pixabay__mx14fjdw.webp",
+    "hotelText": "발리 특급 아야나 세가라 리조트(출발 전 확정)",
+    "imageUrl2": null,
+    "lunchText": "불포함",
+    "routeText": "발리",
+    "dinnerText": "불포함",
+    "description": "숙소는 발리 특급 아야나 세가라 리조트입니다. 식사는 조식 리조트식입니다.",
+    "imageSource": {
+     "tags": [
+      "seminyak",
+      "bali",
+      "indonesia",
+      "holiday",
+      "leisure",
+      "night",
+      "travel",
+      "resort",
+      "sky",
+      "beach",
+      "tropical",
+      "island"
+     ],
+     "sight": "Seminyak Beach Club Bali",
+     "title": "seminyak bali indonesia holiday",
+     "source": "Pixabay",
+     "cityMatch": "meta",
+     "externalId": "pb-2407835",
+     "originalLink": "https://pixabay.com/photos/seminyak-bali-indonesia-holiday-2407835/",
+     "photographer": "mrsvickyaltaie"
+    },
+    "imageKeyword": "Tanah Lot Temple",
+    "breakfastText": "리조트식",
+    "imageKeyword2": "Padang Padang Beach Bali",
+    "mealSummaryText": "조식 리조트식 / 중식 불포함 / 석식 불포함",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": null,
+       "text": "발리선택관광 /전일 자유일정",
+       "label": null
+      },
+      {
+       "name": "발리",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "modetour",
+     "hotelText": "총 1개의 예정 호텔이 있습니다. 확정 되는대로(출발 1일전까지) 홈페이지, 이메일 또는 알림톡 등을 통해 안내 드리겠습니다.",
+     "lunchText": "불포함",
+     "capturedAt": "2026-11-21T17:31:02.611Z",
+     "dinnerText": "불포함",
+     "breakfastText": "리조트식"
+    },
+    "imagePhotographer": "mrsvickyaltaie",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://pixabay.com/photos/seminyak-bali-indonesia-holiday-2407835/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "heal"
+   },
+   {
+    "day": 4,
+    "meals": "리조트식 / 불포함 / 불포함",
+    "title": "발리",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%B0%9C%EB%A6%AC_Bali_Seminyak_Beach_Club_Bali_Pixabay__mx1yxgnw.webp",
+    "hotelText": "발리 특급 아야나 세가라 리조트(출발 전 확정)",
+    "imageUrl2": null,
+    "lunchText": "불포함",
+    "routeText": "발리",
+    "dinnerText": "불포함",
+    "description": "숙소는 발리 특급 아야나 세가라 리조트입니다. 식사는 조식 리조트식입니다.",
+    "imageSource": {
+     "tags": [
+      "seminyak beach",
+      "bali",
+      "beach",
+      "travel",
+      "summer",
+      "indonesia",
+      "ocean",
+      "sea",
+      "sand",
+      "vacation",
+      "coast",
+      "sky"
+     ],
+     "sight": "Seminyak Beach Club Bali",
+     "title": "seminyak beach bali beach travel",
+     "source": "Pixabay",
+     "cityMatch": "meta",
+     "externalId": "pb-2407834",
+     "sightMatch": "core:seminyak",
+     "originalLink": "https://pixabay.com/photos/seminyak-beach-bali-beach-travel-2407834/",
+     "photographer": "mrsvickyaltaie"
+    },
+    "imageKeyword": "Ubud Monkey Forest",
+    "breakfastText": "리조트식",
+    "imageKeyword2": "Seminyak Beach Club Bali",
+    "mealSummaryText": "조식 리조트식 / 중식 불포함 / 석식 불포함",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "발리",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "modetour",
+     "hotelText": "총 1개의 예정 호텔이 있습니다. 확정 되는대로(출발 1일전까지) 홈페이지, 이메일 또는 알림톡 등을 통해 안내 드리겠습니다.",
+     "lunchText": "불포함",
+     "capturedAt": "2026-11-21T17:31:02.611Z",
+     "dinnerText": "불포함",
+     "breakfastText": "리조트식"
+    },
+    "imagePhotographer": "mrsvickyaltaie",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://pixabay.com/photos/seminyak-beach-bali-beach-travel-2407834/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "heal"
+   },
+   {
+    "day": 5,
+    "meals": "리조트식 / 불포함 / 불포함",
+    "title": "발리",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%B0%9C%EB%A6%AC_%EB%B0%9C%EB%A6%AC_pixabay__mx9x6tj9.webp",
+    "hotelText": "발리 특급 아야나 세가라 리조트(출발 전 확정)",
+    "imageUrl2": null,
+    "lunchText": "불포함",
+    "routeText": "발리",
+    "dinnerText": "불포함",
+    "description": "숙소는 발리 특급 아야나 세가라 리조트입니다. 식사는 조식 리조트식입니다.",
+    "imageSource": {
+     "tags": [
+      "bali",
+      "nature",
+      "tanah lot",
+      "temple",
+      "ocean",
+      "waves"
+     ],
+     "sight": "Tanah Lot Temple Bali sunset",
+     "title": "bali tanah lot temple ocean waves",
+     "source": "Pixabay",
+     "cityMatch": "meta",
+     "externalId": "pb-2632751",
+     "originalLink": "https://pixabay.com/photos/bali-tanah-lot-temple-ocean-waves-2632751/"
+    },
+    "imageKeyword": "Nusa Dua Beach",
+    "breakfastText": "리조트식",
+    "imageKeyword2": "Kuta Beach",
+    "mealSummaryText": "조식 리조트식 / 중식 불포함 / 석식 불포함",
+    "imageDisplayName": "발리",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": null,
+       "text": "현지 미팅정보 (18~20시) 발리 에어텔은 가이드가 아닌 현지인 기사와 미팅합니다. 투숙하시는 리조트별 픽업시간이 상이합니다.",
+       "label": null
+      },
+      {
+       "name": null,
+       "text": "발리 공항으로 이동",
+       "label": null
+      },
+      {
+       "name": "발리",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "modetour",
+     "hotelText": "해당 일의 숙박 장소가 미정입니다. 확정 되는대로(출발 1일전까지) 홈페이지, 이메일 또는 알림톡 등을 통해 안내 드리겠습니다.",
+     "lunchText": "불포함",
+     "capturedAt": "2026-11-21T17:31:02.611Z",
+     "dinnerText": "불포함",
+     "breakfastText": "리조트식"
+    },
+    "imagePhotographer": "rohitink",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://pixabay.com/photos/bali-tanah-lot-temple-ocean-waves-2632751/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "heal"
+   },
+   {
+    "day": 6,
+    "meals": "기내식",
+    "title": "발리 출발 · 귀국",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%B0%9C%EB%A6%AC_Garuda_Wisnu_Kencana_Pexels__mx0jmquc.webp",
+    "imageUrl2": null,
+    "routeText": "발리",
+    "description": "발리에서 출발해 귀국합니다. 식사는 기내식으로 제공됩니다.",
+    "imageSource": {
+     "sight": "Bali Garuda Wisnu Kencana",
+     "source": "Pexels",
+     "cityMatch": "meta",
+     "externalId": "36095244",
+     "sightMatch": "garuda+wisnu",
+     "originalLink": "https://www.pexels.com/photo/aerial-view-of-garuda-wisnu-kencana-statue-in-bali-36095244/",
+     "photographer": "Tom Fisk"
+    },
+    "imageKeyword": "Bali",
+    "breakfastText": "기내식",
+    "imageKeyword2": null,
+    "mealSummaryText": "조식 - 기내식",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": null,
+       "text": "&#128154",
+       "label": null
+      },
+      {
+       "name": null,
+       "text": "모두투어를 이용해 주셔서 감사합니다&#128154",
+       "label": null
+      },
+      {
+       "name": "인천",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "modetour",
+     "hotelText": null,
+     "lunchText": null,
+     "capturedAt": "2026-11-21T17:31:02.611Z",
+     "dinnerText": null,
+     "breakfastText": "기내식"
+    },
+    "imagePhotographer": "Tom Fisk",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://www.pexels.com/photo/aerial-view-of-garuda-wisnu-kencana-statue-in-bali-36095244/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "heal"
+   }
+  ],
+  "ss": {
+   "airlineName": "가루다 인도네시아",
+   "routeRaw": "GA9827 인천 → 발리-덴파사 / GA9828 발리-덴파사 → 인천",
+   "flightRaw": null,
+   "productPriceTable": {
+    "adultPrice": 1799000,
+    "infantPrice": 150000,
+    "childNoBedPrice": null,
+    "childExtraBedPrice": 1799000
+   },
+   "flightStructured": {
+    "debug": {
+     "status": "success",
+     "selectedInRaw": "GA9828",
+     "candidateCount": 2,
+     "exposurePolicy": "public_full",
+     "selectedOutRaw": "GA9827",
+     "supplierBrandKey": "modetour",
+     "partialStructured": false,
+     "expectFlightNumber": true
+    },
+    "inbound": {
+     "flightNo": "GA9828",
+     "arrivalDate": "2026-11-30",
+     "arrivalTime": "09:25",
+     "durationText": null,
+     "departureDate": "2026-11-30",
+     "departureTime": "01:10",
+     "arrivalAirport": "인천",
+     "departureAirport": "발리-덴파사",
+     "arrivalAirportCode": null,
+     "departureAirportCode": null
+    },
+    "outbound": {
+     "flightNo": "GA9827",
+     "arrivalDate": "2026-11-25",
+     "arrivalTime": "23:55",
+     "durationText": null,
+     "departureDate": "2026-11-25",
+     "departureTime": "17:50",
+     "arrivalAirport": "발리-덴파사",
+     "departureAirport": "인천",
+     "arrivalAirportCode": null,
+     "departureAirportCode": null
+    },
+    "airlineName": "가루다 인도네시아",
+    "reviewNeeded": false,
+    "reviewReasons": [],
+    "rawFlightLines": []
+   },
+   "flightManualCorrection": {
+    "inbound": {
+     "auto": {
+      "airline": "가루다 인도네시아",
+      "flightNo": "GA9828",
+      "arrivalDate": "2026-11-30",
+      "arrivalTime": "09:25",
+      "departureDate": "2026-11-30",
+      "departureTime": "01:10",
+      "arrivalAirport": "인천",
+      "departureAirport": "발리-덴파사"
+     },
+     "final": null
+    },
+    "outbound": {
+     "auto": {
+      "airline": "가루다 인도네시아",
+      "flightNo": "GA9827",
+      "arrivalDate": "2026-11-25",
+      "arrivalTime": "23:55",
+      "departureDate": "2026-11-25",
+      "departureTime": "17:50",
+      "arrivalAirport": "발리-덴파사",
+      "departureAirport": "인천"
+     },
+     "final": null
+    }
+   }
+  },
+  "deps": [
+   {
+    "date": "2026-12-09",
+    "adult": 1799000,
+    "childBed": 1799000,
+    "childNoBed": 1799000,
+    "infant": 150000,
+    "local": "modetour:pId=114656769",
+    "status": null,
+    "seats": null,
+    "confirmed": null,
+    "bookable": null,
+    "minPax": null,
+    "carrier": null,
+    "obNo": null,
+    "obAt": null,
+    "ibNo": null,
+    "ibAt": null,
+    "resv": null,
+    "seatCount": null,
+    "key": null
+   },
+   {
+    "date": "2026-12-10",
+    "adult": 1689000,
+    "childBed": 1799000,
+    "childNoBed": 1799000,
+    "infant": 150000,
+    "local": "modetour:pId=114657115",
+    "status": null,
+    "seats": null,
+    "confirmed": null,
+    "bookable": null,
+    "minPax": null,
+    "carrier": null,
+    "obNo": null,
+    "obAt": null,
+    "ibNo": null,
+    "ibAt": null,
+    "resv": null,
+    "seatCount": null,
+    "key": null
+   },
+   {
+    "date": "2026-12-12",
+    "adult": 1799000,
+    "childBed": 1799000,
+    "childNoBed": 1799000,
+    "infant": 150000,
+    "local": "modetour:pId=114657527",
+    "status": null,
+    "seats": null,
+    "confirmed": null,
+    "bookable": null,
+    "minPax": null,
+    "carrier": null,
+    "obNo": null,
+    "obAt": null,
+    "ibNo": null,
+    "ibAt": null,
+    "resv": null,
+    "seatCount": null,
+    "key": null
+   }
+  ],
+  "idays": [
+   {
+    "day": 1,
+    "dateText": null,
+    "summary": "인천에서 출발해 발리에 도착합니다. 이어서 에어텔 미팅 정보도 방문합니다. 숙소는 발리 특급 아야나 세가라 리조트입니다.",
+    "city": null,
+    "poi": "발리 - 에어텔(발리) 미팅 정보",
+    "hotel": "발리 특급 아야나 세가라 리조트(출발 전 확정)",
+    "meals": "석식 - 기내식",
+    "b": null,
+    "l": null,
+    "d": "기내식",
+    "transport": null,
+    "raw": "{\"title\":\"에어텔(발리) 미팅 정보\",\"description\":\"인천에서 출발해 발리에 도착합니다. 이어서 에어텔 미팅 정보도 방문합니다. 숙소는 발리 특급 아야나 세가라 리조트입니다.\",\"imageKeyword\":\"Bali Rice Terrace\",\"routeText\":\"발리 - 에어텔(발리) 미팅 정보\"}"
+   },
+   {
+    "day": 2,
+    "dateText": null,
+    "summary": "비치워크 쇼핑몰을 둘러봅니다. 이어서 발리, 에어텔 미팅 정보도 방문합니다. 숙소는 발리 특급 아야나 세가라 리조트입니다.",
+    "city": null,
+    "poi": "발리 - 비치워크 쇼핑몰 - 에어텔 미팅 정보",
+    "hotel": "발리 특급 아야나 세가라 리조트(출발 전 확정)",
+    "meals": "조식 리조트식 / 중식 불포함 / 석식 불포함",
+    "b": "리조트식",
+    "l": "불포함",
+    "d": "불포함",
+    "transport": null,
+    "raw": "{\"title\":\"발리 · 에어텔 미팅 정보\",\"description\":\"비치워크 쇼핑몰을 둘러봅니다. 이어서 발리, 에어텔 미팅 정보도 방문합니다. 숙소는 발리 특급 아야나 세가라 리조트입니다.\",\"imageKeyword\":\"Bali Uluwatu Temple Cliff\",\"routeText\":\"발리 - 비치워크 쇼핑몰 - 에어텔 미팅 정보\"}"
+   },
+   {
+    "day": 3,
+    "dateText": null,
+    "summary": "숙소는 발리 특급 아야나 세가라 리조트입니다. 식사는 조식 리조트식입니다.",
+    "city": null,
+    "poi": "발리",
+    "hotel": "발리 특급 아야나 세가라 리조트(출발 전 확정)",
+    "meals": "조식 리조트식 / 중식 불포함 / 석식 불포함",
+    "b": "리조트식",
+    "l": "불포함",
+    "d": "불포함",
+    "transport": null,
+    "raw": "{\"title\":\"발리\",\"description\":\"숙소는 발리 특급 아야나 세가라 리조트입니다. 식사는 조식 리조트식입니다.\",\"imageKeyword\":\"Tanah Lot Temple\",\"routeText\":\"발리\"}"
+   },
+   {
+    "day": 4,
+    "dateText": null,
+    "summary": "숙소는 발리 특급 아야나 세가라 리조트입니다. 식사는 조식 리조트식입니다.",
+    "city": null,
+    "poi": "발리",
+    "hotel": "발리 특급 아야나 세가라 리조트(출발 전 확정)",
+    "meals": "조식 리조트식 / 중식 불포함 / 석식 불포함",
+    "b": "리조트식",
+    "l": "불포함",
+    "d": "불포함",
+    "transport": null,
+    "raw": "{\"title\":\"발리\",\"description\":\"숙소는 발리 특급 아야나 세가라 리조트입니다. 식사는 조식 리조트식입니다.\",\"imageKeyword\":\"Ubud Monkey Forest\",\"routeText\":\"발리\"}"
+   },
+   {
+    "day": 5,
+    "dateText": null,
+    "summary": "숙소는 발리 특급 아야나 세가라 리조트입니다. 식사는 조식 리조트식입니다.",
+    "city": null,
+    "poi": "발리",
+    "hotel": "발리 특급 아야나 세가라 리조트(출발 전 확정)",
+    "meals": "조식 리조트식 / 중식 불포함 / 석식 불포함",
+    "b": "리조트식",
+    "l": "불포함",
+    "d": "불포함",
+    "transport": null,
+    "raw": "{\"title\":\"발리\",\"description\":\"숙소는 발리 특급 아야나 세가라 리조트입니다. 식사는 조식 리조트식입니다.\",\"imageKeyword\":\"Nusa Dua Beach\",\"routeText\":\"발리\"}"
+   },
+   {
+    "day": 6,
+    "dateText": null,
+    "summary": "발리에서 출발해 귀국합니다. 식사는 기내식으로 제공됩니다.",
+    "city": null,
+    "poi": "발리",
+    "hotel": null,
+    "meals": "조식 - 기내식",
+    "b": "기내식",
+    "l": null,
+    "d": null,
+    "transport": null,
+    "raw": "{\"title\":\"발리 출발 · 귀국\",\"description\":\"발리에서 출발해 귀국합니다. 식사는 기내식으로 제공됩니다.\",\"imageKeyword\":\"Bali\",\"routeText\":\"발리\"}"
+   }
+  ]
+ }
+]
