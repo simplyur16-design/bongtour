@@ -40,6 +40,17 @@ async function tickParse2Recollect1206Cron() {
         counts: r.report.counts,
       })
     }
+    // 2차 실행(공급사별 정지, 한진 제외 21건) — 요청 행이 있을 때만, 평생 1번(trigger-1206b.ts)
+    const { tickRecollect1206b } = await import('@/lib/parse2/recollect/trigger-1206b')
+    const r2 = await tickRecollect1206b(prisma, () => createLiveRecollectOps(prisma))
+    if (r2.ran) {
+      console.log('[parse2-recollect-1206-cron] 1206b done', {
+        jobsRun: r2.report.jobsRun,
+        httpCalls: r2.report.httpCalls,
+        stopsBySupplier: r2.report.stopsBySupplier ?? null,
+        counts: r2.report.counts,
+      })
+    }
   } catch (e) {
     console.error('[parse2-recollect-1206-cron] error', e instanceof Error ? e.message : String(e))
   } finally {

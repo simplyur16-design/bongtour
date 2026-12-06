@@ -13,6 +13,8 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import type { PrismaClient } from '@prisma/client'
 
 export const RECOLLECT_1206_RUN_STATE_KEY = 'parse2-recollect-1206:run'
+/** 2차 실행(trigger-1206b.ts) 실행 행 — 같은 미루기 규칙 */
+export const RECOLLECT_1206B_RUN_STATE_KEY = 'parse2-recollect-1206b:run'
 /** 실행 행이 끝 표시 없이 남아도(프로세스 재시작) 3시간 뒤엔 정기 수집을 다시 막지 않는다 */
 export const RECOLLECT_1206_ACTIVE_STALE_MS = 3 * 60 * 60 * 1000
 
@@ -55,12 +57,15 @@ type StateReader = Pick<PrismaClient, 'scraperSupplierState'>
 
 export async function isRecollect1206Active(db: StateReader, now: Date = new Date()): Promise<boolean> {
   if (isRecollect1206ActiveInProcess()) return true
-  const row = await db.scraperSupplierState.findUnique({
-    where: { supplierKey: RECOLLECT_1206_RUN_STATE_KEY },
-    select: { lastStartedAt: true, lastFinishedAt: true },
-  })
-  if (!row?.lastStartedAt || row.lastFinishedAt) return false
-  return now.getTime() - row.lastStartedAt.getTime() < RECOLLECT_1206_ACTIVE_STALE_MS
+  for (const key of [RECOLLECT_1206_RUN_STATE_KEY, RECOLLECT_1206B_RUN_STATE_KEY]) {
+    const row = await db.scraperSupplierState.findUnique({
+      where: { supplierKey: key },
+      select: { lastStartedAt: true, lastFinishedAt: true },
+    })
+    if (!row?.lastStartedAt || row.lastFinishedAt) continue
+    if (now.getTime() - row.lastStartedAt.getTime() < RECOLLECT_1206_ACTIVE_STALE_MS) return true
+  }
+  return false
 }
 
 /**

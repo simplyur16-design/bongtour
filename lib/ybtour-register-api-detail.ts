@@ -713,7 +713,8 @@ export async function resolveYbtourCarrierNameForUrl(originUrl: string): Promise
   const { evCd } = resolved
   const fromYmd = kstTodayYmd()
   const toYmd = addDaysUtcYmd(fromYmd, RULE_A_WINDOW_DAYS)
-  const hit = await collectYbtourByGoodsApiDepartureInputsForUrl(originUrl, fromYmd, toYmd)
+  // 항공사명만 쓰므로 출발일마다 /price(아동·유아가) 조회는 하지 않는다 — 2026-12-06 녹화 3회차에서 이 경로가 출발일 수만큼 /price 를 부름(by-goods evCd 1550개)
+  const hit = await collectYbtourByGoodsApiDepartureInputsForUrl(originUrl, fromYmd, toYmd, { enrichEvCdPrice: false })
   const row =
     hit.inputs.find((x) => String(x.supplierDepartureCodeCandidate ?? '').includes(evCd)) ?? hit.inputs[0]
   return row?.carrierName?.trim() || null
