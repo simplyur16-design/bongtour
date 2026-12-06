@@ -63,8 +63,8 @@
 | 미파싱(RAW_HAS_VALUE_PARSED_EMPTY·AMBIGUOUS·RAW_NOT_STORED) | **0** | — | 테스트가 5상품 전 안내 칸에서 0을 확인 |
 
 ## 옛 코드 버그 2건 — 새 파서가 바로잡는다 (테스트로 확인)
-1. **APP9274 쇼핑 안내가 선택관광으로 저장됨**: 저장 optionalToursStructured 에 「▶쇼핑센터(3회 방문) : 라텍스」(통화 `$`, 금액 3). 원인: lib/structured-tour-signals-verygoodtour.ts:323-327 의 선택관광 구간 종료 조건이 「쇼핑 정보」·「자유일정」 등만 보고 이 페이지의 「▶쇼핑센터」·「쇼핑횟수」에서 끊지 않아 쇼핑 줄을 선택관광 행으로 읽고, 금액 자리에 「3회」의 3 을 넣는다(통화는 lib/verygoodtour-register-api-detail.ts:549 가 비면 `$`). 새 파서는 선택관광 0 · 쇼핑 3회로 읽고 저장 오염 행을 `storedOptionalJunk` 로 가려낸다.
-2. **EPP4119 유로가 `$` 로 저장됨**: 원문 비용은 「80 EUR」 형식인데 lib/verygoodtour-register-api-detail.ts:424 가 `/\$|USD/` 가 아니면 통화를 null 로 두고 :549 가 `$` 를 채운다(금액 파서도 USD 전용 `parseVerygoodUsdPriceCell`). 새 파서는 문구의 EUR 을 읽고 저장 통화와 다르면 `storedMismatch` 로 표시한다.
+1. **APP9274 쇼핑 안내가 선택관광으로 저장됨**: 저장 optionalToursStructured 에 「▶쇼핑센터(3회 방문) : 라텍스」(통화 `$`, 금액 3). 원인: lib/structured-tour-signals-verygoodtour.ts:323-327 의 선택관광 구간 종료 조건이 「쇼핑 정보」·「자유일정」 등만 보고 이 페이지의 「▶쇼핑센터」·「쇼핑횟수」에서 끊지 않아 쇼핑 줄을 선택관광 행으로 읽고, 금액 자리에 「3회」의 3 을 넣는다(통화는 lib/verygoodtour-register-api-detail.ts:549 가 비면 `$`). (원인 줄 번호는 코드 읽기 기준 추정이고, 저장 행·원문 줄이 일치함은 확인했다.) 새 파서는 선택관광 0 · 쇼핑 3회로 읽고 저장 오염 행을 `storedOptionalJunk` 로 가려낸다.
+2. **EPP4119 유로가 `$` 로 저장됨**: 원문 비용은 「80유로」 형식인데 lib/verygoodtour-register-api-detail.ts:424 가 `/\$|USD/` 가 아니면 통화를 null 로 두고 :549 가 `$` 를 채운다(금액 파서도 USD 전용 `parseVerygoodUsdPriceCell`). 새 파서는 문구의 「유로」를 EUR 로 읽고 저장 통화와 다르면 `storedMismatch` 로 표시한다.
 
 ## 공급사 사진 주소
 공급사(verygoodtour) 사진 주소를 가져오거나 저장한 건: 0건. SQL: 참좋은 상품 코드 형식 203개 중 bgImageUrl·bgImageSourceUrl 에 'verygood' 포함 0건, 샘플 5개 rawMeta 에 verygoodtour 이미지(.jpg·.png) 주소 0건. 파서·fixture 에 사진 주소 칸 없음(테스트).
