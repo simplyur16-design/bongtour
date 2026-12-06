@@ -6,7 +6,7 @@
  */
 import type { PrismaClient } from '@prisma/client'
 import { createHanjintourScreenSession } from '@/lib/hanjintour-screen/collect'
-import { createScreenPacer } from '@/lib/hanjintour-screen/guard'
+import { getSharedScreenPacer } from '@/lib/hanjintour-screen/guard'
 import { createHanjintourScreenBlockSink } from '@/lib/hanjintour-screen/raw-store'
 import { createHanjintourCategoryResolver, hintTokens } from '@/lib/hanjintour-screen/category-resolve'
 import { parseHanjintourFlightsFromEventDetail } from '@/lib/flight-parser-hanjintour'
@@ -36,7 +36,7 @@ import type { RecollectOps } from '@/lib/parse2/recollect/run-1206'
 import type { RecollectTarget } from '@/lib/parse2/recollect/targets-1206'
 
 /** 한진 화면 동작 간격은 대상 사이에도 이어진다(브라우저를 대상마다 새로 띄워도 간격·시간당 상한 유지) */
-const hanjinScreenPacer = createScreenPacer()
+const hanjinScreenPacer = getSharedScreenPacer()
 
 type DepTarget = Extract<RecollectTarget, { kind: 'departure-price' | 'ybtour-schedule' }>
 type DepInput = updHanatour.DepartureInput
@@ -90,7 +90,7 @@ export type LiveRecollectOpsOptions = {
    * 한진 화면 범위. 기본 { months: 0, schedule: false } = 상세 화면만(항공).
    * 1206c 첫 1건 시험은 { months: 1, schedule: true } 로 달력 첫 달 칸·카드·일정까지 남겨 비교표(출발일 수·성인/아동/유아·상태·항공)를 만든다.
    */
-  hanjinScreen?: { months: number; schedule: boolean }
+  hanjinScreen?: { months: number; schedule: boolean; maxDateClicks?: number }
 }
 
 /** 막힘 화면 저장(비공개) — hanjintour-screen-block/<코드>/<시각>.html·.png·.json */
@@ -164,6 +164,7 @@ export function createLiveRecollectOps(prisma: PrismaClient, opts: LiveRecollect
           dspCtgNo: cat.source.dspCtgNo,
           months: hanjinScope.months,
           schedule: hanjinScope.schedule,
+          maxDateClicks: hanjinScope.maxDateClicks,
         })
         const hit = [...raw.network]
           .reverse()

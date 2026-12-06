@@ -99,3 +99,10 @@ export function createScreenPacer(deps: ScreenPacerDeps = {}) {
   }
 }
 export type ScreenPacer = ReturnType<typeof createScreenPacer>
+
+/** 프로세스 안에서 한진 화면 동작 간격·시간당 상한을 하나로 센다(재수집 실행기·내용 전용 실행기가 같은 것을 쓴다) */
+let sharedPacer: ScreenPacer | null = null
+export function getSharedScreenPacer(): ScreenPacer {
+  sharedPacer ??= createScreenPacer()
+  return sharedPacer
+}

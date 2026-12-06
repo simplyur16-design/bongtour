@@ -125,3 +125,81 @@ describe('한진 화면 막힘 → 그 화면 HTML·스크린샷 저장', () => 
     expect(v2.stop?.reason).toBe('element_missing')
   })
 })
+
+describe('한진 내용 전용 수집(contentTabs): 탭만 누르고 출발일 변경·달력은 열지 않는다', () => {
+  const DETAIL = 'https://www.hanjintravel.com/dp/display/displayDetail?gdsNo=KW41B20&evtNo=OP1&dspCtgNo=1'
+  const BODY = '한진관광 상품 상세 '.repeat(40)
+  function tabBrowser(labels: string[]) {
+    const clicked: string[] = []
+    const locators: string[] = []
+    let current = ''
+    const p = {
+      on: () => {},
+      goto: async (url: string) => {
+        current = DETAIL
+        return { url: () => url, status: () => 200, request: () => ({ resourceType: () => 'document', method: () => 'GET', postData: () => null }), json: async () => null }
+      },
+      waitForTimeout: async () => {},
+      waitForSelector: async () => ({}),
+      waitForResponse: async () => ({}),
+      url: () => current,
+      evaluate: async () => BODY,
+      title: async () => '',
+      content: async () => '<html><img src="https://cdn.x.com/a.jpg"><p>탭 내용</p></html>',
+      screenshot: async () => Buffer.from('PNG'),
+      keyboard: { press: async () => {} },
+      locator: (sel: string) => {
+        locators.push(sel)
+        return {
+          count: async () => 0,
+          evaluateAll: async (fn: (els: { textContent: string }[]) => unknown) => fn(labels.map((t) => ({ textContent: t }))),
+          nth: (i: number) => ({
+            scrollIntoViewIfNeeded: async () => {},
+            click: async () => void clicked.push(labels[i]!),
+          }),
+        }
+      },
+    }
+    const browser = { newContext: async () => ({ newPage: async () => p, close: async () => {} }), close: async () => {} } as unknown as Browser
+    return { browser, clicked, locators }
+  }
+
+  it('5개 탭을 차례로 누르고 선택관광·쇼핑정보·준비물 탭은 HTML 도 남김, 달력·출발일 변경 누르는 곳은 찾지도 않음', async () => {
+    const { browser, clicked, locators } = tabBrowser(['출발일 변경', '일정표', '호텔 & 관광정보', '선택관광', '쇼핑정보', '준비물 & 유의사항'])
+    const s = createHanjintourScreenSession({ launch: async () => browser, pacer: quickPacer(), now: () => NOW })
+    const raw = await s.collect({ gdsNo: 'KW41B20', evtNo: 'OP1', dspCtgNo: '1', months: 0, schedule: false, contentTabs: true })
+    expect(raw.stop).toBeNull()
+    expect(clicked).toEqual(['일정표', '호텔 & 관광정보', '선택관광', '쇼핑정보', '준비물 & 유의사항'])
+    expect(raw.tabs?.map((t) => [t.label, t.clicked, t.html != null])).toEqual([
+      ['일정표', true, false],
+      ['호텔&관광정보', true, false],
+      ['선택관광', true, true],
+      ['쇼핑정보', true, true],
+      ['준비물 & 유의사항', true, true],
+    ])
+    expect(raw.failures).toEqual([])
+    expect(raw.months).toEqual([])
+    expect(locators.some((l) => /change-date|data-date/.test(l))).toBe(false)
+  })
+
+  it('탭이 화면에 없으면 눌러 보지 않고 실패로 적고 나머지는 계속(요소 없음 재시도 없음)', async () => {
+    const { browser, clicked } = tabBrowser(['일정표', '선택관광', '준비물 & 유의사항'])
+    const s = createHanjintourScreenSession({ launch: async () => browser, pacer: quickPacer(), now: () => NOW })
+    const raw = await s.collect({ gdsNo: 'KW41B20', evtNo: 'OP1', dspCtgNo: '1', months: 0, contentTabs: true })
+    expect(clicked).toEqual(['일정표', '선택관광', '준비물 & 유의사항'])
+    expect(raw.tabs?.find((t) => t.label === '쇼핑정보')?.clicked).toBe(false)
+    expect(raw.failures).toContain('content_tab_not_found: 쇼핑정보')
+    expect(raw.failures).toContain('content_tab_not_found: 호텔&관광정보')
+  })
+})
+
+describe('출발일 클릭 상한(1건 시험은 최대 3개)', () => {
+  it('limitDateCells: 이미 누른 수를 빼고 앞에서부터, 상한 없으면 전부', async () => {
+    const { limitDateCells } = await import('@/lib/hanjintour-screen/rules')
+    const cells = ['13', '20', '27', '3', '10']
+    expect(limitDateCells(cells, 3, 0)).toEqual(['13', '20', '27'])
+    expect(limitDateCells(cells, 3, 2)).toEqual(['13'])
+    expect(limitDateCells(cells, 3, 3)).toEqual([])
+    expect(limitDateCells(cells, undefined, 9)).toEqual(cells)
+  })
+})

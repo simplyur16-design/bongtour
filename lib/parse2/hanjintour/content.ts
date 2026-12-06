@@ -11,6 +11,7 @@
  *            optionalList/optionalSubList(선택관광) · shoppingList(쇼핑)
  *  need-item-and-caution: pspVisaCntn · splyCntn · noteCntn
  */
+import { extractHanjintourPlaces, type HanjinPlaceRow } from '@/lib/parse2/hanjintour/places'
 import { hasValue, val, why, type Got, type RawRef } from '@/lib/parse2/common/spec'
 
 type Obj = Record<string, unknown>
@@ -41,7 +42,23 @@ export type HanjinDayContent = {
   dinner: HanjinMealCell
 }
 
+export type HanjinLeg = { airline: string | null; flightNo: string | null; depAirport: string | null; arrAirport: string | null; depTime: string | null; arrTime: string | null }
+
 export type HanjinContent = {
+  /** 공급사명 — 이 파서가 읽는 공급사(원문 gdsNo 로 확인) */
+  supplierName: Got<string>
+  /** 상품 유형 — 노출 분류 경로(catePath)의 상품 종류 마디(예: 패키지여행) */
+  productType: Got<string>
+  /** 지역 — 분류 경로의 지역 마디들 + 행사상세 나라 목록 */
+  region: Got<{ path: string[]; countries: string[] }>
+  /** 박·일수 — trPrdNody(일) · trPrdLodgNody(숙박 박수) */
+  period: Got<{ days: number; nights: number }>
+  /** 상품 설명 원문(소개 3줄·핵심 포인트) — 일정 요약·설명은 이것을 원문 사실로 다시 쓰고, 원문은 검증용으로만 둔다 */
+  descriptionRaw: Got<string[]>
+  /** 최소 출발 인원 (event-detail minNope) */
+  minPax: Got<number>
+  /** 항공: 가는 편·오는 편 (event-detail dpfc 계열·rthc 계열) */
+  flight: Got<{ out: HanjinLeg; in: HanjinLeg }>
   included: Got<string[]>
   excluded: Got<string[]>
   /** addExpnCntn 줄 — 독실·선택관광 문구 포함 */
@@ -56,6 +73,8 @@ export type HanjinContent = {
   hotelGrade: Got<string>
   mealSummary: Got<string>
   days: HanjinDayContent[]
+  /** 일차별 장소(장소명·도시·나라) — tripList·본문·장소 사전. 사진 키워드는 이 값에서만 나온다 */
+  places: HanjinPlaceRow[]
   notices: {
     additionalGuide: Got<string[]>
     coreNote: Got<string[]>
@@ -179,7 +198,30 @@ export function extractHanjintourContent(raw: HanjinContentRaw): HanjinContent {
       ? val({ visa: str(ni.pspVisaCntn), supply: str(ni.splyCntn), note: str(ni.noteCntn) }, R('need-item-and-caution', 'pspVisaCntn|splyCntn|noteCntn'))
       : why('NOT_IN_RAW', 'need-item 필드 모두 비어 있음')
     : why('RAW_NOT_STORED', 'need-item-and-caution 원문 없음')
+  const E = (g: string) => R('event-detail', `detail.${g}`)
+  const hm = (h: unknown, m: unknown) => (str(h) && str(m) ? `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` : null)
+  const leg = (p: 'dpfc' | 'rthc'): HanjinLeg => ({
+    airline: d ? str(d[`${p}ArlnNm`]) : null,
+    flightNo: d ? str(d[`${p}FltschNm`]) : null,
+    depAirport: d ? str(d[`${p}DprtArptCd`]) : null,
+    arrAirport: d ? str(d[`${p}DestArptCd`]) : null,
+    depTime: d ? hm(d[`${p}DprtTofHr`], d[`${p}DprtTofMi`]) : null,
+    arrTime: d ? hm(d[`${p}DestArvlHr`], d[`${p}DestArvlMi`]) : null,
+  })
+  const NODATA = <T,>(): Got<T> => why<T>('RAW_NOT_STORED', 'event-detail 원문 없음')
+  const cate = d && str(d.catePath) ? str(d.catePath)!.split('>').map((x) => x.trim()).filter(Boolean) : []
+  const countries = d && Array.isArray(d.displayCountries) ? (d.displayCountries as unknown[]).filter(isObj).map((x) => str(x.rgnKrnm)).filter((x): x is string => !!x && x !== '대한민국') : []
+  const descLines = d ? [d.gdsItrd1Val, d.gdsItrd2Val, d.gdsItrd3Val, d.gdsCorePntKyftCntn].map(str).filter((x): x is string => !!x).flatMap((x) => x.split('\n').map((l) => l.trim()).filter(Boolean)) : []
+  const out1 = leg('dpfc')
+  const in1 = leg('rthc')
   return {
+    supplierName: d && str(d.gdsNo) ? val('한진관광', R('event-detail', 'detail.gdsNo(한진관광 상품번호)')) : d ? why<string>('NOT_IN_RAW', 'gdsNo 없음') : NODATA<string>(),
+    productType: !d ? NODATA<string>() : cate.length >= 2 ? val(cate[1]!, E('catePath')) : why<string>('NOT_IN_RAW', 'catePath 없음'),
+    region: !d ? NODATA<{ path: string[]; countries: string[] }>() : cate.length >= 3 || countries.length ? val({ path: cate.slice(2), countries }, E('catePath|displayCountries')) : why('NOT_IN_RAW', 'catePath·displayCountries 없음'),
+    period: !d ? NODATA<{ days: number; nights: number }>() : typeof d.trPrdNody === 'number' && typeof d.trPrdLodgNody === 'number' ? val({ days: d.trPrdNody, nights: d.trPrdLodgNody }, E('trPrdNody|trPrdLodgNody')) : why('NOT_IN_RAW', 'trPrdNody·trPrdLodgNody 없음'),
+    descriptionRaw: !d ? NODATA<string[]>() : descLines.length ? val(descLines, E('gdsItrd1Val|gdsItrd2Val|gdsItrd3Val|gdsCorePntKyftCntn')) : why<string[]>('NOT_IN_RAW', '소개·핵심 포인트 칸 모두 비어 있음'),
+    minPax: !d ? NODATA<number>() : typeof d.minNope === 'number' && d.minNope > 0 ? val(d.minNope, E('minNope')) : why<number>('NOT_IN_RAW', 'minNope 없음·0'),
+    flight: !d ? NODATA<{ out: HanjinLeg; in: HanjinLeg }>() : out1.flightNo || in1.flightNo || out1.airline ? val({ out: out1, in: in1 }, E('dpfc*|rthc*')) : why('NOT_IN_RAW', 'dpfc*/rthc* 항공 칸 비어 있음'),
     included,
     excluded,
     extraChargeNotes: extra,
@@ -191,6 +233,7 @@ export function extractHanjintourContent(raw: HanjinContentRaw): HanjinContent {
     hotelGrade: grade,
     mealSummary: mealSum,
     days: daysFrom(raw.schedule),
+    places: extractHanjintourPlaces(raw.schedule, raw.eventDetail),
     notices: {
       additionalGuide: listField(d, 'addGudCntn', 'detail.addGudCntn'),
       coreNote: listField(d, 'gdsCorePntNoteCntn', 'detail.gdsCorePntNoteCntn'),

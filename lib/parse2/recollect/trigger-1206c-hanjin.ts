@@ -28,7 +28,7 @@ export const RECOLLECT_1206C_HANJIN_TARGETS: readonly RecollectTarget[] = RECOLL
   (t) => t.supplier === 'hanjintour' && !(RECOLLECT_1206C_HANJIN_DONE_IN_1206 as readonly string[]).includes(t.code),
 )
 
-export type HanjinScreenScope = { months: number; schedule: boolean }
+export type HanjinScreenScope = { months: number; schedule: boolean; /** 달력에서 누를 출발일 수 상한(1건 시험은 3) */ maxDateClicks?: number }
 
 export type Recollect1206cRun = {
   runId: string
@@ -59,7 +59,7 @@ const mk = (
 export const RECOLLECT_1206C_HANJIN1 = mk(
   'parse2-recollect-1206c-hanjin1',
   RECOLLECT_1206C_HANJIN_TARGETS.slice(0, 1),
-  { months: 1, schedule: true },
+  { months: 1, schedule: true, maxDateClicks: 3 },
   null,
 )
 export const RECOLLECT_1206C_HANJIN_REST = mk(

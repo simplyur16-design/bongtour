@@ -224,6 +224,26 @@ export function scheduleTabScore(rawText: string): number {
   return 0
 }
 
+/**
+ * 내용 전용 수집이 누르는 탭(2026-12-06 KW41B17 화면 원문 pageHtml: tab-depth2__item 일정표·호텔&관광정보·선택관광·쇼핑정보,
+ * 상단 '준비물 & 유의사항'). 글자는 공백 정리 뒤 완전 일치만 누른다(본문 문장 안의 같은 낱말은 누르지 않음).
+ * keepHtml=true 인 탭은 누른 뒤 화면 HTML 전체를 저장한다(선택관광·쇼핑이 화면 어디에 나오는지 찾기 위해).
+ */
+export const CONTENT_TABS: ReadonlyArray<{ label: string; re: RegExp; keepHtml: boolean }> = [
+  { label: '일정표', re: /^일정표$/u, keepHtml: false },
+  { label: '호텔&관광정보', re: /^호텔\s*&\s*관광정보$/u, keepHtml: false },
+  { label: '선택관광', re: /^선택관광$/u, keepHtml: true },
+  { label: '쇼핑정보', re: /^쇼핑정보$/u, keepHtml: true },
+  { label: '준비물 & 유의사항', re: /^준비물\s*&\s*유의사항$/u, keepHtml: true },
+]
+/** 눌러 볼 후보 안에서 탭 글자와 맞는 첫 번째(DOM 순서상 바깥쪽 li 가 먼저)의 위치. 없으면 -1 */
+export function findContentTabIndex(texts: readonly string[], re: RegExp): number {
+  return texts.findIndex((t) => {
+    const x = t.replace(/\s+/g, ' ').trim()
+    return x.length > 0 && x.length <= 20 && re.test(x)
+  })
+}
+
 /** 원본 schedule-live-fetch.ts:118-127 — 접힌 일정 펼치기(60자 이하, aria-expanded=false) */
 export const SCHEDULE_EXPAND_SELECTOR = 'button, [aria-expanded], summary'
 export function isScheduleExpandControl(rawText: string, ariaExpanded: string | null): boolean {
@@ -245,4 +265,9 @@ export function scheduleBlockScore(innerText: string): number {
 }
 export function hasScheduleDayToken(text: string | null): boolean {
   return !!text && /\d+\s*일차|제\s*\d+\s*일차/u.test(text)
+}
+
+/** 한 상품에서 누를 출발일 칸 수 상한: 이미 누른 수(used)를 빼고 남은 만큼만 앞에서부터. max 가 없으면 전부 */
+export function limitDateCells<T>(cells: readonly T[], max: number | undefined, used: number): T[] {
+  return max == null ? [...cells] : cells.slice(0, Math.max(0, max - used))
 }
