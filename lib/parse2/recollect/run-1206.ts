@@ -30,6 +30,8 @@ export const RECOLLECT_1206_REPORT_KEY = `${RECOLLECT_1206_RUN_ID}/report.json`
 
 export type RecollectJobStatus =
   | 'written'
+  /** 한진 화면: 원문(NCloud)만 저장, 상품 칸 DB 쓰기 0 */
+  | 'raw_saved'
   | 'no_value'
   | 'product_missing'
   | 'stopped'
@@ -86,7 +88,7 @@ export type RecollectOps = {
     /** 막힘이 아닌 이유로 그 상품만 건너뜀(예: 'dsp_ctg_not_found tried=…' — 분류 번호를 목록에서 확인 못 함). 다른 상품은 계속 */
     skipReason?: string
   }>
-  writeHanjinFlight(productId: string, flight: unknown, meta: { rawKeys: string[]; at: string }): Promise<void>
+  // 한진은 상품 칸을 쓰지 않는다(2026-12-07 사장님 01:54: #234 옛 쓰기 경로 삭제). 원문 저장만.
   /** 가격: 공급사 API 수집만(E2E 없음). 오늘~180일 창 안 출발 행 */
   collectDepartures(
     target: Extract<RecollectTarget, { kind: 'departure-price' | 'ybtour-schedule' }>,
@@ -226,15 +228,9 @@ export async function runRecollect1206(
         if (got.screenStop) throw new RecollectScreenStopError(`hanjintour_screen_${got.screenStop}`, got.screenStopUrl ?? target.code)
         throwIfStopped(guard, sup)
         row.rawKeys.push(...(await saveRaw(ops, target, guard.takeCaptured(), runId)))
-        if (!got.flight) {
-          row.status = 'no_value'
-          row.detail = 'event-detail 에 항공 구간 없음'
-          continue
-        }
-        row.backupKey = await backupBeforeWrite(ops, target, runId)
-        await ops.writeHanjinFlight(target.productId, got.flight, { rawKeys: row.rawKeys, at: ops.now().toISOString() })
-        row.status = 'written'
-        row.written = { 'rawMeta.structuredSignals.flightStructured': 1 }
+        // 상품 칸(rawMeta 등) DB 쓰기 0: 원문만 저장하고 끝낸다. 항공은 저장 원문에서 새 파서가 읽는다.
+        row.status = 'raw_saved'
+        row.detail = got.flight ? '원문 저장만(상품 칸 쓰기 0), event-detail 항공 구간 있음' : '원문 저장만(상품 칸 쓰기 0), event-detail 에 항공 구간 없음'
         continue
       }
 
@@ -283,6 +279,7 @@ export async function runRecollect1206(
 
   const counts: Record<RecollectJobStatus, number> = {
     written: 0,
+    raw_saved: 0,
     no_value: 0,
     product_missing: 0,
     stopped: 0,

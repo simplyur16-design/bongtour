@@ -284,7 +284,7 @@ function hhmm(hr: unknown, mi: unknown): string | null {
   return /^\d{2}$/.test(hh) && /^\d{2}$/.test(mm) ? `${hh}:${mm}` : null
 }
 
-function durationText(hr: unknown, mi: unknown): string | null {
+export function durationText(hr: unknown, mi: unknown): string | null {
   const h = str(hr)
   const m = str(mi)
   if (!h && !m) return null
@@ -295,7 +295,7 @@ function durationText(hr: unknown, mi: unknown): string | null {
   return `약 ${hi}시간`
 }
 
-function airportFrom(code: unknown, cityName: unknown): { name: string | null; code: string | null } {
+export function airportFrom(code: unknown, cityName: unknown): { name: string | null; code: string | null } {
   const c = str(code).toUpperCase() || null
   const city = str(cityName) || null
   const name = (c && IATA_NAME[c]) || city || c

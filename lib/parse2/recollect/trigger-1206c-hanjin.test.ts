@@ -57,7 +57,6 @@ function ops(stopAt: string | null) {
         }
         return { flight: { out: 'KE1' }, screenRaw: { kind: 'hanjintour-screen', gdsNo: t.code, stop: null }, screenStop: null }
       },
-      writeHanjinFlight: async () => {},
       collectDepartures: async () => {
         throw new Error('한진만')
       },
@@ -93,13 +92,15 @@ describe('재수집 3차(1206c) 한진 화면: 1건 시험 → 나머지 38건',
     expect(await tickRecollect1206c(RECOLLECT_1206C_HANJIN_REST, db, o.factory, { swapGlobalFetch: false })).toEqual({ ran: false, why: 'waiting_previous_run' })
     request(rows, RECOLLECT_1206C_HANJIN1.requestKey)
     const r1 = await tickRecollect1206c(RECOLLECT_1206C_HANJIN1, db, o.factory, { swapGlobalFetch: false })
-    expect(r1.ran && r1.report.counts.written).toBe(1)
+    expect(r1.ran && r1.report.counts.raw_saved).toBe(1)
+    expect(r1.ran && r1.report.counts.written).toBe(0)
     expect(o.scopes[0]).toEqual({ months: 1, schedule: true, maxDateClicks: 3 })
     expect(o.puts.has('parse2-recollect-1206c-hanjin1/report.json')).toBe(true)
     expect(rows.get(RECOLLECT_1206C_HANJIN1.runKey)!.lastFinishedAt).not.toBeNull()
     expect(await tickRecollect1206c(RECOLLECT_1206C_HANJIN1, db, o.factory, { swapGlobalFetch: false })).toEqual({ ran: false, why: 'already_claimed' })
     const r2 = await tickRecollect1206c(RECOLLECT_1206C_HANJIN_REST, db, o.factory, { swapGlobalFetch: false })
-    expect(r2.ran && r2.report.counts.written).toBe(38)
+    expect(r2.ran && r2.report.counts.raw_saved).toBe(38)
+    expect(r2.ran && r2.report.counts.written).toBe(0)
     expect(o.opened).toHaveLength(39)
   })
 
@@ -111,8 +112,8 @@ describe('재수집 3차(1206c) 한진 화면: 1건 시험 → 나머지 38건',
     const o = ops(second)
     const r = await tickRecollect1206c(RECOLLECT_1206C_HANJIN_REST, db, o.factory, { swapGlobalFetch: false })
     if (!r.ran) throw new Error('should run')
-    expect(r.report.rows.map((x) => x.status).slice(0, 3)).toEqual(['written', 'stopped', 'not_run'])
-    expect(r.report.counts).toMatchObject({ written: 1, stopped: 1, not_run: 36 })
+    expect(r.report.rows.map((x) => x.status).slice(0, 3)).toEqual(['raw_saved', 'stopped', 'not_run'])
+    expect(r.report.counts).toMatchObject({ raw_saved: 1, written: 0, stopped: 1, not_run: 36 })
     const stopped = r.report.rows[1]!
     expect(stopped.detail).toBe('hanjintour_screen_detail_not_rendered')
     expect(stopped.rawKeys.filter((k) => k.startsWith(`hanjintour-screen-block/${second}/`))).toHaveLength(2)
