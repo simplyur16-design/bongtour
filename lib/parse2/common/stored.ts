@@ -168,7 +168,7 @@ export function storedDayTitle(title: string | null | undefined, rawItems: strin
  * 숙소·식사·출발/도착 도시·방문지가 저장 원문(items·hotelText·식사)에 있는지만 본다. 어긋난 항목 목록(비면 0).
  */
 /** 숙소 칸에 호텔명 대신 '호텔 미정·출발 전 확정' 안내문이 들어온 경우(노랑풍선) */
-export const HOTEL_UNDECIDED_NOTICE_RE = /^※|미정|확정\s*(?:되며|됩니다|후)|출발\s*\d.*전.*(?:안내|확정)/u
+export const HOTEL_UNDECIDED_NOTICE_RE = /^예정\s*호텔|^※|미정|확정\s*(?:되며|됩니다|후)|출발\s*\d.*전.*(?:안내|확정)/u
 
 export function dayBodyFactCheck(desc: string, raw: { names: string[]; cities: string[]; hotel: string; meals: string[] }): string[] {
   const n = (x: string) => x.replace(/\([^)]*\)/g, '').replace(/[\s·,/]+/g, '').toLowerCase()

@@ -380,6 +380,8 @@ export const PLACE_DICT_CITIES: readonly PlaceDictCity[] = [
 
 /** 마스터 표에 없는 도시의 보충 사전(도시→나라). 하나투어 저장 일정에서 그 도시가 한 나라 상품에만 나온 경우의 상품 나라(자동)와 여러 나라에 걸친 도시의 지리 확정값(수동). 7일 이내 마스터 편입 시 이 파일에서 뺀다. */
 export const PLACE_DICT_SUPPLEMENT: Record<string, string> = {
+  "인스부르크": "austria",
+  "부르노": "czech",
   "가라쓰": "japan",
   "가토": "japan",
   "겐팅 하이랜드": "malaysia",
