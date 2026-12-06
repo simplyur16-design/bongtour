@@ -5,7 +5,7 @@
  * - 막힘 신호(403·429·5xx·빈 응답·연결 실패)는 가드(guard.ts)가 던지는 RecollectHardStopError 로 그 자리에서 정지, 재시도 없음.
  * - 상품·출발·가격 DB 칸 쓰기 0. 결과는 NCloud 비공개 저장소의 보고서·원문(JSON)뿐. 보고서의 달력 행은 파싱한 값만 두고 HTML 은 저장하지 않는다.
  */
-import { RecollectHardStopError, type RecollectStopDetail } from '@/lib/parse2/recollect/guard'
+import { RecollectHardStopError, type RecollectStopDetail, type RecollectStopInfo } from '@/lib/parse2/recollect/guard'
 import { rawObjectKey } from '@/lib/parse2/recollect/run-1206'
 import { parseVerygoodCalendarProductListJson, parseVerygoodProCodeMasterCode, verygoodProCodeSuffix } from '@/lib/verygoodtour-calendar-hxr'
 import { htmlToVerygoodPlainText, parseVerygoodTierPricesFromText, type VerygoodTierPrices } from '@/lib/verygoodtour-tier-prices-text'
@@ -49,7 +49,7 @@ export type VerygoodPriceReport = {
   code: string
   httpCalls: number
   dbProductWrites: 0
-  stop: { reason: string; url: string; detail?: RecollectStopDetail } | null
+  stop: { reason: string; url: string; detail?: RecollectStopDetail; /** 첫 실패 요청의 순번·경로(쿼리 값 없음)·시각 */ info?: RecollectStopInfo } | null
   rawKey: string | null
   rows: VerygoodPriceRow[]
   detail?: string
@@ -126,7 +126,7 @@ export async function runVerygoodPriceCheck(ops: VerygoodPriceOps, target: Veryg
   } catch (e) {
     if (e instanceof RecollectHardStopError) {
       state = 'stopped'
-      stop = { reason: e.reason, url: e.url, ...(e.detail ? { detail: e.detail } : {}) }
+      stop = { reason: e.reason, url: e.url, ...(e.detail ? { detail: e.detail } : {}), ...(e.info ? { info: e.info } : {}) }
     } else {
       state = 'error'
       detailMsg = (e instanceof Error ? e.message : String(e)).slice(0, 300)

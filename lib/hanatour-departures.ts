@@ -20,6 +20,7 @@ import {
   resolvePythonRepoRoot,
   resolvePythonResolution,
 } from '@/lib/resolve-python-executable'
+import { seqAll, seqSkip, seqMap } from '@/lib/supplier-sequential'
 
 /**
  * 월별 subprocess `execFile` timeout(ms).
@@ -44,12 +45,9 @@ function resolveHanatourPythonTimeoutMsPerMonth(): number {
   return 0
 }
 
-/** 다월 병렬 subprocess 동시 개수. `HANATOUR_E2E_MONTH_PARALLELISM` 없으면 기본 3 (범위 1~8). */
+/** 다월 subprocess 동시 개수 — 사장님 규칙 '동시 1개'(봉실장 05:13)로 항상 1. `HANATOUR_E2E_MONTH_PARALLELISM` 은 더 이상 읽지 않는다. */
 function resolveHanatourE2eMonthParallelism(): number {
-  const raw = (process.env.HANATOUR_E2E_MONTH_PARALLELISM ?? '').trim()
-  const n = raw ? Number.parseInt(raw, 10) : NaN
-  if (Number.isFinite(n) && n >= 1 && n <= 8) return n
-  return 3
+  return 1
 }
 
 async function runWithConcurrencyLimit<T, R>(
@@ -57,20 +55,9 @@ async function runWithConcurrencyLimit<T, R>(
   limit: number,
   worker: (item: T, index: number) => Promise<R>
 ): Promise<R[]> {
-  const n = items.length
-  const out: R[] = new Array(n)
-  if (n === 0) return out
-  let next = 0
-  const cap = Math.max(1, Math.min(limit, n))
-  const spin = async (): Promise<void> => {
-    for (;;) {
-      const i = next++
-      if (i >= n) return
-      out[i] = await worker(items[i]!, i)
-    }
-  }
-  await Promise.all(Array.from({ length: cap }, () => spin()))
-  return out
+  // 동시 1개: limit 이 몇이든 하나씩 처리한다(월 사이에 공급사 간격)
+  void limit
+  return seqMap('hanatour', items, worker)
 }
 
 export type HanatourMonthSessionMemo = {

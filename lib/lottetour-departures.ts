@@ -34,6 +34,7 @@ import type { DepartureInput } from '@/lib/upsert-product-departures-lottetour'
 import { upsertProductDepartures } from '@/lib/upsert-product-departures-lottetour'
 import { resolvePythonExecutable } from '@/lib/resolve-python-executable'
 import { isDepartureOnSaleForImport } from '@/lib/departure-booking-status'
+import { seqGap } from '@/lib/supplier-sequential'
 
 const execFileAsync = promisify(execFile)
 const LOTTETOUR_CALENDAR_PY_MODULE = 'scripts.calendar_e2e_scraper_lottetour.calendar_price_scraper'
@@ -792,17 +793,10 @@ export async function collectLottetourCalendarRange(
   const all: LottetourCalendarRow[] = []
   const htmlByYm = options?.htmlByDepYm ?? null
   // REGRESSION-FREEZE[lottetour-calendar-month-concurrency]: parallel months, pages stay sequential — manifest
-  const monthConcurrency = Math.max(
-    1,
-    Math.min(
-      3,
-      Number(
-        options?.monthConcurrency ??
-          process.env.LOTTETOUR_CALENDAR_MONTH_CONCURRENCY ??
-          '3',
-      ) || 3,
-    ),
-  )
+  // 2026-12-07 사장님 규칙 '동시 1개'(봉실장 05:13): 옵션·LOTTETOUR_CALENDAR_MONTH_CONCURRENCY 가 몇이든 월도 하나씩 순차 수집한다(위 마커 이름만 유지).
+  void options?.monthConcurrency
+  void process.env.LOTTETOUR_CALENDAR_MONTH_CONCURRENCY
+  const monthConcurrency = 1
 
   async function collectOneMonth(ym: string): Promise<{ rows: LottetourCalendarRow[]; warnings: string[] }> {
     const monthRows: LottetourCalendarRow[] = []
@@ -866,15 +860,13 @@ export async function collectLottetourCalendarRange(
 
   async function mapPoolMonths(yms: string[]): Promise<void> {
     const parts: Array<{ rows: LottetourCalendarRow[]; warnings: string[] }> = new Array(yms.length)
-    let next = 0
-    const workers = Array.from({ length: Math.min(monthConcurrency, Math.max(1, yms.length)) }, async () => {
-      for (;;) {
-        const i = next++
-        if (i >= yms.length) return
-        parts[i] = await collectOneMonth(yms[i]!)
-      }
-    })
-    await Promise.all(workers)
+    void monthConcurrency
+    // 월 사이 간격은 htmlByYm 프리패치(네트워크 없음)일 때는 두지 않는다
+    const gapSkip = !!htmlByYm
+    for (let i = 0; i < yms.length; i += 1) {
+      if (i > 0) await seqGap('lottetour', { skipGap: gapSkip })
+      parts[i] = await collectOneMonth(yms[i]!)
+    }
     for (const part of parts) {
       if (!part) continue
       all.push(...part.rows)

@@ -5,6 +5,7 @@
  * npx tsx scripts/verify-register-ybtour-taiwan-live-gate.ts
  */
 import assert from 'node:assert/strict'
+import './seq-gap-noop-for-live-gate'
 import { augmentYbtourParsedWithDetailCollect } from '@/lib/ybtour-register-detail-collect'
 import { buildRegisterAdminPreviewCardData } from '@/lib/register-admin-preview-card-build'
 import { registerFlightCollectLooksComplete } from '@/lib/register-detail-collect-flight-apply'

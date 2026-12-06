@@ -8,6 +8,7 @@
  * npx tsx scripts/verify-register-modetour-105133652-live-gate.ts
  */
 import './load-env-for-scripts'
+import './seq-gap-noop-for-live-gate'
 
 import assert from 'node:assert/strict'
 import { parseFitItineraryGeminiJson } from '@/lib/fit-itinerary-gemini-parse'

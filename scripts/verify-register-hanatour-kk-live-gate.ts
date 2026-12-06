@@ -5,6 +5,7 @@
  * npx tsx scripts/verify-register-hanatour-kk-live-gate.ts
  */
 import assert from 'node:assert/strict'
+import './seq-gap-noop-for-live-gate'
 import { augmentHanatourParsedWithDetailCollect } from '@/lib/hanatour-register-detail-collect'
 import { buildRegisterAdminPreviewCardData } from '@/lib/register-admin-preview-card-build'
 import { applyRegisterScheduleImageKeywordsForPreview } from '@/lib/register-schedule-image-keywords-preview'

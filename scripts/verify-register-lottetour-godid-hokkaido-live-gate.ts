@@ -4,6 +4,7 @@
  * npx tsx scripts/verify-register-lottetour-godid-hokkaido-live-gate.ts
  */
 import { parseLottetourRegisterFromApi } from '@/lib/lottetour-register-api-parse'
+import './seq-gap-noop-for-live-gate'
 import { resolveLottetourRegisterOriginIdsFromUrl } from '@/lib/lottetour-register-api-detail'
 
 const ORIGIN_URL = 'https://www.lottetour.com/evtList/826/856/1034/1926?godId=66176'
