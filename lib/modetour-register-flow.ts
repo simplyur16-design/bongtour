@@ -180,6 +180,7 @@ import {
   parseScheduleDaySupplierOriginal,
   type ScheduleDaySupplierOriginal,
 } from '@/lib/schedule-day-supplier-original'
+import { seqAll, seqSkip, seqMap } from '@/lib/supplier-sequential'
 
 function modetourLegCardHasContent(leg: DepartureKeyFacts['outbound']): boolean {
   if (!leg) return false
@@ -1048,9 +1049,9 @@ export async function runModetourRegisterFlow(request: Request, flowOptions: Mod
             baselineTrace: null,
           }
         }
-        const [depRes, itRes] = await Promise.all([
-          collectModetourDepartureInputs(originUrl.trim(), collectOpts).catch(collectFallback),
-          collectModetourItineraryInputs({ detailUrl: originUrl.trim() }),
+        const [depRes, itRes] = await seqAll('modetour', [
+          () => collectModetourDepartureInputs(originUrl.trim(), collectOpts).catch(collectFallback),
+          () => collectModetourItineraryInputs({ detailUrl: originUrl.trim() }),
         ])
         modetourConfirmBaselineTrace = depRes.baselineTrace
         const titleForConfirm = resolveModetourRegisterProductTitleForConfirm({

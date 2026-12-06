@@ -33,6 +33,7 @@ import type {
 } from '@/lib/register-facts/types'
 import { addDaysUtcYmd, kstTodayYmd, RULE_A_WINDOW_DAYS } from '@/lib/product-sales-policy'
 import { departureInputToYmd } from '@/lib/scrape-date-bounds'
+import { seqAll, seqSkip, seqMap } from '@/lib/supplier-sequential'
 
 function stripHtml(html: string): string {
   return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
@@ -50,7 +51,7 @@ export async function collectHanatourRegisterFacts(
   let info: Awaited<ReturnType<typeof fetchHanatourPkgProdInfo>> = null
   let itnr: Awaited<ReturnType<typeof fetchHanatourPkgProdItnr>> = null
   try {
-    ;[info, itnr] = await Promise.all([fetchHanatourPkgProdInfo(pkgCd), fetchHanatourPkgProdItnr(pkgCd)])
+    ;[info, itnr] = await seqAll('hanatour', [() => fetchHanatourPkgProdInfo(pkgCd), () => fetchHanatourPkgProdItnr(pkgCd)])
   } catch (err) {
     console.error('[register-facts/hanatour] fetch failed', err)
     return null

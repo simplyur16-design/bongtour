@@ -1,5 +1,5 @@
 /**
- * 모두투어 내용 수집 트리거 — 요청 행 `parse2-recollect-1207-modetour-content2:request` 가 생기면 5분 안에(워커 크론) 한 번 시작한다.
+ * 모두투어 내용 수집 트리거 — 요청 행 `parse2-recollect-1207-modetour-content3:request` 가 생기면 5분 안에(워커 크론) 한 번 시작한다.
  * 실행 행 `…:run` 선점은 평생 1번. 이 실행이 쓰는 DB 는 `…:run` 행(시작·끝 표시)뿐. 상품·출발·가격 칸 쓰기 0.
  * 대상은 코드에 고정한 등록 대기 샘플 5건(실행 때 등록 상태면 건너뜀). 가격 확인은 AHP4017CDDP0SQ 1상품의 미래 출발 최대 3개.
  * 공급사 요청은 가드(동시 1·4~7초·고정 UA·403/429/5xx/빈 응답 즉시 정지)를 거친다. 실행 중 정기 공급사 작업은 미룬다(active-1206.ts).
@@ -9,7 +9,7 @@ import { createRecollectGuard } from '@/lib/parse2/recollect/guard'
 import { isRecollect1206OwnerContext, markRecollect1206Active, runAsRecollect1206Owner, waitRecollect1206End } from '@/lib/parse2/recollect/active-1206'
 import { runModetourContent, type ModetourContentOps, type ModetourContentReport, type ModetourContentTarget } from '@/lib/parse2/recollect/run-1207-modetour-content'
 
-export const RECOLLECT_1207_MODETOUR_CONTENT_ID = 'parse2-recollect-1207-modetour-content2'
+export const RECOLLECT_1207_MODETOUR_CONTENT_ID = 'parse2-recollect-1207-modetour-content3'
 
 /** 유럽·일본·동남아(자유일)·홍콩·중국 에어텔 — 전부 등록 대기(실행 때 등록 상태면 건너뜀). 상품 URL 은 저장된 originUrl */
 export const MODETOUR_CONTENT_TARGETS: readonly ModetourContentTarget[] = [
