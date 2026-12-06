@@ -65,7 +65,11 @@ async function main() {
   })
 }
 
-main().catch((e) => {
-  console.error(e)
-  process.exit(1)
-})
+// 검증이 모두 끝난 뒤 남은 소켓·타이머 때문에 프로세스가 73초 더 살아 있던 문제(CI run 47678690621) — 판정은 그대로, 종료만 즉시.
+main().then(
+  () => process.exit(0),
+  (e) => {
+    console.error(e)
+    process.exit(1)
+  },
+)

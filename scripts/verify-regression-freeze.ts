@@ -399,31 +399,34 @@ function verifyRegressionFreezeMarkers(manifest: Manifest, failures: string[]): 
 }
 
 /**
- * CI 샤드 균형용 가중치(초). run 43695206293 실측에서 15초 이상인 항목만.
- * 배치에만 쓰고, 가드를 빼거나 합치지 않는다.
+ * CI 샤드 균형용 가중치(초) — scripts/regression-freeze-shard-weights.json (main 성공 run job 로그 실측).
+ * 배치에만 쓰고, 가드를 빼거나 합치지 않는다. 표에 없는 새 가드는 기본 가중치로 LPT에 들어가
+ * 반드시 한 샤드에 배치된다(assertShardPartition). 표에만 있고 manifest에 없는 키는 무시한다.
  */
-const SHARD_WEIGHT_SECONDS: Record<string, number> = {
-  'static:ybtour-register-taiwan-live-gate': 501,
-  'static:modetour-register-samples-live-gate': 151,
-  'npm:kyowontour-tour-event-tab-opt-shop': 91,
-  'static:modetour-register-danang-live-gate': 82,
-  'static:schedule-poi-regex-ssot': 46,
-  'static:register-schedule-trip-image-keyword-dedupe': 44,
-  'static:register-schedule-image-keyword-gemini-fill': 27,
-  'static:pexels-keyword-taiwan-poi': 27,
-  'static:naeiltour-register-2azz3346-airtel-live-gate': 23,
-  'static:hanatour-register-samples-live-gate': 22,
-  'vitest:vitest-regression-core': 22,
-  'static:register-schedule-forbidden-city-route-evidence': 18,
-  'static:register-hk-gogung-not-taipei-npm': 18,
-  'static:naeiltour-register-mezz32084-live-gate': 17,
-  'npm:register-confirm-mega-menu-image-guard': 17,
-  'static:hanatour-price-api-anchor-gate': 16,
-  'static:register-pre-photo-bare-city-middle-repeat': 16,
-  'static:modetour-105133652-live-gate': 15,
-  'static:lottetour-register-godid-hokkaido-live-gate': 15,
+type ShardWeightsFile = { defaultSeconds?: number; seconds: Record<string, number> }
+
+function readShardWeights(): { seconds: Record<string, number>; defaultSeconds: number } {
+  const p = path.join(__dirname, 'regression-freeze-shard-weights.json')
+  const raw = JSON.parse(fs.readFileSync(p, 'utf8')) as ShardWeightsFile
+  const seconds: Record<string, number> = {}
+  for (const [key, value] of Object.entries(raw.seconds ?? {})) {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+      throw new Error(`shard weight ${key} must be a positive number, got ${String(value)}`)
+    }
+    seconds[key] = value
+  }
+  const defaultSeconds = raw.defaultSeconds ?? 1
+  if (!Number.isFinite(defaultSeconds) || defaultSeconds <= 0) throw new Error(`shard defaultSeconds invalid`)
+  return { seconds, defaultSeconds }
 }
-const DEFAULT_SHARD_WEIGHT_SECONDS = 1
+
+let shardWeightsCache: { seconds: Record<string, number>; defaultSeconds: number } | null = null
+
+/** 샤드 계획(--shard·--list-shards·--check-shard-reports)에서만 읽는다. prebuild 단일 실행은 이 파일을 열지 않는다. */
+function shardWeightSeconds(key: string): number {
+  shardWeightsCache ??= readShardWeights()
+  return shardWeightsCache.seconds[key] ?? shardWeightsCache.defaultSeconds
+}
 
 type WorkItem = { key: string; weight: number }
 
@@ -453,7 +456,7 @@ function parseShardSpec(raw: string): { index: number; count: number } {
 function ciWorkItems(manifest: Manifest, runTier: Tier): WorkItem[] {
   const items: WorkItem[] = []
   const push = (key: string) => {
-    items.push({ key, weight: SHARD_WEIGHT_SECONDS[key] ?? DEFAULT_SHARD_WEIGHT_SECONDS })
+    items.push({ key, weight: shardWeightSeconds(key) })
   }
   for (const guard of manifest.staticGuards) {
     if (tierMatch(guard.tier, runTier)) push(`static:${guard.id}`)
@@ -514,7 +517,7 @@ function assertShardPartition(items: WorkItem[], shards: WorkItem[][]): void {
 function printShardPlan(items: WorkItem[], shards: WorkItem[][]): void {
   shards.forEach((shard, index) => {
     const weight = shard.reduce((sum, item) => sum + item.weight, 0)
-    console.log(`shard ${index + 1}/${shards.length} items=${shard.length} weight=${weight}`)
+    console.log(`shard ${index + 1}/${shards.length} items=${shard.length} weight=${weight.toFixed(1)}`)
     for (const item of shard) console.log(`  ${item.key}`)
   })
   console.log(`partition ok items=${items.length} shards=${shards.length}`)
