@@ -23,7 +23,7 @@ function fakeDb() {
   return { rows, db: db as never }
 }
 
-function makeOps(o: { stopAt?: string; throwAt?: Set<string>; registered?: Set<string>; partial?: string } = {}) {
+function makeOps(o: { netErrAt?: string; stopAt?: string; throwAt?: Set<string>; registered?: Set<string>; partial?: string } = {}) {
   const puts = new Map<string, unknown>()
   const opened: string[] = []
   const prices: string[] = []
@@ -33,6 +33,7 @@ function makeOps(o: { stopAt?: string; throwAt?: Set<string>; registered?: Set<s
     collectContent: async (t) => {
       opened.push(t.code)
       if (o.throwAt?.has(t.code)) throw new Error('boom')
+      if (t.code === o.netErrAt) throw new RecollectHardStopError('network_error', 'https://b2c-api.modetour.com/x', { name: 'TypeError', stage: 'response_wait', cause: { code: 'ECONNRESET' } })
       if (t.code === o.stopAt) throw new RecollectHardStopError('http_403', 'https://b2c-api.modetour.com/x')
       return { originUrl: t.originUrl, detail: { inclInfo: 'a<img src="https://cdn.modetour.com/a.jpg">b' }, schedule: { scheduleItemList: [] }, packageInfo: {}, keyPoint: t.code === o.partial ? null : {}, optionalTours: [], shopping: [], flightRoutes: [] }
     },
@@ -75,6 +76,17 @@ describe('모두투어 내용 원문 수집', () => {
     expect(prices).toHaveLength(0)
     expect(r.counts.not_run).toBe(2)
     expect(r.priceCheck?.status).toBe('not_run')
+  })
+  it('연결 실패면 보고서 stop 에 원인(이름·코드)이 들어가고 다음 상품은 보내지 않는다', async () => {
+    const { ops, opened } = makeOps({ netErrAt: 'BJP4017CCAP0S6' })
+    const r = await runModetourContent(ops, MODETOUR_CONTENT_TARGETS, opts)
+    expect(r.stop).toEqual({ reason: 'network_error', url: 'https://b2c-api.modetour.com/x', detail: { name: 'TypeError', stage: 'response_wait', cause: { code: 'ECONNRESET' } } })
+    expect(opened).toEqual(['EEP333KEPPP0SV', 'BJP4017CCAP0S6'])
+  })
+  it('일회용 키는 content2 — 이전 content 키와 다르다', () => {
+    expect(RECOLLECT_1207_MODETOUR_CONTENT.requestKey).toBe('parse2-recollect-1207-modetour-content2:request')
+    expect(RECOLLECT_1207_MODETOUR_CONTENT.runKey).toBe('parse2-recollect-1207-modetour-content2:run')
+    expect(RECOLLECT_1207_MODETOUR_CONTENT.reportKey).toBe('parse2-recollect-1207-modetour-content2/report.json')
   })
   it('코드 오류 3상품 연속이면 멈춘다', async () => {
     const { ops, opened } = makeOps({ throwAt: new Set(['EEP333KEPPP0SV', 'BJP4017CCAP0S6', 'AIA803GAG6P0SI', 'AHP4017CDDP0SQ']) })

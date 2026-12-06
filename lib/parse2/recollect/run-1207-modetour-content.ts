@@ -6,7 +6,7 @@
  * - 막힘 신호(403·429·5xx·빈 응답·연결 실패)는 가드(lib/parse2/recollect/guard.ts)가 던지는 RecollectHardStopError 로 그 자리에서 정지, 재시도 없음.
  * - 횟수 상한으로 멈추지 않는다(가드의 동시 1·4~7초·고정 UA 가 요청을 늦출 뿐). 코드 오류 3상품 연속이면 실행기 고장으로 멈춘다.
  */
-import { RecollectHardStopError } from '@/lib/parse2/recollect/guard'
+import { RecollectHardStopError, type RecollectStopDetail } from '@/lib/parse2/recollect/guard'
 import { rawObjectKey } from '@/lib/parse2/recollect/run-1206'
 
 export type ModetourContentTarget = { code: string; productId: string; /** 상세 URL(productNo) */ originUrl: string }
@@ -58,7 +58,8 @@ export type ModetourContentReport = {
   jobsPlanned: number
   jobsRun: number
   counts: Record<ModetourContentStatus, number>
-  stop: { reason: string; url: string } | null
+  /** detail: 연결 실패 원인(오류 name·code·요청 단계만, message·URL·헤더 값 없음) */
+  stop: { reason: string; url: string; detail?: RecollectStopDetail } | null
   httpCalls: number
   dbProductWrites: 0
   rows: ModetourContentRow[]
@@ -154,7 +155,7 @@ export async function runModetourContent(
       if (e instanceof RecollectHardStopError) {
         row.status = 'stopped'
         row.detail = `modetour_${e.reason}`
-        stop = { reason: e.reason, url: e.url }
+        stop = { reason: e.reason, url: e.url, ...(e.detail ? { detail: e.detail } : {}) }
       } else {
         row.status = 'error'
         row.detail = (e instanceof Error ? e.message : String(e)).slice(0, 300)
@@ -196,7 +197,7 @@ export async function runModetourContent(
         if (e instanceof RecollectHardStopError) {
           priceCheck.status = 'stopped'
           priceCheck.detail = `modetour_${e.reason}`
-          stop = { reason: e.reason, url: e.url }
+          stop = { reason: e.reason, url: e.url, ...(e.detail ? { detail: e.detail } : {}) }
         } else {
           priceCheck.status = 'error'
           priceCheck.detail = (e instanceof Error ? e.message : String(e)).slice(0, 300)
