@@ -1,0 +1,1615 @@
+[
+ {
+  "id": "cmwr6bs9b002natvyhbvcalz3",
+  "src": "hanjintour",
+  "code": "KW41B71",
+  "title": "영국 일주 10일 #런던·에든버러연박 #기차이동1회 #여행매니저동반 #자유식3회",
+  "duration": null,
+  "airline": "대한항공",
+  "st": "pending",
+  "pd": null,
+  "sch": [
+   {
+    "day": 1,
+    "meals": {
+     "lunch": "기내식",
+     "dinner": "기내식",
+     "breakfast": "불포함"
+    },
+    "spots": [
+     "영국 ETA 발급 안내"
+    ],
+    "title": "런던",
+    "cities": [
+     "런던"
+    ],
+    "hotels": [
+     "르네상스 런던 히드로 호텔"
+    ],
+    "routeText": "런던",
+    "description": "인천에서 출발해 런던에서 도착합니다. 런던에서 첫날 일정을 이어갑니다. 첫날 리듬을 맞추며 일정을 이어갑니다."
+   },
+   {
+    "day": 2,
+    "meals": {
+     "lunch": "현지식",
+     "dinner": "현지식",
+     "breakfast": "호텔식"
+    },
+    "spots": [
+     "옥스퍼드 크라이스트 처치 칼리지",
+     "보들리안 도서관",
+     "옥스퍼드 대학 성모 마리아 교회",
+     "셰익스피어 생가"
+    ],
+    "title": "옥스퍼드 크라이스트 처치 칼리지 · 보들리안 도서관 · 옥스퍼드 대학 성모 마리아 교회",
+    "cities": [
+     "옥스포드",
+     "스트랫퍼드 어폰 에이번"
+    ],
+    "hotels": [
+     "더 퀸 앳 체스터 호텔, BW 프리미어 컬렉션"
+    ],
+    "routeText": "옥스포드 - 스트랫퍼드 어폰 에이번 - 옥스퍼드 크라이스트 처치 칼리지 - 보들리안 도서관 - 옥스퍼드 대학 성모 마리아 교회 - 셰익스피어 생가",
+    "description": "_@@_ 호텔 조식 후 옥스퍼드로 이동 (약 1시간 15분소요)\n⚠️ 옥스퍼드 크라이스트 처치 칼리지는 일요일 혹은 학사 일정으로 입장 불가시, 머튼 칼리지/DIVINITY SCHOOL/보들리안 도서관 등으로 내부입장이 변경될 수 있습니다.\n_@@_ 셰익스피어의 도시인 스트랫포드 어폰 에이번으로 이동 (약 1시간 15분 소요)\n_@@_ 체스터로 이동 (약 2시간 45분 소요)\n\n석식 후 호텔 투숙 및 휴식"
+   },
+   {
+    "day": 3,
+    "meals": {
+     "lunch": "현지식",
+     "dinner": "현지식",
+     "breakfast": "호텔식"
+    },
+    "spots": [],
+    "title": "체스터 · 더블린",
+    "cities": [
+     "체스터",
+     "더블린"
+    ],
+    "hotels": [
+     "피츠페트릭 캐스틀 호텔"
+    ],
+    "routeText": "체스터 - 더블린",
+    "description": "_@@_ 호텔 조식 후 체스터 시내 관광\n_@@_ 홀리헤드 항구로 이동 (약 2시간 소요)\n_@@_홀리헤드 출발 /더블린 향발 페리 탑승 (선상중식)\n_@@_ 더블린 도착 후 석식 및 호텔 휴식"
+   },
+   {
+    "day": 4,
+    "meals": {
+     "lunch": "현지식",
+     "dinner": "현지식",
+     "breakfast": "호텔식"
+    },
+    "spots": [
+     "트리니티 칼리지 도서관",
+     "성패트릭 성당"
+    ],
+    "title": "트리니티 칼리지 도서관 · 성패트릭 성당",
+    "cities": [
+     "더블린",
+     "벨파스트"
+    ],
+    "hotels": [
+     "말드론 호텔 벨파스트 시티"
+    ],
+    "routeText": "더블린 - 벨파스트 - 트리니티 칼리지 도서관 - 성패트릭 성당",
+    "description": "_@@_ 호텔 조식 후 시내관광\n_@@_ 오전 관광 후 자유시간 (개별 중식 진행)\n_@@_ 약속된 장소에서 가이드 미팅 후 벨파스트로 이동 (약 2시간 30분 소요)\n_@@_ 벨파스트 도착 후 시내 관광\n_@@_ 석식 후 호텔 이동 및 휴식"
+   },
+   {
+    "day": 5,
+    "meals": {
+     "lunch": "선상식",
+     "dinner": "한식",
+     "breakfast": "호텔식"
+    },
+    "spots": [
+     "켈빈그로브 아트 갤러리 앤드 뮤지엄"
+    ],
+    "title": "켈빈그로브 아트 갤러리 앤드 뮤지엄",
+    "cities": [
+     "글래스고",
+     "에든버러"
+    ],
+    "hotels": [
+     "달마호이 호텔 컨트리 클럽"
+    ],
+    "routeText": "글래스고 - 에든버러 - 켈빈그로브 아트 갤러리 앤드 뮤지엄",
+    "description": "_@@_ 호텔 조식 후 벨파스트 항구 이동\n_@@_벨파스트 출발 /케어라이언 향발 페리 탑승 (선상중식)\n_@@_ 케어라이언 도착 후 글래스고로 이동 (약 2시간 소요)\n_@@_ 에든버러로 이동 (약 1시간 15분 소요)\n_@@_ 석식 후 호텔 이동 및 휴식"
+   },
+   {
+    "day": 6,
+    "meals": {
+     "lunch": "현지식",
+     "dinner": "현지식",
+     "breakfast": "호텔식"
+    },
+    "spots": [
+     "홀리루드 궁전",
+     "스콧 기념탑",
+     "로얄마일",
+     "에든버러 성",
+     "스카치 위스키 익스피리언스",
+     "성자일스 성당"
+    ],
+    "title": "홀리루드 궁전 · 스콧 기념탑 · 로얄마일",
+    "cities": [
+     "에든버러"
+    ],
+    "hotels": [
+     "달마호이 호텔 컨트리 클럽"
+    ],
+    "routeText": "에든버러 - 홀리루드 궁전 - 스콧 기념탑 - 로얄마일 - 에든버러 성 - 스카치 위스키 익스피리언스 - 성자일스 성당",
+    "description": "에든버러와 홀리루드 궁전을 둘러봅니다. 스콧 기념탑과 로얄마일을 이어서 방문합니다."
+   },
+   {
+    "day": 7,
+    "meals": {
+     "lunch": "현지식",
+     "dinner": "호텔식",
+     "breakfast": "도시락"
+    },
+    "spots": [
+     "버킹엄 궁전",
+     "웨스트민스터 사원 & 궁전",
+     "빅벤"
+    ],
+    "title": "버킹엄 궁전 · 웨스트민스터 사원 & 궁전 · 빅벤",
+    "cities": [
+     "에든버러",
+     "런던"
+    ],
+    "hotels": [
+     "머큐어 런던 얼스 코트"
+    ],
+    "routeText": "에든버러 - 런던 - 버킹엄 궁전 - 웨스트민스터 사원 & 궁전 - 빅벤",
+    "description": "_@@_ 호텔 조식 후 에든버러 웨이벌리 기차역으로 이동\n_@@_ 에딘버러 출발/런던 향발 기차 탑승\n\n⚠️ 환불이 불가능한 티켓입니다. 사전공지 후 발권진행하도록 하겠습니다.\n⚠️ 현지 사정에 의해 기차시간이 변경될 수 있습니다.\n_@@_ 런던 도착 후 시내관광\n_@@_ 석식 후 호텔 투숙 및 휴식"
+   },
+   {
+    "day": 8,
+    "meals": {
+     "lunch": "현지식",
+     "dinner": "호텔식",
+     "breakfast": "호텔식"
+    },
+    "spots": [
+     "스톤헨지",
+     "솔즈베리 대성당"
+    ],
+    "title": "스톤헨지 · 솔즈베리 대성당",
+    "cities": [
+     "솔즈베리"
+    ],
+    "hotels": [
+     "머큐어 런던 얼스 코트"
+    ],
+    "routeText": "솔즈베리 - 스톤헨지 - 솔즈베리 대성당",
+    "description": "_@@_ 호텔 조식 후, 스톤헨지로 이동 (약 2시간 소요)\n_@@_ 관광 후 런던으로 이동(약 2시간 15분 소요)\n_@@_ 석식 후 호텔 투숙 및 휴식"
+   },
+   {
+    "day": 9,
+    "meals": {
+     "lunch": "현지식",
+     "dinner": "기내식",
+     "breakfast": "호텔식"
+    },
+    "spots": [
+     "런던 내셔널 갤러리"
+    ],
+    "title": "런던 내셔널 갤러리",
+    "cities": [
+     "런던"
+    ],
+    "hotels": [],
+    "routeText": "런던 - 런던 내셔널 갤러리",
+    "description": "_@@_ 호텔 조식 후 런던 내셔널 갤러리로 이동\n_@@_관광 후 자유시간 (개별 중식 진행)\n_@@_ 약속된 장소에서 가이드 미팅 후 공항으로 이동\n_@@_ 대한항공 KE908편 탑승 후 런던 출발"
+   },
+   {
+    "day": 10,
+    "meals": {
+     "lunch": "ML_TP_015",
+     "dinner": "ML_TP_015",
+     "breakfast": "ML_TP_001"
+    },
+    "spots": [],
+    "title": null,
+    "cities": [],
+    "hotels": [],
+    "routeText": "런던",
+    "description": "런던에서 일정을 마무리한 뒤 귀국 이동으로 이어갑니다."
+   }
+  ],
+  "deps": [
+   {
+    "date": "2026-11-25",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6330200,
+    "child": null,
+    "evtNo": "OP202611250332",
+    "infant": null,
+    "status": "예약마감",
+    "carrier": "대한항공"
+   },
+   {
+    "date": "2026-12-02",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6330200,
+    "child": null,
+    "evtNo": "OP202612020312",
+    "infant": null,
+    "status": "예약마감",
+    "carrier": "대한항공"
+   },
+   {
+    "date": "2026-12-09",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6262800,
+    "child": null,
+    "evtNo": "OP202612090308",
+    "infant": null,
+    "status": "예약마감",
+    "carrier": "대한항공"
+   },
+   {
+    "date": "2026-12-16",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6262800,
+    "child": null,
+    "evtNo": "OP202612160303",
+    "infant": null,
+    "status": "예약마감",
+    "carrier": null
+   },
+   {
+    "date": "2026-12-23",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6262800,
+    "child": null,
+    "evtNo": "OP202612230253",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2026-12-30",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6262800,
+    "child": null,
+    "evtNo": "OP202612300223",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-01-06",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6262800,
+    "child": null,
+    "evtNo": "OP202701060223",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-01-13",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6262800,
+    "child": null,
+    "evtNo": "OP202701130222",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-01-20",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6262800,
+    "child": null,
+    "evtNo": "OP202701200225",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-01-27",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6262800,
+    "child": null,
+    "evtNo": "OP202701270221",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-02-03",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6262800,
+    "child": null,
+    "evtNo": "OP202702030224",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-02-10",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6262800,
+    "child": null,
+    "evtNo": "OP202702100222",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-02-17",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6262800,
+    "child": null,
+    "evtNo": "OP202702170222",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-02-24",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6262800,
+    "child": null,
+    "evtNo": "OP202702240222",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-03-03",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6262800,
+    "child": null,
+    "evtNo": "OP202703030221",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-03-10",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6262800,
+    "child": null,
+    "evtNo": "OP202703100220",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-03-17",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6262800,
+    "child": null,
+    "evtNo": "OP202703170212",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-03-24",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6262800,
+    "child": null,
+    "evtNo": "OP202703240208",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-03-31",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6262800,
+    "child": null,
+    "evtNo": "OP202703310188",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-04-07",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 7362800,
+    "child": null,
+    "evtNo": "OP202704070068",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-04-14",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 7562800,
+    "child": null,
+    "evtNo": "OP202704140072",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-04-21",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 7562800,
+    "child": null,
+    "evtNo": "OP202704210068",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-04-28",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 7762800,
+    "child": null,
+    "evtNo": "OP202704280063",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-05-05",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 7562800,
+    "child": null,
+    "evtNo": "OP202705050061",
+    "infant": null,
+    "status": "집중예약",
+    "carrier": null
+   },
+   {
+    "date": "2027-05-12",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 7562800,
+    "child": null,
+    "evtNo": "OP202705120061",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-05-19",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 7562800,
+    "child": null,
+    "evtNo": "OP202705190062",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-05-26",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 7562800,
+    "child": null,
+    "evtNo": "OP202705260060",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-06-02",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 7562800,
+    "child": null,
+    "evtNo": "OP202706020060",
+    "infant": null,
+    "status": "출발확정",
+    "carrier": null
+   },
+   {
+    "date": "2027-06-09",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 7562800,
+    "child": null,
+    "evtNo": "OP202706090061",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-06-16",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 7562800,
+    "child": null,
+    "evtNo": "OP202706160059",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-06-23",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 7562800,
+    "child": null,
+    "evtNo": "OP202706230061",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-06-30",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 7562800,
+    "child": null,
+    "evtNo": "OP202706300061",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   }
+  ],
+  "idays": [
+   {
+    "day": 1,
+    "poi": "런던",
+    "city": "런던",
+    "hotel": "르네상스 런던 히드로 호텔",
+    "summary": "인천에서 출발해 런던에서 도착합니다. 런던에서 첫날 일정을 이어갑니다. 첫날 리듬을 맞추며 일정을 이어갑니다."
+   },
+   {
+    "day": 2,
+    "poi": "옥스퍼드 크라이스트 처치 칼리지 · 보들리안 도서관 · 옥스퍼드 대학 성모 마리아 교회",
+    "city": "옥스포드 / 스트랫퍼드 어폰 에이번",
+    "hotel": "더 퀸 앳 체스터 호텔, BW 프리미어 컬렉션",
+    "summary": "_@@_ 호텔 조식 후 옥스퍼드로 이동 (약 1시간 15분소요)\n⚠️ 옥스퍼드 크라이스트 처치 칼리지는 일요일 혹은 학사 일정으로 입장 불가시, 머튼 칼리지/DIVINITY SCHOOL/보들리안 도서관 등으로 내부입장이 변경될 수 있습니다.\n_@@_ 셰익스피어의 도시인 스트랫포드 어폰 에이번으로 이동 (약 1시간 15분 소요)\n_@@_ 체스터로 이동 (약 2시간 45분 소요)\n\n석식 후 호텔 투숙 및 휴식"
+   },
+   {
+    "day": 3,
+    "poi": "체스터 · 더블린",
+    "city": "체스터 / 더블린",
+    "hotel": "피츠페트릭 캐스틀 호텔",
+    "summary": "_@@_ 호텔 조식 후 체스터 시내 관광\n_@@_ 홀리헤드 항구로 이동 (약 2시간 소요)\n_@@_홀리헤드 출발 /더블린 향발 페리 탑승 (선상중식)\n_@@_ 더블린 도착 후 석식 및 호텔 휴식"
+   },
+   {
+    "day": 4,
+    "poi": "트리니티 칼리지 도서관 · 성패트릭 성당",
+    "city": "더블린 / 벨파스트",
+    "hotel": "말드론 호텔 벨파스트 시티",
+    "summary": "_@@_ 호텔 조식 후 시내관광\n_@@_ 오전 관광 후 자유시간 (개별 중식 진행)\n_@@_ 약속된 장소에서 가이드 미팅 후 벨파스트로 이동 (약 2시간 30분 소요)\n_@@_ 벨파스트 도착 후 시내 관광\n_@@_ 석식 후 호텔 이동 및 휴식"
+   },
+   {
+    "day": 5,
+    "poi": "켈빈그로브 아트 갤러리 앤드 뮤지엄",
+    "city": "글래스고 / 에든버러",
+    "hotel": "달마호이 호텔 컨트리 클럽",
+    "summary": "_@@_ 호텔 조식 후 벨파스트 항구 이동\n_@@_벨파스트 출발 /케어라이언 향발 페리 탑승 (선상중식)\n_@@_ 케어라이언 도착 후 글래스고로 이동 (약 2시간 소요)\n_@@_ 에든버러로 이동 (약 1시간 15분 소요)\n_@@_ 석식 후 호텔 이동 및 휴식"
+   },
+   {
+    "day": 6,
+    "poi": "홀리루드 궁전 · 스콧 기념탑 · 로얄마일",
+    "city": "에든버러",
+    "hotel": "달마호이 호텔 컨트리 클럽",
+    "summary": "에든버러와 홀리루드 궁전을 둘러봅니다. 스콧 기념탑과 로얄마일을 이어서 방문합니다."
+   },
+   {
+    "day": 7,
+    "poi": "버킹엄 궁전 · 웨스트민스터 사원 & 궁전 · 빅벤",
+    "city": "에든버러 / 런던",
+    "hotel": "머큐어 런던 얼스 코트",
+    "summary": "_@@_ 호텔 조식 후 에든버러 웨이벌리 기차역으로 이동\n_@@_ 에딘버러 출발/런던 향발 기차 탑승\n\n⚠️ 환불이 불가능한 티켓입니다. 사전공지 후 발권진행하도록 하겠습니다.\n⚠️ 현지 사정에 의해 기차시간이 변경될 수 있습니다.\n_@@_ 런던 도착 후 시내관광\n_@@_ 석식 후 호텔 투숙 및 휴식"
+   },
+   {
+    "day": 8,
+    "poi": "스톤헨지 · 솔즈베리 대성당",
+    "city": "솔즈베리",
+    "hotel": "머큐어 런던 얼스 코트",
+    "summary": "_@@_ 호텔 조식 후, 스톤헨지로 이동 (약 2시간 소요)\n_@@_ 관광 후 런던으로 이동(약 2시간 15분 소요)\n_@@_ 석식 후 호텔 투숙 및 휴식"
+   },
+   {
+    "day": 9,
+    "poi": "런던 내셔널 갤러리",
+    "city": "런던",
+    "hotel": null,
+    "summary": "_@@_ 호텔 조식 후 런던 내셔널 갤러리로 이동\n_@@_관광 후 자유시간 (개별 중식 진행)\n_@@_ 약속된 장소에서 가이드 미팅 후 공항으로 이동\n_@@_ 대한항공 KE908편 탑승 후 런던 출발"
+   },
+   {
+    "day": 10,
+    "poi": null,
+    "city": null,
+    "hotel": null,
+    "summary": "런던에서 일정을 마무리한 뒤 귀국 이동으로 이어갑니다."
+   }
+  ],
+  "rmkeys": [
+   "prePhoto",
+   "healSnapshots"
+  ]
+ },
+ {
+  "id": "cmwr6lxrx012ratvyoskpdtm7",
+  "src": "hanjintour",
+  "code": "KWEEU0021",
+  "title": "돌로미티/오스트리아 알프스 2국 #비즈니스석 # 돌로미티 4대 하이킹 #그로스글로크너 (첼암제·돌로미티 숙박)",
+  "duration": null,
+  "airline": "루프트한자",
+  "st": "pending",
+  "pd": "오스트리아",
+  "sch": [
+   {
+    "day": 1,
+    "meals": {
+     "lunch": "ML_TP_001",
+     "dinner": "ML_TP_001",
+     "breakfast": "ML_TP_016"
+    },
+    "spots": [],
+    "title": "인천",
+    "cities": [
+     "인천"
+    ],
+    "hotels": [
+     "메르큐르 호텔 뮌헨 쥐트 메세",
+     "풀만 호텔 뮌헨"
+    ],
+    "routeText": "인천",
+    "description": "[11:40] 독일항공 LH719편 탑승하여 독일 뮌헨으로 출발\n[17:30] 뮌헨 도착\n\n독일에 오신걸 환영합니다. ★\n호텔 투숙 및 휴식"
+   },
+   {
+    "day": 2,
+    "meals": {
+     "lunch": "ML_TP_003",
+     "dinner": "ML_TP_003",
+     "breakfast": "ML_TP_002"
+    },
+    "spots": [
+     "첼암제",
+     "첼암제 유람선"
+    ],
+    "title": "첼암제 · 첼암제 유람선",
+    "cities": [
+     "첼암제"
+    ],
+    "hotels": [
+     "호텔 티롤러호프 첼암제"
+    ],
+    "routeText": "첼암제 - 첼암제 유람선",
+    "description": "호텔 조식 후\n전용차량 이용하여 첼암제로 이동 (약 3시간 소요)\n석식 후 호텔 투숙 및 휴식"
+   },
+   {
+    "day": 3,
+    "meals": {
+     "lunch": "ML_TP_003",
+     "dinner": "ML_TP_003",
+     "breakfast": "ML_TP_002"
+    },
+    "spots": [
+     "크림믈 폭포",
+     "그로스글러크너"
+    ],
+    "title": "크림믈 폭포 · 그로스글러크너",
+    "cities": [
+     "잘츠부르크",
+     "그로스글로크너"
+    ],
+    "hotels": [
+     "호텔 크리스티아니아"
+    ],
+    "routeText": "잘츠부르크 - 그로스글로크너 - 크림믈 폭포 - 그로스글러크너",
+    "description": "호텔 조식 후\n전용차량 이용하여 크림믈 폭포로 이동 (약 1시간 소요)\n전용차량 이용하여 그로스글로크너 전망대로 이동 (약 2시간 30분 소요)\n전용차량 이용하여 돌로미티 알타 바디아의 산악 휴양 마을인 \"라빌라(La villa)\"로 이동 (약 3시간 소요)\n\n호텔 투숙 및 휴식\n\n※안내사항\n돌로미티 지역 호텔은 더블베드의 비율이 높으며, 트윈베드로 제공되더라도 하나의 침대 프레임에 싱글 매트리가 2개가 들어가는 저먼 트윈(German Twin) 타입으로 제공될 수 있습니다."
+   },
+   {
+    "day": 4,
+    "meals": {
+     "lunch": "ML_TP_003",
+     "dinner": "ML_TP_003",
+     "breakfast": "ML_TP_002"
+    },
+    "spots": [
+     "트레치메 디 라바레도",
+     "트레치메 하이킹 코스(일반)",
+     "코르티나 담페초 시내관광"
+    ],
+    "title": "트레치메 디 라바레도 · 트레치메 하이킹 코스(일반) · 코르티나 담페초 시내관광",
+    "cities": [
+     "코르티나담페초"
+    ],
+    "hotels": [
+     "호텔 크리스티아니아"
+    ],
+    "routeText": "코르티나담페초 - 트레치메 디 라바레도 - 트레치메 하이킹 코스(일반) - 코르티나 담페초 시내관광",
+    "description": "호텔 조식 후\n전용차량 이용하여 트레치메로 이동 (약 1시간 소요)\n전용차량 이용하여 코르티나 담페초로 이동하며 [미주리나 호수] 경관 감상\n전용차량 이용하여 라빌라로 이동 (약 1시간 소요)\n호텔 투숙 및 휴식"
+   },
+   {
+    "day": 5,
+    "meals": {
+     "lunch": "ML_TP_003",
+     "dinner": "ML_TP_003",
+     "breakfast": "ML_TP_002"
+    },
+    "spots": [
+     "라가주오이 산장 & 전망대",
+     "라가주오이 하이킹(일반)",
+     "친퀘토리",
+     "친퀘토리 하이킹(일반)"
+    ],
+    "title": "라가주오이 산장 & 전망대 · 라가주오이 하이킹(일반) · 친퀘토리",
+    "cities": [
+     "코르티나담페초"
+    ],
+    "hotels": [
+     "호텔 크리스티아니아"
+    ],
+    "routeText": "코르티나담페초 - 라가주오이 산장 & 전망대 - 라가주오이 하이킹(일반) - 친퀘토리 - 친퀘토리 하이킹(일반)",
+    "description": "호텔 조식 후\n전용차량 이용하여 파소 팔자레고로 이동(약 30분 소요)\n케이블카 탑승하여 라가주오이로 이동\n케이블카 탑승하여 파소 팔자레고로 하산\n바이타 바이 데 도네스로 이동(약 40분 소요) 하여 체어리프트 탑승 후 친퀘토리로 이동\n전용차량 이용하여 라빌라로 이동(약 1시 소요)\n호텔 투숙 및 휴식"
+   },
+   {
+    "day": 6,
+    "meals": {
+     "lunch": "ML_TP_003",
+     "dinner": "ML_TP_003",
+     "breakfast": "ML_TP_002"
+    },
+    "spots": [
+     "세체다",
+     "세체다 전망대",
+     "오르티세이 마을관광",
+     "인스브루크 시내관광"
+    ],
+    "title": "세체다 · 세체다 전망대 · 오르티세이 마을관광",
+    "cities": [
+     "오르티세이",
+     "인스브루크"
+    ],
+    "hotels": [
+     "호텔 다스 인스브루크"
+    ],
+    "routeText": "오르티세이 - 인스브루크 - 세체다 - 세체다 전망대 - 오르티세이 마을관광 - 인스브루크 시내관광",
+    "description": "호텔 조식 후\n전용차량 이용하여 오르티세이로 이동 (약 1시간 소요)\n- 케이블카 탑승하여 세체다 정상으로 이동\n전용차량 이용하여 인스부르크로 이동 (약 2시간 30분 소요)\n석식 후 호텔 투숙 및 휴식"
+   },
+   {
+    "day": 7,
+    "meals": {
+     "lunch": "ML_TP_003",
+     "dinner": "ML_TP_003",
+     "breakfast": "ML_TP_002"
+    },
+    "spots": [
+     "헤렌인 셀 유람선",
+     "헤렌킴제 성",
+     "독일 양조장 레스토랑"
+    ],
+    "title": "헤렌인 셀 유람선 · 헤렌킴제 성 · 독일 양조장 레스토랑",
+    "cities": [
+     "뮌헨"
+    ],
+    "hotels": [
+     "힐튼 뮌헨 시티"
+    ],
+    "routeText": "뮌헨 - 헤렌인 셀 유람선 - 헤렌킴제 성 - 독일 양조장 레스토랑",
+    "description": "호텔 조식 후\n전용차량 이용하여 킴제 호수 선착장으로 이동 (약 2시간 소요)\n유람선 탑승하여 헤렌인셀 섬으로 이동\n유람선으로 선착장 복귀 하여\n전용 차량 이용하여 뮌헨으로 이동 (약 1시간 30분 소요)\n석식 후 호텔 투숙 및 휴식"
+   },
+   {
+    "day": 8,
+    "meals": {
+     "lunch": "ML_TP_001",
+     "dinner": "ML_TP_001",
+     "breakfast": "ML_TP_002"
+    },
+    "spots": [
+     "뮌헨 시내관광"
+    ],
+    "title": "뮌헨 시내관광",
+    "cities": [
+     "뮌헨"
+    ],
+    "hotels": [],
+    "routeText": "뮌헨 - 뮌헨 시내관광",
+    "description": "호텔 조식 후 뮌헨 시내 관광\n공항으로 이동하여\n[15:55] 독일항공 LH718편의 인천 향발 항공 탑승"
+   },
+   {
+    "day": 9,
+    "meals": {
+     "lunch": "ML_TP_016",
+     "dinner": "ML_TP_016",
+     "breakfast": "ML_TP_016"
+    },
+    "spots": [],
+    "title": null,
+    "cities": [],
+    "hotels": [],
+    "routeText": "돌로미티",
+    "description": "돌로미티에서 일정을 마무리한 뒤 귀국 이동으로 이어갑니다."
+   }
+  ],
+  "deps": [
+   {
+    "date": "2027-06-17",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 13990000,
+    "child": null,
+    "evtNo": "OP202706170163",
+    "infant": null,
+    "status": "출발확정",
+    "carrier": "루프트한자"
+   },
+   {
+    "date": "2027-07-08",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 13490000,
+    "child": null,
+    "evtNo": "OP202707080155",
+    "infant": null,
+    "status": "집중예약",
+    "carrier": null
+   },
+   {
+    "date": "2027-07-21",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 13190000,
+    "child": null,
+    "evtNo": "OP202707210109",
+    "infant": null,
+    "status": "출발확정",
+    "carrier": null
+   },
+   {
+    "date": "2027-08-19",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 12990000,
+    "child": null,
+    "evtNo": "OP202708190146",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-09-16",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 13690000,
+    "child": null,
+    "evtNo": "OP202709160132",
+    "infant": null,
+    "status": "집중예약",
+    "carrier": null
+   }
+  ],
+  "idays": [
+   {
+    "day": 1,
+    "poi": "인천",
+    "city": "인천",
+    "hotel": "메르큐르 호텔 뮌헨 쥐트 메세 / 풀만 호텔 뮌헨",
+    "summary": "[11:40] 독일항공 LH719편 탑승하여 독일 뮌헨으로 출발\n[17:30] 뮌헨 도착\n\n독일에 오신걸 환영합니다. ★\n호텔 투숙 및 휴식"
+   },
+   {
+    "day": 2,
+    "poi": "첼암제 · 첼암제 유람선",
+    "city": "첼암제",
+    "hotel": "호텔 티롤러호프 첼암제",
+    "summary": "호텔 조식 후\n전용차량 이용하여 첼암제로 이동 (약 3시간 소요)\n석식 후 호텔 투숙 및 휴식"
+   },
+   {
+    "day": 3,
+    "poi": "크림믈 폭포 · 그로스글러크너",
+    "city": "잘츠부르크 / 그로스글로크너",
+    "hotel": "호텔 크리스티아니아",
+    "summary": "호텔 조식 후\n전용차량 이용하여 크림믈 폭포로 이동 (약 1시간 소요)\n전용차량 이용하여 그로스글로크너 전망대로 이동 (약 2시간 30분 소요)\n전용차량 이용하여 돌로미티 알타 바디아의 산악 휴양 마을인 \"라빌라(La villa)\"로 이동 (약 3시간 소요)\n\n호텔 투숙 및 휴식\n\n※안내사항\n돌로미티 지역 호텔은 더블베드의 비율이 높으며, 트윈베드로 제공되더라도 하나의 침대 프레임에 싱글 매트리가 2개가 들어가는 저먼 트윈(German Twin) 타입으로 제공될 수 있습니다."
+   },
+   {
+    "day": 4,
+    "poi": "트레치메 디 라바레도 · 트레치메 하이킹 코스(일반) · 코르티나 담페초 시내관광",
+    "city": "코르티나담페초",
+    "hotel": "호텔 크리스티아니아",
+    "summary": "호텔 조식 후\n전용차량 이용하여 트레치메로 이동 (약 1시간 소요)\n전용차량 이용하여 코르티나 담페초로 이동하며 [미주리나 호수] 경관 감상\n전용차량 이용하여 라빌라로 이동 (약 1시간 소요)\n호텔 투숙 및 휴식"
+   },
+   {
+    "day": 5,
+    "poi": "라가주오이 산장 & 전망대 · 라가주오이 하이킹(일반) · 친퀘토리",
+    "city": "코르티나담페초",
+    "hotel": "호텔 크리스티아니아",
+    "summary": "호텔 조식 후\n전용차량 이용하여 파소 팔자레고로 이동(약 30분 소요)\n케이블카 탑승하여 라가주오이로 이동\n케이블카 탑승하여 파소 팔자레고로 하산\n바이타 바이 데 도네스로 이동(약 40분 소요) 하여 체어리프트 탑승 후 친퀘토리로 이동\n전용차량 이용하여 라빌라로 이동(약 1시 소요)\n호텔 투숙 및 휴식"
+   },
+   {
+    "day": 6,
+    "poi": "세체다 · 세체다 전망대 · 오르티세이 마을관광",
+    "city": "오르티세이 / 인스브루크",
+    "hotel": "호텔 다스 인스브루크",
+    "summary": "호텔 조식 후\n전용차량 이용하여 오르티세이로 이동 (약 1시간 소요)\n- 케이블카 탑승하여 세체다 정상으로 이동\n전용차량 이용하여 인스부르크로 이동 (약 2시간 30분 소요)\n석식 후 호텔 투숙 및 휴식"
+   },
+   {
+    "day": 7,
+    "poi": "헤렌인 셀 유람선 · 헤렌킴제 성 · 독일 양조장 레스토랑",
+    "city": "뮌헨",
+    "hotel": "힐튼 뮌헨 시티",
+    "summary": "호텔 조식 후\n전용차량 이용하여 킴제 호수 선착장으로 이동 (약 2시간 소요)\n유람선 탑승하여 헤렌인셀 섬으로 이동\n유람선으로 선착장 복귀 하여\n전용 차량 이용하여 뮌헨으로 이동 (약 1시간 30분 소요)\n석식 후 호텔 투숙 및 휴식"
+   },
+   {
+    "day": 8,
+    "poi": "뮌헨 시내관광",
+    "city": "뮌헨",
+    "hotel": null,
+    "summary": "호텔 조식 후 뮌헨 시내 관광\n공항으로 이동하여\n[15:55] 독일항공 LH718편의 인천 향발 항공 탑승"
+   },
+   {
+    "day": 9,
+    "poi": null,
+    "city": null,
+    "hotel": null,
+    "summary": "돌로미티에서 일정을 마무리한 뒤 귀국 이동으로 이어갑니다."
+   }
+  ],
+  "rmkeys": [
+   "prePhoto",
+   "healSnapshots",
+   "placeNameSpellingReview"
+  ]
+ },
+ {
+  "id": "cmwr6tbr001rnatvyau1e7bke",
+  "src": "hanjintour",
+  "code": "KW42675",
+  "title": "체코 일주 7일 #소그룹여행 #체코일주 #맞춤여행",
+  "duration": null,
+  "airline": "대한항공",
+  "st": "pending",
+  "pd": "체코",
+  "sch": [
+   {
+    "day": 1,
+    "meals": {
+     "lunch": "기내식",
+     "dinner": "자유식",
+     "breakfast": null
+    },
+    "spots": null,
+    "title": null,
+    "cities": null,
+    "hotels": null,
+    "routeText": "체코 일주 7일 #소그룹여행 #체코일주 #맞춤여행 체코",
+    "description": "체코 일주 7일 #소그룹여행 #체코일주 #맞춤여행 체코에서 일정을 마무리한 뒤 귀국 이동으로 이어갑니다."
+   },
+   {
+    "day": 2,
+    "meals": {
+     "lunch": "자유식",
+     "dinner": "자유식",
+     "breakfast": "호텔식"
+    },
+    "spots": null,
+    "title": "프라하 · 틴 성모 마리아 교회 · 천문시계",
+    "cities": null,
+    "hotels": null,
+    "routeText": "프라하 - 틴 성모 마리아 교회 - 천문시계 - 바츨라프 광장 - 성 비투스 대성당 - 황금 소로 - 프라하 트램",
+    "description": "프라하와 틴 성모 마리아 교회를 둘러봅니다. 천문시계와 바츨라프 광장을 이어서 방문합니다."
+   },
+   {
+    "day": 3,
+    "meals": {
+     "lunch": "자유식",
+     "dinner": "자유식",
+     "breakfast": "호텔식"
+    },
+    "spots": null,
+    "title": "프라하 - 틴 성모 마리아 교회 - 천문시계 - 바츨라프 광장 - 성 비투스 대성당 - 황금 소로 - 프라하 트램",
+    "cities": null,
+    "hotels": null,
+    "routeText": "프라하 - 틴 성모 마리아 교회 - 천문시계 - 바츨라프 광장 - 성 비투스 대성당 - 황금 소로 - 프라하 트램",
+    "description": "_@@_호텔 조식 후 스냅작가 미팅 진행\n\n▣ 프라하 스냅촬영 (1시간 진행)\n\n_@@_구시가광장, 까를교에서 촬영진행\n※ 스냅 촬영시 짐을 개별적으로 보관해 주는 사람이 없으므로 개인소지품 도난에 유의하셔야 하므로 짐을 가볍게 가져오시는 것을 추천드립니다.\n_@@_스냅촬영 후 자유일정\n_@@_호텔 투숙 및 휴식"
+   },
+   {
+    "day": 4,
+    "meals": {
+     "lunch": "자유식",
+     "dinner": "자유식",
+     "breakfast": "호텔식"
+    },
+    "spots": null,
+    "title": "케른트너 거리 · 비엔나 국립 오페라 극장 · 슈테판 대성당",
+    "cities": null,
+    "hotels": null,
+    "routeText": "비엔나 - 케른트너 거리 - 비엔나 국립 오페라 극장 - 슈테판 대성당 - 성 패터 성당",
+    "description": "_@@_호텔 조식 후 기차역으로 개별이동\n\n▣ 프라하 출발 → 비엔나 도착(기차탑승)\n\n_@@_ 호텔로 개별 이동 후 짐 맡긴 후 가이드 미팅\n_@@_호텔 투숙 및 휴식"
+   },
+   {
+    "day": 5,
+    "meals": {
+     "lunch": "자유식",
+     "dinner": "자유식",
+     "breakfast": "호텔식"
+    },
+    "spots": null,
+    "title": "쉔부른 궁전과 정원 · 비엔나 국회의사당 · 빈 시청사",
+    "cities": null,
+    "hotels": null,
+    "routeText": "비엔나 - 쉔부른 궁전과 정원 - 비엔나 국회의사당 - 빈 시청사 - 호프부르크 왕궁 - 벨베데레 궁전",
+    "description": "_@@_호텔 조식 후 가이드미팅\n_@@_호텔 투숙 및 휴식\n_@@_ 개별석식 진행\n_@@_ 비엔나 중심에 있는 카를 성당에서 비발디 사계 앙상블 감상(포함)\n\n※ 티켓 마감시 날짜 혹은 공연이 변경될 수 있습니다."
+   },
+   {
+    "day": 6,
+    "meals": {
+     "lunch": "ML_TP_012",
+     "dinner": "ML_TP_012",
+     "breakfast": "호텔식"
+    },
+    "spots": null,
+    "title": "프라하 - 틴 성모 마리아 교회 - 천문시계 - 바츨라프 광장 - 성 비투스 대성당 - 황금 소로 - 프라하 트램",
+    "cities": null,
+    "hotels": null,
+    "routeText": "프라하 - 틴 성모 마리아 교회 - 천문시계 - 바츨라프 광장 - 성 비투스 대성당 - 황금 소로 - 프라하 트램",
+    "description": "프라하와 틴 성모 마리아 교회를 둘러봅니다. 천문시계와 바츨라프 광장을 이어서 방문합니다."
+   },
+   {
+    "day": 7,
+    "meals": {
+     "lunch": null,
+     "dinner": null,
+     "breakfast": "기내식"
+    },
+    "spots": null,
+    "title": "숙박 없음(귀국)",
+    "cities": null,
+    "hotels": null,
+    "routeText": "숙박 없음(귀국)",
+    "description": "숙박 없음에서 일정을 마무리한 뒤 귀국 이동으로 이어갑니다."
+   }
+  ],
+  "deps": [
+   {
+    "date": "2026-11-27",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5530200,
+    "child": null,
+    "evtNo": "OP20261127137",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": "대한항공"
+   },
+   {
+    "date": "2026-12-04",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5462800,
+    "child": null,
+    "evtNo": "OP20261204130",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": "대한항공"
+   },
+   {
+    "date": "2026-12-11",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5462800,
+    "child": null,
+    "evtNo": "OP20261211124",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": "대한항공"
+   },
+   {
+    "date": "2026-12-18",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5462800,
+    "child": null,
+    "evtNo": "OP20261218100",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2026-12-25",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5462800,
+    "child": null,
+    "evtNo": "OP20261225067",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-01-08",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5562800,
+    "child": null,
+    "evtNo": "OP202701080094",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-01-15",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5562800,
+    "child": null,
+    "evtNo": "OP202701150095",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-01-22",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5562800,
+    "child": null,
+    "evtNo": "OP202701220095",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-01-29",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5562800,
+    "child": null,
+    "evtNo": "OP202701290095",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-02-05",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5562800,
+    "child": null,
+    "evtNo": "OP202702050101",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-02-12",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5562800,
+    "child": null,
+    "evtNo": "OP202702120095",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-02-19",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5562800,
+    "child": null,
+    "evtNo": "OP202702190094",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-02-26",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5562800,
+    "child": null,
+    "evtNo": "OP202702260099",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-03-05",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5562800,
+    "child": null,
+    "evtNo": "OP202703050099",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-03-12",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5562800,
+    "child": null,
+    "evtNo": "OP202703120098",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-03-19",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5562800,
+    "child": null,
+    "evtNo": "OP202703190095",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-03-26",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5562800,
+    "child": null,
+    "evtNo": "OP202703260087",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-04-02",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5562800,
+    "child": null,
+    "evtNo": "OP202704020033",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-04-09",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5762800,
+    "child": null,
+    "evtNo": "OP202704090032",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-04-16",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5762800,
+    "child": null,
+    "evtNo": "OP202704160031",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-04-23",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6162800,
+    "child": null,
+    "evtNo": "OP202704230030",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-04-30",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6162800,
+    "child": null,
+    "evtNo": "OP202704300031",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-05-07",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5762800,
+    "child": null,
+    "evtNo": "OP202705070026",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-05-14",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5762800,
+    "child": null,
+    "evtNo": "OP202705140026",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-05-21",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5762800,
+    "child": null,
+    "evtNo": "OP202705210027",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-05-28",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5762800,
+    "child": null,
+    "evtNo": "OP202705280027",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-06-04",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5762800,
+    "child": null,
+    "evtNo": "OP202706040025",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-06-11",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5762800,
+    "child": null,
+    "evtNo": "OP202706110024",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-06-18",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5762800,
+    "child": null,
+    "evtNo": "OP202706180024",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-06-25",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5762800,
+    "child": null,
+    "evtNo": "OP202706250026",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-07-02",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5762800,
+    "child": null,
+    "evtNo": "OP202707020018",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-07-09",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5762800,
+    "child": null,
+    "evtNo": "OP202707090019",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-07-16",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6162800,
+    "child": null,
+    "evtNo": "OP202707160017",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-07-23",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6162800,
+    "child": null,
+    "evtNo": "OP202707230017",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-07-30",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6162800,
+    "child": null,
+    "evtNo": "OP202707300016",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-08-06",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6162800,
+    "child": null,
+    "evtNo": "OP202708060016",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-08-13",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5762800,
+    "child": null,
+    "evtNo": "OP202708130018",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-08-20",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5762800,
+    "child": null,
+    "evtNo": "OP202708200016",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-08-27",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5762800,
+    "child": null,
+    "evtNo": "OP202708270015",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-09-03",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5762800,
+    "child": null,
+    "evtNo": "OP202709030016",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-09-10",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 6162800,
+    "child": null,
+    "evtNo": "OP202709100016",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-09-17",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5762800,
+    "child": null,
+    "evtNo": "OP202709170015",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   },
+   {
+    "date": "2027-09-24",
+    "ibNo": null,
+    "obNo": null,
+    "adult": 5762800,
+    "child": null,
+    "evtNo": "OP202709240016",
+    "infant": null,
+    "status": "예약가능",
+    "carrier": null
+   }
+  ],
+  "idays": [
+   {
+    "day": 1,
+    "poi": null,
+    "city": null,
+    "hotel": "그랜디움 호텔 프라하",
+    "summary": "🧡 체코에 오신 걸 환영합니다. 🧡\n\n가이드 미팅 후 호텔 투숙 및 휴식"
+   },
+   {
+    "day": 2,
+    "poi": "프라하 · 틴 성모 마리아 교회 · 천문시계",
+    "city": "프라하",
+    "hotel": "그랜디움 호텔 프라하",
+    "summary": "호텔 조식 후\n호텔 투숙 및 휴식"
+   },
+   {
+    "day": 3,
+    "poi": null,
+    "city": null,
+    "hotel": "그랜디움 호텔 프라하",
+    "summary": "호텔 조식 후 스냅작가 미팅 진행\n\n▣ 프라하 스냅촬영 (1시간 진행)\n\n구시가광장, 까를교에서 촬영진행\n※ 스냅 촬영시 짐을 개별적으로 보관해 주는 사람이 없으므로   개인소지품 도난에 유의하셔야 하므로 짐을 가볍게 가져오시는 것을 추천드립니다.\n스냅촬영 후 자유일정\n호텔 투숙 및 휴식"
+   },
+   {
+    "day": 4,
+    "poi": "케른트너 거리 · 비엔나 국립 오페라 극장 · 슈테판 대성당",
+    "city": "비엔나",
+    "hotel": "오스트리아 트렌드 호텔 사보옌 비엔나",
+    "summary": "호텔 조식 후 기차역으로 개별이동\n\n▣ 프라하 출발 → 비엔나 도착(기차탑승)\n\n 호텔로 개별 이동 후 짐 맡긴 후 가이드 미팅\n호텔 투숙 및 휴식"
+   },
+   {
+    "day": 5,
+    "poi": "쉔부른 궁전과 정원 · 비엔나 국회의사당 · 빈 시청사",
+    "city": "비엔나",
+    "hotel": "오스트리아 트렌드 호텔 사보옌 비엔나",
+    "summary": "호텔 조식 후 가이드미팅\n호텔 투숙 및 휴식\n 개별석식 진행\n 비엔나 중심에 있는 카를 성당에서 비발디 사계 앙상블 감상(포함)\n\n※ 티켓 마감시 날짜 혹은 공연이 변경될 수 있습니다."
+   },
+   {
+    "day": 6,
+    "poi": null,
+    "city": null,
+    "hotel": null,
+    "summary": "호텔 조식 후 개별 자유시간\n▣ 가이드 미팅하여 공항으로 이동 후 개별 탑승 수속\n\n비엔나 출발"
+   },
+   {
+    "day": 7,
+    "poi": null,
+    "city": null,
+    "hotel": null,
+    "summary": "입국 수속 후 수하물 수령 후 해산\n\n- 즐거운 여행이 되셨기를 바랍니다\n\n※ 상기 일정은 계약 체결 시 예상하지 못한 부득이한 사정이 발생할 경우 여행자의 사전 동의절차를 거쳐 변경될 수 있습니다.\n주의 : 여행요금 입금은 한진관광 본사 계좌(예금주: ㈜한진관광)로만 입금을 받고 있습니다.\n개인 계좌로 입금은 일체 없으며, 여행사 직원을 사칭한 보이스피싱 등 피해가 발생할 수 있습니다.\n자세한 예약 확인 및 입금 조회는 홈페이지를 통하여 확인하실 수 있습니다."
+   }
+  ],
+  "rmkeys": [
+   "prePhoto",
+   "healSnapshots"
+  ]
+ }
+]
