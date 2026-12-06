@@ -53,8 +53,50 @@ export function isRecollectSupplierHost(url: string): boolean {
 
 export type RecollectStopReason = 'http_403' | 'http_429' | 'http_5xx' | 'empty_body' | 'network_error' | 'http_cap'
 
+/**
+ * 연결 실패(network_error)의 원인 기록 — 사장님 04:3x 「네트워크 오류 원인을 알 수 없다」.
+ * 남기는 것: 오류 이름·코드(대문자 식별자만)·짧게 자른 메시지(URL·쿼리·헤더 값 제거). 헤더·요청 본문·URL 쿼리는 남기지 않는다.
+ */
+export type RecollectStopDetail = { name?: string; code?: string; message?: string; cause?: { name?: string; code?: string; message?: string } }
+
+const SAFE_CODE_RE = /^[A-Za-z0-9_]{2,40}$/
+const SAFE_NAME_RE = /^[A-Za-z0-9_]{1,40}$/
+const MESSAGE_MAX = 120
+
+/** 메시지에서 URL·쿼리 조각·헤더/토큰 형태 값을 지우고 120자로 자른다 */
+export function sanitizeRecollectErrorMessage(raw: unknown): string | undefined {
+  if (typeof raw !== 'string' || !raw.trim()) return undefined
+  const t = raw
+    .replace(/https?:\/\/\S+/gi, '[url]')
+    // 민감 단어가 나오면 그 뒤는 전부 지운다(값이 공백으로 나뉘어도 남지 않게)
+    .replace(/\b(authorization|cookie|set-cookie|bearer|basic|x-[a-z0-9-]+|token|api[-_]?key|key|secret|password)\b.*$/i, '$1=[omitted]')
+    .replace(/[?&][^\s=&]+=[^\s&]*/g, '[query]')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return t.slice(0, MESSAGE_MAX) || undefined
+}
+
+function describeOne(e: unknown): { name?: string; code?: string; message?: string } {
+  if (!e || typeof e !== 'object') return typeof e === 'string' ? { message: sanitizeRecollectErrorMessage(e) } : {}
+  const o = e as { name?: unknown; code?: unknown; message?: unknown }
+  const out: { name?: string; code?: string; message?: string } = {}
+  if (typeof o.name === 'string' && SAFE_NAME_RE.test(o.name)) out.name = o.name
+  if (typeof o.code === 'string' && SAFE_CODE_RE.test(o.code)) out.code = o.code
+  const m = sanitizeRecollectErrorMessage(o.message)
+  if (m) out.message = m
+  return out
+}
+
+/** fetch 가 던진 오류에서 안전한 부분만 뽑는다(Node fetch 는 `TypeError: fetch failed` 의 cause 에 실제 코드가 있다) */
+export function describeRecollectFetchError(e: unknown): RecollectStopDetail {
+  const top = describeOne(e)
+  const c = e && typeof e === 'object' ? (e as { cause?: unknown }).cause : undefined
+  const cause = c != null ? describeOne(c) : undefined
+  return { ...top, ...(cause && Object.keys(cause).length > 0 ? { cause } : {}) }
+}
+
 export class RecollectHardStopError extends Error {
-  constructor(readonly reason: RecollectStopReason, readonly url: string) {
+  constructor(readonly reason: RecollectStopReason, readonly url: string, readonly detail?: RecollectStopDetail) {
     super(`recollect_hard_stop reason=${reason}`)
     this.name = 'RecollectHardStopError'
   }
@@ -68,7 +110,7 @@ export type RecollectCapturedResponse = {
   body: string
 }
 
-export type RecollectHttpLogRow = { url: string; status: number | null; at: string; stop?: RecollectStopReason }
+export type RecollectHttpLogRow = { url: string; status: number | null; at: string; stop?: RecollectStopReason; detail?: RecollectStopDetail }
 
 export type RecollectGuardDeps = {
   fetchImpl: typeof fetch
@@ -117,12 +159,12 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
 
   const stopOf = (url: string) => (perSupplier ? stoppedBySupplier.get(recollectSupplierOfUrl(url) ?? '') ?? null : stopped)
 
-  const stop = (reason: RecollectStopReason, url: string): never => {
+  const stop = (reason: RecollectStopReason, url: string, detail?: RecollectStopDetail): never => {
     if (!stopped) stopped = { reason, url }
     const sup = recollectSupplierOfUrl(url) ?? ''
     if (!stoppedBySupplier.has(sup)) stoppedBySupplier.set(sup, { reason, url })
-    log.push({ url, status: null, at: now().toISOString(), stop: reason })
-    throw new RecollectHardStopError(reason, url)
+    log.push({ url, status: null, at: now().toISOString(), stop: reason, ...(detail ? { detail } : {}) })
+    throw new RecollectHardStopError(reason, url, detail)
   }
 
   const waitHourly = async (sup: string) => {
@@ -158,9 +200,9 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
     let res: Response
     try {
       res = await deps.fetchImpl(input, { ...init, headers })
-    } catch {
+    } catch (e) {
       lastEndMs = now().getTime()
-      return stop('network_error', url)
+      return stop('network_error', url, describeRecollectFetchError(e))
     } finally {
       lastEndMs = now().getTime()
     }
