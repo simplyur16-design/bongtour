@@ -42,6 +42,9 @@ async function tickProductSalesPolicyCron() {
       return
     }
     const { prisma } = await import('@/lib/prisma')
+    // 승인 재수집(parse2-recollect-1206) 실행 중이면 이번 회차는 건너뛰고 다음 정기 시각에 돈다(봉실장 21:56)
+    const { deferIfRecollect1206Active } = await import('@/lib/parse2/recollect/active-1206')
+    if (await deferIfRecollect1206Active('product-sales-policy-cron', prisma)) return
     const { pickNextProductToCheck, runOneSalesPolicyCheck } = await import(
       '@/lib/product-sales-policy'
     )

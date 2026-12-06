@@ -230,6 +230,11 @@ async function tickRegisterPrePhotoHealOnlyCron(): Promise<void> {
     console.warn('[register-pre-photo-heal-only-cron] skip: DATABASE_URL')
     return
   }
+  // 승인 재수집(parse2-recollect-1206) 실행 중이면 이번 회차는 건너뛴다(봉실장 21:56) — lib/parse2/recollect/active-1206.ts
+  {
+    const { deferIfRecollect1206Active } = await import('@/lib/parse2/recollect/active-1206')
+    if (await deferIfRecollect1206Active('register-pre-photo-heal-only-cron')) return
+  }
   // REGRESSION-FREEZE[register-pre-photo-ingest-db-budget]: ingest 중 heal-only 스킵 — manifest
   if (ingestNightTickRunning) {
     console.log('[register-pre-photo-heal-only-cron] skip: ingest night tick running')
@@ -293,6 +298,11 @@ async function tickRegisterPrePhotoIngestNightCron(): Promise<void> {
   if (!(process.env.DATABASE_URL ?? '').trim()) {
     console.warn('[register-pre-photo-self-heal-cron] skip: DATABASE_URL')
     return
+  }
+  // 승인 재수집(parse2-recollect-1206) 실행 중이면 이번 회차는 건너뛴다(봉실장 21:56) — lib/parse2/recollect/active-1206.ts
+  {
+    const { deferIfRecollect1206Active } = await import('@/lib/parse2/recollect/active-1206')
+    if (await deferIfRecollect1206Active('register-pre-photo-ingest-night-cron')) return
   }
   const yieldCheck = await registerIngestShouldYieldToEsimSms()
   if (yieldCheck.skip) {
