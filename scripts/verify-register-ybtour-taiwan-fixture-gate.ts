@@ -1,4 +1,5 @@
-/**
+/** REGRESSION-FREEZE[ybtour-register-taiwan-live-gate] (실서버 → 녹화 재생 대체)
+ *
  * ybtour 대만 CIP1107 — tour-detail 선택관광·shopInfo 쇼핑 + 미리보기 gate, 저장 원문(fixture) 재생판.
  * 기존 scripts/verify-register-ybtour-taiwan-live-gate.ts 와 입력·단언이 같다(공급사 실서버 호출만 fixture 재생으로 바꿈).
  * 사장님 2026-12-06 21:23 「실서버 호출은 저장 원문 테스트로 바꿔」, 봉실장 21:38 (a) 단언 유지.

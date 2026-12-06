@@ -20,8 +20,11 @@ import { createRecordingFetch, type RecordedExchange, type SupplierFixtureFile }
 /** 상한·정지로 끝난 회차의 응답(재생 테스트는 안 씀) — 다음 회차가 같은 URL 을 다시 치지 않게 seed 로 쓴다 */
 export const YBTOUR_TAIWAN_GATE_PARTIAL = `${YBTOUR_TAIWAN_GATE_FIXTURE}.partial.json`
 
-/** 총 상한 10 (봉실장 22:12 결정: 22:10 회차가 상한 4에서 정지 → 총 10, 사장님 22:06 '지금그냥해' 범위) */
-export const YBTOUR_GATE_RECORD_CALL_CAP = 10
+/**
+ * 이번 회차 새 호출 상한(부분 녹화 seed 재사용분은 안 셈).
+ * 이력: 22:10 상한 4 정지(응답 버려짐) → 22:16 총 10 정지(10건 partial 저장) → 봉실장 22:19 '저장 10건 재사용 + 신규 최대 6회'(사장님 22:06 '지금그냥해').
+ */
+export const YBTOUR_GATE_RECORD_CALL_CAP = 6
 export const YBTOUR_GATE_RECORD_GAP_MIN_MS = 4_000
 export const YBTOUR_GATE_RECORD_GAP_MAX_MS = 7_000
 /** 노랑풍선 승인 시간대 13~15시 KST */
@@ -38,28 +41,42 @@ export function insideYbtourRecordWindow(now: Date): boolean {
   return h >= YBTOUR_GATE_RECORD_WINDOW_KST.startHour && h < YBTOUR_GATE_RECORD_WINDOW_KST.endHour
 }
 
-async function main() {
-  if (existsSync(YBTOUR_TAIWAN_GATE_FIXTURE)) {
-    console.log(JSON.stringify({ ok: false, why: 'fixture_exists', calls: 0 }))
-    return
-  }
-  const override = process.argv.find((a) => a.startsWith('--window-override='))?.slice('--window-override='.length).trim() || null
-  if (!insideYbtourRecordWindow(new Date()) && !override) {
-    console.log(JSON.stringify({ ok: false, why: 'outside_13_15_kst', calls: 0 }))
-    process.exitCode = 2
-    return
-  }
-  const seed: RecordedExchange[] = existsSync(YBTOUR_TAIWAN_GATE_PARTIAL)
-    ? (JSON.parse(readFileSync(YBTOUR_TAIWAN_GATE_PARTIAL, 'utf8')) as SupplierFixtureFile).exchanges
+export type YbtourGateRecordResult = {
+  ok: boolean
+  why: string
+  calls: number
+  seeded: number
+  stop: ReturnType<ReturnType<typeof createRecordingFetch>['stopped']>
+  urls: string[]
+  assertionError: string | null
+}
+
+/**
+ * 녹화 1회. 부분 녹화(partialPath)가 있으면 seed 로 재사용(같은 요청 재호출 0), 정지하면 seed+이번 응답을 partialPath 에 다시 저장.
+ * 끝까지 가면 fixturePath 에 전체를 쓴다. 시간대 검사는 main() 에서만.
+ */
+export async function runYbtourGateRecording(opts: {
+  fetchImpl: typeof fetch
+  partialPath: string
+  fixturePath: string
+  callCap: number
+  windowOverride?: string | null
+  sleep?: (ms: number) => Promise<void>
+  random?: () => number
+}): Promise<YbtourGateRecordResult> {
+  const seed: RecordedExchange[] = existsSync(opts.partialPath)
+    ? (JSON.parse(readFileSync(opts.partialPath, 'utf8')) as SupplierFixtureFile).exchanges
     : []
   const original = globalThis.fetch
   const rec = createRecordingFetch({
     seed,
-    fetchImpl: original.bind(globalThis),
-    callCap: YBTOUR_GATE_RECORD_CALL_CAP,
+    fetchImpl: opts.fetchImpl,
+    callCap: opts.callCap,
     gapMinMs: YBTOUR_GATE_RECORD_GAP_MIN_MS,
     gapMaxMs: YBTOUR_GATE_RECORD_GAP_MAX_MS,
     userAgent: FIXED_UA,
+    ...(opts.sleep ? { sleep: opts.sleep } : {}),
+    ...(opts.random ? { random: opts.random } : {}),
   })
   globalThis.fetch = rec.fetch
   let assertionError: string | null = null
@@ -71,32 +88,56 @@ async function main() {
     globalThis.fetch = original
   }
   const stopped = rec.stopped()
-  const summary = {
+  const base = {
     calls: rec.calls(),
+    seeded: seed.length,
     stop: stopped,
-    urls: rec.exchanges().map((x) => `${x.status} ${x.url}`),
+    urls: rec.exchanges().slice(seed.length).map((x) => `${x.status} ${x.url}`),
     assertionError,
   }
   if (stopped) {
-    mkdirSync(path.dirname(YBTOUR_TAIWAN_GATE_PARTIAL), { recursive: true })
-    writeFileSync(
-      YBTOUR_TAIWAN_GATE_PARTIAL,
-      JSON.stringify({ description: 'partial (정지 회차)', recordedAt: new Date().toISOString(), calls: rec.calls(), exchanges: rec.exchanges() }, null, 1),
-    )
-    console.log(JSON.stringify({ ok: false, why: 'stopped_no_fixture_written', ...summary }))
-    process.exitCode = 3
-    return
+    mkdirSync(path.dirname(opts.partialPath), { recursive: true })
+    const partial: SupplierFixtureFile = {
+      description: 'partial (정지 회차) — 재생 테스트는 안 씀, 다음 회차 seed',
+      recordedAt: new Date().toISOString(),
+      calls: seed.length + rec.calls(),
+      exchanges: rec.exchanges(),
+    }
+    writeFileSync(opts.partialPath, JSON.stringify(partial, null, 1))
+    return { ok: false, why: 'stopped_no_fixture_written', ...base }
   }
   const file: SupplierFixtureFile = {
     description: 'ybtour CIP1107-260624ZE00 대만 gate 원문 1회 녹화 (verify-register-ybtour-taiwan-fixture-gate.ts 재생용)',
     recordedAt: new Date().toISOString(),
-    ...(override ? { windowOverride: override } : {}),
-    calls: rec.calls(),
+    ...(opts.windowOverride ? { windowOverride: opts.windowOverride } : {}),
+    calls: seed.length + rec.calls(),
     exchanges: rec.exchanges(),
   }
-  mkdirSync(path.dirname(YBTOUR_TAIWAN_GATE_FIXTURE), { recursive: true })
-  writeFileSync(YBTOUR_TAIWAN_GATE_FIXTURE, JSON.stringify(file, null, 1))
-  console.log(JSON.stringify({ ok: !assertionError, why: assertionError ? 'recorded_but_assertion_failed' : 'recorded', ...summary }))
+  mkdirSync(path.dirname(opts.fixturePath), { recursive: true })
+  writeFileSync(opts.fixturePath, JSON.stringify(file, null, 1))
+  return { ok: !assertionError, why: assertionError ? 'recorded_but_assertion_failed' : 'recorded', ...base }
+}
+
+async function main() {
+  if (existsSync(YBTOUR_TAIWAN_GATE_FIXTURE)) {
+    console.log(JSON.stringify({ ok: false, why: 'fixture_exists', calls: 0 }))
+    return
+  }
+  const override = process.argv.find((a) => a.startsWith('--window-override='))?.slice('--window-override='.length).trim() || null
+  if (!insideYbtourRecordWindow(new Date()) && !override) {
+    console.log(JSON.stringify({ ok: false, why: 'outside_13_15_kst', calls: 0 }))
+    process.exitCode = 2
+    return
+  }
+  const r = await runYbtourGateRecording({
+    fetchImpl: globalThis.fetch.bind(globalThis),
+    partialPath: YBTOUR_TAIWAN_GATE_PARTIAL,
+    fixturePath: YBTOUR_TAIWAN_GATE_FIXTURE,
+    callCap: YBTOUR_GATE_RECORD_CALL_CAP,
+    windowOverride: override,
+  })
+  console.log(JSON.stringify(r))
+  if (!r.ok) process.exitCode = 3
 }
 
 if (process.argv[1] && /record-ybtour-taiwan-gate-fixture/.test(process.argv[1])) {
