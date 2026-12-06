@@ -4,7 +4,11 @@
  * 앞 요청이 던지면(막힘·연결 실패) 뒤 요청은 시작도 하지 않는다.
  * 간격: 한진·하나·노랑 4~7초, 그 밖의 공급사 5~8초(요청 사이에만). 재수집 러너 안에서는 가드(guard.ts)가 이미 간격을 두므로 중복해서 쉬지 않는다.
  */
-import { isRecollect1206OwnerContext } from '@/lib/parse2/recollect/active-1206'
+/**
+ * 이 파일은 화면(클라이언트) 번들로도 들어올 수 있다(modetour-departures ← supplier-listing-title-unacceptable ← admin/pending 화면).
+ * node:async_hooks 를 쓰는 active-1206.ts 를 여기서 import 하면 webpack 이 UnhandledSchemeError 로 빌드를 멈춘다(#259 배포 실패, 2026-12-07).
+ * 그래서 재수집 러너 안인지 여부는 active-1206.ts 가 불러올 때 등록하는 판정 함수(setSeqOwnerCheck)로만 받는다.
+ */
 
 export type SeqSupplier = 'hanatour' | 'hanjintour' | 'ybtour' | 'modetour' | 'verygoodtour' | 'kyowontour' | 'lottetour' | 'naeiltour'
 
@@ -26,10 +30,16 @@ export function setSupplierSeqSleep(fn: ((ms: number) => Promise<void>) | null):
   sleepOverride = fn
 }
 
+let ownerCheck: () => boolean = () => false
+/** 서버 전용 active-1206.ts 가 모듈 로드 때 호출한다. 등록 전(= 러너가 없는 프로세스)에는 항상 '러너 밖'이다 */
+export function setSeqOwnerCheck(fn: () => boolean): void {
+  ownerCheck = fn
+}
+
 /** 요청 사이 간격. 러너(가드가 간격을 둠)·단위 시험(VITEST) 안에서는 쉬지 않는다 */
 export async function seqGap(supplier: SeqSupplier, deps?: SeqDeps): Promise<void> {
   if (deps?.skipGap) return
-  if (!deps?.sleep && (isRecollect1206OwnerContext() || process.env.VITEST)) return
+  if (!deps?.sleep && (ownerCheck() || process.env.VITEST)) return
   const { minMs, maxMs } = seqGapRangeMs(supplier)
   const ms = minMs + Math.floor((deps?.random ?? Math.random)() * (maxMs - minMs + 1))
   await (deps?.sleep ?? sleepOverride ?? ((t: number) => new Promise<void>((r) => setTimeout(r, t))))(ms)

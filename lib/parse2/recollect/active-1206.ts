@@ -11,6 +11,7 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { PrismaClient } from '@prisma/client'
+import { setSeqOwnerCheck } from '@/lib/supplier-sequential'
 
 export const RECOLLECT_1206_RUN_STATE_KEY = 'parse2-recollect-1206:run'
 /** 2차 실행(trigger-1206b.ts) 실행 행 — 같은 미루기 규칙 */
@@ -41,6 +42,9 @@ export function runAsRecollect1206Owner<T>(fn: () => Promise<T>): Promise<T> {
 export function isRecollect1206OwnerContext(): boolean {
   return owner.getStore() === true
 }
+
+// 순차 발송 도구(화면 번들에도 들어올 수 있어 node:async_hooks 를 직접 못 가짐)에 러너 안 판정을 등록
+setSeqOwnerCheck(isRecollect1206OwnerContext)
 
 /** 실행 시작 표시. 돌려받은 함수를 부르면 끝 표시 + 붙잡아 둔 요청을 놓아준다 */
 export function markRecollect1206Active(): () => void {
