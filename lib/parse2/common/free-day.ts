@@ -6,7 +6,7 @@
  *  - 자유식(식사)은 자유일정이 아니다(정규식에 '자유식' 없음)
  *  - 환승·이동일은 자유일정이 아니다: lib/register-pre-photo-verify.ts:377 isRegisterScheduleMovementOrTransitDay (부분 자유시간일 때만 제외, 전일 자유는 유지)
  */
-import { placeCountryLabel } from '@/lib/parse2/common/places'
+import { isKoreaOrigin, placeCountryLabel, placeCountryOf } from '@/lib/parse2/common/places'
 import { hasValue, val, why, type Got, type Parse2Place } from '@/lib/parse2/common/spec'
 
 /** lib/register-schedule-day-summary-finalize.ts:848 와 같은 값(테스트가 일치를 확인) */
@@ -73,4 +73,26 @@ export function deriveDayStay(places: Parse2Place[]): Parse2Stay {
   const ctry = (last && hasValue(last.country) ? last.country : places.map((p) => p.country).find((c) => hasValue(c))) as Got<string> | undefined
   const country: Got<string> = ctry && hasValue(ctry) ? val(placeCountryLabel(ctry.value), ctry.src) : why('NOT_IN_RAW', '그날 장소에 나라 없음')
   return { city, country }
+}
+
+/**
+ * 공급사가 일차마다 준 도시 줄('A - B - C', 노랑풍선은 일정 TM 의 cityNm → ItineraryDay.city)에서 그날 머무는 도시·나라.
+ * 마지막 도시가 머무는 곳이다. 출국일처럼 도시 줄이 출발지뿐이고 숙소가 기내박이면 머무는 도시 없음(NOT_IN_RAW).
+ * 나라는 장소 사전(place-dict)에 있는 도시만 채우고, 없으면 상품 기본 나라로 대신하지 않고 사유를 남긴다.
+ */
+export function deriveStayFromCities(cityText: string | null | undefined, hotelText: string | null | undefined, isLastDay: boolean): Parse2Stay {
+  const S = { raw: 'db:ItineraryDay.city' }
+  const toks = String(cityText ?? '').split(/\s+-\s+/u).map((x) => x.trim()).filter(Boolean)
+  const last = toks[toks.length - 1]
+  if (!last) return { city: why('NOT_IN_RAW', '일차 도시 줄 없음', S), country: why('NOT_IN_RAW', '일차 도시 줄 없음', S) }
+  if (isKoreaOrigin(last)) {
+    if (!isLastDay && /기내\s*박|숙박\s*없음/u.test(String(hotelText ?? '')))
+      return { city: why('NOT_IN_RAW', '숙박 없음(기내박) — 그날 머무는 도시 없음', S), country: why('NOT_IN_RAW', '숙박 없음(기내박)', S) }
+    return { city: val(last, S), country: val(placeCountryLabel('korea'), S) }
+  }
+  const c = placeCountryOf(last)
+  return {
+    city: val(last, S),
+    country: c ? val(placeCountryLabel(c), { raw: 'dict:place-dict', path: last }) : why('NOT_IN_RAW', `장소 사전에 '${last}' 의 나라가 없음`, { raw: 'dict:place-dict', path: last }),
+  }
 }
