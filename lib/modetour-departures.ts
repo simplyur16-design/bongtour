@@ -422,22 +422,42 @@ async function fetchJson<T>(url: string, headers: HeadersInit): Promise<T> {
 }
 
 /**
- * group productNo(originUrl) + pId → GetProductDetailInfo 단건 fetch.
- * HTTP 실패 시 `ModetourB2cApiError` throw.
+ * 출발 1건(pId = 그 출발의 단체번호 groupNumber)의 GetProductDetailInfo 요청.
+ * 2026-12-07: 옛 코드는 productNo 를 상품 URL 의 단체번호로 고정하고 `&pId=` 만 붙였는데, 응답은 `&pId=` 를 따르지 않고 productNo 의 단체 상세만 돌려준다
+ * (AHP4017CDDP0SQ 출발 3개를 요청해도 3개 모두 원문 URL 단체 114774277 의 2026-12-01 상세가 왔다). 출발마다 productNo 를 그 출발의 pId 로 보낸다.
+ */
+export function buildModetourPidDetailRequest(pId: string): { url: string; headers: HeadersInit } | null {
+  const pid = String(pId ?? '').trim()
+  if (!/^\d+$/.test(pid) || pid === '0') return null
+  const base = MODETOUR_API_BASE.replace(/\/$/, '')
+  return {
+    url: `${base}/Package/GetProductDetailInfo?productNo=${encodeURIComponent(pid)}&companyNo=undefined&companyStaffNo=undefined`,
+    headers: toHeader(`https://www.modetour.com/package/${pid}`, pid),
+  }
+}
+
+/** 응답이 요청한 출발의 것인지 — 응답의 단체번호(groupNumber)가 있는데 pId 와 다르면 다른 출발의 상세다(그 값을 이 출발에 붙이지 않는다) */
+export function modetourPidDetailMatchesPid(detail: Record<string, unknown> | null | undefined, pId: string): boolean {
+  if (!detail) return false
+  const g = detail.groupNumber
+  if (g == null || String(g).trim() === '') return true
+  return String(g).trim() === String(pId).trim()
+}
+
+/**
+ * pId(출발) → GetProductDetailInfo 단건 fetch. productNo 는 그 출발의 pId.
+ * HTTP 실패 시 `ModetourB2cApiError` throw. 응답의 groupNumber 가 pId 와 다르면 null(다른 출발 값을 쓰지 않음).
+ * `originUrl` 은 호환용 — 더 이상 productNo 를 정하지 않는다.
  */
 export async function fetchModetourPidDetailInfo(
-  originUrl: string | null | undefined,
+  _originUrl: string | null | undefined,
   pId: string
 ): Promise<Record<string, unknown> | null> {
-  const productNo = parseProductNo(originUrl)
-  const pid = String(pId ?? '').trim()
-  if (!productNo || !pid) return null
-  const referer = originUrl?.trim() || `https://www.modetour.com/package/${productNo}`
-  const headers = toHeader(referer, productNo)
-  const detailUrlBase = `${MODETOUR_API_BASE.replace(/\/$/, '')}/Package/GetProductDetailInfo?productNo=${encodeURIComponent(productNo)}&companyNo=undefined&companyStaffNo=undefined`
-  const u = `${detailUrlBase}&pId=${encodeURIComponent(pid)}`
-  const r = await fetchJson<ModetourDetailInfoResponse>(u, headers)
-  return r.result ?? null
+  const req = buildModetourPidDetailRequest(pId)
+  if (!req) return null
+  const r = await fetchJson<ModetourDetailInfoResponse>(req.url, req.headers)
+  const detail = (r.result ?? null) as Record<string, unknown> | null
+  return modetourPidDetailMatchesPid(detail, pId) ? detail : null
 }
 
 /**
@@ -1156,10 +1176,16 @@ export async function collectModetourDepartureInputs(
   async function getPidDetail(pid: string): Promise<ModetourDetailInfoResponse['result'] | null> {
     if (pidCache.has(pid)) return pidCache.get(pid) ?? null
     try {
-      const u = `${detailUrlBase}&pId=${encodeURIComponent(pid)}`
-      const r = await fetchJson<ModetourDetailInfoResponse>(u, headers)
-      pidCache.set(pid, r.result ?? null)
-      return r.result ?? null
+      // 출발마다 productNo = 그 출발의 pId (상품 단체번호 + &pId= 는 응답이 같은 단체 상세로 돌아온다)
+      const req = buildModetourPidDetailRequest(pid)
+      if (!req) {
+        pidCache.set(pid, null)
+        return null
+      }
+      const r = await fetchJson<ModetourDetailInfoResponse>(req.url, req.headers)
+      const got = modetourPidDetailMatchesPid(r.result as Record<string, unknown> | null, pid) ? (r.result ?? null) : null
+      pidCache.set(pid, got)
+      return got
     } catch {
       pidCache.set(pid, null)
       return null
