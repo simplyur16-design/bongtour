@@ -16,7 +16,7 @@
 | 일차 장소명·나라 | 87/87 · 87/87 | 0 |
 | 일차 장소 도시 | 69/87 | 18행 AMBIGUOUS — 옛 저장 형식은 이동 줄과 방문지 줄이 따로 모여 있어 순서가 없음(lib/schedule-day-supplier-original.ts buildScheduleDaySupplierOriginalFromFactDay). 수정: 수집 때 방문지마다 city 저장(hanatourItnrSchdToFactDays → placeCities, 테스트 있음). 기존 행은 정기 수집 때 채워짐 |
 | 이미지 키워드(일정 장소에서만) | 장소 있는 일차마다 생성 | 상품명·제목·생성 문장 미사용(lib/parse2/common/stored.ts imageKeyword) |
-| 일차 설명(우리가 다시 쓴 글, 원문 사실과 어긋남) | 23/29 어긋남 0 | 6일차는 다른 일차 문장이 복사돼 원문에 없는 장소 언급 |
+| 일차 설명(우리가 다시 쓴 글, 원문 사실과 어긋남) | 23/29 어긋남 0 | 6개 일차는 다른 일차 문장이 복사돼 원문에 없는 장소 언급 |
 | 공급사 사진 주소 | 사진 칸 0건(Product.bgImage*·schedule image*·heroImageBundle) | rawMeta mustKnowItems 안내 글 1건에 이미지 태그 문자열(사진 칸 아님) |
 
 기존 코드가 저장하지 않던 칸(호텔 등급·주소, 미팅, 인솔자, 예약 안내, 아동 기준)은 새 칸이라 '빠짐'에 넣지 않음 — 필요하면 새 저장 칸 결정 필요.
