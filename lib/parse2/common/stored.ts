@@ -6,6 +6,12 @@
  */
 import { extractDayPlaces, isKoreaOrigin, placeCountryLabel } from './places'
 import { detectDomesticKoreaProduct } from '@/lib/register-ingest-reject-domestic-korea'
+import {
+  inferRegisterFactProductKindFromListingHaystack,
+  inferRegisterFactProductKindFromOriginUrl,
+  inferRegisterFactProductKindFromSupplierProductCode,
+} from '@/lib/register-facts/product-kind'
+import type { SupplierRegisterFactSource } from '@/lib/register-facts/types'
 import { isHealComposed } from '@/lib/parse2/hanjintour/parse'
 import { rawDayCountHints, rawFlightNoTokens } from '@/lib/parse2/common/validate'
 import {
@@ -245,6 +251,18 @@ export function storedDaysToSpec(
         ...(places.length ? {} : { placesReason: so == null && !d.routeText ? ('RAW_NOT_STORED' as const) : ('NOT_IN_RAW' as const) }),
       }
     })
+}
+
+/**
+ * 상품 유형: 기존 SSOT 순서 그대로 — 공급사 코드 3번째 글자(lib/register-facts/product-kind.ts:61) → 원문 URL(:84) → 제목(:48).
+ * air_hotel_free → 'airtel', 그 외 'package'.
+ */
+export function storedKind(supplier: SupplierRegisterFactSource, code: string, originUrl: string | null | undefined, title: string): Parse2Target {
+  const k =
+    inferRegisterFactProductKindFromSupplierProductCode(supplier, code) ??
+    (originUrl ? inferRegisterFactProductKindFromOriginUrl(supplier, originUrl) : null) ??
+    inferRegisterFactProductKindFromListingHaystack(title)
+  return k === 'air_hotel_free' ? 'airtel' : 'package'
 }
 
 /** 대상: 국내 판정은 기존 공통 SSOT(lib/register-ingest-reject-domestic-korea.ts detectDomesticKoreaProduct) 그대로 */
