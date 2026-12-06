@@ -1,5 +1,7 @@
 # 교정 회귀 얼림 — PR·main push 시 manifest 가드 일괄 실행 (배포 전 회귀 차단)
-# CI tier 는 4샤드. 검사 항목은 줄이지 않고, 잡 이름 freeze 는 샤드 결과를 모은다.
+# CI tier 는 16샤드(가드별 실측 시간 LPT 고정 배치 — scripts/regression-freeze-shard-weights.json).
+# 검사 항목은 줄이지 않고, 잡 이름 freeze 는 샤드 결과를 모은다. 샤드 수를 바꾸면 matrix·--shard ·/N·--shard-count 세 곳을 같이 바꾼다.
+# required check 이름 freeze-shard (1)~(4) 는 matrix 1~4 가 계속 만든다.
 name: Regression Freeze
 
 on:
@@ -35,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
       # vitest import chain may touch PrismaClient — CI has no .env; dummy URL is enough for module init
@@ -45,11 +47,17 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-          cache: npm
           package-manager-cache: false
-      - run: npm ci
-      - name: Run CI tier guards shard ${{ matrix.shard }}/4
-        run: npx tsx scripts/verify-regression-freeze.ts --tier ci --shard ${{ matrix.shard }}/4 --shard-report freeze-shard-report.json
+      # node_modules 캐시 — package-lock·prisma schema(postinstall prisma generate) 가 같을 때만 재사용, 아니면 npm ci
+      - id: node-modules-cache
+        uses: actions/cache@v5
+        with:
+          path: node_modules
+          key: freeze-node-modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'prisma/schema.prisma') }}
+      - if: steps.node-modules-cache.outputs.cache-hit != 'true'
+        run: npm ci
+      - name: Run CI tier guards shard ${{ matrix.shard }}/16
+        run: npx tsx scripts/verify-regression-freeze.ts --tier ci --shard ${{ matrix.shard }}/16 --shard-report freeze-shard-report.json
       - name: Upload shard coverage
         if: always()
         uses: actions/upload-artifact@v4
@@ -83,10 +91,15 @@ jobs:
         if: needs.freeze-reuse.outputs.skip != 'true'
         with:
           node-version: 22
-          cache: npm
           package-manager-cache: false
-      - run: npm ci
+      - id: node-modules-cache
         if: needs.freeze-reuse.outputs.skip != 'true'
+        uses: actions/cache/restore@v5
+        with:
+          path: node_modules
+          key: freeze-node-modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'prisma/schema.prisma') }}
+      - run: npm ci
+        if: needs.freeze-reuse.outputs.skip != 'true' && steps.node-modules-cache.outputs.cache-hit != 'true'
       - name: Shard jobs must succeed
         if: needs.freeze-reuse.outputs.skip != 'true'
         run: |
@@ -102,7 +115,7 @@ jobs:
           merge-multiple: false
       - name: Require every guard in exactly one shard
         if: needs.freeze-reuse.outputs.skip != 'true'
-        run: npx tsx scripts/verify-regression-freeze.ts --tier ci --check-shard-reports freeze-shard-reports --shard-count 4
+        run: npx tsx scripts/verify-regression-freeze.ts --tier ci --check-shard-reports freeze-shard-reports --shard-count 16
 
   # 결제·유심사·솔라피 실호출 없는 eSIM 동시성 회귀. Postgres 서비스에서만 실행.
   esim-concurrency:

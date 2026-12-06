@@ -9,7 +9,8 @@ import { markRecollect1206Active } from '@/lib/parse2/recollect/active-1206'
 import { runHanjinContent, type HanjinContentOps, type HanjinContentReport, type HanjinContentTarget } from '@/lib/parse2/recollect/run-1206c-hanjin-content'
 import { RECOLLECT_1206C_HANJIN1, RECOLLECT_1206C_HANJIN_REST } from '@/lib/parse2/recollect/trigger-1206c-hanjin'
 
-export const RECOLLECT_1206C_HANJIN_CONTENT_ID = 'parse2-recollect-1206c-hanjin-content2'
+/** content2 는 2026-12-07 03:25 메인 화면 앱이 안 그려져(empty_screen) 첫 상품에서 멈춘 채 실행 행이 닫혀 다시 못 쓴다 → 같은 대상 5개로 일회용 키 content3 */
+export const RECOLLECT_1206C_HANJIN_CONTENT_ID = 'parse2-recollect-1206c-hanjin-content3'
 /** 프랑스(패키지) · 스위스(패키지) · 이탈리아 돌로미티(테마여행) · 다뉴브 크루즈(독일/오스트리아/슬로바키아/헝가리) · 크로아티아 발칸(패키지) — 전부 등록 대기, 실행 때 DB 상태가 registered 면 건너뜀 */
 export const HANJIN_CONTENT_SAMPLE_CODES: readonly string[] = ['KW41C10', 'KW41285', 'KW41B02', 'KW42678', 'KW42693']
 

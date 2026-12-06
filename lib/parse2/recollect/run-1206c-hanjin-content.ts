@@ -68,6 +68,14 @@ export function apisPresent(raw: HanjintourScreenRaw): HanjinContentRow['apis'] 
 
 export const HANJIN_CONTENT_MAX_CONSECUTIVE_ERRORS = 3
 
+/**
+ * 내용 수집 때 화면 세션에 넘기는 옵션 — 상세 주소로 바로 진입(분류 번호 dspCtgNo 없음 → 메인·목록 화면을 열지 않는다).
+ * 달력·날짜 클릭 없음(months 0), 일정 탭 글자 읽기 없음, 내용 탭만 누름(contentTabs).
+ */
+export function hanjinContentCollectOptions(target: HanjinContentTarget): { gdsNo: string; evtNo: string; dspCtgNo: null; months: 0; schedule: false; contentTabs: true } {
+  return { gdsNo: target.code, evtNo: target.evtNo, dspCtgNo: null, months: 0, schedule: false, contentTabs: true }
+}
+
 export async function runHanjinContent(
   ops: HanjinContentOps,
   targets: readonly HanjinContentTarget[],

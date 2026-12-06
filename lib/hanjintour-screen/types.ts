@@ -75,4 +75,6 @@ export type HanjintourScreenBlockCapture = {
   at: string
   html: string | null
   png: Buffer | null
+  /** 이 화면에서 브라우저가 스스로 겪은 실패(요청 실패·화면 오류·콘솔 오류) 요약 — 원인 확인용, 주소는 쿼리 없이 */
+  diag?: string[]
 }
