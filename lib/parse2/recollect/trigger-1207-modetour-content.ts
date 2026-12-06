@@ -30,6 +30,21 @@ export const RECOLLECT_1207_MODETOUR_CONTENT = {
   priceCheckCode: MODETOUR_PRICE_CHECK_CODE,
 }
 
+/**
+ * 출발별 상세 요청 확인(#268 productNo=pId 수정 확인) — 요청 행 `parse2-recollect-1207-modetour-pidcheck:request`. 평생 1번.
+ * 내용 수집 없이 AHP4017CDDP0SQ 1상품의 미래 출발 최대 3개: 달력 1회 + pId 상세 1회씩 = 최대 4회. 상품 칸 DB 쓰기 0.
+ */
+export const RECOLLECT_1207_MODETOUR_PIDCHECK_ID = 'parse2-recollect-1207-modetour-pidcheck'
+export const RECOLLECT_1207_MODETOUR_PIDCHECK = {
+  runId: RECOLLECT_1207_MODETOUR_PIDCHECK_ID,
+  requestKey: `${RECOLLECT_1207_MODETOUR_PIDCHECK_ID}:request`,
+  runKey: `${RECOLLECT_1207_MODETOUR_PIDCHECK_ID}:run`,
+  reportKey: `${RECOLLECT_1207_MODETOUR_PIDCHECK_ID}/report.json`,
+  targets: [] as readonly ModetourContentTarget[],
+  priceCheckCode: MODETOUR_PRICE_CHECK_CODE,
+  priceTarget: MODETOUR_CONTENT_TARGETS.find((t) => t.code === MODETOUR_PRICE_CHECK_CODE)!,
+}
+
 /** 승인 간격: 모두투어 5~8초(사장님 지시 값) */
 export const MODETOUR_CONTENT_GAP = { modetour: { minMs: 5_000, maxMs: 8_000 } } as const
 /** 5상품×7 + 가격 1+3 = 39회. 코드 오류로 폭주하는 것을 막는 안전 상한(정상 실행의 2배 이상) */
@@ -47,7 +62,7 @@ export async function tickRecollect1207ModetourContent(
   db: StateClient,
   makeOps: (httpCalls: () => number) => ModetourContentOps,
   deps?: { fetchImpl?: typeof fetch; swapGlobalFetch?: boolean; sleep?: (ms: number) => Promise<void>; random?: () => number },
-  run = RECOLLECT_1207_MODETOUR_CONTENT,
+  run: typeof RECOLLECT_1207_MODETOUR_CONTENT & { priceTarget?: ModetourContentTarget } = RECOLLECT_1207_MODETOUR_CONTENT,
 ): Promise<ModetourContentTickResult> {
   const req = await db.scraperSupplierState.findUnique({ where: { supplierKey: run.requestKey } })
   if (!req?.lastStartedAt) return { ran: false, why: 'not_requested' }
@@ -74,7 +89,7 @@ export async function tickRecollect1207ModetourContent(
   const prevGlobal = globalThis.fetch
   if (swap) globalThis.fetch = guard.fetch
   try {
-    const report = await runAsRecollect1206Owner(() => runModetourContent(makeOps(() => guard.callCount()), run.targets, { runId: run.runId, reportKey: run.reportKey, priceCheckCode: run.priceCheckCode }))
+    const report = await runAsRecollect1206Owner(() => runModetourContent(makeOps(() => guard.callCount()), run.targets, { runId: run.runId, reportKey: run.reportKey, priceCheckCode: run.priceCheckCode, ...(run.priceTarget ? { priceTarget: run.priceTarget } : {}) }))
     return { ran: true, report }
   } finally {
     if (swap) globalThis.fetch = prevGlobal

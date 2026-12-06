@@ -453,11 +453,16 @@ export async function fetchModetourPidDetailInfo(
   _originUrl: string | null | undefined,
   pId: string
 ): Promise<Record<string, unknown> | null> {
+  const detail = await fetchModetourPidDetailRaw(pId)
+  return modetourPidDetailMatchesPid(detail, pId) ? detail : null
+}
+
+/** pId 상세 응답 그대로(단체번호 일치 검사 없음) — 재수집 확인 러너가 불일치 사실을 보고서에 남기려고 쓴다. 요청 규칙은 같다(1회). */
+export async function fetchModetourPidDetailRaw(pId: string): Promise<Record<string, unknown> | null> {
   const req = buildModetourPidDetailRequest(pId)
   if (!req) return null
   const r = await fetchJson<ModetourDetailInfoResponse>(req.url, req.headers)
-  const detail = (r.result ?? null) as Record<string, unknown> | null
-  return modetourPidDetailMatchesPid(detail, pId) ? detail : null
+  return (r.result ?? null) as Record<string, unknown> | null
 }
 
 /**

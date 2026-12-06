@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { RecollectHardStopError } from '@/lib/parse2/recollect/guard'
 import { runModetourContent, stripModetourImages, type ModetourContentOps } from '@/lib/parse2/recollect/run-1207-modetour-content'
-import { RECOLLECT_1207_MODETOUR_CONTENT, tickRecollect1207ModetourContent, MODETOUR_CONTENT_TARGETS, MODETOUR_PRICE_CHECK_CODE } from '@/lib/parse2/recollect/trigger-1207-modetour-content'
+import { RECOLLECT_1207_MODETOUR_CONTENT, RECOLLECT_1207_MODETOUR_PIDCHECK, tickRecollect1207ModetourContent, MODETOUR_CONTENT_TARGETS, MODETOUR_PRICE_CHECK_CODE } from '@/lib/parse2/recollect/trigger-1207-modetour-content'
 
 // 공급사 호출 0 — 가짜 DB·가짜 수집기·가짜 저장소만.
 type Row = { supplierKey: string; lastStartedAt: Date | null; lastFinishedAt: Date | null }
@@ -117,5 +117,52 @@ describe('트리거', () => {
     expect(rows.get(RECOLLECT_1207_MODETOUR_CONTENT.runKey)?.lastFinishedAt).not.toBeNull()
     const b = await tickRecollect1207ModetourContent(db, () => ops, { swapGlobalFetch: false })
     expect(b).toEqual({ ran: false, why: 'already_claimed' })
+  })
+})
+
+describe('모두투어 출발별 상세 요청 확인(pidcheck) — 평생 1회 새 키, 내용 수집 없이 가격 확인만', () => {
+  it('키·대상: AHP4017CDDP0SQ 1상품, 내용 수집 대상 0', () => {
+    expect(RECOLLECT_1207_MODETOUR_PIDCHECK.requestKey).toBe('parse2-recollect-1207-modetour-pidcheck:request')
+    expect(RECOLLECT_1207_MODETOUR_PIDCHECK.runKey).toBe('parse2-recollect-1207-modetour-pidcheck:run')
+    expect(RECOLLECT_1207_MODETOUR_PIDCHECK.reportKey).toBe('parse2-recollect-1207-modetour-pidcheck/report.json')
+    expect(RECOLLECT_1207_MODETOUR_PIDCHECK.targets).toHaveLength(0)
+    expect(RECOLLECT_1207_MODETOUR_PIDCHECK.priceTarget.code).toBe('AHP4017CDDP0SQ')
+  })
+  it('요청은 달력 1회 + pId 상세 최대 3회뿐이고 내용 수집·원문 저장(modetour/)은 없다', async () => {
+    const { ops, puts, opened, prices } = makeOps()
+    const run = RECOLLECT_1207_MODETOUR_PIDCHECK
+    const r = await runModetourContent(ops, run.targets, { runId: run.runId, reportKey: run.reportKey, priceCheckCode: run.priceCheckCode, priceTarget: run.priceTarget })
+    expect(opened).toHaveLength(0)
+    expect(prices).toEqual(['calendar', '1', '2', '3'])
+    expect(r.priceCheck).toMatchObject({ code: 'AHP4017CDDP0SQ', status: 'saved', pIds: ['1', '2', '3'] })
+    expect(r.jobsPlanned).toBe(0)
+    expect(r.dbProductWrites).toBe(0)
+    expect([...puts.keys()].filter((k) => k.startsWith('modetour/'))).toHaveLength(0)
+    expect([...puts.keys()].some((k) => k.startsWith('modetour-price/AHP4017CDDP0SQ/'))).toBe(true)
+  })
+  it('막힘 신호가 나면 그 자리에서 멈추고 다음 pId 는 요청하지 않는다', async () => {
+    const { ops, prices } = makeOps()
+    ops.fetchPidDetail = async (_u, pId) => {
+      prices.push(pId)
+      if (pId === '2') throw new RecollectHardStopError('http_429', 'https://b2c-api.modetour.com/x')
+      return { adult: 1 }
+    }
+    const run = RECOLLECT_1207_MODETOUR_PIDCHECK
+    const r = await runModetourContent(ops, run.targets, { runId: run.runId, reportKey: run.reportKey, priceCheckCode: run.priceCheckCode, priceTarget: run.priceTarget })
+    expect(r.stop?.reason).toBe('http_429')
+    expect(prices).toEqual(['calendar', '1', '2'])
+    expect(r.priceCheck?.status).toBe('stopped')
+  })
+  it('트리거: 새 키 요청 행이 있을 때만 평생 1번, 내용 수집 키와 섞이지 않는다', async () => {
+    const { rows, db } = fakeDb()
+    const { ops } = makeOps()
+    const run = RECOLLECT_1207_MODETOUR_PIDCHECK
+    expect((await tickRecollect1207ModetourContent(db, () => ops, { swapGlobalFetch: false }, run)).ran).toBe(false)
+    rows.set(RECOLLECT_1207_MODETOUR_CONTENT.requestKey, { supplierKey: RECOLLECT_1207_MODETOUR_CONTENT.requestKey, lastStartedAt: new Date(), lastFinishedAt: null })
+    expect((await tickRecollect1207ModetourContent(db, () => ops, { swapGlobalFetch: false }, run)).ran).toBe(false)
+    rows.set(run.requestKey, { supplierKey: run.requestKey, lastStartedAt: new Date(), lastFinishedAt: null })
+    expect((await tickRecollect1207ModetourContent(db, () => ops, { swapGlobalFetch: false }, run)).ran).toBe(true)
+    expect(rows.get(run.runKey)?.lastFinishedAt).not.toBeNull()
+    expect(await tickRecollect1207ModetourContent(db, () => ops, { swapGlobalFetch: false }, run)).toEqual({ ran: false, why: 'already_claimed' })
   })
 })
