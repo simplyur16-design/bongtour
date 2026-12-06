@@ -10,7 +10,6 @@
  *
  * REGRESSION-FREEZE[lottetour-calendar-month-concurrency]: parallel month fetch (local concurrency) — manifest
  */
-import { seqGap } from '@/lib/supplier-sequential'
 import {
   filterRowsBySupplierTripDuration,
   parseSupplierTripDurationLabel,

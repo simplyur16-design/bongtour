@@ -9,10 +9,15 @@ import {
   collectYbtourByGoodsApiDepartureInputsForUrl,
 } from '@/lib/ybtour-api-departures'
 import type { DepartureInput } from '@/lib/upsert-product-departures-ybtour'
+import type { YbtourStoredTier } from '@/lib/ybtour-api-departures'
 import type { SupplierTripDuration, SupplierTripDurationFilterStats } from '@/lib/supplier-trip-duration'
 
 /** 상품 기간(박·일) — 있으면 다른 기간 출발 제외, 없으면 지금 동작 + 섞임 경고 */
-export type YbtourCollectDurationOptions = { expectedTripDuration?: SupplierTripDuration | null }
+export type YbtourCollectDurationOptions = {
+  expectedTripDuration?: SupplierTripDuration | null
+  /** evCd → 저장된 아동·유아가(ybtour-sweep 이 DB 에서 읽음). 저장값이 빈 출발일만 evCd /price 요청 */
+  storedTierByEvCd?: ReadonlyMap<string, YbtourStoredTier>
+}
 
 export type YbtourPriceCollectSource = 'api' | 'e2e'
 
@@ -113,6 +118,7 @@ export async function collectYbtourPriceInputsWithE2eFallback(
       originCode,
       enrichEvCdPrice: process.env.YBTOUR_SKIP_EVCD_PRICE_ENRICH !== '1',
       expectedTripDuration: options?.expectedTripDuration ?? null,
+      ...(options?.storedTierByEvCd ? { storedTierByEvCd: options.storedTierByEvCd } : {}),
     })
     if (byGoods.inputs.length > 0) {
       return {

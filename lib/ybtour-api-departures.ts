@@ -553,9 +553,47 @@ function mergeYbtourEvCdPriceIntoDepartureInput(
   }
 }
 
+/** DB 에 이미 저장된 출발일별 아동·유아가(evCd 기준). 저장 쪽(upsert)은 들어온 값이 비면 이 값을 그대로 유지한다. */
+export type YbtourStoredTier = { childBedPrice: number | null; infantPrice: number | null }
+
+/**
+ * 아동·유아가 변동 재확인 주기(일). 저장값이 있는 출발일도 이 주기마다 한 번씩은 /price 를 다시 본다.
+ * null = 주기 재확인 꺼짐(저장값이 없는 출발일만 요청). 값은 12/8 02:00 실측 후 봉실장 결정 — 지금은 자리만 둔다.
+ */
+export const YBTOUR_EVCD_TIER_RECHECK_DAYS: number | null = null
+
+function positiveTier(v: number | null | undefined): boolean {
+  return v != null && Number.isFinite(v) && v > 0
+}
+
+/** 저장값이 아동·유아 둘 다 있으면(> 0) 요청 없이 저장값을 쓴다(upsert 가 유지). 하나라도 없으면 요청 */
+export function ybtourStoredTierComplete(t: YbtourStoredTier | null | undefined): boolean {
+  return !!t && positiveTier(t.childBedPrice) && positiveTier(t.infantPrice)
+}
+
+/**
+ * 출발일별 재확인 차례인지: evCd 해시를 주기로 나눈 나머지가 오늘(일 번호)의 나머지와 같으면 오늘 다시 본다.
+ * 상태를 저장하지 않아도 출발일마다 주기당 1번씩 고르게 돈다(스키마 변경 없음).
+ */
+export function ybtourEvCdTierRecheckDue(evCd: string, todayYmd: string, recheckDays: number | null | undefined): boolean {
+  if (recheckDays == null || !Number.isFinite(recheckDays) || recheckDays < 1) return false
+  const days = Math.floor(recheckDays)
+  const dayNo = Math.floor(Date.parse(`${todayYmd}T00:00:00.000Z`) / 86_400_000)
+  if (!Number.isFinite(dayNo)) return false
+  let h = 0
+  for (const ch of evCd) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return h % days === ((dayNo % days) + days) % days
+}
+
 export type YbtourEvCdPriceEnrichOptions = {
   concurrency?: number
   pauseMs?: number
+  /** evCd → 저장된 아동·유아가. 있으면 저장값이 빈 출발일만 요청한다(봉실장 06:24 결정) */
+  storedTierByEvCd?: ReadonlyMap<string, YbtourStoredTier>
+  /** 재확인 주기(일). 기본 YBTOUR_EVCD_TIER_RECHECK_DAYS */
+  tierRecheckDays?: number | null
+  /** 재확인 차례 계산용 오늘(YYYY-MM-DD, KST). 기본 오늘 */
+  todayYmd?: string
 }
 
 function ybtourEvCdPriceEnrichPauseMs(): number {
@@ -586,17 +624,25 @@ export async function enrichYbtourDepartureInputsWithEvCdPrice(
 
   // 사장님 규칙 '동시 1개'(봉실장 05:13): concurrency 옵션·환경값이 2 이상이어도 하나씩 보낸다(concurrency 는 읽기만 하고 무시)
   void concurrency
+  const stored = options?.storedTierByEvCd
+  const recheckDays = options?.tierRecheckDays !== undefined ? options.tierRecheckDays : YBTOUR_EVCD_TIER_RECHECK_DAYS
+  const todayYmd = options?.todayYmd ?? new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)
+  let sent = false
   for (let start = 0; start < out.length; start += 1) {
     const input = out[start]!
     const evCd = ybtourEvCdFromDepartureInput(input)
     if (!evCd) continue
     if (input.childBedPrice != null && input.infantPrice != null) continue
-    const price = await fetchYbtourEventPrice(evCd, referer)
-    if (price) out[start] = mergeYbtourEvCdPriceIntoDepartureInput(input, evCd, price)
-    if (start + 1 < out.length) {
+    // 저장값이 있는 출발일은 요청하지 않는다 — 아동·유아가는 비워 두고 upsert 가 저장값을 유지(upsert-product-departures-ybtour.ts resolveYbtourChildSlotPrice·pickPreservedInfantPriceYbtour)
+    if (stored && ybtourStoredTierComplete(stored.get(evCd)) && !ybtourEvCdTierRecheckDue(evCd, todayYmd, recheckDays)) continue
+    // 간격은 실제로 보낸 요청 사이에만 둔다
+    if (sent) {
       if (pauseMs >= 0) await sleepMs(pauseMs)
       else await seqGap('ybtour')
     }
+    sent = true
+    const price = await fetchYbtourEventPrice(evCd, referer)
+    if (price) out[start] = mergeYbtourEvCdPriceIntoDepartureInput(input, evCd, price)
   }
 
   return out
@@ -681,6 +727,9 @@ export type YbtourByGoodsCollectOptions = {
    * URL evCd 가 없거나 응답에 그 행이 없으면 거르지 않음(지금 동작 + 섞임 경고).
    */
   expectedTripDurationFromUrlEvCd?: boolean
+  /** evCd → 저장된 아동·유아가(정기 sweep 이 DB 에서 읽어 넘김). 저장값이 빈 출발일만 /price 요청 */
+  storedTierByEvCd?: ReadonlyMap<string, YbtourStoredTier>
+  tierRecheckDays?: number | null
 }
 
 /** goodsCd + by-goods 월 API — 180일 다출발 수집 (+ 선택 evCd /price 아동·유아). */
@@ -809,7 +858,10 @@ export async function collectYbtourByGoodsApiDepartureInputsForUrl(
     }
   }
   if (enrichEvCdPrice && inputs.length > 0) {
-    inputs = await enrichYbtourDepartureInputsWithEvCdPrice(inputs, referer)
+    inputs = await enrichYbtourDepartureInputsWithEvCdPrice(inputs, referer, {
+      ...(options?.storedTierByEvCd ? { storedTierByEvCd: options.storedTierByEvCd } : {}),
+      ...(options?.tierRecheckDays !== undefined ? { tierRecheckDays: options.tierRecheckDays } : {}),
+    })
     evCdPriceEnriched = true
   }
 

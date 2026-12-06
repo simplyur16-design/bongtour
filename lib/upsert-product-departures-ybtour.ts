@@ -59,6 +59,26 @@ function resolveYbtourChildSlotPrice(
   return pickPreservedChildInfantPriceYbtour(incoming, previous)
 }
 
+/**
+ * 노랑 evCd /price 보강 판정용 — 이 상품의 저장된 출발별 아동·유아가(evCd → 값). DB 읽기만.
+ * 보강 쪽(enrichYbtourDepartureInputsWithEvCdPrice)은 둘 다 있으면 요청하지 않고, 저장은 아래 upsert 가 기존값을 유지한다.
+ */
+export async function loadYbtourStoredTierByEvCd(
+  prisma: Pick<PrismaClient, 'productDeparture'>,
+  productId: string
+): Promise<Map<string, { childBedPrice: number | null; infantPrice: number | null }>> {
+  const rows = await prisma.productDeparture.findMany({
+    where: { productId, supplierDepartureCodeCandidate: { startsWith: 'ybtour:' } },
+    select: { supplierDepartureCodeCandidate: true, childBedPrice: true, infantPrice: true },
+  })
+  const out = new Map<string, { childBedPrice: number | null; infantPrice: number | null }>()
+  for (const r of rows) {
+    const evCd = String(r.supplierDepartureCodeCandidate ?? '').slice('ybtour:'.length).trim()
+    if (evCd) out.set(evCd, { childBedPrice: r.childBedPrice ?? null, infantPrice: r.infantPrice ?? null })
+  }
+  return out
+}
+
 /** 동일 상품의 다른 출발행·ProductPrice에서 유아 단가 후보를 찾는다(신규 출발일 행 보강). */
 export async function loadYbtourProductInfantFallback(
   prisma: PrismaClient,
