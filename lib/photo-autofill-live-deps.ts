@@ -9,6 +9,7 @@ import { sharedPexelsCallGuard } from '@/lib/register-photo-stock-rate-guard'
 import { findPhotoPoolByPlaceName, savePhotoFromUrl, savePhotoToPool } from '@/lib/photo-pool'
 import { parseImageDimensions, probeImageDimensions } from '@/lib/image-dimension-probe'
 import { searchNoAttributionCc0 } from '@/lib/photo-autofill-openverse'
+import { searchWikimediaCc0 } from '@/lib/photo-autofill-cc0'
 import { isBlockedAutoFillOrigin } from '@/lib/photo-autofill-blocked-origin'
 import { isPixabayStopped, searchPixabayCandidates } from '@/lib/pixabay-service'
 import { filterPixabayCandidatesByPlace, type ProductPlace } from '@/lib/pixabay-product-photo'
@@ -71,7 +72,15 @@ export type LiveDepsOptions = {
   countryKey?: string | null
   /** 다른 상품 일정에 이미 쓰인 우리 저장소 사진(같은 방문지) 찾기. 없으면 이 단계 생략. */
   lookupOwned?: AcquireDeps['lookupOwned']
+  /**
+   * 등록대기 자동 힐·채움 전용 ④ 마지막 단계 Wikimedia CC0·PD(사장님 2026-12-06 13:41 순서 확정). 공개 상품 경로는 넘기지 않는다.
+   * REGRESSION-FREEZE[pending-heal-wikimedia-last-1206] — manifest
+   */
+  wikimediaLastResort?: boolean
 }
+
+/** Wikimedia 저장본 폭(Commons 썸네일) — 원본 수십 MB 대신 이 폭으로 받는다 */
+export const WIKIMEDIA_THUMB_WIDTH = 2048
 
 export function pixabayPlace(destination: string, query: string, countryKey?: string | null): ProductPlace {
   const q = query.trim()
@@ -100,6 +109,12 @@ export function createLiveAcquireDeps(opts: LiveDepsOptions): AcquireDeps {
     // REGRESSION-FREEZE[photo-openverse-cc0-1127]: CC0·PD 단계는 Openverse(cc0·pdm, wikimedia 제외). Wikimedia 검색 없음(R03-25) — manifest
     searchCc0: (query, perPage) => searchNoAttributionCc0(query, perPage),
     ...(opts.lookupOwned ? { lookupOwned: opts.lookupOwned } : {}),
+    ...(opts.wikimediaLastResort
+      ? {
+          searchWikimediaPd: async (query: string, perPage: number) =>
+            (await searchWikimediaCc0(query, perPage, fetch, { thumbWidth: WIKIMEDIA_THUMB_WIDTH })).map((c) => ({ ...c, wikimediaPdLastResort: true })),
+        }
+      : {}),
     pause: () => sleep(AUTOFILL_PAUSE_BASE_MS + Math.floor(random() * AUTOFILL_PAUSE_JITTER_MS)),
     lookupPool: async (sight) => {
       if (typeof opts.prisma?.photoPool?.findMany !== 'function') return []

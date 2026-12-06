@@ -37114,7 +37114,7 @@
             "REGRESSION-FREEZE[photo-owned-first-1205]",
             "export function buildOwnedPhotoIndex",
             "export function ownedCandidatesForSight",
-            "if (!isPhotoPageLink(originalLink)) continue"
+            "if (originalLink && !isPhotoPageLink(originalLink)) continue"
           ]
         },
         {
@@ -37284,8 +37284,8 @@
           ]
         }
       ]
-    }
-    ,{
+    },
+    {
       "id": "photo-job-public-off-1206",
       "tier": [
         "prebuild",
@@ -37337,6 +37337,154 @@
             "            workDeadline,\n"
           ]
         }
+      ]
+    },
+    {
+      "id": "pending-heal-sources-1206",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "등록대기 힐 출처 순서·배선 교정(사장님 2026-12-06 12:30~12:32 '자동힐로 교정해서 등록되게하라'): 힐 deps 에 가진 사진(lookupOwned)·상품 나라(countryKey), 가진 사진은 원본 주소 없어도 후보(12/05 22:47), 풀 재사용 칸(PhotoPool)도 가진 사진 목록, 검색어는 '/ 묘사' 꼬리 뗀 첫 구간 우선, 후보 0건 사유는 no_candidates(부르지 않은 Pexels 한도 아님)",
+      "checks": [
+        {
+          "file": "lib/photo-gate-runner.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pending-heal-sources-1206]",
+            "countryKey: p.countryKey ?? null",
+            "lookupOwned: createOwnedPhotoLookup({ prisma, probe, excludeProductId: p.id })"
+          ]
+        },
+        {
+          "file": "lib/photo-autofill-acquire.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pending-heal-sources-1206]",
+            "if (tier !== 'owned' && !candidateOriginalLink(c)) {",
+            "export function slashHeadFirst",
+            "n !== 'pexels_limit' && n !== 'pexels_paused'"
+          ]
+        },
+        {
+          "file": "lib/photo-owned-reuse-1205.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pending-heal-sources-1206]",
+            "if (s === 'photopool' && host === 'pexels.com') return 'Pexels'"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/pending-heal-sources-1206.test.ts"
+      ]
+    },
+    {
+      "id": "pending-heal-gate-trial-1206",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "힐·자동 채움 후보는 넣기 전 등록 게이트(evaluateRegistrationPhotos)를 그대로 돌려 그 칸이 다시 막히면 넣지 않고(게이트 기준 불변), 넣는 사진의 판정 근거(title·tags·license·query·filledAt·via)를 칸에 저장해 다음 판정이 같은 근거를 본다(12/06 추적: 힐이 넣은 사진을 게이트가 source_meta_not_sight 로 다시 막음)",
+      "checks": [
+        {
+          "file": "lib/photo-gate-trial-1206.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pending-heal-gate-trial-1206]",
+            "export function dayPhotoGateTrial",
+            "export function coverPhotoGateTrial",
+            "evaluateRegistrationPhotos({"
+          ]
+        },
+        {
+          "file": "lib/photo-autofill-acquire.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pending-heal-gate-trial-1206]",
+            "gateTrial?: (photo: GateTrialPhoto) => readonly string[]",
+            "bump(`gate_${r}`)",
+            "bump(`stored_gate_${r}`)"
+          ]
+        },
+        {
+          "file": "lib/photo-heal.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pending-heal-gate-trial-1206]",
+            "gateTrial: (ph) => dayPhotoGateTrial(",
+            "gateTrial: (ph) => coverPhotoGateTrial("
+          ]
+        },
+        {
+          "file": "lib/photo-slot-apply.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pending-heal-gate-trial-1206]",
+            "...(photo.tags && photo.tags.length > 0 ? { tags: [...photo.tags] } : {}),",
+            "...(photo.alt ? { alt: photo.alt } : {}),"
+          ]
+        },
+        {
+          "file": "app/api/travel/process-images/route.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pending-heal-gate-trial-1206]",
+            "dayPhotoGateTrial({ productId: String(product.id)",
+            "title: res.photo.title,"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/pending-heal-sources-1206.test.ts"
+      ]
+    },
+    {
+      "id": "pending-heal-wikimedia-last-1206",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "등록대기 자동 힐 사진 순서(사장님 2026-12-06 12:32·13:41 확정, 구글 스토리지 연결 안 함): ① 저장된 기존 사진 ② Pixabay ③ Openverse(cc0·pdm) ④ 그래도 없을 때만 Wikimedia(Commons 라이선스 메타 CC0·PD, 가로 1920 이상, 일차 칸만). 예외는 via 'wikimedia'+CC0·PD 로 저장된 마지막 단계 사진만 — 기존 Wikimedia 칸·CC BY·표시 없는 후보는 계속 차단. 공개 상품(registered) 채움은 끔. 위성·지도·옛 사진(1949 이전 연도)·그림·로고 파일은 버림",
+      "checks": [
+        {
+          "file": "lib/photo-autofill-acquire.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pending-heal-wikimedia-last-1206]",
+            "if (input.kind === 'day' && deps.searchWikimediaPd && evaluated < max) {",
+            "export const WIKIMEDIA_LAST_MIN_WIDTH = 1920",
+            "c.wikimediaPdLastResort === true && c.width >= WIKIMEDIA_LAST_MIN_WIDTH && !isWikimediaNonPhoto(c)",
+            "export const WIKIMEDIA_NON_PHOTO_RE"
+          ]
+        },
+        {
+          "file": "lib/photo-autofill-blocked-origin.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pending-heal-wikimedia-last-1206]",
+            "input.wikimediaPdLastResort === true && isNoAttributionCommonsLicense(input.description)"
+          ]
+        },
+        {
+          "file": "lib/photo-banned-source-1129.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pending-heal-wikimedia-last-1206]",
+            "if (isWikimediaPdLastResortPhoto(p)) return false"
+          ]
+        },
+        {
+          "file": "lib/photo-autofill-live-deps.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pending-heal-wikimedia-last-1206]",
+            "...(opts.wikimediaLastResort"
+          ]
+        },
+        {
+          "file": "lib/photo-gate-runner.ts",
+          "mustInclude": [
+            "wikimediaLastResort: true,"
+          ]
+        },
+        {
+          "file": "app/api/travel/process-images/route.ts",
+          "mustInclude": [
+            "registrationStatus ?? '') !== 'registered',"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/pending-heal-sources-1206.test.ts"
       ]
     }
   ],
@@ -38020,6 +38168,16 @@
       "summary": "한 회차 재현(가짜 시계·가짜 DB): publicScanned 0·공개 호출 0회, 등록대기 scanned>0·autoRegisterCheckedAt 기록, 남은 회차 시간 전부 등록대기가 사용(구 코드에서 실패)",
       "files": [
         "lib/photo-pending-register-stage-1206.test.ts"
+      ]
+    },
+    {
+      "id": "pending-heal-sources-1206-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "힐이 넣은 사진이 게이트를 통과(title·tags 저장)·게이트가 막을 후보 건너뜀·원본 주소 없는 가진 사진 재사용·PhotoPool 칸 재사용·후보 0건 no_candidates·첫 구간 검색어·힐 배선(구 코드에서 8건 모두 실패)",
+      "files": [
+        "lib/pending-heal-sources-1206.test.ts"
       ]
     }
   ]

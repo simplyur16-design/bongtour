@@ -1,6 +1,8 @@
 import { isPexelsPaused } from '@/lib/pexels-pause'
 /**
  * 사진 자동 채움·자가 힐·야간 점검이 같이 쓰는 후보 찾기(외부 호출은 주입).
+ * 등록대기 자동 힐 순서(사장님 2026-12-06 12:32·13:41 확정): ① 저장된 기존 사진(풀·다른 상품 같은 장소, 기존 Pexels 포함) ② Pixabay ③ Openverse(cc0·pdm)
+ *   ④ 그래도 없을 때만 Wikimedia(CC0·PD, 고해상도, 일차 칸만 — deps.searchWikimediaPd). 구글 스토리지는 연결하지 않는다. 새 Pexels 호출은 2026-12-21까지 멈춤.
  * 순서(R03-06·R03-17·R03-25·R03-26): 풀 → Pexels → Pixabay → 출처불필요 CC0·PD. Unsplash 는 가져오는 경로 없음(사장님 2026-12-05 13:25). iStock 신규 연동 없음(기존 구매분만). 공공누리 연동 없음. Gemini·AI 금지, 못 찾으면 비움.
  * 호출 규칙: 동시 호출 없음(순차), 호출마다 간격+지터(pause), 읽기 재시도 최대 1회, 외부 장애·한도는 사유만 남기고 다음으로.
  * 칸당 확인하는 후보는 AUTOFILL_MAX_CANDIDATES_PER_SLOT(5)개까지 — 넘으면 예외 목록으로.
@@ -65,6 +67,12 @@ export type AcquireDeps = {
   lookupOwned?: (sight: string, cityTerms: readonly string[]) => Promise<AutofillCandidate[]>
   /** 표기 의무 없는 CC0·퍼블릭도메인. 없으면 이 단계는 건너뛴다. */
   searchCc0?: (query: string, perPage: number) => Promise<AutofillCandidate[]>
+  /**
+   * ④ 마지막 단계 — 앞 단계(가진 사진·Pixabay·Openverse)를 모든 명소에 다 돌고도 못 찾은 일차 칸만 Wikimedia Commons(CC0·PD, 고해상도만).
+   * 사장님 2026-12-06 12:32 '그리고도 안되면 위키메디아다', 13:41 순서 확정(구글 스토리지 연결 안 함). 없으면 생략. 대표 칸은 쓰지 않는다.
+   * REGRESSION-FREEZE[pending-heal-wikimedia-last-1206] — manifest
+   */
+  searchWikimediaPd?: (query: string, perPage: number) => Promise<AutofillCandidate[]>
   /** 재고가 하나도 없을 때만 1장. null 이면 예외 '생성 대상'. */
   generate?: (input: { sight: string; cityTerms: readonly string[] }) => Promise<AutofillCandidate | null>
   /** 흑백 판정(사장님 11/22: 대표·일차 모두 흑백 금지). true 면 저장 전에 버린다. 판정 실패는 false(막지 않음). */
@@ -75,7 +83,7 @@ export type AcquireDeps = {
 /** 실사진 출처를 모두 돌고도 못 찾은 칸(생성 없음) — 오늘 우선 상한 뒤로 보내는 표시 */
 export const NO_REAL_PHOTO_NOTE = 'no_real_photo'
 
-export type AcquireTried = { tier: StockTier | 'pool' | 'owned' | 'cc0' | 'generate'; query: string; id: string; outcome: 'rejected' | 'commit_failed' | 'stored_rejected' | 'adopted'; reasons: string[] }
+export type AcquireTried = { tier: StockTier | 'pool' | 'owned' | 'cc0' | 'wikimedia' | 'generate'; query: string; id: string; outcome: 'rejected' | 'commit_failed' | 'stored_rejected' | 'adopted'; reasons: string[] }
 
 export type AcquireInput = {
   productId: string
@@ -99,12 +107,67 @@ export type AcquireInput = {
   exclude?: ReadonlySet<string>
   maxCandidates?: number
   origin: PhotoExceptionOrigin
+  /**
+   * 넣기 전 등록 게이트 시험 판정(lib/photo-gate-trial-1206). 후보를 그 칸에 넣었을 때 게이트가 남길 차단 사유를 돌려준다(빈 배열=통과).
+   * 저장 전(후보 메타)과 저장 후(저장본 메타) 두 번 본다. 없으면 생략.
+   * REGRESSION-FREEZE[pending-heal-gate-trial-1206]: 게이트가 다시 막을 사진은 넣지 않는다 — manifest
+   */
+  gateTrial?: (photo: GateTrialPhoto) => readonly string[]
+}
+
+/** 게이트 시험 판정에 넘기는 사진(ReplacementPhoto 와 같은 모양) */
+export type GateTrialPhoto = {
+  url: string
+  source: string
+  photographer: string
+  originalLink: string
+  externalId?: string
+  sight: string
+  matched: string
+  title: string | null
+  tags: string[]
+  /** 후보 판정에 쓴 출처 설명(altText). 가진 사진(owned)은 우리 라벨이 섞여 있어 넣지 않는다 */
+  alt: string | null
+  /** 찾은 단계·라이선스(내부 기록) — 게이트가 Wikimedia 마지막 단계 CC0·PD 를 알아본다 */
+  via: string
+  license: string
+}
+
+/** Wikimedia 마지막 단계 최소 가로(고해상도만, 사장님 12:32 '고화질만') */
+export const WIKIMEDIA_LAST_MIN_WIDTH = 1920
+/**
+ * Wikimedia 마지막 단계에서 버리는 '현장 사진 아님' 파일(위성·지도·도면·옛 사진·그림·문장·로고). 판정 기준을 더 엄하게만 한다.
+ * 예: Matsuyama_Castle_1906.jpg(옛 사진), Cam_Ranh_Bay_satellite_view.jpg(위성) — 12/06 표본 dry-run 에서 확인
+ */
+export const WIKIMEDIA_NON_PHOTO_RE =
+  /satellite|\bmap\b|\bplan\b|diagram|drawing|engraving|painting|illustration|postcard|\blogo\b|coat[ _-]of[ _-]arms|\bflag\b|\bseal\b|poster|\bstamp\b|(?:^|[^0-9])(?:1[0-8][0-9]{2}|19[0-4][0-9])(?:[^0-9]|$)/i
+export function isWikimediaNonPhoto(c: Pick<AutofillCandidate, 'url' | 'originalLink' | 'title'>): boolean {
+  const name = (s: unknown) => { try { return decodeURIComponent(String(s ?? '')) } catch { return String(s ?? '') } }
+  const file = name(c.originalLink).split('File:').pop() ?? ''
+  return WIKIMEDIA_NON_PHOTO_RE.test(`${name(c.title)} ${file}`.replace(/_/g, ' '))
+}
+
+/** 후보의 출처 설명(관문이 읽은 altText) — 가진 사진은 우리 라벨(sight·sightMatch)이 섞여 있어 근거로 저장하지 않는다 */
+function candidateAlt(c: Pick<AutofillCandidate, 'altText'>, tier: string): string | null {
+  if (tier === 'owned') return null
+  const t = String(c.altText ?? '').trim()
+  return t ? t.slice(0, 300) : null
+}
+
+/** 후보의 출처 메타(제목·태그) — 저장해서 게이트가 같은 근거를 읽게 한다 */
+function candidateTitle(c: Pick<AutofillCandidate, 'title'>): string | null {
+  const t = String(c.title ?? '').trim()
+  return t ? t.slice(0, 200) : null
+}
+function candidateTags(c: AutofillCandidate): string[] {
+  const raw = (c as { tags?: unknown }).tags
+  return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim()).slice(0, 30) : []
 }
 
 export type AcquireOk = {
   ok: true
   /** license·filledAt: 넣는 사진의 내부 기록(화면 출처 표기 없음, 사장님 12/05 18:18 '출처하고 내용들 다') */
-  photo: AcquireCommitOk & { sight: string; matched: string; query: string; via: AcquireTried['tier']; license: string; filledAt: string }
+  photo: AcquireCommitOk & { sight: string; matched: string; query: string; via: AcquireTried['tier']; license: string; filledAt: string; title: string | null; tags: string[]; alt: string | null }
   tried: AcquireTried[]
 }
 export type AcquireFail = {
@@ -117,6 +180,16 @@ export type AcquireFail = {
 export type AcquireResult = AcquireOk | AcquireFail
 
 const MAX_SIGHTS_PER_SLOT = 2
+
+/** 'A B / 묘사 / 구도' → 첫 구간 'A B' 를 맨 앞 검색어로, 꼬리를 붙인 전체 검색어는 뺀다(첫 구간이 4자 미만이면 그대로). */
+export function slashHeadFirst(sight: string, queries: readonly string[]): string[] {
+  const parts = String(sight ?? '').split('/').map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  if (parts.length < 2 || parts[0].length < 4 || /[가-힣]/.test(parts[0])) return [...queries]
+  const head = parts[0]
+  const full = parts.join(' ').toLowerCase()
+  const rest = queries.filter((q) => q.trim().toLowerCase() !== head.toLowerCase() && q.replace(/\s+/g, ' ').trim().toLowerCase() !== full)
+  return [head, ...rest]
+}
 
 /** 원본 페이지 주소(내부 기록). 없으면 '' — 이런 사진은 쓰지 않는다(12/05 18:18). */
 export function candidateOriginalLink(c: Pick<AutofillCandidate, 'originalLink' | 'pageUrl'>): string {
@@ -136,7 +209,9 @@ export function isPhotoPageLink(link: string | null | undefined): boolean {
 }
 
 /** 넣는 사진의 라이선스 이름(내부 기록). 출처 표기 의무 없는 출처만 여기까지 온다. */
-export function photoLicenseOf(source: string, c?: Pick<AutofillCandidate, 'description' | 'poolOriginSource'> | null): string {
+export function photoLicenseOf(source: string, c?: Pick<AutofillCandidate, 'description' | 'poolOriginSource' | 'wikimediaPdLastResort'> | null): string {
+  // Wikimedia 마지막 단계: Commons 라이선스 이름 그대로(CC0·Public domain) — 게이트 예외 판정이 이 값을 본다
+  if (c?.wikimediaPdLastResort) return String(c.description ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'unknown'
   const s = String(c?.poolOriginSource || source || '').trim().toLowerCase()
   if (s === 'pexels') return 'Pexels License'
   if (s === 'pixabay') return 'Pixabay Content License'
@@ -216,8 +291,10 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
         bump('excluded')
         continue
       }
-      // 원본 페이지 주소가 없는 사진(풀 재사용 포함)은 쓰지 않는다 — 사장님 2026-12-05 18:18 '출처하고 내용들 다'
-      if (!candidateOriginalLink(c)) {
+      // 원본 페이지 주소가 없는 사진은 새로 가져오는 것만 쓰지 않는다 — 사장님 2026-12-05 18:18 '출처하고 내용들 다'.
+      // 이미 가진 사진(다른 상품 저장본)은 원본 주소가 비어도 쓴다(사장님 2026-12-05 22:47 정정, 장소 일치는 관문이 본다).
+      // REGRESSION-FREEZE[pending-heal-sources-1206]: 가진 사진(owned)은 원본 주소 없어도 후보 — manifest
+      if (tier !== 'owned' && !candidateOriginalLink(c)) {
         bump('no_original_link')
         tried.push({ tier, query, id: c.id, outcome: 'rejected', reasons: ['no_original_link'] })
         continue
@@ -235,6 +312,27 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
         for (const r of verdict.reasons) bump(r)
         tried.push({ tier, query, id: c.id, outcome: 'rejected', reasons: verdict.reasons })
         continue
+      }
+      if (input.gateTrial) {
+        const gateReasons = input.gateTrial({
+          url: c.url,
+          source: String(c.poolOriginSource || c.source),
+          photographer: String(c.photographer ?? ''),
+          originalLink: candidateOriginalLink(c),
+          ...(c.id ? { externalId: c.id } : {}),
+          sight: sightLabel,
+          matched: verdict.matched ?? sightLabel,
+          title: candidateTitle(c),
+          tags: candidateTags(c),
+          alt: candidateAlt(c, tier),
+          via: tier,
+          license: photoLicenseOf(String(c.poolOriginSource || c.source), c),
+        })
+        if (gateReasons.length > 0) {
+          for (const r of gateReasons) bump(`gate_${r}`)
+          tried.push({ tier, query, id: c.id, outcome: 'rejected', reasons: gateReasons.map((r) => `gate_${r}`) })
+          continue
+        }
       }
       passing.push({ candidate: c, matched: verdict.matched })
     }
@@ -276,7 +374,7 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
       // 저장본이 다른 원본(다른 id)인데 원본 주소가 없으면 후보 주소를 빌려 쓰지 않는다
       const otherOriginal = !!String(res.externalId || '').trim() && !!String(p.candidate.id || '').trim() && String(res.externalId) !== String(p.candidate.id)
       const keptLink = resLink || (otherOriginal ? '' : candidateOriginalLink(p.candidate))
-      if (!keptLink) {
+      if (!keptLink && tier !== 'owned') {
         bump('stored_no_original_link')
         tried.push({ tier, query, id: p.candidate.id, outcome: 'stored_rejected', reasons: ['no_original_link'] })
         continue
@@ -293,6 +391,28 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
       const prevId = String(p.candidate.id || '').trim()
       const storedId = String(res.externalId || '').trim()
       const swapped = (storedLink && prevLink && storedLink !== prevLink) || (storedId && prevId && storedId !== prevId)
+      const meta = swapped
+        ? { title: null as string | null, tags: [] as string[], alt: null as string | null }
+        : { title: candidateTitle(p.candidate), tags: candidateTags(p.candidate), alt: candidateAlt(p.candidate, tier) }
+      if (input.gateTrial) {
+        const gateReasons = input.gateTrial({
+          url: res.url,
+          source: res.source,
+          photographer: String(res.photographer || p.candidate.photographer || ''),
+          originalLink: keptLink,
+          ...(res.externalId ? { externalId: res.externalId } : {}),
+          sight: sightLabel,
+          matched: p.matched ?? sightLabel,
+          ...meta,
+          via: tier,
+          license: photoLicenseOf(res.source, p.candidate),
+        })
+        if (gateReasons.length > 0) {
+          for (const r of gateReasons) bump(`stored_gate_${r}`)
+          tried.push({ tier, query, id: p.candidate.id, outcome: 'stored_rejected', reasons: gateReasons.map((r) => `gate_${r}`) })
+          continue
+        }
+      }
       if (swapped) {
         const storedVerdict = evaluateAutofillCandidate({
           candidate: {
@@ -316,10 +436,10 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
           continue
         }
         tried.push({ tier, query, id: p.candidate.id, outcome: 'adopted', reasons: [] })
-        return { ok: true, tried, photo: { ...res, originalLink: keptLink, photographer: String(res.photographer || p.candidate.photographer || ''), sight: sightLabel, matched: storedVerdict.matched ?? p.matched ?? sightLabel, query, via: tier, license: photoLicenseOf(res.source, p.candidate), filledAt: (deps.now?.() ?? new Date()).toISOString() } }
+        return { ok: true, tried, photo: { ...res, originalLink: keptLink, photographer: String(res.photographer || p.candidate.photographer || ''), sight: sightLabel, matched: storedVerdict.matched ?? p.matched ?? sightLabel, query, via: tier, license: photoLicenseOf(res.source, p.candidate), filledAt: (deps.now?.() ?? new Date()).toISOString(), ...meta } }
       }
       tried.push({ tier, query, id: p.candidate.id, outcome: 'adopted', reasons: [] })
-      return { ok: true, tried, photo: { ...res, originalLink: keptLink, photographer: String(res.photographer || p.candidate.photographer || ''), sight: sightLabel, matched: p.matched ?? sightLabel, query, via: tier, license: photoLicenseOf(res.source, p.candidate), filledAt: (deps.now?.() ?? new Date()).toISOString() } }
+      return { ok: true, tried, photo: { ...res, originalLink: keptLink, photographer: String(res.photographer || p.candidate.photographer || ''), sight: sightLabel, matched: p.matched ?? sightLabel, query, via: tier, license: photoLicenseOf(res.source, p.candidate), filledAt: (deps.now?.() ?? new Date()).toISOString(), ...meta } }
     }
     return null
   }
@@ -358,7 +478,9 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
     }
     // REGRESSION-FREEZE[photo-source-order-1127]: 사장님 2026-11-28 20:13·20:16(R03-25·R03-26)으로 순서 갱신 — 풀 → Pexels → Pixabay → Openverse(cc0·pdm). AI 생성 없음 — manifest
     const queries = sightSearchQueries(sight)
-    const queriesWithNative = sightSearchQueriesWithNative(sight)
+    // imageKeyword 의 '/ 묘사 / 구도' 꼬리('Bow Falls Banff / river cascade / wide angle')는 검색어에서 뗀다 — 꼬리까지 넣으면 Pixabay 장소 낱말 전부 일치 조건에 걸려 0건(12/06 추적).
+    // 판정(sightProfile)은 그대로 원래 이름으로 한다. REGRESSION-FREEZE[pending-heal-sources-1206]: 첫 구간 검색어 우선 — manifest
+    const queriesWithNative = slashHeadFirst(sight, sightSearchQueriesWithNative(sight))
     const stockRound = async (tier: StockTier): Promise<AcquireOk | 'cap' | null> => {
       const off = deps.stockOffReason?.(tier) ?? null
       if (off) {
@@ -447,10 +569,38 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
     if (capped) break
   }
 
+  // ④ 마지막 단계: 모든 명소에서 ①②③ 을 다 돌고도 못 찾은 일차 칸만 Wikimedia CC0·PD(고해상도). 대표 칸 제외.
+  // REGRESSION-FREEZE[pending-heal-wikimedia-last-1206]: 순서 ① 가진 사진 ② Pixabay ③ Openverse ④ Wikimedia(CC0·PD), 구글 스토리지 없음 — manifest
+  if (input.kind === 'day' && deps.searchWikimediaPd && evaluated < max) {
+    wikiLoop: for (const sight of sights.slice(0, MAX_SIGHTS_PER_SLOT)) {
+      const profile = sightProfile(sight)
+      if (profile.kind !== 'sight' && profile.kind !== 'generic') continue
+      for (const query of slashHeadFirst(sight, sightSearchQueriesWithNative(sight))) {
+        if (/[가-힣]/.test(query)) continue
+        lastQuery = query
+        await deps.pause()
+        let cands: AutofillCandidate[]
+        try {
+          cands = await deps.searchWikimediaPd(query, PER_PAGE)
+        } catch {
+          limitNotes.add('wikimedia_error')
+          continue
+        }
+        const hi = cands.filter((c) => c.wikimediaPdLastResort === true && c.width >= WIKIMEDIA_LAST_MIN_WIDTH && !isWikimediaNonPhoto(c))
+        if (cands.length > hi.length) for (let i = 0; i < cands.length - hi.length; i++) bump('wikimedia_low_res_or_not_photo')
+        const hit = await consider(hi, 'wikimedia', query, profile, sight)
+        if (hit === 'cap') break wikiLoop
+        if (hit) return hit
+      }
+    }
+  }
+
   // REGRESSION-FREEZE[no-ai-photo-1127] / PHOTO-RULES 5: Gemini·AI 생성 금지. 실사진을 다 돌고도 못 찾으면 빈칸(no_real_photo) — manifest
   if (lastSight && input.kind !== 'cover') limitNotes.add(NO_REAL_PHOTO_NOTE)
 
-  const limit = [...limitNotes].find((n) => n !== 'candidate_cap' && n !== '생성 대상' && n !== NO_REAL_PHOTO_NOTE) ?? null
+  // Pexels 는 일시중지·한도로 부르지도 않았으므로 후보 0건의 사유가 아니다(12/06 추적: 후보 0건이 전부 'pexels_limit' 로 보이던 것).
+  // REGRESSION-FREEZE[pending-heal-sources-1206]: 후보 0건 사유는 실제로 부른 출처 기준(no_candidates) — manifest
+  const limit = [...limitNotes].find((n) => n !== 'candidate_cap' && n !== '생성 대상' && n !== NO_REAL_PHOTO_NOTE && n !== 'pexels_limit' && n !== 'pexels_paused') ?? null
   const reason = limitNotes.has('생성 대상')
     ? '생성 대상'
     : !anyCandidate

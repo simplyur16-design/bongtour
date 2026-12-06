@@ -14,6 +14,20 @@ export type ReplacementPhoto = {
   externalId?: string
   sight?: string
   matched?: string
+  /**
+   * 넣는 사진의 출처 메타(내부 기록, 화면 출처 표기 없음 — 사장님 2026-11-28 21:57·12/06 12:32).
+   * 등록 게이트(storedSourceEvidenceText)는 저장된 title·tags 를 근거로 읽는다 — 후보 판정에 쓴 근거를 같이 저장해야
+   * 다음 판정에서 원본 주소 slug 만 보고 다시 불일치로 막지 않는다.
+   * REGRESSION-FREEZE[pending-heal-gate-trial-1206]: 힐 교체도 title·tags·license·query·filledAt·via 저장 — manifest
+   */
+  title?: string | null
+  tags?: readonly string[] | null
+  /** 후보 판정에 쓴 출처 설명(altText) — 게이트는 title 이 없으면 alt 를 근거로 읽는다 */
+  alt?: string | null
+  license?: string
+  query?: string
+  filledAt?: string
+  via?: string
 }
 
 export type PreviousSlotValue = {
@@ -67,6 +81,13 @@ export function applyDayPhotoReplacement(
             cityMatch: 'meta',
             ...(photo.sight ? { sight: photo.sight } : {}),
             ...(photo.matched ? { sightMatch: photo.matched } : {}),
+            ...(photo.title ? { title: photo.title } : {}),
+            ...(photo.tags && photo.tags.length > 0 ? { tags: [...photo.tags] } : {}),
+            ...(photo.alt ? { alt: photo.alt } : {}),
+            ...(photo.license ? { license: photo.license } : {}),
+            ...(photo.query ? { query: photo.query } : {}),
+            ...(photo.filledAt ? { filledAt: photo.filledAt } : {}),
+            ...(photo.via ? { via: photo.via } : {}),
           },
           imagePhotographer: photo.photographer,
           imageSourcePageUrl: photo.originalLink,

@@ -21,6 +21,7 @@ import { isPriorityPublicWrong, prioritizePublicWrongIds } from '@/lib/photo-run
 import type { PublicPhotoUsage } from '@/lib/photo-autofill-gate'
 import { mapDestination } from '@/lib/pexels-keyword'
 import { createEventLoopYielder } from '@/lib/event-loop-yield-1201'
+import { createOwnedPhotoLookup } from '@/lib/photo-owned-reuse-1205'
 
 export type PhotoProbe = (url: string) => Promise<{ bytes: number | null; width: number | null }>
 
@@ -185,12 +186,23 @@ export async function runPhotoHealForProduct(
   takeRunBudget?: () => boolean,
   healOpts?: { maxSlotsPerProduct?: number; allowClear?: boolean; deadlineAtMs?: number; nowMs?: () => number },
 ): Promise<{ blocks: number; heal: HealResult | null; exceptions: PhotoException[] }> {
-  const p = (await prisma.product.findUnique({ where: { id: productId }, select: PHOTO_FACTS_SELECT })) as ProductPhotoFacts | null
+  const p = (await prisma.product.findUnique({ where: { id: productId }, select: { ...PHOTO_FACTS_SELECT, countryKey: true } })) as (ProductPhotoFacts & { countryKey?: string | null }) | null
   if (!p) return { blocks: 0, heal: null, exceptions: [] }
   const evald = await evaluateProductPhotos(prisma, p, probe)
   if (evald.ok) return { blocks: 0, heal: null, exceptions: [] }
   const { terms, cityTerms } = destinationTermsOf(p)
-  const live = createLiveAcquireDeps({ prisma, destination: terms.join(' '), probe })
+  // 등록대기 힐도 자동 채움 경로(process-images)와 같은 출처 순서: ① 가진 사진(풀 → 다른 상품 같은 장소 저장본) ② Pixabay ③ Openverse.
+  // 상품 나라(countryKey)를 넘겨 Pixabay 장소 필터가 자기 나라 태그('italy' 등)를 다른 나라로 버리지 않게 한다(12/06 추적: Cortina 15건 전부 wrong_place).
+  // REGRESSION-FREEZE[pending-heal-sources-1206]: 등록대기 힐 deps 에 lookupOwned·countryKey — manifest
+  const live = createLiveAcquireDeps({
+    prisma,
+    destination: terms.join(' '),
+    probe,
+    countryKey: p.countryKey ?? null,
+    lookupOwned: createOwnedPhotoLookup({ prisma, probe, excludeProductId: p.id }),
+    // ④ 그래도 없을 때만 Wikimedia(CC0·PD, 고해상도) — 사장님 2026-12-06 13:41. 구글 스토리지는 연결하지 않는다.
+    wikimediaLastResort: true,
+  })
   const heal = await healBlockedSlots(
     {
       productId,
