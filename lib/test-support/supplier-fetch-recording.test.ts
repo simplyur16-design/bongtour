@@ -83,3 +83,24 @@ describe('재생', () => {
     expect(seen.length).toBe(1)
   })
 })
+
+describe('녹화 seed(부분 녹화 이어받기)', () => {
+  it('seed 에 있는 요청은 네트워크로 안 나가고 호출 수에도 안 센다', async () => {
+    const { createRecordingFetch } = await import('@/lib/test-support/supplier-fetch-recording')
+    const sent: string[] = []
+    const rec = createRecordingFetch({
+      fetchImpl: async (i) => (sent.push(String(i)), new Response('{"b":2}', { status: 200 })),
+      callCap: 1,
+      gapMinMs: 0,
+      gapMaxMs: 0,
+      userAgent: 'UA',
+      sleep: async () => {},
+      seed: [{ method: 'GET', url: 'https://papi.ybtour.co.kr/a', requestBody: null, status: 200, contentType: null, body: '{"a":1}', recordedAt: 'x' }],
+    })
+    expect(await (await rec.fetch('https://papi.ybtour.co.kr/a')).text()).toBe('{"a":1}')
+    expect(await (await rec.fetch('https://papi.ybtour.co.kr/b')).text()).toBe('{"b":2}')
+    expect(sent).toEqual(['https://papi.ybtour.co.kr/b'])
+    expect(rec.calls()).toBe(1)
+    expect(rec.exchanges().map((x) => x.url)).toEqual(['https://papi.ybtour.co.kr/a', 'https://papi.ybtour.co.kr/b'])
+  })
+})

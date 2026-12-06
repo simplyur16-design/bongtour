@@ -22,6 +22,8 @@ export type SupplierFixtureFile = {
   description: string
   recordedAt: string
   calls: number
+  /** 승인 시간대 밖 1회 녹화 사유(사장님 지시 원문) */
+  windowOverride?: string
   exchanges: RecordedExchange[]
 }
 
@@ -95,12 +97,18 @@ export function createRecordingFetch(opts: {
   sleep?: (ms: number) => Promise<void>
   random?: () => number
   now?: () => Date
+  /** 앞 회차에서 이미 받은 응답(부분 녹화) — 같은 요청은 다시 치지 않고 이걸로 답한다(호출 수에 안 셈) */
+  seed?: RecordedExchange[]
 }) {
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   const random = opts.random ?? Math.random
   const now = opts.now ?? (() => new Date())
   const exchanges: RecordedExchange[] = []
   const byKey = new Map<string, RecordedExchange>()
+  for (const ex of opts.seed ?? []) {
+    exchanges.push(ex)
+    byKey.set(keyOf(ex.method, ex.url, ex.requestBody ?? null), ex)
+  }
   let calls = 0
   let stopped: { reason: RecordingStop; url: string } | null = null
   let chain: Promise<unknown> = Promise.resolve()
