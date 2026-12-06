@@ -120,6 +120,11 @@ export function verygoodTokenSideByDay(
   summary: VgSummary,
   heads: VgDayHead[],
 ): 'out' | 'back' | null {
+  // 0) 기존 규칙 이식(lib/verygoodtour-register-api-detail.ts enrichVerygoodFlightNosFromScheduleText): 편명 앞뒤에 요약 블록 출발 시각이 붙어 있으면 그 편
+  const near = text.slice(Math.max(0, idx - 16), idx + 24)
+  const tOut = near.includes(summary.out.depTime) || near.includes(summary.out.depTime.replace(/^0/, ''))
+  const tBack = near.includes(summary.back.depTime) || near.includes(summary.back.depTime.replace(/^0/, ''))
+  if (tOut !== tBack) return tOut ? 'out' : 'back'
   const h = heads.filter((x) => x.idx <= idx).pop()
   if (h && summary.out.depDate !== summary.back.depDate) {
     if (h.date === summary.out.depDate) return 'out'
