@@ -1,0 +1,43 @@
+/**
+ * parse2 비교 도구 — DB에서 SELECT 로 뽑아 둔 저장분(JSON 파일)을 새 파서에 넣어 규격 1~5 판정을 낸다.
+ * 공급사·DB 에 요청하지 않는다(파일만 읽고 파일만 쓴다).
+ * 사용: npx tsx scripts/parse2-compare.ts --supplier=hanjintour --in=stored.json --out=result.json [--today=YYYY-MM-DD] [--details=dir]
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import { judgeParse2Product } from '../lib/parse2/common/check'
+import { parseHanjintourStoredToSpec, type HanjintourStoredRow } from '../lib/parse2/hanjintour/parse'
+
+function arg(name: string): string | undefined {
+  return process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3)
+}
+
+function main() {
+  const supplier = arg('supplier')
+  const input = arg('in')
+  const out = arg('out')
+  const today = arg('today') ?? new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)
+  const detailsDir = arg('details')
+  if (!supplier || !input || !out) throw new Error('usage: --supplier --in --out')
+  const rows = JSON.parse(fs.readFileSync(input, 'utf8')) as Array<Record<string, unknown>>
+  const result = rows.map((r) => {
+    if (supplier !== 'hanjintour') throw new Error(`supplier not built yet: ${supplier}`)
+    const row = r as unknown as HanjintourStoredRow & { id: string }
+    if (detailsDir) {
+      const f = path.join(detailsDir, `${row.code}.json`)
+      if (fs.existsSync(f)) row.eventDetails = JSON.parse(fs.readFileSync(f, 'utf8'))
+    }
+    const parsed = parseHanjintourStoredToSpec(row, today)
+    return { id: row.id, code: row.code, verdict: judgeParse2Product(parsed, today), parsed }
+  })
+  fs.writeFileSync(out, JSON.stringify(result, null, 1))
+  const c: Record<string, Record<string, number>> = {}
+  for (const r of result)
+    for (const [k, v] of Object.entries(r.verdict)) {
+      c[k] ??= {}
+      const key = v.status === 'ok' ? 'ok' : `${v.status}:${v.code ?? ''}`
+      c[k][key] = (c[k][key] ?? 0) + 1
+    }
+  console.log(JSON.stringify({ n: result.length, today, counts: c }))
+}
+main()
