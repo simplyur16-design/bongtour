@@ -15,8 +15,8 @@ import type { PrismaClient } from '@prisma/client'
 export const RECOLLECT_1206_RUN_STATE_KEY = 'parse2-recollect-1206:run'
 /** 2차 실행(trigger-1206b.ts) 실행 행 — 같은 미루기 규칙 */
 export const RECOLLECT_1206B_RUN_STATE_KEY = 'parse2-recollect-1206b:run'
-/** 3차 한진 화면 실행(trigger-1206c-hanjin.ts) 실행 행 2개 — 같은 미루기 규칙(10:30 한진 정기 수집도 이 동안 미룸) */
-export const RECOLLECT_1206C_HANJIN_RUN_STATE_KEYS = ['parse2-recollect-1206c-hanjin1:run', 'parse2-recollect-1206c-hanjin-rest:run'] as const
+/** 3차 한진 화면 실행(trigger-1206c-hanjin.ts) 실행 행 3개 — 같은 미루기 규칙(10:30 한진 정기 수집도 이 동안 미룸) */
+export const RECOLLECT_1206C_HANJIN_RUN_STATE_KEYS = ['parse2-recollect-1206c-hanjin1:run', 'parse2-recollect-1206c-hanjin1b:run', 'parse2-recollect-1206c-hanjin-rest:run'] as const
 /** 한진 내용 전용 수집(trigger-1206c-hanjin-content.ts) 실행 행 — 같은 미루기 규칙 */
 export const RECOLLECT_1206C_HANJIN_CONTENT_RUN_STATE_KEY = 'parse2-recollect-1206c-hanjin-content:run'
 /** 실행 행이 끝 표시 없이 남아도(프로세스 재시작) 3시간 뒤엔 정기 수집을 다시 막지 않는다 */

@@ -62,6 +62,16 @@ export const RECOLLECT_1206C_HANJIN1 = mk(
   { months: 1, schedule: true, maxDateClicks: 3 },
   null,
 )
+/**
+ * 1차 1건 시험(hanjin1)은 12/7 01:40 서버 실행에서 '출발일 변경' 누르기가 순번 밀림(슬라이더 버튼을 누름)으로 실패해 달력·카드를 못 읽었다.
+ * 누르기를 요소 핸들 방식으로 고친 뒤 같은 1건을 새 실행 키로 한 번 더 한다(hanjin1 키는 평생 1번이라 재사용 불가). 출발일 최대 3개.
+ */
+export const RECOLLECT_1206C_HANJIN1B = mk(
+  'parse2-recollect-1206c-hanjin1b',
+  RECOLLECT_1206C_HANJIN_TARGETS.slice(0, 1),
+  { months: 1, schedule: true, maxDateClicks: 3 },
+  null,
+)
 export const RECOLLECT_1206C_HANJIN_REST = mk(
   'parse2-recollect-1206c-hanjin-rest',
   RECOLLECT_1206C_HANJIN_TARGETS.slice(1),

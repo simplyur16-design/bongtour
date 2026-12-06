@@ -3,6 +3,7 @@ import { isRecollect1206Active, RECOLLECT_1206C_HANJIN_RUN_STATE_KEYS } from '@/
 import type { RecollectOps } from '@/lib/parse2/recollect/run-1206'
 import {
   RECOLLECT_1206C_HANJIN1,
+  RECOLLECT_1206C_HANJIN1B,
   RECOLLECT_1206C_HANJIN_REST,
   RECOLLECT_1206C_HANJIN_TARGETS,
   tickRecollect1206c,
@@ -77,7 +78,11 @@ describe('재수집 3차(1206c) 한진 화면: 1건 시험 → 나머지 38건',
     expect(RECOLLECT_1206C_HANJIN_REST.screen).toEqual({ months: 0, schedule: false })
     expect(RECOLLECT_1206C_HANJIN1.requestKey).toBe('parse2-recollect-1206c-hanjin1:request')
     expect(RECOLLECT_1206C_HANJIN_REST.requestKey).toBe('parse2-recollect-1206c-hanjin-rest:request')
-    expect(RECOLLECT_1206C_HANJIN_RUN_STATE_KEYS).toEqual([RECOLLECT_1206C_HANJIN1.runKey, RECOLLECT_1206C_HANJIN_REST.runKey])
+    expect(RECOLLECT_1206C_HANJIN_RUN_STATE_KEYS).toEqual([RECOLLECT_1206C_HANJIN1.runKey, RECOLLECT_1206C_HANJIN1B.runKey, RECOLLECT_1206C_HANJIN_REST.runKey])
+    // 재시험 키: 같은 1건·같은 범위(출발일 최대 3), 다른 키(평생 1번 행 재사용 불가)
+    expect(RECOLLECT_1206C_HANJIN1B.targets.map((t) => t.code)).toEqual(['KW41B17'])
+    expect(RECOLLECT_1206C_HANJIN1B.screen).toEqual(RECOLLECT_1206C_HANJIN1.screen)
+    expect(RECOLLECT_1206C_HANJIN1B.requestKey).toBe('parse2-recollect-1206c-hanjin1b:request')
   })
 
   it('요청 행 없으면 안 돎. 나머지 38건은 1건 실행이 끝나기 전엔 안 돎. 각각 평생 1번', async () => {
