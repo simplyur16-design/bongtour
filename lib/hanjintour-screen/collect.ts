@@ -5,7 +5,7 @@
  * 읽은 원문(HTML·화면 글자·달력 글자·카드 글자·화면이 받은 공개 JSON)은 HanjintourScreenRaw 로 돌려주고 저장은 raw-store.ts 가 한다.
  * Puppeteer 대신 저장소에 이미 있는 Playwright(package.json playwright, nixpacks.toml:13 chromium 설치)를 쓴다. 스텔스 플러그인 없음.
  */
-import type { Browser, BrowserContext, ElementHandle, Locator, Page, Response } from 'playwright'
+import type { Browser, BrowserContext, ConsoleMessage, ElementHandle, Locator, Page, Request, Response } from 'playwright'
 import {
   CALENDAR_CELL_CANDIDATE_SELECTOR,
   CALENDAR_MODAL_MARKER,
@@ -18,6 +18,8 @@ import {
   NAV_TIMEOUT_MS,
   NAV_WAIT_UNTIL,
   READY_WAIT_MS,
+  MOUNT_EXTRA_WAIT_MS,
+  isAppNotMounted,
   READY_SELECTORS,
   LIST_READY_RESPONSE_PATH,
   screenKindOfUrl,
@@ -146,6 +148,19 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
   let busy = false
   let net: HanjintourScreenNetworkRow[] = []
   const pending: Promise<void>[] = []
+  /** 브라우저가 스스로 겪은 실패(요청 실패·화면 오류·콘솔 오류) — 막힘 화면 저장 때 함께 남긴다(공급사 요청 아님, 최대 40줄) */
+  const diag: string[] = []
+  const noteDiag = (s: string) => {
+    if (diag.length < 40) diag.push(s.slice(0, 240))
+  }
+  const pathOf = (u: string) => {
+    try {
+      const x = new URL(u)
+      return `${x.hostname}${x.pathname}`
+    } catch {
+      return 'invalid-url'
+    }
+  }
 
   const markStop = (reason: ScreenStopReason, url: string) => {
     if (!stopped) stopped = { reason, url, at: now().toISOString() }
@@ -159,6 +174,11 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
     browser = await (deps.launch ?? defaultLaunch)()
     ctx = await browser.newContext({ userAgent: SCREEN_FIXED_USER_AGENT, viewport: { ...VIEWPORT }, locale: 'ko-KR' })
     page = await ctx.newPage()
+    page.on('requestfailed', (req: Request) => noteDiag(`requestfailed ${req.resourceType()} ${pathOf(req.url())} ${req.failure()?.errorText ?? ''}`))
+    page.on('pageerror', (e: Error) => noteDiag(`pageerror ${e.message}`))
+    page.on('console', (m: ConsoleMessage) => {
+      if (m.type() === 'error') noteDiag(`console.error ${m.text()}`)
+    })
     page.on('response', (r: Response) => {
       const url = r.url()
       if (!isHanjintravelHost(url)) return
@@ -209,7 +229,7 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
     }
     if (!deps.blockSink) return
     try {
-      const keys = await deps.blockSink({ gdsNo, reason: stopped.reason, url: stopped.url, finalUrl, at: stopped.at, html, png })
+      const keys = await deps.blockSink({ gdsNo, reason: stopped.reason, url: stopped.url, finalUrl, at: stopped.at, html, png, diag: [...diag] })
       stopped.artifacts = keys
     } catch (e) {
       log?.push(`block_capture_save_failed:${e instanceof Error ? e.name : 'error'}`)
@@ -303,6 +323,22 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
     } else if (listReply) ready = await listReply
     // 응답 처리기가 403·차단을 먼저 잡았으면 그 사유가 남는다
     throwIfStopped()
+    // 서버가 뼈대만 보냈고(#__nuxt 비어 있음) 앱이 아직 안 그려진 화면이면, 새로고침 없이 같은 화면에서 요소만 한 번 더 기다린다.
+    // 차단 페이지 글자가 보이면 기다리지 않고 아래 판정(block_page)으로 간다. (2026-12-07 03:25 content2 empty_screen)
+    if (!ready && (kind === 'main' || kind === 'detail')) {
+      const html = await p.content().catch(() => '')
+      if (isAppNotMounted(html)) {
+        const head = `${await p.title().catch(() => '')}\n${(await bodyText(p).catch(() => '')).slice(0, 4000)}`
+        if (!looksLikeBlockPage(head)) {
+          noteDiag(`app_not_mounted: ${READY_SELECTORS[kind]} 없음, #__nuxt 비어 있어 ${MOUNT_EXTRA_WAIT_MS}ms 더 기다림`)
+          ready = await p
+            .waitForSelector(READY_SELECTORS[kind], { state: 'attached', timeout: MOUNT_EXTRA_WAIT_MS })
+            .then(() => true)
+            .catch(() => false)
+          throwIfStopped()
+        }
+      }
+    }
     if (!ready) {
       // 사유를 가린다: 차단·빈 화면이면 그 사유, 상세를 열었는데 다른 주소(메인 등)면 detail_not_rendered, 그 밖은 element_missing
       await checkScreen(p, url)

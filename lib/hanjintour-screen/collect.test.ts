@@ -5,12 +5,15 @@ import type { Browser } from 'playwright'
 import { createHanjintourScreenSession } from '@/lib/hanjintour-screen/collect'
 import { createScreenPacer } from '@/lib/hanjintour-screen/guard'
 import { createHanjintourScreenBlockSink, hanjintourScreenBlockKeys } from '@/lib/hanjintour-screen/raw-store'
+import { isAppNotMounted } from '@/lib/hanjintour-screen/rules'
+import { hanjinContentCollectOptions } from '@/lib/parse2/recollect/run-1206c-hanjin-content'
 
 // 실제 브라우저·공급사 접속 없음: Playwright Page 를 흉내 낸 가짜(goto 가 정해 둔 응답만 돌려줌).
 const CF = fs.readFileSync(path.join(__dirname, '__fixtures__', 'cloudflare-block-page-1206.txt'), 'utf8')
+const NOT_MOUNTED = fs.readFileSync(path.join(__dirname, '__fixtures__', 'main-not-mounted-1207.html'), 'utf8')
 const LONG_MAIN = '한진관광 메인 '.repeat(40)
 
-function fakeBrowser(page: { status: number; finalUrl?: string; text: string; html: string; title?: string; readySelectors?: string[] }) {
+function fakeBrowser(page: { status: number; finalUrl?: string; text: string; html: string; title?: string; readySelectors?: string[]; mountsOnWait?: number }) {
   let onResponse: ((r: unknown) => void) | null = null
   let current = ''
   const shots: number[] = []
@@ -18,7 +21,9 @@ function fakeBrowser(page: { status: number; finalUrl?: string; text: string; ht
     on: (ev: string, cb: (r: unknown) => void) => {
       if (ev === 'response') onResponse = cb
     },
+    gotos: [] as string[],
     goto: async (url: string) => {
+      p.gotos.push(url)
       current = page.finalUrl ?? url
       const res = {
         url: () => url,
@@ -35,6 +40,8 @@ function fakeBrowser(page: { status: number; finalUrl?: string; text: string; ht
     waitForSelector: async (sel: string) => {
       p.waitedFor.push(sel)
       if ((page.readySelectors ?? []).includes(sel)) return {}
+      // 앱이 n번째 기다림에서 그려지는 경우(그 전까지는 제한 시간 초과)
+      if (page.mountsOnWait != null && p.waitedFor.length >= page.mountsOnWait) return {}
       throw new Error(`Timeout waiting for ${sel}`)
     },
     waitForResponse: async () => {
@@ -248,5 +255,80 @@ describe('요소 핸들로 누르기(순번 밀림 방지)', () => {
     const s = createHanjintourScreenSession({ launch: async () => browser, pacer: quickPacer(), now: () => NOW })
     await s.collect({ gdsNo: 'KW41B20', months: 0, contentTabs: true })
     expect(clicked).toEqual(['일정표'])
+  })
+})
+
+// 2026-12-07 03:25 hanjin-content2: 메인(https://i.hanjintravel.com/)에서 nav.gnb 를 기다렸지만 서버 뼈대(#__nuxt 비어 있음)뿐이라 empty_screen 으로 멈춘 화면(__fixtures__/main-not-mounted-1207.html 은 그 저장 HTML 을 줄인 것)
+describe('앱이 안 그려진 뼈대 화면(#__nuxt 비어 있음)', () => {
+  it('저장된 정지 HTML 은 뼈대로 판정하고, 그려진 화면·요소가 있는 화면은 뼈대가 아니다', () => {
+    expect(isAppNotMounted(NOT_MOUNTED)).toBe(true)
+    expect(isAppNotMounted('<body><div id="__nuxt"><div id="wrapper"><nav class="gnb"></nav></div></div></body>')).toBe(false)
+    expect(isAppNotMounted('<body><div id="__nuxt"><!----><div id="x"></div></div></body>')).toBe(false)
+    expect(isAppNotMounted('<html></html>')).toBe(false)
+    expect(isAppNotMounted(null)).toBe(false)
+  })
+
+  it('뼈대 화면이면 새로고침 없이 같은 화면에서 요소를 한 번 더 기다리고, 그 사이 그려지면 멈추지 않는다', async () => {
+    const fb = fakeBrowser({ status: 200, text: LONG_MAIN, html: NOT_MOUNTED, title: '한진트래블', mountsOnWait: 2 })
+    const s = createHanjintourScreenSession({ launch: async () => fb.browser, pacer: quickPacer(), now: () => NOW })
+    const v = await s.visit('https://i.hanjintravel.com/')
+    expect(v.stop).toBeNull()
+    expect(fb.page.waitedFor).toEqual(['nav.gnb', 'nav.gnb'])
+  })
+
+  it('끝까지 안 그려지면 예전과 같이 empty_screen 으로 멈추고(재시도 없음) 저장 json 에 브라우저가 겪은 일을 남긴다', async () => {
+    const fb = fakeBrowser({ status: 200, text: '한진트래블', html: NOT_MOUNTED, title: '한진트래블' })
+    const { puts, sink } = sinkStore()
+    const s = createHanjintourScreenSession({ launch: async () => fb.browser, pacer: quickPacer(), now: () => NOW, blockSink: sink })
+    const v = await s.visit('https://i.hanjintravel.com/')
+    expect(v.stop?.reason).toBe('empty_screen')
+    expect(fb.page.waitedFor).toEqual(['nav.gnb', 'nav.gnb'])
+    const meta = JSON.parse(puts.find((x) => x.key.endsWith('.json'))!.body)
+    expect(meta.reason).toBe('empty_screen')
+    expect(meta.diag.join('\n')).toContain('app_not_mounted')
+    // 멈춘 뒤에는 다음 화면을 열지 않는다
+    const again = await s.visit('https://i.hanjintravel.com/')
+    expect(again.stop?.reason).toBe('empty_screen')
+    expect(fb.page.waitedFor).toHaveLength(2)
+  })
+
+  it('차단 페이지 글자가 보이면 기다리지 않고 block_page 로 즉시 멈춘다', async () => {
+    const fb = fakeBrowser({ status: 200, text: CF, html: NOT_MOUNTED, title: 'Attention Required! | Cloudflare' })
+    const s = createHanjintourScreenSession({ launch: async () => fb.browser, pacer: quickPacer(), now: () => NOW })
+    const v = await s.visit('https://i.hanjintravel.com/')
+    expect(v.stop?.reason).toBe('block_page')
+    expect(fb.page.waitedFor).toEqual(['nav.gnb'])
+  })
+
+  it('뼈대가 아닌 화면(빈 html·반쯤 그려진 상세)은 예전처럼 기다림 1번뿐', async () => {
+    const fb = fakeBrowser({ status: 200, text: LONG_MAIN, html: '<html>half</html>' })
+    const s = createHanjintourScreenSession({ launch: async () => fb.browser, pacer: quickPacer(), now: () => NOW })
+    const v = await s.visit('https://i.hanjintravel.com/')
+    expect(v.stop?.reason).toBe('element_missing')
+    expect(fb.page.waitedFor).toEqual(['nav.gnb'])
+  })
+})
+
+describe('상세 주소로 바로 진입 · 우리가 API 를 따로 부르지 않는다 (content3)', () => {
+  const target = { kind: 'hanjin-flight', supplier: 'hanjintour', code: 'KW41C10', productId: 'p', evtNo: 'OP202701010161', departureDate: '2027-01-01' } as const
+
+  it('내용 수집 옵션은 분류 번호 없이 상세 주소만 쓴다(메인·목록 화면을 열지 않음)', async () => {
+    const opts = hanjinContentCollectOptions(target)
+    expect(opts).toEqual({ gdsNo: 'KW41C10', evtNo: 'OP202701010161', dspCtgNo: null, months: 0, schedule: false, contentTabs: true })
+    const fb = fakeBrowser({ status: 200, finalUrl: undefined, text: LONG_MAIN, html: '<html>detail</html>', readySelectors: ['.product-detail'] })
+    const s = createHanjintourScreenSession({ launch: async () => fb.browser, pacer: quickPacer(), now: () => NOW })
+    await s.collect(opts)
+    // 연 주소는 상세 하나뿐(메인 '/'·목록 displayList 없음), 분류 번호(dspCtgNo) 없음
+    expect(fb.page.gotos).toEqual(['https://i.hanjintravel.com/dp/display/displayDetail?gdsNo=KW41C10&evtNo=OP202701010161'])
+  })
+
+  it('화면 수집 코드에는 공급사로 직접 요청을 보내는 호출이 없다(주소 열기·화면 요소 누르기·화면이 받은 응답 받아 적기만)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const BAD = /\bfetch\s*\(|\.request\.(?:get|post|put|fetch|newContext)|APIRequestContext|request\.newContext|\.route\s*\(|\.setExtraHTTPHeaders|XMLHttpRequest|node:https?|from 'axios'|undici|\.evaluate\([^)]*fetch/
+    for (const f of ['lib/hanjintour-screen/collect.ts', 'lib/parse2/recollect/ops-live-1206c-content.ts', 'lib/parse2/recollect/run-1206c-hanjin-content.ts']) {
+      expect(readFileSync(f, 'utf8'), f).not.toMatch(BAD)
+    }
+    // 응답은 page.on('response') 로 '받기만' 한다
+    expect(readFileSync('lib/hanjintour-screen/collect.ts', 'utf8')).toMatch(/page\.on\('response'/)
   })
 })
