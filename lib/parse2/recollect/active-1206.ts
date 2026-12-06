@@ -20,7 +20,7 @@ export const PRICE_WINDOW_RUN_STATE_KEY = 'price-window-0200:run'
 /** 3차 한진 화면 실행(trigger-1206c-hanjin.ts) 실행 행 3개 — 같은 미루기 규칙(10:30 한진 정기 수집도 이 동안 미룸) */
 export const RECOLLECT_1206C_HANJIN_RUN_STATE_KEYS = ['parse2-recollect-1206c-hanjin1:run', 'parse2-recollect-1206c-hanjin1b:run', 'parse2-recollect-1206c-hanjin-rest:run'] as const
 /** 한진 내용 전용 수집(trigger-1206c-hanjin-content.ts) 실행 행 — 같은 미루기 규칙 */
-export const RECOLLECT_1206C_HANJIN_CONTENT_RUN_STATE_KEY = 'parse2-recollect-1206c-hanjin-content4:run'
+export const RECOLLECT_1206C_HANJIN_CONTENT_RUN_STATE_KEY = 'parse2-recollect-1206c-hanjin-content5:run'
 /** 노랑풍선 내용 수집(trigger-1207-ybtour-content.ts) 실행 행 — 같은 미루기 규칙 */
 export const RECOLLECT_1207_YBTOUR_CONTENT_RUN_STATE_KEY = 'parse2-recollect-1207-ybtour-content:run'
 /** 모두투어 내용 수집(trigger-1207-modetour-content.ts) 실행 행 — 같은 미루기 규칙 */
