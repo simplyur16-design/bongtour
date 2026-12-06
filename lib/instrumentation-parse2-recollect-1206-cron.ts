@@ -64,7 +64,7 @@ async function tickParse2Recollect1206Cron() {
         })
       }
     }
-    // 한진 내용 전용(요청 행 parse2-recollect-1206c-hanjin-content:request 가 있고 hanjin1 실행이 끝난 뒤에만, 평생 1번, DB 는 실행 행만)
+    // 한진 내용 전용(요청 행 parse2-recollect-1206c-hanjin-content2:request 가 있고 hanjin1 실행이 끝난 뒤에만, 평생 1번, DB 는 실행 행만)
     const { tickRecollect1206cContent } = await import('@/lib/parse2/recollect/trigger-1206c-hanjin-content')
     const { createLiveHanjinContentOps } = await import('@/lib/parse2/recollect/ops-live-1206c-content')
     const r4 = await tickRecollect1206cContent(prisma, () => createLiveHanjinContentOps(prisma))

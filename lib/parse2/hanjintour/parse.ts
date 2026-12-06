@@ -23,6 +23,7 @@ import {
 } from '@/lib/flight-parser-hanjintour'
 import { isHanjintourDomesticListing } from '@/lib/hanjintour-category'
 import { departureStatusCode } from '@/lib/parse2/common/departures'
+import { deriveDayStay, detectFreeDay } from '@/lib/parse2/common/free-day'
 import { isHealComposed, rawDayCountHints, rawFlightNoTokens } from '@/lib/parse2/common/validate'
 export { isHealComposed } from '@/lib/parse2/common/validate'
 import { parseHanjintourFlightsFromDayTexts, type TextFlights, type TextLeg } from '@/lib/parse2/hanjintour/flights-text'
@@ -132,6 +133,8 @@ export function dayToSpec(d: DayIn, src: RawRef): Parse2Day {
       : why('NOT_IN_RAW', undefined, src),
     hotel: hotel.length ? val(hotel.join(' / '), src) : why('NOT_IN_RAW', undefined, src),
     places,
+    free: detectFreeDay({ title: d.title, route: [...cities, ...spots].join(' - '), body, spots }),
+    stay: deriveDayStay(places),
     ...(places.length ? {} : { placesReason: d.cities == null && d.spots == null ? ('RAW_NOT_STORED' as const) : ('NOT_IN_RAW' as const) }),
   }
 }
