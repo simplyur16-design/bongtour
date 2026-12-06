@@ -14,7 +14,7 @@
 import { hanjintourStatusCode } from '@/lib/parse2/hanjintour/parse'
 import { PLACE_DICT_COUNTRIES } from '@/lib/parse2/common/place-dict'
 import { isKoreaOrigin, placeCountryLabel, placeCountryOf } from '@/lib/parse2/common/places'
-import { detectFreeDay } from '@/lib/parse2/common/free-day'
+import { detectFreeDay, type Parse2Stay } from '@/lib/parse2/common/free-day'
 import {
   pos,
   storedDayCount,
@@ -66,6 +66,8 @@ export type ModetourStoredRow = {
     flightStructured?: StoredFlightStructured
     flightManualCorrection?: StoredFlightManualCorrection
   } | null
+  /** 원문 묶음(raw.ts)에서만: 일차별 숙박 후보(listHotelPlace)의 도시·나라 원문 */
+  stayHotels?: Record<number, Array<{ city: string | null; country: string | null }>> | null
 }
 
 /** localPriceText 'modetour:pId=107953833|ccy=USD' → pId·통화 (lib/modetour-departures.ts:334-338·386-391) */
@@ -147,6 +149,59 @@ export function modetourPlaceItems(sch: StoredScheduleDay[] | null | undefined):
   })
 }
 
+/** 원문 나라 이름('체코공화국') → 장소 사전 나라 이름('체코'). 사전에 없으면 원문 그대로 */
+export function modetourCountryLabel(raw: string | null | undefined): string | null {
+  const n = String(raw ?? '').replace(/\s+/g, '')
+  if (!n) return null
+  const hit = Object.values(PLACE_DICT_COUNTRIES)
+    .filter((l) => n.startsWith(l.replace(/\s+/g, '')))
+    .sort((a, b) => b.length - a.length)[0]
+  return hit ?? String(raw).trim()
+}
+
+/**
+ * 장소·이동 줄로 그날 도시를 못 정한 날(출발일·전일 자유일·에어텔)의 머무는 도시 — 원문 사실에서만:
+ * ① 그날 숙박 후보(listHotelPlace) 도시가 하나 → 그 도시. 후보 도시가 여럿이고 나라가 하나면 나라만(도시는 AMBIGUOUS_IN_RAW, 도시국가는 도시=나라)
+ * ② 일차 머리 도시(placeHeader) 중 한국 출발지가 아닌 사전 도시가 하나 → 그 도시. 마지막 날 머리가 한국 출발지뿐이면 귀국 도시(한국)
+ * ③ 첫날은 가는편 도착 공항의 도시('상해-푸동' → 상해)
+ */
+export function modetourStayFallback(p: {
+  day: number
+  isLast: boolean
+  hotels?: Array<{ city: string | null; country: string | null }> | null
+  header: string[]
+  outArrival?: string | null
+}): Parse2Stay | null {
+  const H: RawRef = { raw: 'raw:modetour schedule', path: `day${p.day}.listHotelPlace` }
+  const hotels = (p.hotels ?? []).filter((h) => !(h.city && isKoreaOrigin(h.city)))
+  const cities = [...new Set(hotels.map((h) => (h.city ?? '').trim()).filter(Boolean))]
+  const countries = [...new Set(hotels.map((h) => (h.city && placeCountryOf(h.city) ? placeCountryLabel(placeCountryOf(h.city)!) : modetourCountryLabel(h.country))).filter((x): x is string => !!x))]
+  if (cities.length === 1) {
+    const ck = placeCountryOf(cities[0]!)
+    return { city: val(cities[0]!, H), country: ck ? val(placeCountryLabel(ck), { raw: 'dict:place-dict', path: cities[0]! }) : countries.length === 1 ? val(countries[0]!, H) : why('NOT_IN_RAW', '숙박 후보 도시의 나라 없음', H) }
+  }
+  if (cities.length > 1 && countries.length === 1) {
+    if (CITY_STATES.has(countries[0]!)) return { city: val(countries[0]!, H), country: val(countries[0]!, H) }
+    return { city: why('AMBIGUOUS_IN_RAW', `숙박 후보 도시가 여럿(${cities.join('/')}) — 출발 전 확정`, H), country: val(countries[0]!, H) }
+  }
+  if (cities.length > 1) return { city: why('AMBIGUOUS_IN_RAW', `숙박 후보 도시가 여럿(${cities.join('/')})`, H), country: why('AMBIGUOUS_IN_RAW', `숙박 후보 나라가 여럿(${countries.join('/')})`, H) }
+  const R: RawRef = { raw: 'raw:modetour schedule', path: `day${p.day}.placeHeader` }
+  const abroad = p.header.filter((x) => !isKoreaOrigin(x) && (placeCountryOf(x) || CITY_STATES.has(x)))
+  if (abroad.length === 1) {
+    const c = abroad[0]!
+    return { city: val(c, R), country: val(placeCountryLabel(placeCountryOf(c) ?? c), { raw: 'dict:place-dict', path: c }) }
+  }
+  if (p.isLast && abroad.length === 0) {
+    const home = p.header.find((x) => isKoreaOrigin(x))
+    if (home) return { city: val(home, R), country: val(placeCountryLabel('korea'), { raw: 'dict:place-dict', path: home }) }
+  }
+  if (p.day === 1 && p.outArrival) {
+    const c = p.outArrival.split(/\s*-\s*/)[0]!.trim()
+    if (c && placeCountryOf(c) && !isKoreaOrigin(c)) return { city: val(c, { raw: 'db:rawMeta.flightStructured', path: '가는편 도착공항' }), country: val(placeCountryLabel(placeCountryOf(c)!), { raw: 'dict:place-dict', path: c }) }
+  }
+  return null
+}
+
 export function parseModetourStoredToSpec(row: ModetourStoredRow & { localDepartureTag?: unknown }, todayIso: string): Parse2Product & { extra: ModetourParseExtra } {
   const ss = row.ss ?? {}
   const departures = departuresToSpec(row)
@@ -170,6 +225,12 @@ export function parseModetourStoredToSpec(row: ModetourStoredRow & { localDepart
       const ct = placeCountryOf(cityNamed.name.value)
       stay = { city: val(cityNamed.name.value, cityNamed.name.src), country: ct ? val(placeCountryLabel(ct), { raw: 'dict:place-dict', path: cityNamed.name.value }) : (d.stay?.country ?? why('NOT_IN_RAW', '장소 사전에 나라 없음')) }
     } else if (d.places.length === 0 && origin && d.day === maxDayNo) stay = { city: val(origin, { raw: 'db:Product.schedule', path: `day${d.day}.supplierOriginal.items` }), country: val(placeCountryLabel('korea'), { raw: 'dict:place-dict', path: origin }) }
+    // ⑤ 그래도 도시가 없으면 원문 숙박 후보·일차 머리 도시·첫날 도착 공항(modetourStayFallback)
+    if (!stay || !hasValue(stay.city)) {
+      const header = String(orig?.routeText ?? orig?.title ?? '').split(/\s+-\s+/).map((x) => x.trim()).filter(Boolean)
+      const fb = modetourStayFallback({ day: d.day, isLast: d.day === maxDayNo, hotels: row.stayHotels?.[d.day] ?? null, header, outArrival: ss.flightStructured?.outbound?.arrivalAirport ?? null })
+      if (fb) stay = stay && hasValue(stay.country) && !hasValue(fb.country) ? { ...fb, country: stay.country } : fb
+    }
     return { ...d, free, stay }
   })
   const { dayCount, nightCount } = storedDayCount(row.duration, row.title, days.length)
