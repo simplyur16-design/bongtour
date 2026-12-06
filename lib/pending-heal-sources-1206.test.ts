@@ -14,7 +14,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/pexels-pause', () => ({ isPexelsPaused: () => true, PEXELS_PAUSED_UNTIL_MS: Number.MAX_SAFE_INTEGER }))
 
-import { acquireVerifiedPhoto, slashHeadFirst, type AcquireDeps } from '@/lib/photo-autofill-acquire'
+import { acquireVerifiedPhoto, slashHeadFirst, isWikimediaNonPhoto, type AcquireDeps } from '@/lib/photo-autofill-acquire'
 import { PublicPhotoUsage, type AutofillCandidate } from '@/lib/photo-autofill-gate'
 import { healBlockedSlots, type HealDeps } from '@/lib/photo-heal'
 import { buildOwnedPhotoIndex, ownedCandidatesForSight } from '@/lib/photo-owned-reuse-1205'
@@ -212,6 +212,13 @@ describe('④ 마지막 단계 Wikimedia(CC0·PD) — 사장님 2026-12-06 13:41
     expect(src.via).toBe('wikimedia')
     expect(src.license).toBe('CC0')
     expect(gate(after)).toEqual([])
+  })
+
+  it('위성·옛 사진(19xx 이전)·지도 같은 현장 사진 아닌 Commons 파일은 마지막 단계에서도 버린다', () => {
+    expect(isWikimediaNonPhoto({ url: '', originalLink: 'https://commons.wikimedia.org/wiki/File:Matsuyama_Castle_1906.jpg', title: 'Matsuyama Castle 1906' })).toBe(true)
+    expect(isWikimediaNonPhoto({ url: '', originalLink: 'https://commons.wikimedia.org/wiki/File:Cam_Ranh_Bay_satellite_view.jpg', title: null })).toBe(true)
+    expect(isWikimediaNonPhoto({ url: '', originalLink: 'https://commons.wikimedia.org/wiki/File:Griffith_Observatory_with_Downtown_Los_Angeles_-_54084315490.jpg', title: null })).toBe(false)
+    expect(isWikimediaNonPhoto({ url: '', originalLink: 'https://commons.wikimedia.org/wiki/File:Banff_townsite_with_Cascade.JPG', title: null })).toBe(false)
   })
 
   it('앞 단계(Pixabay)에서 찾으면 Wikimedia 는 부르지 않는다', async () => {

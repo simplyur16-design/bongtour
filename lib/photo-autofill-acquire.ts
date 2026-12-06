@@ -135,6 +135,17 @@ export type GateTrialPhoto = {
 
 /** Wikimedia 마지막 단계 최소 가로(고해상도만, 사장님 12:32 '고화질만') */
 export const WIKIMEDIA_LAST_MIN_WIDTH = 1920
+/**
+ * Wikimedia 마지막 단계에서 버리는 '현장 사진 아님' 파일(위성·지도·도면·옛 사진·그림·문장·로고). 판정 기준을 더 엄하게만 한다.
+ * 예: Matsuyama_Castle_1906.jpg(옛 사진), Cam_Ranh_Bay_satellite_view.jpg(위성) — 12/06 표본 dry-run 에서 확인
+ */
+export const WIKIMEDIA_NON_PHOTO_RE =
+  /satellite|\bmap\b|\bplan\b|diagram|drawing|engraving|painting|illustration|postcard|\blogo\b|coat[ _-]of[ _-]arms|\bflag\b|\bseal\b|poster|\bstamp\b|(?:^|[^0-9])(?:1[0-8][0-9]{2}|19[0-4][0-9])(?:[^0-9]|$)/i
+export function isWikimediaNonPhoto(c: Pick<AutofillCandidate, 'url' | 'originalLink' | 'title'>): boolean {
+  const name = (s: unknown) => { try { return decodeURIComponent(String(s ?? '')) } catch { return String(s ?? '') } }
+  const file = name(c.originalLink).split('File:').pop() ?? ''
+  return WIKIMEDIA_NON_PHOTO_RE.test(`${name(c.title)} ${file}`.replace(/_/g, ' '))
+}
 
 /** 후보의 출처 설명(관문이 읽은 altText) — 가진 사진은 우리 라벨(sight·sightMatch)이 섞여 있어 근거로 저장하지 않는다 */
 function candidateAlt(c: Pick<AutofillCandidate, 'altText'>, tier: string): string | null {
@@ -575,8 +586,8 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
           limitNotes.add('wikimedia_error')
           continue
         }
-        const hi = cands.filter((c) => c.wikimediaPdLastResort === true && c.width >= WIKIMEDIA_LAST_MIN_WIDTH)
-        if (cands.length > hi.length) for (let i = 0; i < cands.length - hi.length; i++) bump('wikimedia_low_res_or_unverified')
+        const hi = cands.filter((c) => c.wikimediaPdLastResort === true && c.width >= WIKIMEDIA_LAST_MIN_WIDTH && !isWikimediaNonPhoto(c))
+        if (cands.length > hi.length) for (let i = 0; i < cands.length - hi.length; i++) bump('wikimedia_low_res_or_not_photo')
         const hit = await consider(hi, 'wikimedia', query, profile, sight)
         if (hit === 'cap') break wikiLoop
         if (hit) return hit
