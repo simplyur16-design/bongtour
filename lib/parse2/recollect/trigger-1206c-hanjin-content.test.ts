@@ -3,6 +3,7 @@ import fixture from '@/lib/parse2/hanjintour/__fixtures__/screen-raw-KW41B17-tri
 import { runHanjinContent, type HanjinContentOps, type HanjinContentTarget } from '@/lib/parse2/recollect/run-1206c-hanjin-content'
 import { RECOLLECT_1206C_HANJIN1, RECOLLECT_1206C_HANJIN_REST } from '@/lib/parse2/recollect/trigger-1206c-hanjin'
 import { RECOLLECT_1206C_HANJIN_CONTENT, tickRecollect1206cContent } from '@/lib/parse2/recollect/trigger-1206c-hanjin-content'
+import { RECOLLECT_1206C_HANJIN_CONTENT_RUN_STATE_KEY } from '@/lib/parse2/recollect/active-1206'
 import type { HanjintourScreenRaw } from '@/lib/hanjintour-screen/types'
 
 // 공급사 호출 0 — 가짜 DB·가짜 수집기·가짜 저장소만.
@@ -67,6 +68,12 @@ describe('한진 내용 전용 수집 실행기 (공급사 요청·DB 상품 쓰
     expect(targets.map((t) => t.code)).toEqual(['KW41285', 'KW41C10', 'KW41B02', 'KW42678', 'KW42693'].sort((a, b) => RECOLLECT_1206C_HANJIN_REST.targets.findIndex((t) => t.code === a) - RECOLLECT_1206C_HANJIN_REST.targets.findIndex((t) => t.code === b)))
     expect(targets.map((t) => t.code)).not.toContain('KW41B17')
     expect(targets.length).toBe(5)
+  })
+  it('일회용 키는 content3(content2 는 03:25 empty_screen 으로 닫혀 못 씀), 대상 5개는 그대로, 정기 수집 미루기 표시 키도 같은 이름', () => {
+    expect(RECOLLECT_1206C_HANJIN_CONTENT.requestKey).toBe('parse2-recollect-1206c-hanjin-content3:request')
+    expect(RECOLLECT_1206C_HANJIN_CONTENT.runKey).toBe('parse2-recollect-1206c-hanjin-content3:run')
+    expect(RECOLLECT_1206C_HANJIN_CONTENT.runKey).toBe(RECOLLECT_1206C_HANJIN_CONTENT_RUN_STATE_KEY)
+    expect(targets.map((t) => t.code).sort()).toEqual(['KW41285', 'KW41B02', 'KW41C10', 'KW42678', 'KW42693'])
   })
   it('상품마다 원문을 바로 저장하고 사진 주소는 지운 채 저장, DB 상품 쓰기 0', async () => {
     const { ops, puts } = makeOps()
