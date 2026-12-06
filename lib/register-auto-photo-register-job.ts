@@ -33,6 +33,7 @@ import {
 import { prisma } from '@/lib/prisma'
 import { getAdminServiceBearerSecret } from '@/lib/admin-secrets'
 import { REGISTER_PRE_PHOTO_PENDING_QUEUE_WHERE } from '@/lib/register-pre-photo-pending-queue-query'
+import { orderFillQueuePendingFirst, pendingFillCapAtMs } from '@/lib/photo-fill-pending-first-1206'
 import { refreshRegisterPrePhotoQueueFlagsForProductId } from '@/lib/register-pre-photo-queue-flags'
 import { isRegisterPendingPhotosReady } from '@/lib/register-pending-photos-ready'
 import { loadRegisterPublishFacts } from '@/lib/register-publish-facts'
@@ -497,11 +498,26 @@ export async function runAutoPhotoRegisterJob(opts?: {
     const rest = queue.filter((r) => !head.has(r.id))
     queue.splice(0, queue.length, ...front, ...rest)
   }
+  // REGRESSION-FREEZE[photo-fill-pending-first-1206]: 등록대기를 공개 상품(점검 재채움·비운 칸 우선 수백 개)보다 먼저 처리하고, 등록대기 몫(채움 구간의 절반)을 넘기면 남은 등록대기는 공개 뒤로 미뤄 남은 시간에 이어서 처리 — manifest
+  queue.splice(
+    0,
+    queue.length,
+    ...orderFillQueuePendingFirst(queue, (r) =>
+      autoPhotoNeedsProcessImages({ missingDay: scheduleHasMissingEligiblePhotoSlot(r.schedule), hasMainPhoto: String(r.bgImageUrl ?? '').trim() !== '', publicRow: false }),
+    ),
+  )
+  const pendingFillCapAt = pendingFillCapAtMs(fillStartedAtMs, fillDeadlineAtMs)
+  const deferredPendingIds = new Set<string>()
   const pixabayFillRun = new HealPhotoFillRun(undefined, healPhotoProductCap())
   for (const row of queue) {
     if (shouldSkipStageForOverallCap(nowMs(), fillDeadlineAtMs)) {
       fillStop = 'time_budget'
       fillRemaining.push(row.id)
+      continue
+    }
+    if (!row.publicRow && !deferredPendingIds.has(row.id) && shouldSkipStageForOverallCap(nowMs(), pendingFillCapAt)) {
+      deferredPendingIds.add(row.id)
+      queue.push(row)
       continue
     }
     const { id, bgImageUrl } = row
