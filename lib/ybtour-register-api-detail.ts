@@ -27,7 +27,7 @@ import {
   ybtourTmRowsCityText,
   ybtourTmRowsSupplierOriginal,
 } from '@/lib/ybtour-register-api-schedule'
-import { seqAll, seqSkip, seqMap } from '@/lib/supplier-sequential'
+import { seqAll, seqGap, seqSkip, seqMap } from '@/lib/supplier-sequential'
 
 export { stripYbtourHtmlText } from '@/lib/ybtour-register-api-schedule'
 
@@ -150,7 +150,8 @@ async function fetchYbtourRegisterPapiJson<T>(path: string, referer: string): Pr
 }
 
 function paceBetweenRegisterDetailFetches(): Promise<void> {
-  return new Promise((r) => setTimeout(r, YBTOUR_REGISTER_DETAIL_PACE_MS))
+  // 공급사 요청 간격 규칙(노랑 4~7초): 옛 180ms 대신 seqGap
+  return seqGap('ybtour')
 }
 
 export function htmlBulletsFromYbtourNotice(html: string | null | undefined): string[] {

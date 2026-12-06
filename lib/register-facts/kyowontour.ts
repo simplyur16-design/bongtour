@@ -4,6 +4,7 @@
  * REGRESSION-FREEZE[register-facts-foundation]: tourEventTabData·calendar AJAX·URL HTML 3슬롯 — manifest
  * REGRESSION-FREEZE[register-facts-fetch-resilience]: N× tourCode SSR enrich 생략 — URL HTML 1회 3슬롯만 — manifest
  */
+import { seqGap } from '@/lib/supplier-sequential'
 import { collectKyowontourCalendarRange } from '@/lib/kyowontour-departures'
 import { scheduleTabParsedToRegisterDays } from '@/lib/kyowontour-register-schedule-collect'
 import {
@@ -89,13 +90,13 @@ export async function collectKyowontourRegisterFacts(originUrl: string): Promise
         signal: AbortSignal.timeout(60_000),
       })
       if (!res.ok) {
-        if (attempt < 3) await new Promise((r) => setTimeout(r, 1500 * attempt))
+        if (attempt < 3) await seqGap('kyowontour')
         continue
       }
       html = await res.text()
       break
     } catch {
-      if (attempt < 3) await new Promise((r) => setTimeout(r, 1500 * attempt))
+      if (attempt < 3) await seqGap('kyowontour')
     }
   }
   if (!html) return null

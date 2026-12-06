@@ -10,6 +10,7 @@
  *
  * REGRESSION-FREEZE[lottetour-calendar-month-concurrency]: parallel month fetch (local concurrency) — manifest
  */
+import { seqGap } from '@/lib/supplier-sequential'
 import {
   filterRowsBySupplierTripDuration,
   parseSupplierTripDurationLabel,
@@ -34,7 +35,6 @@ import type { DepartureInput } from '@/lib/upsert-product-departures-lottetour'
 import { upsertProductDepartures } from '@/lib/upsert-product-departures-lottetour'
 import { resolvePythonExecutable } from '@/lib/resolve-python-executable'
 import { isDepartureOnSaleForImport } from '@/lib/departure-booking-status'
-import { seqGap } from '@/lib/supplier-sequential'
 
 const execFileAsync = promisify(execFile)
 const LOTTETOUR_CALENDAR_PY_MODULE = 'scripts.calendar_e2e_scraper_lottetour.calendar_price_scraper'
@@ -744,7 +744,7 @@ async function fetchEvtListAjaxPage(args: {
         signal,
       })
       if (res.status >= 500 && attempt < args.maxRetries) {
-        await new Promise((r) => setTimeout(r, 450 * attempt))
+        await seqGap('lottetour')
         continue
       }
       if (!res.ok) {
@@ -755,7 +755,7 @@ async function fetchEvtListAjaxPage(args: {
     } catch (e) {
       lastErr = e
       if (attempt >= args.maxRetries) throw e
-      await new Promise((r) => setTimeout(r, 450 * attempt))
+      await seqGap('lottetour')
     }
   }
   throw lastErr instanceof Error ? lastErr : new Error(String(lastErr))

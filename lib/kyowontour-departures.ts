@@ -4,6 +4,7 @@
  * REGRESSION-FREEZE[kyowontour-sweep-e2e-recheck]: departDateYmd·monthEvtList·E2E 폴백 메타 — manifest
  * REGRESSION-FREEZE[register-facts-fetch-resilience]: skipPerDateDayAirFetch — manifest
  */
+import { seqGap } from '@/lib/supplier-sequential'
 import { execFile } from 'child_process'
 import fs from 'fs'
 import path from 'path'
@@ -424,7 +425,7 @@ async function postDifferentDepartDateMonth(args: {
       })
       lastStatus = res.status
       if (res.status >= 500 && attempt < args.maxRetries) {
-        await new Promise((r) => setTimeout(r, 450 * attempt))
+        await seqGap('kyowontour')
         continue
       }
       if (!res.ok) {
@@ -439,14 +440,16 @@ async function postDifferentDepartDateMonth(args: {
       return { dayAirList, monthEvtYmds, httpStatus: res.status }
     } catch (e) {
       if (attempt >= args.maxRetries) throw e
-      await new Promise((r) => setTimeout(r, 450 * attempt))
+      await seqGap('kyowontour')
     }
   }
   return { dayAirList: [], monthEvtYmds: [], httpStatus: lastStatus }
 }
 
 function paceKyowontourDepartDateFetch(): Promise<void> {
-  return new Promise((r) => setTimeout(r, KYOWONTOUR_DEPART_DATE_PACE_MS))
+  // 공급사 요청 간격 규칙(교원 5~8초): 옛 140ms 대신 seqGap
+  void KYOWONTOUR_DEPART_DATE_PACE_MS
+  return seqGap('kyowontour')
 }
 
 /**

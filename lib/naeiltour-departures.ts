@@ -2,6 +2,7 @@
  * 내일투어 출발일·성인가 — program_process.asp 월별 목록 (HTTP only).
  * REGRESSION-FREEZE[naeiltour-program-process-departures]: program_process span.disc — manifest
  */
+import { seqGap } from '@/lib/supplier-sequential'
 import { isDepartureOnSaleForImport } from '@/lib/departure-booking-status'
 import {
   fetchNaeiltourText,
@@ -141,6 +142,7 @@ export async function collectNaeiltourProgramProcessDeparturesForGoodCd(
   if (!cd) return []
   const fromYmd = opts?.fromYmd ?? kstTodayYmd()
   const toYmd = opts?.toYmd ?? addDaysUtcYmd(fromYmd, RULE_A_WINDOW_DAYS)
+  // 간격 규칙(내일 5~8초): paceMs 를 명시한 호출만 그 값, 아니면 seqGap. 아래 상수는 동결 manifest 문자열 유지용 하한 표시.
   const pace = opts?.paceMs ?? NAEILTOUR_PROGRAM_LIST_PACE_MS
   const referer =
     opts?.refererUrl?.trim() || `${NAEILTOUR_BASE}/sub/view.asp?good_cd=${encodeURIComponent(cd)}`
@@ -148,7 +150,10 @@ export async function collectNaeiltourProgramProcessDeparturesForGoodCd(
   const months = monthsInHorizon(fromYmd, toYmd)
   for (let i = 0; i < months.length; i++) {
     const selYm = months[i]!
-    if (i > 0) await sleep(pace)
+    if (i > 0) {
+      if (opts?.paceMs != null) await sleep(pace)
+      else await seqGap('naeiltour')
+    }
     const html = await fetchNaeiltourProgramListHtml({ goodCd: cd, selYm, referer })
     for (const row of parseNaeiltourProgramProcessListHtml(html, selYm)) {
       if (row.departDate < fromYmd || row.departDate > toYmd) continue

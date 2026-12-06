@@ -5,6 +5,7 @@
  * REGRESSION-FREEZE[ybtour-by-goods-departure-list]: by-goods 월별 다출발 — manifest
  * REGRESSION-FREEZE[ybtour-register-ssot-freeze]: goodsCd-only URL → resolveYbtourEvCdForRegisterUrl — manifest
  */
+import { seqGap } from '@/lib/supplier-sequential'
 import { isDepartureOnSaleForImport } from '@/lib/departure-booking-status'
 import { departureInputToYmd } from '@/lib/scrape-date-bounds'
 import type { DepartureInput } from '@/lib/upsert-product-departures-ybtour'
@@ -558,8 +559,8 @@ export type YbtourEvCdPriceEnrichOptions = {
 }
 
 function ybtourEvCdPriceEnrichPauseMs(): number {
-  const raw = Number(process.env.YBTOUR_EVCD_PRICE_ENRICH_PAUSE_MS ?? '120')
-  return Number.isFinite(raw) && raw >= 0 ? raw : 120
+  // 공급사 요청 간격 규칙(노랑 4~7초, lib/supplier-sequential.ts): 환경값으로 줄일 수 없다. 옵션 pauseMs 를 명시한 호출만 그 값을 쓴다.
+  return -1
 }
 
 function ybtourEvCdPriceEnrichConcurrency(): number {
@@ -580,7 +581,7 @@ export async function enrichYbtourDepartureInputsWithEvCdPrice(
   if (inputs.length === 0) return inputs
 
   const concurrency = Math.max(1, options?.concurrency ?? ybtourEvCdPriceEnrichConcurrency())
-  const pauseMs = Math.max(0, options?.pauseMs ?? ybtourEvCdPriceEnrichPauseMs())
+  const pauseMs = options?.pauseMs != null ? Math.max(0, options.pauseMs) : ybtourEvCdPriceEnrichPauseMs()
   const out = [...inputs]
 
   // 사장님 규칙 '동시 1개'(봉실장 05:13): concurrency 옵션·환경값이 2 이상이어도 하나씩 보낸다(concurrency 는 읽기만 하고 무시)
@@ -592,8 +593,9 @@ export async function enrichYbtourDepartureInputsWithEvCdPrice(
     if (input.childBedPrice != null && input.infantPrice != null) continue
     const price = await fetchYbtourEventPrice(evCd, referer)
     if (price) out[start] = mergeYbtourEvCdPriceIntoDepartureInput(input, evCd, price)
-    if (start + 1 < out.length && pauseMs > 0) {
-      await sleepMs(pauseMs)
+    if (start + 1 < out.length) {
+      if (pauseMs >= 0) await sleepMs(pauseMs)
+      else await seqGap('ybtour')
     }
   }
 
