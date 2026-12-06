@@ -1,5 +1,5 @@
 /**
- * 참좋은여행 가격 확인 트리거 — 요청 행 `parse2-recollect-1207-verygoodtour-content:request` 가 생기면 5분 안에(워커 크론) 한 번 시작한다.
+ * 참좋은여행 가격 확인 트리거 — 요청 행 `parse2-recollect-1207-verygoodtour-content2:request` 가 생기면 5분 안에(워커 크론) 한 번 시작한다.
  * 실행 행 `…:run` 선점은 평생 1번. 이 실행이 쓰는 DB 는 `…:run` 행(시작·끝 표시)뿐. 상품·출발·가격 칸 쓰기 0.
  * 대상은 코드에 고정한 등록 대기 1상품(APP1982, 자유여행 5일). 출발일별 가격은 미래 출발 최대 3개(달력 → 출발별 상세 표).
  * 공급사 요청은 가드(동시 1·5~8초·고정 UA·403/429/5xx/빈 응답/연결 실패 즉시 정지)를 거친다. 실행 중 정기 공급사 작업은 미룬다(active-1206.ts).
@@ -9,7 +9,7 @@ import { createRecollectGuard } from '@/lib/parse2/recollect/guard'
 import { isRecollect1206OwnerContext, markRecollect1206Active, runAsRecollect1206Owner, waitRecollect1206End } from '@/lib/parse2/recollect/active-1206'
 import { runVerygoodPriceCheck, type VerygoodPriceOps, type VerygoodPriceReport, type VerygoodPriceTarget } from '@/lib/parse2/recollect/run-1207-verygoodtour-price'
 
-export const RECOLLECT_1207_VERYGOODTOUR_CONTENT_ID = 'parse2-recollect-1207-verygoodtour-content'
+export const RECOLLECT_1207_VERYGOODTOUR_CONTENT_ID = 'parse2-recollect-1207-verygoodtour-content2'
 
 /** 동남아 자유여행 5일(자유일 있음) — 등록 대기. 달력·상세 요청의 ProCode 는 저장된 originUrl */
 export const VERYGOODTOUR_PRICE_TARGET: VerygoodPriceTarget = {

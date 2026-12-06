@@ -16,6 +16,17 @@ async function getText(url: string, referer: string): Promise<string> {
 
 const ymdOf = (d: Date) => d.toISOString().slice(0, 10)
 
+/**
+ * 가격 확인 대상 출발일의 시작(포함): 한국 시간 '내일' 0시. 출발일은 UTC 자정으로 저장돼 있어 `gte: new Date()` 로는
+ * 오늘(한국) 출발이 섞인다 — 2026-12-07 첫 시도가 당일 출발(12/7)을 골랐다. 당일 출발은 대상에서 뺀다.
+ */
+export function verygoodPriceFirstDepartureUtc(now: Date): Date {
+  const kstToday = new Date(now.getTime() + 9 * 3600_000).toISOString().slice(0, 10)
+  const t = new Date(`${kstToday}T00:00:00.000Z`)
+  t.setUTCDate(t.getUTCDate() + 1)
+  return t
+}
+
 export function createLiveVerygoodPriceOps(prisma: PrismaClient, httpCalls: () => number): VerygoodPriceOps {
   return {
     now: () => new Date(),
@@ -24,7 +35,7 @@ export function createLiveVerygoodPriceOps(prisma: PrismaClient, httpCalls: () =
       return p ? (p.registrationStatus ?? 'unknown') : null
     },
     async pickDates(productId) {
-      const rows = await prisma.productDeparture.findMany({ where: { productId, departureDate: { gte: new Date() } }, orderBy: { departureDate: 'asc' }, select: { departureDate: true } })
+      const rows = await prisma.productDeparture.findMany({ where: { productId, departureDate: { gte: verygoodPriceFirstDepartureUtc(new Date()) } }, orderBy: { departureDate: 'asc' }, select: { departureDate: true } })
       const ds = [...new Set(rows.map((r) => ymdOf(r.departureDate)))]
       if (ds.length <= 3) return ds
       return [ds[0]!, ds[Math.floor(ds.length / 2)]!, ds[ds.length - 1]!]

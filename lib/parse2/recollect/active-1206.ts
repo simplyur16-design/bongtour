@@ -11,6 +11,7 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { PrismaClient } from '@prisma/client'
+import { setSeqOwnerCheck } from '@/lib/supplier-sequential'
 
 export const RECOLLECT_1206_RUN_STATE_KEY = 'parse2-recollect-1206:run'
 /** 2차 실행(trigger-1206b.ts) 실행 행 — 같은 미루기 규칙 */
@@ -26,9 +27,9 @@ export const RECOLLECT_1207_YBTOUR_CONTENT_RUN_STATE_KEY = 'parse2-recollect-120
 /** 모두투어 내용 수집(trigger-1207-modetour-content.ts) 실행 행 — 같은 미루기 규칙 */
 export const RECOLLECT_1207_MODETOUR_CONTENT_RUN_STATE_KEY = 'parse2-recollect-1207-modetour-content3:run'
 /** 참좋은 가격 확인(trigger-1207-verygoodtour-price.ts) 실행 행 — 같은 미루기 규칙 */
+export const RECOLLECT_1207_VERYGOODTOUR_PRICE_RUN_STATE_KEY = 'parse2-recollect-1207-verygoodtour-content2:run'
 /** 교원이지 내용 수집(trigger-1207-kyowontour-content.ts) 실행 행 — 같은 미루기 규칙 */
 export const RECOLLECT_1207_KYOWONTOUR_CONTENT_RUN_STATE_KEY = 'parse2-recollect-1207-kyowontour-content:run'
-export const RECOLLECT_1207_VERYGOODTOUR_PRICE_RUN_STATE_KEY = 'parse2-recollect-1207-verygoodtour-content:run'
 /** 실행 행이 끝 표시 없이 남아도(프로세스 재시작) 3시간 뒤엔 정기 수집을 다시 막지 않는다 */
 export const RECOLLECT_1206_ACTIVE_STALE_MS = 3 * 60 * 60 * 1000
 
@@ -43,6 +44,9 @@ export function runAsRecollect1206Owner<T>(fn: () => Promise<T>): Promise<T> {
 export function isRecollect1206OwnerContext(): boolean {
   return owner.getStore() === true
 }
+
+// 순차 발송 도구(화면 번들에도 들어올 수 있어 node:async_hooks 를 직접 못 가짐)에 러너 안 판정을 등록
+setSeqOwnerCheck(isRecollect1206OwnerContext)
 
 /** 실행 시작 표시. 돌려받은 함수를 부르면 끝 표시 + 붙잡아 둔 요청을 놓아준다 */
 export function markRecollect1206Active(): () => void {

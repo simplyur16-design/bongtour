@@ -109,8 +109,8 @@ describe('참좋은 가격 확인 러너', () => {
 
 describe('트리거', () => {
   it('요청 행이 없으면 아무것도 하지 않고, 있으면 평생 1번만 돈다. 키·간격·대상', async () => {
-    expect(RECOLLECT_1207_VERYGOODTOUR_CONTENT.requestKey).toBe('parse2-recollect-1207-verygoodtour-content:request')
-    expect(RECOLLECT_1207_VERYGOODTOUR_CONTENT.runKey).toBe('parse2-recollect-1207-verygoodtour-content:run')
+    expect(RECOLLECT_1207_VERYGOODTOUR_CONTENT.requestKey).toBe('parse2-recollect-1207-verygoodtour-content2:request')
+    expect(RECOLLECT_1207_VERYGOODTOUR_CONTENT.runKey).toBe('parse2-recollect-1207-verygoodtour-content2:run')
     expect(VERYGOODTOUR_PRICE_GAP.verygoodtour).toEqual({ minMs: 5_000, maxMs: 8_000 })
     expect(VERYGOODTOUR_PRICE_TARGET.code).toBe('APP1982')
     const { rows, db } = fakeDb()
