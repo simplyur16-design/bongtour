@@ -12,7 +12,7 @@
  *  need-item-and-caution: pspVisaCntn · splyCntn · noteCntn
  */
 import { airportFrom, durationText, parseHanjintourDateTime } from '@/lib/flight-parser-hanjintour'
-import { extractHanjintourPlaces, type HanjinPlaceRow } from '@/lib/parse2/hanjintour/places'
+import { countriesOfCity, extractHanjintourPlaces, type HanjinPlaceRow } from '@/lib/parse2/hanjintour/places'
 import { detectFreeDay, type Parse2FreeDay, type Parse2Stay } from '@/lib/parse2/common/free-day'
 import { hasValue, val, why, type Got, type RawRef } from '@/lib/parse2/common/spec'
 
@@ -195,12 +195,19 @@ function shoppingFrom(schedule: unknown, scheduleDetail: unknown): HanjinContent
 
 /** 일차마다 자유일정 표시와 그날 머무는 도시·나라(숙박 호텔 도시 우선, 없으면 그날 마지막 장소의 도시). 추천일정 작성은 하지 않는다 */
 function withFreeAndStay(days: HanjinDayContent[], rows: HanjinPlaceRow[]): HanjinDayContent[] {
+  // 상품 전체 행의 나라(국내 출발지 제외)가 하나뿐이면 사전에 없는 숙박 도시는 그 나라(단일 나라 상품). 둘 이상이면 비운다.
+  const productCountries = [...new Set(rows.filter((r) => r.countryBasis !== 'korea-origin').map((r) => r.country).filter((c): c is string => !!c))]
   return days.map((d) => {
     const mine = rows.filter((r) => r.day === d.day && r.city)
     const lastRow = mine[mine.length - 1]
     const hotelCity = hasValue(d.hotels) ? d.hotels.value.map((h) => h.city).filter((c): c is string => !!c).pop() ?? null : null
     const city = hotelCity ?? lastRow?.city ?? null
-    const country = (mine.filter((r) => r.city === city && r.country).pop() ?? mine.filter((r) => r.country).pop())?.country ?? null
+    // 숙박 도시가 그날 방문지 도시와 다르면 방문지 나라를 붙이지 않고 사전에서 그 도시의 나라를 본다(예: 자그레브 관광 뒤 보히니 숙박 → 슬로베니아). 사전이 한 나라로 정하지 못하면 비운다.
+    const sameCity = mine.filter((r) => r.city === city && r.country).pop()?.country ?? null
+    const dictOfCity = city ? countriesOfCity(city) : []
+    const country = hotelCity
+      ? sameCity ?? (dictOfCity.length === 1 ? dictOfCity[0]! : dictOfCity.length === 0 && productCountries.length === 1 ? productCountries[0]! : null)
+      : (sameCity ?? mine.filter((r) => r.country).pop()?.country ?? null)
     const src = R('schedule', 'lodgList[].cityNm|tripList[].cityKorNm|nationKorNm')
     return {
       ...d,
