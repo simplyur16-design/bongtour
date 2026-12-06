@@ -2,7 +2,7 @@
  * 모두투어 내용 수집 실제 연결 — b2c-api HTTP(전역 fetch 가 가드로 바뀐 동안). DB 는 읽기만(등록 상태·미래 출발 pId SELECT).
  */
 import type { PrismaClient } from '@prisma/client'
-import { fetchModetourPidDetailInfo } from '@/lib/modetour-departures'
+import { fetchModetourPidDetailRaw, modetourPidDetailMatchesPid } from '@/lib/modetour-departures'
 import { fetchModetourRegisterDetailBundle } from '@/lib/modetour-register-api-detail'
 import { fetchModetourOtherDepartureDatesRaw, fetchModetourScheduleListRaw } from '@/lib/register-facts/modetour'
 import { addDaysUtcYmd, kstTodayYmd, RULE_A_WINDOW_DAYS } from '@/lib/product-sales-policy'
@@ -46,7 +46,12 @@ export function createLiveModetourContentOps(prisma: PrismaClient, httpCalls: ()
       const from = kstTodayYmd()
       return fetchModetourOtherDepartureDatesRaw(originUrl, from, addDaysUtcYmd(from, RULE_A_WINDOW_DAYS))
     },
-    fetchPidDetail: (originUrl, pId) => fetchModetourPidDetailInfo(originUrl, pId),
+    // 출발마다 productNo=pId 로 1회. 응답의 단체번호가 pId 와 다르면 상세 값은 버리고 불일치 사실(받은 단체번호·출발일)만 보고서에 남긴다
+    fetchPidDetail: async (_originUrl, pId) => {
+      const d = await fetchModetourPidDetailRaw(pId)
+      if (!d || modetourPidDetailMatchesPid(d, pId)) return d
+      return { _pidMismatch: true, requestedPId: pId, receivedGroupNumber: d.groupNumber ?? null, receivedDepartureDate: d.departureDate ?? null }
+    },
     async putPrivateJson(objectKey, value) {
       await uploadStorageObjectPrivate({ objectKey, body: Buffer.from(JSON.stringify(value), 'utf8'), contentType: 'application/json; charset=utf-8' })
     },

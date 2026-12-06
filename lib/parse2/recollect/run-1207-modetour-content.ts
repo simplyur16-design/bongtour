@@ -95,7 +95,7 @@ export function stripModetourImages(value: unknown): { raw: unknown; count: numb
 export async function runModetourContent(
   ops: ModetourContentOps,
   targets: readonly ModetourContentTarget[],
-  opts: { runId: string; reportKey: string; priceCheckCode: string },
+  opts: { runId: string; reportKey: string; priceCheckCode: string; /** 내용 수집 없이 이 상품의 가격 확인만(출발별 상세 요청 확인용) — 있으면 targets 는 비워 둔다 */ priceTarget?: ModetourContentTarget },
 ): Promise<ModetourContentReport> {
   const rows: ModetourContentRow[] = []
   let stop: ModetourContentReport['stop'] = null
@@ -171,7 +171,7 @@ export async function runModetourContent(
   }
 
   // 출발일별 가격 확인: 1상품, 미래 출발 최대 3개(달력 1회 + pId 상세 1회씩). 앞 단계에서 막혔으면 보내지 않는다.
-  const pt = targets.find((t) => t.code === opts.priceCheckCode)
+  const pt = opts.priceTarget ?? targets.find((t) => t.code === opts.priceCheckCode)
   if (pt) {
     priceCheck = { code: pt.code, pIds: [], rawKey: null, status: 'not_run' }
     if (!stop) {

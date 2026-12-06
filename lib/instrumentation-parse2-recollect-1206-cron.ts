@@ -85,6 +85,12 @@ async function tickParse2Recollect1206Cron() {
     if (r6.ran) {
       console.log('[parse2-recollect-1206-cron] 1207 modetour content done', { jobsRun: r6.report.jobsRun, httpCalls: r6.report.httpCalls, stop: r6.report.stop?.reason ?? null, counts: r6.report.counts })
     }
+    // 모두투어 출발별 상세 요청 확인(요청 행 parse2-recollect-1207-modetour-pidcheck:request 가 있을 때만, 평생 1번, DB 는 실행 행만)
+    const { RECOLLECT_1207_MODETOUR_PIDCHECK } = await import('@/lib/parse2/recollect/trigger-1207-modetour-content')
+    const r6b = await tickRecollect1207ModetourContent(prisma, (httpCalls) => createLiveModetourContentOps(prisma, httpCalls), undefined, RECOLLECT_1207_MODETOUR_PIDCHECK)
+    if (r6b.ran) {
+      console.log('[parse2-recollect-1206-cron] 1207 modetour pidcheck done', { httpCalls: r6b.report.httpCalls, stop: r6b.report.stop?.reason ?? null, price: r6b.report.priceCheck?.status ?? null })
+    }
     // 참좋은 가격 확인(요청 행 parse2-recollect-1207-verygoodtour-content2:request 가 있을 때만, 평생 1번, DB 는 실행 행만)
     const { tickRecollect1207VerygoodPrice } = await import('@/lib/parse2/recollect/trigger-1207-verygoodtour-price')
     const { createLiveVerygoodPriceOps } = await import('@/lib/parse2/recollect/ops-live-1207-verygoodtour-price')
