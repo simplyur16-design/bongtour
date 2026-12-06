@@ -136,6 +136,11 @@ export async function register() {
       startInstrumentationCouponCron()
       const { registerSupplierSweepCrons } = await import('@/lib/instrumentation-supplier-sweep-crontab')
       await registerSupplierSweepCrons()
+      // 승인 재수집 1회(사장님 2026-12-06 21:23 「서버에서 재수집 실행해」) — DB 요청 플래그가 있을 때만, 평생 1번
+      const { startInstrumentationParse2Recollect1206Cron } = await import(
+        '@/lib/instrumentation-parse2-recollect-1206-cron'
+      )
+      startInstrumentationParse2Recollect1206Cron()
       // REGRESSION-FREEZE[register-pre-photo-heal-cron-always]: ingest off여도 heal-only — manifest
       const { isRegisterPrePhotoHealOnlyCronEnabled } = await import(
         '@/lib/register-listing-ingest-cron-gate'

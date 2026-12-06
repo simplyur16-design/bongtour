@@ -11,7 +11,10 @@ import {
   CANONICAL_OVERSEAS_SUPPLIER_KEYS,
   type CanonicalOverseasSupplierKey,
 } from '@/lib/overseas-supplier-canonical-keys'
-import { REGISTER_PRE_PHOTO_INGEST_PER_SUPPLIER } from '@/lib/register-pre-photo-ingest-geo-slots'
+import {
+  REGISTER_PRE_PHOTO_INGEST_ACTIVE_SUPPLIERS,
+  REGISTER_PRE_PHOTO_INGEST_PER_SUPPLIER,
+} from '@/lib/register-pre-photo-ingest-geo-slots'
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000
 
@@ -101,7 +104,8 @@ export function pickNextRegisterPrePhotoIngestNightSupplier(
   createdBySupplier: Readonly<Record<string, number>>,
   perSupplier: number = REGISTER_PRE_PHOTO_INGEST_PER_SUPPLIER,
 ): CanonicalOverseasSupplierKey | null {
-  for (const supplier of CANONICAL_OVERSEAS_SUPPLIER_KEYS) {
+  // SUPPLIER-SCHEDULE-RETIRED[naeiltour]: 빠진 공급사는 순번에 넣지 않는다.
+  for (const supplier of REGISTER_PRE_PHOTO_INGEST_ACTIVE_SUPPLIERS) {
     if ((createdBySupplier[supplier] ?? 0) < perSupplier) return supplier
   }
   return null
@@ -125,7 +129,8 @@ export function pickNextRegisterPrePhotoIngestNightSupplierAfterCooldown(
   cooldownMs: number = REGISTER_PRE_PHOTO_INGEST_NIGHT_SUPPLIER_COOLDOWN_MS,
   perSupplier: number = REGISTER_PRE_PHOTO_INGEST_PER_SUPPLIER,
 ): CanonicalOverseasSupplierKey | null {
-  for (const supplier of CANONICAL_OVERSEAS_SUPPLIER_KEYS) {
+  // SUPPLIER-SCHEDULE-RETIRED[naeiltour]: 빠진 공급사는 순번에 넣지 않는다.
+  for (const supplier of REGISTER_PRE_PHOTO_INGEST_ACTIVE_SUPPLIERS) {
     if ((createdBySupplier[supplier] ?? 0) >= perSupplier) continue
     const last = lastAttemptAtMs[supplier] ?? 0
     if (last > 0 && nowMs - last < cooldownMs) continue

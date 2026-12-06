@@ -7067,9 +7067,12 @@
             "registerSupplierSweepCrons",
             "startInstrumentationModetourSweepCron",
             "startInstrumentationKyowontourSweepCron",
-            "startInstrumentationNaeiltourSweepCron",
+            "SUPPLIER-SCHEDULE-RETIRED[naeiltour]",
             "startInstrumentationHanjintourSweepCron",
             "7공급사"
+          ],
+          "mustNotInclude": [
+            "startInstrumentationNaeiltourSweepCron()"
           ]
         },
         {
