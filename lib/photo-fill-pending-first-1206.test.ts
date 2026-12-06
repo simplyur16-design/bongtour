@@ -138,7 +138,7 @@ describe('재현 — 12/06 09:30 회차: 채움이 건너뛰어지거나 공개�
   it('재현①(채움 건너뜀): 공개 단계가 회차 상한 직전까지 써서 채움 루프가 시작도 못 해도, 채움 호출 없는 등록대기 30건은 스캔되고 autoRegisterCheckedAt 이 기록된다', async () => {
     st.pendRows = mixed()
     st.overrunPublic = true
-    const r = await runOnce({ BONGTOUR_AUTO_PHOTO_FILL: '1' }, 40_000)
+    const r = await runOnce({ BONGTOUR_AUTO_PHOTO_FILL: '1', BONGTOUR_AUTO_REGISTER_RECORD: '1' }, 40_000)
     st.overrunPublic = false
     expect(st.posts.length).toBe(0) // 채움 단계는 실제로 건너뛰어졌다
     expect(r.scanned).toBeGreaterThanOrEqual(30)
@@ -148,7 +148,7 @@ describe('재현 — 12/06 09:30 회차: 채움이 건너뛰어지거나 공개�
 
   it('재현②(공개가 채움 시간을 다 씀): 앞쪽 공개 150건이 채움 구간을 다 쓰려 해도 판정 패스가 먼저 돌아 scanned>0·checkedAt 기록, 판정한 행은 채움 루프에서 다시 처리되지 않는다', async () => {
     st.pendRows = mixed()
-    const r = await runOnce({ BONGTOUR_AUTO_PHOTO_FILL: '1', BONGTOUR_AUTO_PHOTO_FILL_STAGE_MIN: '16' }, 40_000)
+    const r = await runOnce({ BONGTOUR_AUTO_PHOTO_FILL: '1', BONGTOUR_AUTO_PHOTO_FILL_STAGE_MIN: '16', BONGTOUR_AUTO_REGISTER_RECORD: '1' }, 40_000)
     expect(r.scanned).toBeGreaterThanOrEqual(30)
     expect(new Set(st.checked.filter((id) => id.startsWith('ready-'))).size).toBe(30)
     expect(st.healOrder.slice(0, 30).every((id) => id.startsWith('ready-'))).toBe(true)
@@ -187,6 +187,7 @@ describe('가짜 시계 회차 — 앞쪽 공개 상품 150개가 시간을 다 
   })
 
   it('명시적 FILL=0 worker 는 채움 단계를 돌지 않는다(기존 동작)', async () => {
+    st.pendRows = st.pendRows.slice(0, 3)
     await runOnce({ BONGTOUR_AUTO_PHOTO_FILL: '0', BONGTOUR_AUTO_REGISTER_FLIP: '1' }, 20_000)
     expect(st.posts.filter((p) => p.id.startsWith('pub-')).length).toBe(0)
   })
