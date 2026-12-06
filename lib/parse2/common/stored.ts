@@ -1,0 +1,291 @@
+/**
+ * parse2 공통 — DB 저장분(Product·ProductDeparture·ItineraryDay·rawMeta.structuredSignals) 공통 해석.
+ * 하나·노랑·모두·교원·롯데 저장분은 같은 모양(Product.schedule 일차 JSON + supplierOriginal, structuredSignals.flightStructured)이라
+ * 일차·장소·일수·대상·항공 구간 변환을 여기서 한 번만 정의하고, 공급사 고유 판정(가격 원문·코드 규칙)은 공급사 파서에서 한다.
+ * 값은 저장 원문에서 읽은 것만. 가격 추정·LLM 보정·다른 칸 대입 없음.
+ */
+import { detectDomesticKoreaProduct } from '@/lib/register-ingest-reject-domestic-korea'
+import { isHealComposed } from '@/lib/parse2/hanjintour/parse'
+import { rawDayCountHints, rawFlightNoTokens } from '@/lib/parse2/common/validate'
+import {
+  hasValue,
+  val,
+  why,
+  type Got,
+  type Parse2Day,
+  type Parse2Flights,
+  type Parse2Leg,
+  type Parse2Target,
+  type RawRef,
+} from '@/lib/parse2/common/spec'
+
+export type StoredScheduleDay = {
+  day: number
+  title?: string | null
+  description?: string | null
+  routeText?: string | null
+  hotelText?: string | null
+  breakfastText?: string | null
+  lunchText?: string | null
+  dinnerText?: string | null
+  supplierOriginal?: {
+    items?: Array<{ name?: string | null; text?: string | null; label?: string | null }> | null
+    hotelText?: string | null
+    breakfastText?: string | null
+    lunchText?: string | null
+    dinnerText?: string | null
+  } | null
+}
+
+export type StoredItineraryDay = {
+  day: number
+  summary?: string | null
+  city?: string | null
+  poi?: string | null
+  hotel?: string | null
+}
+
+export type StoredFlightLeg = {
+  flightNo?: string | null
+  departureAirport?: string | null
+  departureAirportCode?: string | null
+  departureDate?: string | null
+  departureTime?: string | null
+  arrivalAirport?: string | null
+  arrivalAirportCode?: string | null
+  arrivalDate?: string | null
+  arrivalTime?: string | null
+}
+
+export type StoredFlightStructured = {
+  airlineName?: string | null
+  outbound?: StoredFlightLeg | null
+  inbound?: StoredFlightLeg | null
+  rawFlightLines?: string[] | null
+  debug?: { status?: string | null; selectedOutRaw?: string | null; selectedInRaw?: string | null } | null
+} | null
+
+/** 관리자 항공 수동 보정(rawMeta.structuredSignals.flightManualCorrection). final 이 있으면 관리자가 확정한 값 */
+export type StoredFlightManualCorrection = {
+  outbound?: { final?: StoredManualLeg | null } | null
+  inbound?: { final?: StoredManualLeg | null } | null
+} | null
+type StoredManualLeg = {
+  airline?: string | null
+  flightNo?: string | null
+  departureAirport?: string | null
+  departureDate?: string | null
+  departureTime?: string | null
+  arrivalAirport?: string | null
+  arrivalDate?: string | null
+  arrivalTime?: string | null
+}
+
+export const pos = (n: number | null | undefined): n is number => typeof n === 'number' && Number.isInteger(n) && n > 0
+
+/** '3박 5일' → nights·days. '당일'·'0박 1일' 도 읽는다. */
+export function durationOf(s: string | null | undefined): { nights: number | null; days: number | null } {
+  const t = String(s ?? '')
+  const m = t.match(/(\d{1,2})\s*박\s*(\d{1,2})\s*일/)
+  if (m) return { nights: Number(m[1]), days: Number(m[2]) }
+  if (/당일/.test(t)) return { nights: 0, days: 1 }
+  const d = t.match(/(?<!\d)(\d{1,2})\s*일(?![차정])/)
+  return { nights: null, days: d ? Number(d[1]) : null }
+}
+
+/** 일수: 저장 기간 표기 → 일정 일차 수와 대조. 다르면 AMBIGUOUS_IN_RAW(둘 다 원문 값, 고를 근거 없음). */
+export function storedDayCount(
+  duration: string | null | undefined,
+  title: string,
+  schLen: number,
+): { dayCount: Got<number>; nightCount: Got<number> } {
+  const dur = durationOf(duration)
+  const DUR: RawRef = { raw: 'db:Product.duration' }
+  let dayCount: Got<number>
+  if (dur.days) dayCount = schLen && schLen !== dur.days ? why('AMBIGUOUS_IN_RAW', `기간 ${dur.days}일 vs 일정 ${schLen}일`, DUR) : val(dur.days, DUR)
+  else if (!schLen) dayCount = why('NOT_IN_RAW', '기간 표기·일정 모두 없음')
+  else {
+    const hints = rawDayCountHints(title)
+    dayCount = hints.length && !hints.includes(schLen)
+      ? why('AMBIGUOUS_IN_RAW', `제목 ${hints.join('/')}일 vs 일정 ${schLen}일`)
+      : val(schLen, { raw: 'db:Product.schedule', path: 'length' })
+  }
+  return { dayCount, nightCount: dur.nights != null ? val(dur.nights, DUR) : why('NOT_IN_RAW', '기간 표기에 박 없음', DUR) }
+}
+
+/**
+ * 등록 마무리 단계 합성문(원문 아님): lib/register-schedule-day-summary-finalize.ts:169·271-272·294-296·320-327·401-406·432 이 만드는 틀 문장
+ * ('X를 둘러봅니다.' 'Y를 이어서 방문합니다.' '이어서 W도 방문합니다.' '숙소는 Z입니다.' '식사는 M입니다.' 'A에서 출발해 B에 도착합니다.' 'C에서 출발해 귀국합니다.')과
+ * 자가힐 합성문(isHealComposed). 문장이 전부 이 틀이면 공급사 본문이 아니다.
+ */
+const FINALIZE_SENTENCE_RE =
+  /^(?:.+?(?:을|를)\s*(?:이어서\s*)?(?:둘러봅니다|방문합니다)|이어서\s*.+?도\s*방문합니다|숙소는\s*.+?입니다|식사는\s*.+?(?:입니다|으로\s*제공됩니다)|.+?에서\s*출발해\s*.+?(?:에|에서)\s*도착합니다|.+?에서\s*출발해\s*귀국합니다|.+?에서\s*일정을\s*마무리한\s*뒤\s*귀국\s*이동으로\s*이어갑니다)\.?$/u
+export function isComposedScheduleBody(body: string): boolean {
+  if (isHealComposed(body)) return true
+  if (/_@@_|▣|\[\d{1,2}:\d{2}\]|\n/.test(body)) return false
+  const sents = body.split(/(?<=\.)\s+/).map((s) => s.trim()).filter(Boolean)
+  return sents.length > 0 && sents.every((s) => FINALIZE_SENTENCE_RE.test(s))
+}
+
+/** 일차 JSON → 규격 일차. 장소는 supplierOriginal.items(name=관광지, text=도시 줄) → 없으면 routeText ' - ' 구간. */
+export function storedDaysToSpec(
+  sch: StoredScheduleDay[] | null | undefined,
+  idays: StoredItineraryDay[] | null | undefined,
+  countryKey: string | null | undefined,
+): Parse2Day[] {
+  const country = countryKey ? val(countryKey, { raw: 'db:Product.countryKey' }) : why<string>('NOT_IN_RAW', 'countryKey 없음')
+  return (sch ?? [])
+    .slice()
+    .sort((a, b) => a.day - b.day)
+    .map((d) => {
+      const S: RawRef = { raw: 'db:Product.schedule', path: `day${d.day}` }
+      const so = d.supplierOriginal ?? null
+      const items = so?.items ?? []
+      const names = items.map((x) => String(x?.name ?? '').trim()).filter(Boolean)
+      const cityLines = items.filter((x) => !String(x?.name ?? '').trim()).map((x) => String(x?.text ?? '').trim()).filter(Boolean)
+      const cities = [...new Set(cityLines.flatMap((l) => l.split(/\s+-\s+/)).map((x) => x.trim()).filter(Boolean))]
+      const route = names.length || cities.length ? [] : String(d.routeText ?? '').split(/\s+-\s+/).map((x) => x.trim()).filter(Boolean)
+      const SO: RawRef = { ...S, path: `day${d.day} supplierOriginal.items` }
+      const RT: RawRef = { ...S, path: `day${d.day} routeText` }
+      const places = [
+        ...names.map((n) => ({
+          country,
+          city: cities.length === 1 ? val(cities[0]!, SO) : why<string>(cities.length ? 'AMBIGUOUS_IN_RAW' : 'NOT_IN_RAW', cities.length ? `도시 줄 ${cities.join('·')}` : undefined, SO),
+          name: val(n, SO),
+        })),
+        ...(names.length ? [] : cities.map((c) => ({ country, city: val(c, SO), name: why<string>('NOT_IN_RAW', '관광지 없음(도시 줄만)', SO) }))),
+        ...route.map((n) => ({ country, city: why<string>('AMBIGUOUS_IN_RAW', '원문 경로에 도시·관광지 구분 없음', RT), name: val(n, RT) })),
+      ]
+      const desc = String(d.description ?? '').trim()
+      const iday = (idays ?? []).find((x) => x.day === d.day)
+      const body: Got<string> = !desc
+        ? why('NOT_IN_RAW', undefined, S)
+        : isComposedScheduleBody(desc)
+          ? why('RAW_NOT_STORED', '저장값이 등록 마무리·자가힐 합성문(register-schedule-day-summary-finalize.ts·register-pre-photo-self-heal.ts:1986) — 공급사 본문 미저장', S)
+          : val(desc, S)
+      const b = so?.breakfastText ?? d.breakfastText ?? null
+      const l = so?.lunchText ?? d.lunchText ?? null
+      const dn = so?.dinnerText ?? d.dinnerText ?? null
+      const hotel = String(so?.hotelText ?? d.hotelText ?? iday?.hotel ?? '').trim()
+      return {
+        day: d.day,
+        title: d.title ? val(d.title, S) : why('NOT_IN_RAW', undefined, S),
+        body,
+        meals: b || l || dn ? val({ breakfast: b, lunch: l, dinner: dn }, S) : why('NOT_IN_RAW', undefined, S),
+        hotel: hotel ? val(hotel, S) : why('NOT_IN_RAW', undefined, S),
+        places,
+        ...(places.length ? {} : { placesReason: so == null && !d.routeText ? ('RAW_NOT_STORED' as const) : ('NOT_IN_RAW' as const) }),
+      }
+    })
+}
+
+/** 대상: 국내 판정은 기존 공통 SSOT(lib/register-ingest-reject-domestic-korea.ts detectDomesticKoreaProduct) 그대로 */
+export function storedTarget(p: {
+  title: string
+  countryKey?: string | null
+  travelScope?: string | null
+  originSource: string
+  code: string
+  originUrl?: string | null
+  sch?: StoredScheduleDay[] | null
+  flightLegs?: Array<{ departureCity?: string | null; arrivalCity?: string | null }>
+  kind?: Parse2Target
+}): Got<Parse2Target> {
+  const d = detectDomesticKoreaProduct({
+    title: p.title,
+    countryKey: p.countryKey,
+    travelScope: p.travelScope,
+    originSource: p.originSource,
+    originCode: p.code,
+    originUrl: p.originUrl,
+    scheduleJson: p.sch ? JSON.stringify(p.sch) : null,
+    flightLegs: p.flightLegs,
+  })
+  if (d.domestic) return why('NOT_TARGET_DOMESTIC', `국내 상품(${d.reason}, lib/register-ingest-reject-domestic-korea.ts detectDomesticKoreaProduct)`)
+  return val(p.kind ?? 'package', { raw: 'db:Product', path: 'originCode·title·schedule' })
+}
+
+/** 저장 원문 쪽 편명 토큰(편 표기 + 'XX123 공항 → 공항' 구간 표기) */
+export function storedFlightTokens(texts: Array<string | null | undefined>): string[] {
+  const out: string[] = []
+  const add = (t: string) => {
+    if (!out.includes(t)) out.push(t)
+  }
+  for (const s of texts) {
+    const t = String(s ?? '')
+    for (const x of rawFlightNoTokens(t)) add(x)
+    for (const m of t.matchAll(/(?<![A-Za-z0-9])((?:[A-Z]{2}|[A-Z][0-9]|[0-9][A-Z])\d{2,4})\s+[^\s/→]+[^/→]*→/g)) add(m[1]!)
+  }
+  return out
+}
+
+function legOf(
+  leg: StoredFlightLeg | null | undefined,
+  final: StoredManualLeg | null | undefined,
+  airline: string | null,
+  src: RawRef,
+  unread: string[],
+  side: string,
+): Got<Parse2Leg> {
+  const F: RawRef = { raw: 'db:rawMeta.flightManualCorrection.final', path: side }
+  const has = (l: { flightNo?: string | null; departureTime?: string | null; departureAirport?: string | null } | null | undefined) =>
+    !!l && !!(l.flightNo || l.departureTime || l.departureAirport)
+  const useFinal = has(final)
+  const L = useFinal ? final! : leg
+  const S = useFinal ? F : src
+  if (!has(L)) {
+    return unread.length
+      ? why('RAW_HAS_VALUE_PARSED_EMPTY', `원문 편명 ${unread.join(',')} ${side} 판정 실패`, src)
+      : why('NOT_IN_RAW', `저장 항공 ${side} 비어 있음·원문 편명 없음`, src)
+  }
+  const g = (v: string | null | undefined, p: string): Got<string> => (v ? val(v, { ...S, path: `${side} ${p}` }) : why('NOT_IN_RAW', undefined, S))
+  const at = (date: string | null | undefined, time: string | null | undefined, p: string): Got<string> =>
+    time ? val(date ? `${date} ${time}` : time, { ...S, path: `${side} ${p}` }) : date ? val(date, { ...S, path: `${side} ${p}` }) : why('NOT_IN_RAW', undefined, S)
+  const code = (name: string | null | undefined, c: string | null | undefined) => (c ? `${name ?? ''}(${c})` : name)
+  const ap = (k: 'departure' | 'arrival') =>
+    useFinal ? (final as StoredManualLeg)[`${k}Airport`] : code((leg as StoredFlightLeg)[`${k}Airport`], (leg as StoredFlightLeg)[`${k}AirportCode`])
+  return val(
+    {
+      flightNo: L!.flightNo
+        ? val(L!.flightNo, { ...S, path: `${side} flightNo` })
+        : unread.length
+          ? why('RAW_HAS_VALUE_PARSED_EMPTY', `원문 편명 ${unread.join(',')} ${side} 판정 실패`, src)
+          : why('NOT_IN_RAW', '저장 원문에 편명 없음(시각·공항만)', S),
+      airline: (useFinal && final?.airline) ? val(final.airline, F) : airline ? val(airline, { raw: 'db:rawMeta.flightStructured.airlineName' }) : why('NOT_IN_RAW', undefined, S),
+      depAirport: g(ap('departure'), '출발공항'),
+      arrAirport: g(ap('arrival'), '도착공항'),
+      depAt: at(L!.departureDate, L!.departureTime, '출발'),
+      arrAt: at(L!.arrivalDate, L!.arrivalTime, '도착'),
+    },
+    { ...S, path: side },
+  )
+}
+
+/** 저장 flightStructured(+관리자 final) → 규격 항공. 원문 편명 토큰 중 결과에 없는 것은 빈 쪽 구간의 '못 읽음'으로 본다. */
+export function storedFlightsToSpec(
+  fs: StoredFlightStructured,
+  manual: StoredFlightManualCorrection,
+  rawTexts: Array<string | null | undefined>,
+  fallbackAirline: string | null,
+): Parse2Flights {
+  const src: RawRef = { raw: 'db:rawMeta.flightStructured' }
+  const tokens = storedFlightTokens(rawTexts)
+  const outNo = manual?.outbound?.final?.flightNo ?? fs?.outbound?.flightNo ?? null
+  const backNo = manual?.inbound?.final?.flightNo ?? fs?.inbound?.flightNo ?? null
+  const unread = tokens.filter((t) => t !== outNo && t !== backNo)
+  const airline = fs?.airlineName ?? fallbackAirline
+  return {
+    out: legOf(fs?.outbound, manual?.outbound?.final, airline, src, outNo ? [] : unread, '가는편'),
+    back: legOf(fs?.inbound, manual?.inbound?.final, airline, src, backNo ? [] : unread, '오는편'),
+  }
+}
+
+/** 가는편 출발일~오는편 출발일 간격이 기간과 맞는지(기존 parser_check 항공 span 검사와 같은 기준: N-2..N) */
+export function flightSpanConsistent(f: Parse2Flights, days: number | null): boolean | null {
+  if (!days || !hasValue(f.out) || !hasValue(f.back)) return null
+  const d1 = hasValue(f.out.value.depAt) ? f.out.value.depAt.value.slice(0, 10) : null
+  const d2 = hasValue(f.back.value.arrAt) ? f.back.value.arrAt.value.slice(0, 10) : hasValue(f.back.value.depAt) ? f.back.value.depAt.value.slice(0, 10) : null
+  if (!d1 || !d2 || !/^\d{4}-\d{2}-\d{2}$/.test(d1) || !/^\d{4}-\d{2}-\d{2}$/.test(d2)) return null
+  const span = Math.round((Date.parse(d2) - Date.parse(d1)) / 86400000)
+  return span >= days - 2 && span <= days
+}
