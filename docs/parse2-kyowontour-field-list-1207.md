@@ -73,3 +73,11 @@ foodSummaryRaw 0, optionalTourSummaryRaw 0, shoppingItems 0, reservationNoticeRa
 일차별 자유일(full/partial)·머무는 도시·나라, 포함·불포함, 선택관광(이름·금액·통화), 쇼핑, 호텔, 조식·중식·석식, 1인실, 미팅, 최소 출발 인원, 인솔자, 예약 안내.
 원문 위치 대응: 일정·식사·호텔·미팅 = `goodsEvtTab_2`, 포함/불포함·1인실·핵심 = `_1`, 예약 안내 = `_1`·`_3`, 선택관광·쇼핑 = `_7`, 최소 출발 인원·좌석 = 상세 HTML, 인솔자·가이드 = 위 탭 어디에 있는지 원문 확인 필요(기존 코드에는 읽는 곳이 없다 — guideTypeRaw/tourLeaderTypeRaw 0).
 자유일·머무는 도시·나라는 일정 줄 이름과 `lib/parse2/common/free-day.ts`·`place-dict.ts`로 만든다(추천 일정 작성은 이후 단계).
+
+## 4. 원문 수집 러너(1207-kyowontour-content)
+- 키 `parse2-recollect-1207-kyowontour-content`(요청 `:request`·실행 `:run`·보고서 `…/report.json`), 코드: `lib/parse2/recollect/{run,ops-live,trigger}-1207-kyowontour-content.ts`.
+- 대상: 목록 찾기(Playwright, 슬롯 1개씩 순차) 슬롯 5개 — 스페인(유럽)·베트남(동남아)·일본·호주(오세아니아)·태국 자유일정(에어텔, FIT). 등록·대기에 이미 있는 상품코드는 건너뛰고, 유형은 상품코드 3번째 글자(P 패키지·A 에어텔)로 확인.
+- 상품마다 요청 2회: 상세 HTML 1회 + 탭 원문(goodsEvtTab_1·2·3·7) 1회. 가격 확인은 패키지 1상품: 시드 1회 + 미래 출발 최대 3개 날짜별 1회(+이번 달에 출발이 없으면 다음 달 시드 1회).
+- 동시 1·간격 5~8초·고정 UA·재시도 없음. 403/429/5xx/빈 응답/연결 실패/목록 비어 있음 → 즉시 정지, 보고서 `stop`에 reason·detail(name·code·단계)·info(요청 순번·경로·시각).
+- 저장: NCloud 비공개 `kyowontour/<코드>/<해시>.json`, 상품 DB 쓰기 0, 공급사 사진 주소는 저장 직전에 제거.
+- 뼈대 파서: `lib/parse2/kyowontour/content.ts`(기존 탭 파서 함수 재사용, 읽는 곳 없는 칸은 `RAW_HAS_VALUE_PARSED_EMPTY`로 둠).
