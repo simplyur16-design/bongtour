@@ -158,6 +158,9 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
   const noteDiag = (s: string) => {
     if (diag.length < 40) diag.push(s.slice(0, 240))
   }
+  /** 화면 하나를 여는 동안의 단계별 시각(goto 시작 기준 ms) — 막힘 저장 json 의 diag 에 남긴다(2026-12-07 04:33 content4: 메인에서 nav.gnb 못 찾고 멈췄으나 원인 시각 기록이 없었음). 새 대기 없음, 기록만. */
+  let navT0 = Date.now()
+  const tick = (label: string) => noteDiag(`t+${Date.now() - navT0}ms ${label}`)
   const pathOf = (u: string) => {
     try {
       const x = new URL(u)
@@ -179,6 +182,8 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
     browser = await (deps.launch ?? defaultLaunch)()
     ctx = await browser.newContext({ userAgent: SCREEN_FIXED_USER_AGENT, viewport: { ...VIEWPORT }, locale: 'ko-KR' })
     page = await ctx.newPage()
+    page.on('domcontentloaded', () => tick('domcontentloaded'))
+    page.on('load', () => tick('load'))
     page.on('requestfailed', (req: Request) => noteDiag(`requestfailed ${req.resourceType()} ${pathOf(req.url())} ${req.failure()?.errorText ?? ''}`))
     page.on('pageerror', (e: Error) => noteDiag(`pageerror ${e.message}`))
     page.on('console', (m: ConsoleMessage) => {
@@ -310,6 +315,8 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
             .catch(() => false)
         : null
     const nav = await act(async () => {
+      navT0 = Date.now()
+      tick(`goto 시작 ${kind}`)
       try {
         return await p.goto(url, { waitUntil: NAV_WAIT_UNTIL, timeout: NAV_TIMEOUT_MS })
       } catch (e) {
@@ -319,32 +326,40 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
     })
     if (!nav) markStop('nav_error', url)
     throwIfStopped()
+    tick(`goto 끝 status=${nav?.status() ?? '-'}`)
     let ready = true
     if (kind === 'main' || kind === 'detail') {
       ready = await p
         .waitForSelector(READY_SELECTORS[kind], { state: 'attached', timeout: READY_WAIT_MS })
         .then(() => true)
         .catch(() => false)
+      tick(`${READY_SELECTORS[kind]} ${ready ? '나타남' : `${READY_WAIT_MS}ms 안에 안 나타남`}`)
     } else if (listReply) ready = await listReply
     // 응답 처리기가 403·차단을 먼저 잡았으면 그 사유가 남는다
     throwIfStopped()
-    // 서버가 뼈대만 보냈고(#__nuxt 비어 있음) 앱이 아직 안 그려진 화면이면, 새로고침 없이 같은 화면에서 요소만 한 번 더 기다린다.
-    // 차단 페이지 글자가 보이면 기다리지 않고 아래 판정(block_page)으로 간다. (2026-12-07 03:25 content2 empty_screen)
+    // 요소가 안 나왔으면 새로고침·재요청 없이 같은 화면에서 요소만 한 번 더 기다린다(기존 MOUNT_EXTRA_WAIT_MS, 새 한도 아님).
+    //  - 뼈대만 오고 #__nuxt 가 비어 있는 화면(2026-12-07 03:25 content2 empty_screen)
+    //  - 앱은 그려졌는데 메뉴 요소가 아직 없는 화면(2026-12-07 04:33 content4: 정지 직후 캡처에는 nav.gnb 가 있었음 → 그려지는 중이었을 가능성)
+    // 상세 화면이 이미 다른 주소(메인)로 넘어갔으면 기다려도 소용없으니 바로 detail_not_rendered 판정으로 간다. 차단 페이지 글자가 보이면 기다리지 않는다.
     if (!ready && (kind === 'main' || kind === 'detail')) {
       const html = await p.content().catch(() => '')
-      if (isAppNotMounted(html)) {
+      const notMounted = isAppNotMounted(html)
+      const stillOnDetail = kind !== 'detail' || new URL(p.url()).pathname.startsWith('/dp/display/displayDetail')
+      if (stillOnDetail) {
         const head = `${await p.title().catch(() => '')}\n${(await bodyText(p).catch(() => '')).slice(0, 4000)}`
         if (!looksLikeBlockPage(head)) {
-          noteDiag(`app_not_mounted: ${READY_SELECTORS[kind]} 없음, #__nuxt 비어 있어 ${MOUNT_EXTRA_WAIT_MS}ms 더 기다림`)
+          noteDiag(`${notMounted ? 'app_not_mounted' : 'app_mounted_selector_missing'}: ${READY_SELECTORS[kind]} 없음, 같은 화면에서 ${MOUNT_EXTRA_WAIT_MS}ms 더 기다림`)
           ready = await p
             .waitForSelector(READY_SELECTORS[kind], { state: 'attached', timeout: MOUNT_EXTRA_WAIT_MS })
             .then(() => true)
             .catch(() => false)
+          tick(`추가 대기 후 ${READY_SELECTORS[kind]} ${ready ? '나타남' : '안 나타남'}`)
           throwIfStopped()
         }
       }
     }
     if (!ready) {
+      tick('정지 판정')
       // 사유를 가린다: 차단·빈 화면이면 그 사유, 상세를 열었는데 다른 주소(메인 등)면 detail_not_rendered, 그 밖은 element_missing
       await checkScreen(p, url)
       if (kind === 'detail' && !new URL(p.url()).pathname.startsWith('/dp/display/displayDetail')) markStop('detail_not_rendered', url)

@@ -93,11 +93,13 @@ describe('한진 화면 막힘 → 그 화면 HTML·스크린샷 저장', () => 
   })
 
   it('200 이지만 메인으로 넘어감: detail_not_rendered 로 멈추고 그 화면 저장', async () => {
-    const { browser } = fakeBrowser({ status: 200, finalUrl: 'https://www.hanjintravel.com/', text: LONG_MAIN, html: '<html>main</html>' })
+    const { browser, page } = fakeBrowser({ status: 200, finalUrl: 'https://www.hanjintravel.com/', text: LONG_MAIN, html: '<html>main</html>' })
     const { puts, sink } = sinkStore()
     const s = createHanjintourScreenSession({ launch: async () => browser, pacer: quickPacer(), now: () => NOW, blockSink: sink })
     const raw = await s.collect({ gdsNo: 'KW41B17', evtNo: 'OP202612130291', months: 1 })
     expect(raw.stop?.reason).toBe('detail_not_rendered')
+    // 이미 메인으로 넘어간 화면은 추가 대기 없이 바로 판정(요소 대기 1번뿐)
+    expect(page.waitedFor).toHaveLength(1)
     expect(raw.finalUrl).toBe('https://www.hanjintravel.com/')
     expect(puts.map((x) => x.key)).toHaveLength(3)
     expect(raw.stop?.artifacts?.[0]).toMatch(/^hanjintour-screen-block\/KW41B17\//)
@@ -117,7 +119,9 @@ describe('한진 화면 막힘 → 그 화면 HTML·스크린샷 저장', () => 
     const s = createHanjintourScreenSession({ launch: async () => browser, pacer: quickPacer(), now: () => NOW, blockSink: sink })
     const raw = await s.collect({ gdsNo: 'KW41B17', evtNo: 'OP202612130291', dspCtgNo: '1000001438', months: 1 })
     expect(raw.stop?.reason).toBe('element_missing')
-    expect(page.waitedFor).toEqual(['.product-detail'])
+    // 같은 화면에서 기존 MOUNT_EXTRA_WAIT_MS 로 한 번 더(새로고침·재요청 없음, goto 1회)
+    expect(page.waitedFor).toEqual(['.product-detail', '.product-detail'])
+    expect(page.gotos).toHaveLength(1)
     expect(puts).toHaveLength(3)
   })
 
@@ -300,12 +304,38 @@ describe('앱이 안 그려진 뼈대 화면(#__nuxt 비어 있음)', () => {
     expect(fb.page.waitedFor).toEqual(['nav.gnb'])
   })
 
-  it('뼈대가 아닌 화면(빈 html·반쯤 그려진 상세)은 예전처럼 기다림 1번뿐', async () => {
+  it('앱은 그려졌는데(#__nuxt 안 비어 있음) 메뉴 요소만 아직 없는 화면도 같은 화면에서 기존 추가 대기를 한 번 탄다 — 그 사이 나타나면 멈추지 않고, 끝내 없으면 element_missing (04:33 content4)', async () => {
+    const MOUNTED = '<html><body><div id="__nuxt"><div class="app">그려짐</div></div></body></html>'
+    const late = fakeBrowser({ status: 200, text: LONG_MAIN, html: MOUNTED, mountsOnWait: 2 })
+    const { puts, sink } = sinkStore()
+    const s1 = createHanjintourScreenSession({ launch: async () => late.browser, pacer: quickPacer(), now: () => NOW, blockSink: sink })
+    const v1 = await s1.visit('https://i.hanjintravel.com/')
+    expect(v1.stop).toBeNull()
+    expect(late.page.waitedFor).toEqual(['nav.gnb', 'nav.gnb'])
+    expect(late.page.gotos).toHaveLength(1)
+    expect(puts).toHaveLength(0)
+    const never = fakeBrowser({ status: 200, text: LONG_MAIN, html: MOUNTED })
+    const s2 = createHanjintourScreenSession({ launch: async () => never.browser, pacer: quickPacer(), now: () => NOW, blockSink: sink })
+    const v2 = await s2.visit('https://i.hanjintravel.com/')
+    expect(v2.stop?.reason).toBe('element_missing')
+    expect(never.page.waitedFor).toEqual(['nav.gnb', 'nav.gnb'])
+    // 막힘 저장 json 에 단계별 시각 기록(goto 시작·끝, 요소 대기 결과, 추가 대기, 정지 판정)과 사유 구분 줄
+    const meta = JSON.parse(puts.find((x) => x.key.endsWith('.json'))!.body)
+    const diag: string[] = meta.diag
+    expect(diag.some((d) => /^t\+\d+ms goto 시작 main/.test(d))).toBe(true)
+    expect(diag.some((d) => /^t\+\d+ms goto 끝 status=200/.test(d))).toBe(true)
+    expect(diag.some((d) => /nav\.gnb 30000ms 안에 안 나타남/.test(d))).toBe(true)
+    expect(diag.some((d) => d.startsWith('app_mounted_selector_missing'))).toBe(true)
+    expect(diag.some((d) => /추가 대기 후 nav\.gnb 안 나타남/.test(d))).toBe(true)
+    expect(diag.some((d) => /^t\+\d+ms 정지 판정/.test(d))).toBe(true)
+  })
+
+  it('요소도 없고 뼈대도 아닌 화면(빈 html)은 같은 화면 추가 대기 1번 후 element_missing, 차단 페이지 글자는 기다리지 않음(위 테스트)', async () => {
     const fb = fakeBrowser({ status: 200, text: LONG_MAIN, html: '<html>half</html>' })
     const s = createHanjintourScreenSession({ launch: async () => fb.browser, pacer: quickPacer(), now: () => NOW })
     const v = await s.visit('https://i.hanjintravel.com/')
     expect(v.stop?.reason).toBe('element_missing')
-    expect(fb.page.waitedFor).toEqual(['nav.gnb'])
+    expect(fb.page.waitedFor).toEqual(['nav.gnb', 'nav.gnb'])
   })
 })
 
