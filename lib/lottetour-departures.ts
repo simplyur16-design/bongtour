@@ -35,6 +35,7 @@ import type { DepartureInput } from '@/lib/upsert-product-departures-lottetour'
 import { upsertProductDepartures } from '@/lib/upsert-product-departures-lottetour'
 import { resolvePythonExecutable } from '@/lib/resolve-python-executable'
 import { isDepartureOnSaleForImport } from '@/lib/departure-booking-status'
+import { seqGap } from '@/lib/supplier-sequential'
 
 const execFileAsync = promisify(execFile)
 const LOTTETOUR_CALENDAR_PY_MODULE = 'scripts.calendar_e2e_scraper_lottetour.calendar_price_scraper'
