@@ -179,3 +179,29 @@ describe('연결 실패 원인 기록', () => {
     expect(n).toBe(1)
   })
 })
+
+
+describe('멈춘 요청 기록(info) — 순번·경로(쿼리 값 없음)·시각', () => {
+  it('첫 실패 요청의 순번·경로·시각을 남기고, 멈춘 뒤 들어온 요청에도 같은 첫 기록을 돌려준다', async () => {
+    let n = 0
+    const g = createRecollectGuard({
+      fetchImpl: (async () => {
+        n += 1
+        if (n === 2) throw Object.assign(new TypeError('fetch failed'), { cause: { name: 'Error', code: 'ECONNRESET' } })
+        return new Response('{"a":1}', { status: 200 })
+      }) as typeof fetch,
+      sleep: async () => undefined,
+      random: () => 0,
+      now: () => new Date('2026-12-07T05:30:00.000Z'),
+    })
+    await g.fetch('https://www.modetour.com/api/ok?productNo=1&secret=ZZZ')
+    const err1 = await g.fetch('https://www.modetour.com/api/second?productNo=1&secret=ZZZ').catch((e) => e)
+    expect(err1).toBeInstanceOf(RecollectHardStopError)
+    expect(err1.info).toEqual({ seq: 2, path: 'www.modetour.com/api/second', at: '2026-12-07T05:30:00.000Z' })
+    expect(JSON.stringify(err1.info)).not.toContain('ZZZ')
+    const err2 = await g.fetch('https://www.modetour.com/api/third').catch((e) => e)
+    expect(err2.info).toEqual(err1.info)
+    expect(err2.detail).toEqual(err1.detail)
+    expect(n).toBe(2)
+  })
+})

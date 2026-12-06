@@ -13,6 +13,7 @@ import {
   buildModetourFlightStructuredFromRoutes,
   type ModetourFlightRouteItem,
 } from '@/lib/register-facts/modetour-register-fact-mappers'
+import { seqAll, seqSkip, seqMap } from '@/lib/supplier-sequential'
 
 export { buildModetourFlightStructuredFromRoutes }
 
@@ -448,34 +449,40 @@ export async function fetchModetourRegisterDetailBundle(
 
   const includeOptShop = opts?.includeOptShop === true
   const includeFlight = opts?.includeFlight === true
-  const [detailInfo, packageJson, keyPointJson, optionalJson, shoppingJson, flightJson] = await Promise.all([
-    fetchModetourGroupDetailInfo(originUrl),
-    fetchModetourJson<{ result?: Record<string, unknown> }>(
-      `${base}/Package/GetPackageInfo?productNo=${encodeURIComponent(productNo)}`,
-      headers,
-    ),
-    fetchModetourJson<{ result?: Record<string, unknown> }>(
-      `${base}/Package/GetProductKeyPointInfo?productNo=${encodeURIComponent(productNo)}`,
-      headers,
-    ),
+  // 사장님 규칙 '동시 1개'(봉실장 05:13): 6종 요청을 Promise.all 로 한꺼번에 보내지 않고 하나씩 보낸다(앞이 막히면 뒤는 보내지 않음)
+  const [detailInfo, packageJson, keyPointJson, optionalJson, shoppingJson, flightJson] = await seqAll('modetour', [
+    () => fetchModetourGroupDetailInfo(originUrl),
+    () =>
+      fetchModetourJson<{ result?: Record<string, unknown> }>(
+        `${base}/Package/GetPackageInfo?productNo=${encodeURIComponent(productNo)}`,
+        headers,
+      ),
+    () =>
+      fetchModetourJson<{ result?: Record<string, unknown> }>(
+        `${base}/Package/GetProductKeyPointInfo?productNo=${encodeURIComponent(productNo)}`,
+        headers,
+      ),
     includeOptShop
-      ? fetchModetourJson<{ result?: ModetourOptionalTourApiRow[] }>(
-          `${base}/Package/GetOptionalTourList?productNo=${encodeURIComponent(productNo)}`,
-          headers,
-        )
-      : Promise.resolve(null),
+      ? () =>
+          fetchModetourJson<{ result?: ModetourOptionalTourApiRow[] }>(
+            `${base}/Package/GetOptionalTourList?productNo=${encodeURIComponent(productNo)}`,
+            headers,
+          )
+      : seqSkip,
     includeOptShop
-      ? fetchModetourJson<{ result?: ModetourShoppingApiRow[] }>(
-          `${base}/Package/GetShoppingList?productNo=${encodeURIComponent(productNo)}`,
-          headers,
-        )
-      : Promise.resolve(null),
+      ? () =>
+          fetchModetourJson<{ result?: ModetourShoppingApiRow[] }>(
+            `${base}/Package/GetShoppingList?productNo=${encodeURIComponent(productNo)}`,
+            headers,
+          )
+      : seqSkip,
     includeFlight
-      ? fetchModetourJson<{ result?: ModetourFlightRouteItem[] }>(
-          `${base}/Package/ItineraryDlgFlightRoute?productNo=${encodeURIComponent(productNo)}`,
-          headers,
-        )
-      : Promise.resolve(null),
+      ? () =>
+          fetchModetourJson<{ result?: ModetourFlightRouteItem[] }>(
+            `${base}/Package/ItineraryDlgFlightRoute?productNo=${encodeURIComponent(productNo)}`,
+            headers,
+          )
+      : seqSkip,
   ])
 
   return {

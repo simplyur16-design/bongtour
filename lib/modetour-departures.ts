@@ -27,6 +27,7 @@ import {
 } from '@/lib/meeting-terminal-rules'
 import { CALENDAR_PRICES_MIN_ADULT_PRICE_KRW } from '@/lib/calendar-prices-adult-floor'
 import { ModetourB2cApiError } from '@/lib/modetour-sd1-policy'
+import { seqAll, seqSkip, seqMap } from '@/lib/supplier-sequential'
 
 type ModetourDepartureRow = Record<string, unknown> & {
   pId?: number
@@ -474,18 +475,14 @@ export function modetourGroupDetailToDepartureInput(
   }
 }
 
-/** 동시에 너무 많은 요청을 보내지 않도록 청크 단위 병렬 프리패치 */
-const MODETOUR_PID_PREFETCH_CHUNK = 12
+/** 사장님 규칙 '동시 1개'(봉실장 05:13): 청크 병렬 프리패치를 없애고 pId 를 하나씩 받는다 */
 
 async function prefetchPidDetailsInChunks(
   pids: string[],
   fetchOne: (pid: string) => Promise<unknown>
 ): Promise<void> {
   const unique = [...new Set(pids.map((p) => String(p).trim()).filter(Boolean))]
-  for (let i = 0; i < unique.length; i += MODETOUR_PID_PREFETCH_CHUNK) {
-    const chunk = unique.slice(i, i + MODETOUR_PID_PREFETCH_CHUNK)
-    await Promise.all(chunk.map((pid) => fetchOne(pid)))
-  }
+  await seqMap('modetour', unique, (pid) => fetchOne(pid))
 }
 
 const BROWSER_UA =
@@ -1135,9 +1132,9 @@ export async function collectModetourDepartureInputs(
   const detailUrlBase = `${MODETOUR_API_BASE.replace(/\/$/, '')}/Package/GetProductDetailInfo?productNo=${encodeURIComponent(productNo)}&companyNo=undefined&companyStaffNo=undefined`
   const packageUrl = `${MODETOUR_API_BASE.replace(/\/$/, '')}/Package/GetPackageInfo?productNo=${encodeURIComponent(productNo)}`
 
-  const [detailHtml, json] = await Promise.all([
-    fetchDetailHtml(referer, productNo),
-    fetchJson<ModetourDepartureResponse>(apiUrl, headers),
+  const [detailHtml, json] = await seqAll('modetour', [
+    () => fetchDetailHtml(referer, productNo),
+    () => fetchJson<ModetourDepartureResponse>(apiUrl, headers),
   ])
   const pricePromotionFromDom = detailHtml ? extractPricePromotionFromHtml(detailHtml) : null
   const detailText = detailHtml ? stripTags(detailHtml) : ''
@@ -1148,9 +1145,9 @@ export async function collectModetourDepartureInputs(
 
   const rows = Array.isArray(json?.result) ? json.result : []
 
-  const [detailWrap, packageWrap] = await Promise.all([
-    fetchJson<ModetourDetailInfoResponse>(detailUrlBase, headers).catch(() => ({ result: null as ModetourDetailInfoResponse['result'] | null })),
-    fetchJson<ModetourPackageInfoResponse>(packageUrl, headers).catch(() => ({ result: null as ModetourPackageInfoResponse['result'] | null })),
+  const [detailWrap, packageWrap] = await seqAll('modetour', [
+    () => fetchJson<ModetourDetailInfoResponse>(detailUrlBase, headers).catch(() => ({ result: null as ModetourDetailInfoResponse['result'] | null })),
+    () => fetchJson<ModetourPackageInfoResponse>(packageUrl, headers).catch(() => ({ result: null as ModetourPackageInfoResponse['result'] | null })),
   ])
   let detail: ModetourDetailInfoResponse['result'] | null = detailWrap.result ?? null
   let packageInfo: ModetourPackageInfoResponse['result'] | null = packageWrap.result ?? null
@@ -1253,7 +1250,7 @@ export async function collectModetourDepartureInputs(
 
   const uniquePidCount = new Set(matchedRows.map((m) => m.pid).filter(Boolean)).size
   notes.push(
-    `[SCRAPER_PERF] pId_prefetch=chunked_parallel chunk_size=${MODETOUR_PID_PREFETCH_CHUNK} unique_pids=${uniquePidCount} matched_rows=${matchedRows.length}`
+    `[SCRAPER_PERF] pId_prefetch=sequential concurrency=1 unique_pids=${uniquePidCount} matched_rows=${matchedRows.length}`
   )
   await prefetchPidDetailsInChunks(matchedRows.map((m) => m.pid), (pid) => getPidDetail(pid))
 
@@ -1331,12 +1328,10 @@ export async function collectModetourDepartureInputs(
   let pidJoinAvailable = false
   if (samplePids.length >= 2) {
     try {
-      const depDates = await Promise.all(
-        samplePids.map(async (pid) => {
-          const d = await getPidDetail(pid)
-          return String(d?.departureDate ?? '')
-        })
-      )
+      const depDates = await seqMap('modetour', samplePids, async (pid) => {
+        const d = await getPidDetail(pid)
+        return String(d?.departureDate ?? '')
+      })
       pidJoinAvailable = new Set(depDates).size > 1
       if (!pidJoinAvailable) {
         notes.push('GetProductDetailInfo?pId=... 응답이 동일하여 pId별 상태/좌석/최소출발인원 join 불가')

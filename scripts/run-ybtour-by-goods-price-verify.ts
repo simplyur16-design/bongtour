@@ -8,6 +8,7 @@
  * 결과: ops/ybtour-by-goods-price-verify.json
  */
 import './load-env-for-scripts'
+import { seqAll } from '../lib/supplier-sequential'
 
 import fs from 'fs'
 import path from 'path'
@@ -116,9 +117,9 @@ async function adultPriceFromEvCdPriceApi(
   evCd: string,
   referer: string,
 ): Promise<number | null> {
-  const [price, display] = await Promise.all([
-    fetchYbtourEventPrice(evCd, referer),
-    fetchYbtourEventFirstDisplay(evCd, referer),
+  const [price, display] = await seqAll('ybtour', [
+    () => fetchYbtourEventPrice(evCd, referer),
+    () => fetchYbtourEventFirstDisplay(evCd, referer),
   ])
   if (!price) return null
   const ymd = resolveYbtourDepartureYmdForEvCd(evCd, display)

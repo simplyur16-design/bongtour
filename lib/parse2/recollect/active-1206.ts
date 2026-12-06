@@ -24,7 +24,7 @@ export const RECOLLECT_1206C_HANJIN_CONTENT_RUN_STATE_KEY = 'parse2-recollect-12
 /** 노랑풍선 내용 수집(trigger-1207-ybtour-content.ts) 실행 행 — 같은 미루기 규칙 */
 export const RECOLLECT_1207_YBTOUR_CONTENT_RUN_STATE_KEY = 'parse2-recollect-1207-ybtour-content:run'
 /** 모두투어 내용 수집(trigger-1207-modetour-content.ts) 실행 행 — 같은 미루기 규칙 */
-export const RECOLLECT_1207_MODETOUR_CONTENT_RUN_STATE_KEY = 'parse2-recollect-1207-modetour-content2:run'
+export const RECOLLECT_1207_MODETOUR_CONTENT_RUN_STATE_KEY = 'parse2-recollect-1207-modetour-content3:run'
 /** 참좋은 가격 확인(trigger-1207-verygoodtour-price.ts) 실행 행 — 같은 미루기 규칙 */
 export const RECOLLECT_1207_VERYGOODTOUR_PRICE_RUN_STATE_KEY = 'parse2-recollect-1207-verygoodtour-content:run'
 /** 실행 행이 끝 표시 없이 남아도(프로세스 재시작) 3시간 뒤엔 정기 수집을 다시 막지 않는다 */

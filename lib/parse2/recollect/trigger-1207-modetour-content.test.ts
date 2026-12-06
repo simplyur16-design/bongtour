@@ -83,10 +83,10 @@ describe('모두투어 내용 원문 수집', () => {
     expect(r.stop).toEqual({ reason: 'network_error', url: 'https://b2c-api.modetour.com/x', detail: { name: 'TypeError', stage: 'response_wait', cause: { code: 'ECONNRESET' } } })
     expect(opened).toEqual(['EEP333KEPPP0SV', 'BJP4017CCAP0S6'])
   })
-  it('일회용 키는 content2 — 이전 content 키와 다르다', () => {
-    expect(RECOLLECT_1207_MODETOUR_CONTENT.requestKey).toBe('parse2-recollect-1207-modetour-content2:request')
-    expect(RECOLLECT_1207_MODETOUR_CONTENT.runKey).toBe('parse2-recollect-1207-modetour-content2:run')
-    expect(RECOLLECT_1207_MODETOUR_CONTENT.reportKey).toBe('parse2-recollect-1207-modetour-content2/report.json')
+  it('일회용 키는 content3 — content2 는 05시 전 network_error 로 닫혀 못 씀(순차 발송·실패 상세 저장 후 새 키)', () => {
+    expect(RECOLLECT_1207_MODETOUR_CONTENT.requestKey).toBe('parse2-recollect-1207-modetour-content3:request')
+    expect(RECOLLECT_1207_MODETOUR_CONTENT.runKey).toBe('parse2-recollect-1207-modetour-content3:run')
+    expect(RECOLLECT_1207_MODETOUR_CONTENT.reportKey).toBe('parse2-recollect-1207-modetour-content3/report.json')
   })
   it('코드 오류 3상품 연속이면 멈춘다', async () => {
     const { ops, opened } = makeOps({ throwAt: new Set(['EEP333KEPPP0SV', 'BJP4017CCAP0S6', 'AIA803GAG6P0SI', 'AHP4017CDDP0SQ']) })

@@ -27,6 +27,7 @@ import {
   ybtourTmRowsCityText,
   ybtourTmRowsSupplierOriginal,
 } from '@/lib/ybtour-register-api-schedule'
+import { seqAll, seqSkip, seqMap } from '@/lib/supplier-sequential'
 
 export { stripYbtourHtmlText } from '@/lib/ybtour-register-api-schedule'
 
@@ -660,15 +661,17 @@ export async function fetchYbtourRegisterDetailBundle(
 
   // REGRESSION-FREEZE[register-facts-fetch-resilience]: facts notice+schedule parallel — manifest
   if (!includeTourDetail && !opts?.includeOptShop) {
-    const [notice, schedule] = await Promise.all([
-      fetchYbtourRegisterPapiJson<YbtourNoticeBody>(
-        `/pkg/event/${encodeURIComponent(evCd)}/notice`,
-        referer,
-      ),
-      fetchYbtourRegisterPapiJson<YbtourScheduleBody>(
-        `/pkg/event-schedule/${encodeURIComponent(evCd)}/${encodeURIComponent(goodsCd)}`,
-        referer,
-      ),
+    const [notice, schedule] = await seqAll('ybtour', [
+      () =>
+        fetchYbtourRegisterPapiJson<YbtourNoticeBody>(
+          `/pkg/event/${encodeURIComponent(evCd)}/notice`,
+          referer,
+        ),
+      () =>
+        fetchYbtourRegisterPapiJson<YbtourScheduleBody>(
+          `/pkg/event-schedule/${encodeURIComponent(evCd)}/${encodeURIComponent(goodsCd)}`,
+          referer,
+        ),
     ])
     if (!notice && !schedule) return null
     return { notice, schedule, tourDetail: null, optionalTourDetail: null }

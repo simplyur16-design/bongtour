@@ -91,8 +91,29 @@ export function describeRecollectFetchError(e: unknown): RecollectStopDetail {
   return { ...top, stage, ...(cause && Object.keys(cause).length > 0 ? { cause } : {}) }
 }
 
+/**
+ * 멈춘 요청 기록(봉실장 05:13 「실패 로그 저장」): 첫 실패 요청의 순번·엔드포인트 경로(쿼리 값 없음)·시각.
+ * 헤더·키·쿠키·쿼리 값·응답 본문은 남기지 않는다.
+ */
+export type RecollectStopInfo = { seq: number; path: string; at: string }
+
+/** 주소에서 호스트+경로만 남기고 쿼리·해시는 버린다 */
+export function recollectEndpointPath(url: string): string {
+  try {
+    const u = new URL(url)
+    return `${u.hostname}${u.pathname}`.slice(0, 200)
+  } catch {
+    return ''
+  }
+}
+
 export class RecollectHardStopError extends Error {
-  constructor(readonly reason: RecollectStopReason, readonly url: string, readonly detail?: RecollectStopDetail) {
+  constructor(
+    readonly reason: RecollectStopReason,
+    readonly url: string,
+    readonly detail?: RecollectStopDetail,
+    readonly info?: RecollectStopInfo,
+  ) {
     super(`recollect_hard_stop reason=${reason}`)
     this.name = 'RecollectHardStopError'
   }
@@ -146,8 +167,9 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
   let calls = 0
   let held = 0
   let lastEndMs = 0
-  let stopped: { reason: RecollectStopReason; url: string; detail?: RecollectStopDetail } | null = null
-  const stoppedBySupplier = new Map<string, { reason: RecollectStopReason; url: string; detail?: RecollectStopDetail }>()
+  type StopRec = { reason: RecollectStopReason; url: string; detail?: RecollectStopDetail; info?: RecollectStopInfo }
+  let stopped: StopRec | null = null
+  const stoppedBySupplier = new Map<string, StopRec>()
   const sentAtBySupplier = new Map<string, number[]>()
   const perSupplier = deps.stopScope === 'supplier'
   const log: RecollectHttpLogRow[] = []
@@ -155,12 +177,14 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
 
   const stopOf = (url: string) => (perSupplier ? stoppedBySupplier.get(recollectSupplierOfUrl(url) ?? '') ?? null : stopped)
 
-  const stop = (reason: RecollectStopReason, url: string, detail?: RecollectStopDetail): never => {
-    if (!stopped) stopped = { reason, url, ...(detail ? { detail } : {}) }
+  const stop = (reason: RecollectStopReason, url: string, detail?: RecollectStopDetail, firstInfo?: RecollectStopInfo): never => {
+    // 첫 실패 요청의 순번·경로·시각을 기억한다(멈춘 뒤 들어온 요청은 첫 기록을 그대로 돌려준다)
+    const info: RecollectStopInfo = firstInfo ?? { seq: calls, path: recollectEndpointPath(url), at: now().toISOString() }
+    if (!stopped) stopped = { reason, url, ...(detail ? { detail } : {}), info }
     const sup = recollectSupplierOfUrl(url) ?? ''
-    if (!stoppedBySupplier.has(sup)) stoppedBySupplier.set(sup, { reason, url, ...(detail ? { detail } : {}) })
+    if (!stoppedBySupplier.has(sup)) stoppedBySupplier.set(sup, { reason, url, ...(detail ? { detail } : {}), info })
     log.push({ url, status: null, at: now().toISOString(), stop: reason, ...(detail ? { detail } : {}) })
-    throw new RecollectHardStopError(reason, url, detail)
+    throw new RecollectHardStopError(reason, url, detail, info)
   }
 
   const waitHourly = async (sup: string) => {
@@ -180,7 +204,7 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
     const url = requestUrl(input)
     const sup = recollectSupplierOfUrl(url) ?? ''
     const already = stopOf(url)
-    if (already) return stop(already.reason, url, already.detail)
+    if (already) return stop(already.reason, url, already.detail, already.info)
     if (calls >= cap) return stop('http_cap', url)
     await waitHourly(sup)
     if (lastEndMs > 0) {
