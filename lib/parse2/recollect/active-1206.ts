@@ -15,6 +15,8 @@ import type { PrismaClient } from '@prisma/client'
 export const RECOLLECT_1206_RUN_STATE_KEY = 'parse2-recollect-1206:run'
 /** 2차 실행(trigger-1206b.ts) 실행 행 — 같은 미루기 규칙 */
 export const RECOLLECT_1206B_RUN_STATE_KEY = 'parse2-recollect-1206b:run'
+/** 02시 정기 가격 창(lib/price-window-0200.ts) 실행 행 — 매일 갱신(upsert), 같은 미루기 규칙 */
+export const PRICE_WINDOW_RUN_STATE_KEY = 'price-window-0200:run'
 /** 실행 행이 끝 표시 없이 남아도(프로세스 재시작) 3시간 뒤엔 정기 수집을 다시 막지 않는다 */
 export const RECOLLECT_1206_ACTIVE_STALE_MS = 3 * 60 * 60 * 1000
 
@@ -57,7 +59,7 @@ type StateReader = Pick<PrismaClient, 'scraperSupplierState'>
 
 export async function isRecollect1206Active(db: StateReader, now: Date = new Date()): Promise<boolean> {
   if (isRecollect1206ActiveInProcess()) return true
-  for (const key of [RECOLLECT_1206_RUN_STATE_KEY, RECOLLECT_1206B_RUN_STATE_KEY]) {
+  for (const key of [RECOLLECT_1206_RUN_STATE_KEY, RECOLLECT_1206B_RUN_STATE_KEY, PRICE_WINDOW_RUN_STATE_KEY]) {
     const row = await db.scraperSupplierState.findUnique({
       where: { supplierKey: key },
       select: { lastStartedAt: true, lastFinishedAt: true },

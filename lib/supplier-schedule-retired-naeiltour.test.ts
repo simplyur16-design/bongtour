@@ -49,7 +49,7 @@ describe('내일투어 수집 일정 제외', () => {
   it('일 1회 sweep cron 등록·수동 sweep 기본 목록에 내일투어가 없다', () => {
     const crontab = readFileSync(path.join(root, 'lib/instrumentation-supplier-sweep-crontab.ts'), 'utf8')
     expect(crontab).not.toContain('startInstrumentationNaeiltourSweepCron()')
-    expect(crontab).toContain('startInstrumentationKyowontourSweepCron()')
+    expect(crontab).toContain('startInstrumentationPriceWindowCron()')
     const route = readFileSync(path.join(root, 'app/api/cron/supplier-daily-sweeps/route.ts'), 'utf8')
     expect(route).not.toContain('sweepDueNaeiltourProducts')
     expect(route).not.toMatch(/'naeiltour',\n\] as const/)

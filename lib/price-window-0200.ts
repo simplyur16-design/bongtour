@@ -1,0 +1,215 @@
+/**
+ * 출발일별 가격 정기 수집 창 — 매일 KST 02:00 한 번, 공급사를 하나씩 순서대로.
+ *
+ * 사장님 2026-12-07 00:14 「상품별 출발일별 가격수집은 일정시간을 걸어두고하는것」,
+ * 00:15 「정기수집은 매일 새벽 2시정도하는것으로 한다」. 오늘(12/7) 02:00 은 돌리지 않고 첫 실행은 12/8 02:00
+ * (날짜 하드코딩 없음 — 이 PR 이 12/7 02:00 이후 병합·배포되므로 자연히 12/8 부터 돈다).
+ *
+ * 하는 일: 기존 일 1회 sweep(sweepDue*Products — 가격·출발일 DB 반영 로직은 그대로)을 한 창에서 하나씩 부른다.
+ * 공급사 요청에는 승인된 가드(lib/parse2/recollect/guard.ts)를 씌운다.
+ *  - 동시 1, 고정 UA 1종, 위장·IP 변경 없음
+ *  - 간격: 하나·노랑 4~7초, 모두·참좋은(·롯데·교원) 5~8초
+ *  - 시간당 상한: 하나 400, 나머지 300 — 닿으면 멈추지 않고 기다린다
+ *  - 403·429·5xx·빈 응답·연결 실패 한 번이면 그 공급사는 즉시 멈춤(재시도 없음), 다음 공급사는 계속(stopScope 'supplier')
+ *  - 창이 도는 동안 다른 정기 작업(판매정책 5분·야간 신규수집·힐·한진 10:30)은 active-1206 표시로 건너뛰고,
+ *    이미 돌던 작업의 공급사 요청은 창이 끝날 때까지 붙잡아 같은 공급사에 동시에 두 요청이 나가지 않는다.
+ *
+ * 한계(코드 확인): E2E 브라우저 폴백(python/Playwright)은 fetch 가 아니라 가드 밖이다. 같은 sweep 안에서 한 상품씩 순서대로만 돈다.
+ */
+import type { PrismaClient } from '@prisma/client'
+import {
+  PRICE_WINDOW_RUN_STATE_KEY,
+  isRecollect1206Active,
+  isRecollect1206OwnerContext,
+  markRecollect1206Active,
+  runAsRecollect1206Owner,
+  waitRecollect1206End,
+} from '@/lib/parse2/recollect/active-1206'
+import { createRecollectGuard, type RecollectStopReason } from '@/lib/parse2/recollect/guard'
+import { withSupplierDailySweepDueSlack } from '@/lib/supplier-daily-sweep-due'
+
+export const PRICE_WINDOW_CRON = '0 2 * * *'
+export const PRICE_WINDOW_TIMEZONE = 'Asia/Seoul'
+
+/** 순서: 하나 → 모두 → 참좋은 → 노랑 → 롯데 → 교원 (한진은 가격 sweep 이 아니라 10:30 신규 수집 — 이 창 밖) */
+export const PRICE_WINDOW_SUPPLIER_ORDER = [
+  'hanatour',
+  'modetour',
+  'verygoodtour',
+  'ybtour',
+  'lottetour',
+  'kyowontour',
+] as const
+export type PriceWindowSupplier = (typeof PRICE_WINDOW_SUPPLIER_ORDER)[number]
+
+/** 승인 간격(하나·노랑 4~7초, 모두·참좋은 5~8초). 롯데·교원은 별도 승인값이 없어 화면 읽기 공급사 값(5~8초)을 쓴다. */
+export const PRICE_WINDOW_GAP_BY_SUPPLIER: Record<PriceWindowSupplier, { minMs: number; maxMs: number }> = {
+  hanatour: { minMs: 4_000, maxMs: 7_000 },
+  ybtour: { minMs: 4_000, maxMs: 7_000 },
+  modetour: { minMs: 5_000, maxMs: 8_000 },
+  verygoodtour: { minMs: 5_000, maxMs: 8_000 },
+  lottetour: { minMs: 5_000, maxMs: 8_000 },
+  kyowontour: { minMs: 5_000, maxMs: 8_000 },
+}
+
+/** 승인 시간당 상한(하나 400, 나머지 300) — 닿으면 정지가 아니라 대기 */
+export const PRICE_WINDOW_HOURLY_CAP_BY_SUPPLIER: Record<PriceWindowSupplier, number> = {
+  hanatour: 400,
+  modetour: 300,
+  verygoodtour: 300,
+  ybtour: 300,
+  lottetour: 300,
+  kyowontour: 300,
+}
+
+/** 공급사당 한 창에서 다루는 상품 수(기존 sweep 기본값 그대로) */
+export const PRICE_WINDOW_LIMIT_PER_SUPPLIER = 200
+/** 다른 정기 작업이 끝나기를 기다리는 최대 시간(active-1206 의 3시간 기준과 같음)과 확인 간격 */
+export const PRICE_WINDOW_WAIT_MAX_MS = 3 * 60 * 60 * 1000
+export const PRICE_WINDOW_WAIT_STEP_MS = 5 * 60 * 1000
+/**
+ * 창이 몇 시간 걸려도 어제 늦게 처리된 상품이 오늘 02:00 에 '24시간 미만'으로 빠지지 않게 due 컷오프를 앞당기는 여유(6시간).
+ * supplier-daily-sweep-due.ts 의 기본 컷오프(24시간)는 창 밖에서 그대로다.
+ */
+export const PRICE_WINDOW_DUE_SLACK_MS = 6 * 60 * 60 * 1000
+
+export type PriceWindowSweepFn = (prisma: PrismaClient, opts: { limit: number }) => Promise<unknown>
+export type PriceWindowSweeps = Record<PriceWindowSupplier, PriceWindowSweepFn>
+
+export type PriceWindowSupplierReport = {
+  supplier: PriceWindowSupplier
+  status: 'done' | 'stopped' | 'error' | 'skipped'
+  stopReason: RecollectStopReason | null
+  httpCalls: number
+  result: unknown
+  error: string | null
+}
+
+export type PriceWindowReport =
+  | { ran: false; why: 'deferred_other_job_active' | 'already_running' }
+  | { ran: true; startedAt: string; finishedAt: string; suppliers: PriceWindowSupplierReport[] }
+
+type StateClient = Pick<PrismaClient, 'scraperSupplierState'>
+
+let running = false
+
+async function liveSweeps(): Promise<PriceWindowSweeps> {
+  const [m, h, v, y, l, k] = await Promise.all([
+    import('@/lib/modetour-sweep'),
+    import('@/lib/hanatour-sweep'),
+    import('@/lib/verygoodtour-sweep'),
+    import('@/lib/ybtour-sweep'),
+    import('@/lib/lottetour-sweep'),
+    import('@/lib/kyowontour-sweep'),
+  ])
+  return {
+    hanatour: (p, o) => h.sweepDueHanatourProducts(p, o),
+    modetour: (p, o) => m.sweepDueModetourProducts(p, o),
+    verygoodtour: (p, o) => v.sweepDueVerygoodtourProducts(p, o),
+    ybtour: (p, o) => y.sweepDueYbtourProducts(p, o),
+    lottetour: (p, o) => l.sweepDueLottetourProducts(p, o),
+    kyowontour: (p, o) => k.sweepDueKyowontourProducts(p, o),
+  }
+}
+
+export type RunPriceWindowDeps = {
+  sweeps?: PriceWindowSweeps
+  fetchImpl?: typeof fetch
+  swapGlobalFetch?: boolean
+  sleep?: (ms: number) => Promise<void>
+  random?: () => number
+  now?: () => Date
+  limit?: number
+}
+
+/**
+ * 창 1회 실행. 다른 재수집·정기 가격 창이 돌고 있으면 최대 3시간(5분 간격 확인) 기다렸다가 시작하고,
+ * 그래도 끝나지 않으면 오늘 창은 건너뛴다(다음 02:00).
+ */
+export async function runPriceWindow(
+  prisma: PrismaClient & StateClient,
+  deps: RunPriceWindowDeps = {},
+): Promise<PriceWindowReport> {
+  if (running) return { ran: false, why: 'already_running' }
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
+  const now = deps.now ?? (() => new Date())
+  running = true
+  try {
+    let waited = 0
+    while (await isRecollect1206Active(prisma, now())) {
+      if (waited >= PRICE_WINDOW_WAIT_MAX_MS) {
+        console.log('[price-window-0200] deferred: 다른 정기·재수집 작업이 끝나지 않아 오늘 창은 건너뜀 → 다음 02:00')
+        return { ran: false, why: 'deferred_other_job_active' }
+      }
+      await sleep(PRICE_WINDOW_WAIT_STEP_MS)
+      waited += PRICE_WINDOW_WAIT_STEP_MS
+    }
+
+    const sweeps = deps.sweeps ?? (await liveSweeps())
+    const original = deps.fetchImpl ?? globalThis.fetch.bind(globalThis)
+    const guard = createRecollectGuard({
+      fetchImpl: original,
+      isOwner: isRecollect1206OwnerContext,
+      waitNonOwner: waitRecollect1206End,
+      stopScope: 'supplier',
+      httpCap: Number.POSITIVE_INFINITY,
+      gapBySupplier: PRICE_WINDOW_GAP_BY_SUPPLIER,
+      hourlyCapBySupplier: PRICE_WINDOW_HOURLY_CAP_BY_SUPPLIER,
+      ...(deps.sleep ? { sleep: deps.sleep } : {}),
+      ...(deps.random ? { random: deps.random } : {}),
+    })
+
+    const startedAt = now()
+    const touch = (finished: boolean) =>
+      prisma.scraperSupplierState.upsert({
+        where: { supplierKey: PRICE_WINDOW_RUN_STATE_KEY },
+        create: { supplierKey: PRICE_WINDOW_RUN_STATE_KEY, lastStartedAt: now(), lastFinishedAt: finished ? now() : null },
+        update: finished ? { lastFinishedAt: now() } : { lastStartedAt: now(), lastFinishedAt: null },
+      })
+    await touch(false)
+    const endActive = markRecollect1206Active()
+    const swap = deps.swapGlobalFetch !== false
+    const prevGlobal = globalThis.fetch
+    if (swap) globalThis.fetch = guard.fetch
+    const suppliers: PriceWindowSupplierReport[] = []
+    try {
+      await runAsRecollect1206Owner(() =>
+        withSupplierDailySweepDueSlack(PRICE_WINDOW_DUE_SLACK_MS, async () => {
+          for (const supplier of PRICE_WINDOW_SUPPLIER_ORDER) {
+            const before = guard.callCount()
+            if (guard.stoppedFor(supplier)) {
+              suppliers.push({ supplier, status: 'skipped', stopReason: guard.stoppedFor(supplier)!.reason, httpCalls: 0, result: null, error: null })
+              continue
+            }
+            // 공급사마다 실행 행 갱신 — 다른 프로세스(web)가 3시간 stale 로 오판하지 않게
+            await touch(false).catch(() => undefined)
+            let result: unknown = null
+            let error: string | null = null
+            try {
+              result = await sweeps[supplier](prisma, { limit: deps.limit ?? PRICE_WINDOW_LIMIT_PER_SUPPLIER })
+            } catch (e) {
+              error = e instanceof Error ? e.message.slice(0, 300) : String(e).slice(0, 300)
+            }
+            const stop = guard.stoppedFor(supplier)
+            suppliers.push({
+              supplier,
+              status: stop ? 'stopped' : error ? 'error' : 'done',
+              stopReason: stop?.reason ?? null,
+              httpCalls: guard.callCount() - before,
+              result,
+              error,
+            })
+            console.log('[price-window-0200]', supplier, stop ? `stopped:${stop.reason}` : error ? 'error' : 'done')
+          }
+        }),
+      )
+    } finally {
+      if (swap) globalThis.fetch = prevGlobal
+      endActive()
+      await touch(true).catch(() => undefined)
+    }
+    return { ran: true, startedAt: startedAt.toISOString(), finishedAt: now().toISOString(), suppliers }
+  } finally {
+    running = false
+  }
+}
