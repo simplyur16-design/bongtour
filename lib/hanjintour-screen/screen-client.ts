@@ -3,15 +3,17 @@
  * scripts/hanjintour-ingest-pending.ts·lib/parse2/recollect 의 흐름·freeze 가드를 그대로 두고 공급사 접근만 화면으로 바꾼다.
  * API 를 직접 부르지 않는다. 대신 사람처럼 화면을 열고 누르면 화면이 스스로 받는 공개 JSON 을 그대로 돌려준다.
  *  - gnb      → 메인 화면(/) 열기 → 화면이 받은 /api/v1/main/gnb-menu/{siteNo}
- *  - list     → 목록 화면(/dp/display/displayList?dspCtgNo=) 열기 → 화면이 받은 POST /api/v1/dp/display (첫 쪽만, 다음 쪽은 '목록 끝' 오류로 넘김)
+ *  - list     → 목록 화면(/dp/display/displayList?siteNo=&dspCtgNo=, 녹화 rec2.mp4 와 같은 모양) 열기 → 화면이 받은 POST /api/v1/dp/display
+ *               (첫 쪽만, 다음 쪽은 '목록 끝' 오류로 넘김). 이때 본 상품의 dspCtgNo 를 기록해 상세 주소에 넣는다(목록에서 못 본 상품은 열지 않음)
  *  - calendar → 상세 화면 열기 → '출발일 변경' → 달력 칸·카드 (화면 원문은 rawSink 로 저장) → 화면이 받은 /dp/display/calendar
  *  - event    → 위 상세 화면에서 날짜 칸을 누를 때 화면이 받은 /dp/display/event (그 날짜)
  *  - schedule·event-detail → 위 상세 화면이 받은 /dp/display/schedule · /event-detail
  * 화면이 해당 JSON 을 받지 않았으면 그 상품만 실패로 넘긴다(가짜 응답을 만들지 않음).
  * 막힘(403·429·차단 페이지·빈 화면·상세 미표시)이면 HanjintourBlockedError 로 바꿔 던져 기존 '멈춤 사유'(hanjinWalkStopReason) 가 그대로 멈추게 한다.
  */
-import { HanjintourBlockedError, HANJINTOUR_SITE_NO, type HanjintourCallLog, type HanjintourClient } from '@/lib/hanjintour-http'
-import { createHanjintourScreenSession, HANJINTOUR_SCREEN_BASE, type HanjintourScreenSession, type ScreenSessionDeps } from '@/lib/hanjintour-screen/collect'
+import { HanjintourBlockedError, type HanjintourCallLog, type HanjintourClient } from '@/lib/hanjintour-http'
+import { createHanjintourScreenSession, HANJINTOUR_SCREEN_BASE, hanjintourListUrl, type HanjintourScreenSession, type ScreenSessionDeps } from '@/lib/hanjintour-screen/collect'
+import { createHanjintourCategoryResolver, pickGnb } from '@/lib/hanjintour-screen/category-resolve'
 import type { HanjintourScreenNetworkRow, HanjintourScreenRaw } from '@/lib/hanjintour-screen/types'
 
 export class HanjintourScreenMissingError extends Error {
@@ -48,14 +50,19 @@ export function createHanjintourScreenClient(
   let calls = 0
   let current: { gdsNo: string; raw: HanjintourScreenRaw } | null = null
   let chain: Promise<unknown> = Promise.resolve()
+  // 상품별 분류 번호는 목록 화면이 받은 목록 JSON 에서만 얻는다(사람 경로: 목록 → 상품 → 상세)
+  const categories = createHanjintourCategoryResolver()
+  let siteNo: string | null = null
 
   const record = (part: string, path: string, ok: boolean, errorKind?: string) =>
     log.push({ part, path, status: ok ? 200 : null, ok, errorKind, at: new Date().toISOString() })
 
   async function product(gdsNo: string, evtNo: string | null): Promise<HanjintourScreenRaw> {
     if (current && current.gdsNo === gdsNo) return current.raw
+    const cat = categories.known().get(gdsNo)
+    if (!cat) throw new HanjintourScreenMissingError('detail', `dsp_ctg_not_found gdsNo=${gdsNo}(목록 화면에서 보지 못한 상품)`)
     calls++
-    const raw = await session.collect({ gdsNo, evtNo, months: opts.months ?? 1, schedule: true })
+    const raw = await session.collect({ gdsNo, evtNo, dspCtgNo: cat.dspCtgNo, months: opts.months ?? 1, schedule: true })
     if (opts.rawSink) await opts.rawSink(raw)
     current = { gdsNo, raw }
     if (raw.stop) throw stopToBlocked(raw.stop.reason, 'detail')
@@ -70,18 +77,21 @@ export function createHanjintourScreenClient(
         calls++
         const v = await session.visit(`${HANJINTOUR_SCREEN_BASE}/`)
         if (v.stop) throw stopToBlocked(v.stop.reason, part)
-        const j = pick(v.network, `/api/v1/main/gnb-menu/${HANJINTOUR_SITE_NO}`)
-        if (j === undefined) throw new HanjintourScreenMissingError(part, '메인 화면이 gnb-menu 를 받지 않음')
+        const g = pickGnb(v.network)
+        if (!g) throw new HanjintourScreenMissingError(part, '메인 화면이 gnb-menu 를 받지 않음')
+        siteNo = g.siteNo
         record(part, path, true)
-        return j as T
+        return g.json as T
       }
       if (part === 'list') {
         const start = Number(data?.start ?? 0)
         if (start > 0) throw new HanjintourScreenMissingError(part, `목록 끝(화면 첫 쪽만 읽음, start=${start})`)
         calls++
         const dsp = String(data?.dspCtgNo ?? '')
-        const v = await session.visit(`${HANJINTOUR_SCREEN_BASE}/dp/display/displayList?dspCtgNo=${encodeURIComponent(dsp)}`)
+        const listUrl = siteNo ? hanjintourListUrl(dsp, siteNo) : hanjintourListUrl(dsp)
+        const v = await session.visit(listUrl)
         if (v.stop) throw stopToBlocked(v.stop.reason, part)
+        categories.noteList(dsp, [], listUrl, v.network)
         const j = pick(v.network, '/api/v1/dp/display', (r) => r.method === 'POST' && (r.requestBody ?? '').includes(dsp))
         if (j === undefined) throw new HanjintourScreenMissingError(part, `목록 화면이 목록 JSON 을 받지 않음 dspCtgNo=${dsp}`)
         record(part, path, true)

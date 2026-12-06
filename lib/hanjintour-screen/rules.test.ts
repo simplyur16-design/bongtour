@@ -19,6 +19,8 @@ import {
   scheduleBlockScore,
   scheduleTabScore,
   ymFromText,
+  ymFromCalendarHeader,
+  isoFromCalendarCellAttr,
   assertHanjintravelUrl,
 } from '@/lib/hanjintour-screen/rules'
 import { enrichHanjintourDepartureCardFromRaw } from '@/lib/hanjintour-screen/legacy/hanjintour-enrich-card-from-raw'
@@ -102,6 +104,38 @@ describe('한진 화면 규칙(옛 e2e-scraper·schedule-live-fetch 그대로)',
     expect(snap.status_badges).toEqual(['마감'])
     expect(snap.option_badges).toEqual(['SKYPASS 바우처', '현지합류', '기획특가'])
     expect(snap.listed_price).toBe(3596000)
+  })
+
+  it('녹화(rec2.mp4) 화면 표기: 달력 칸 "18229만"(만원 단위), 카드 "예약인원 0명 (잔여좌석 : 15명)"·3박4일·대한항공', () => {
+    expect(isPricedDayCellText('18 229만')).toBe(true)
+    expect(parseIsoDate('18229만', '2026-12')).toBe('2026-12-18')
+    expect(cardPriceFromText('229만')).toBe(2290000)
+    const raw = '홀적 단독 SKYPASS 바우처 고베/아와지/도쿠시마/나라 4일 #대한항공 26.12.18 (금) 08:25 ~ 26.12.21 (월) 13:05 3박4일 대한항공 예약인원 0명 (잔여좌석 : 15명) 2,290,000원'
+    expect(cardPriceFromText(raw)).toBe(2290000)
+    const snap = { raw_card_text: raw, status_badges: [], option_badges: [], listed_price: null } as unknown as HanjintourDepartureCardSnapshot
+    enrichHanjintourDepartureCardFromRaw(snap)
+    expect(snap.departure_datetime).toBe('2026-12-18T08:25:00')
+    expect(snap.return_datetime).toBe('2026-12-21T13:05:00')
+    expect([snap.trip_nights, snap.trip_days]).toEqual([3, 4])
+    expect(snap.airline_name).toBe('대한항공')
+    expect([snap.reservation_count, snap.remaining_seats]).toEqual([0, 15])
+    expect(() => assertHanjintravelUrl('https://i.hanjintravel.com/dp/display/displayDetail?dspCtgNo=1000002826&gdsNo=KW26142&evtNo=OP202612180692')).not.toThrow()
+    expect(() => assertHanjintravelUrl('https://x.i.hanjintravel.com/')).toThrow()
+  })
+
+  it('박스 실측(2026-12-06 KW41B17): 달력 머리 26.12·칸 data-date·카드 "17:206박8일"', () => {
+    const modal = '닫기 런던/파리 8일(27.01.03 기준 최저가)5,262,800원~이전26.12다음일월화수목금토12345678910111213576만14'
+    expect(ymFromCalendarHeader(modal)).toBe('2026-12')
+    expect(ymFromText(modal)).toBe('2027-01') // 옛 식은 최저가 기준일을 읽었다 → 머리글 먼저
+    expect(isoFromCalendarCellAttr('2026-12-13', null)).toBe('2026-12-13')
+    expect(isoFromCalendarCellAttr(null, '2026-12-20 날짜 선택')).toBe('2026-12-20')
+    expect(isoFromCalendarCellAttr(null, '다음 월로 이동')).toBeNull()
+    expect(isoFromCalendarCellAttr('2026-13-01', null)).toBeNull()
+    const snap = { raw_card_text: '마감 런던/파리 8일26.12.13 (일) 10:55 ~ 26.12.20 (일) 17:206박8일대한항공 예약인원 0명 (잔여좌석 : 4명) 5,762,800원', status_badges: [], option_badges: [], listed_price: null } as unknown as HanjintourDepartureCardSnapshot
+    enrichHanjintourDepartureCardFromRaw(snap)
+    expect([snap.trip_nights, snap.trip_days]).toEqual([6, 8])
+    expect(snap.return_datetime).toBe('2026-12-20T17:20:00')
+    expect([snap.reservation_count, snap.remaining_seats]).toEqual([0, 4])
   })
 
   it('일정 탭·펼치기·일정 블록 점수', () => {

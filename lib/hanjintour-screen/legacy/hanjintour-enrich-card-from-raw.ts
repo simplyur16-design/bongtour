@@ -24,7 +24,9 @@ export function enrichHanjintourDepartureCardFromRaw(card: HanjintourDepartureCa
     card.departure_datetime = dotHmToIso(tm[1]!, tm[2]!)
     card.return_datetime = dotHmToIso(tm[3]!, tm[4]!)
   }
-  const nd = raw.match(/(\d+)박\s*(\d+)일/)
+  // 새 규칙(1206 박스 실측 KW41B17): 카드 글자가 띄어쓰기 없이 '17:206박8일' 로 붙어 옛 식이 206박을 읽었다 → 일시 뒤에서 1~2자리만 읽는다
+  const tail = tm ? raw.slice((tm.index ?? 0) + tm[0].length) : raw
+  const nd = tail.match(/(?<![\d:])(\d{1,2})박\s*(\d{1,2})일/)
   if (nd) {
     card.trip_nights = parseInt(nd[1]!, 10)
     card.trip_days = parseInt(nd[2]!, 10)

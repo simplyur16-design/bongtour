@@ -77,6 +77,8 @@ export type RecollectOps = {
     screenStopUrl?: string | null
     /** 막힘 때 저장한 그 화면 HTML·스크린샷 NCloud 키(hanjintour-screen-block/…) */
     screenBlockKeys?: string[]
+    /** 막힘이 아닌 이유로 그 상품만 건너뜀(예: 'dsp_ctg_not_found tried=…' — 분류 번호를 목록에서 확인 못 함). 다른 상품은 계속 */
+    skipReason?: string
   }>
   writeHanjinFlight(productId: string, flight: unknown, meta: { rawKeys: string[]; at: string }): Promise<void>
   /** 가격: 공급사 API 수집만(E2E 없음). 오늘~180일 창 안 출발 행 */
@@ -208,6 +210,11 @@ export async function runRecollect1206(
         }
         // 막힘(차단·메인 넘어감·빈 화면)이면 그 화면 HTML·스크린샷 경로를 남기고 정지(1206b 이후: 그 공급사만)
         if (got.screenBlockKeys?.length) row.rawKeys.push(...got.screenBlockKeys)
+        if (!got.screenStop && got.skipReason) {
+          row.status = 'no_value'
+          row.detail = `hanjintour_screen_skip ${got.skipReason}`.slice(0, 300)
+          continue
+        }
         if (got.screenStop) throw new RecollectScreenStopError(`hanjintour_screen_${got.screenStop}`, got.screenStopUrl ?? target.code)
         throwIfStopped(guard, sup)
         row.rawKeys.push(...(await saveRaw(ops, target, guard.takeCaptured(), runId)))

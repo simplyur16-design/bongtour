@@ -8,6 +8,7 @@ import type { PrismaClient } from '@prisma/client'
 import { createHanjintourScreenSession } from '@/lib/hanjintour-screen/collect'
 import { createScreenPacer } from '@/lib/hanjintour-screen/guard'
 import { createHanjintourScreenBlockSink } from '@/lib/hanjintour-screen/raw-store'
+import { createHanjintourCategoryResolver, hintTokens } from '@/lib/hanjintour-screen/category-resolve'
 import { parseHanjintourFlightsFromEventDetail } from '@/lib/flight-parser-hanjintour'
 import { addDaysUtcYmd, kstTodayYmd } from '@/lib/calendar-ymd'
 import { RULE_A_WINDOW_DAYS } from '@/lib/product-sales-policy'
@@ -99,6 +100,8 @@ const hanjinBlockSink = createHanjintourScreenBlockSink((objectKey, body, conten
 
 export function createLiveRecollectOps(prisma: PrismaClient, opts: LiveRecollectOpsOptions = {}): RecollectOps {
   const hanjinScope = opts.hanjinScreen ?? { months: 0, schedule: false }
+  // 분류 번호(dspCtgNo)는 메뉴 → 목록 화면에서 확인한 것만(이 실행 동안 캐시)
+  const hanjinCategories = createHanjintourCategoryResolver()
   const window = () => {
     const from = kstTodayYmd()
     return { from, to: addDaysUtcYmd(from, RULE_A_WINDOW_DAYS) }
@@ -133,9 +136,32 @@ export function createLiveRecollectOps(prisma: PrismaClient, opts: LiveRecollect
       // 상세 화면(gdsNo+evtNo)을 사람처럼 열고, 화면이 받은 행사 상세(event-detail) 원문에서 항공을 읽는다.
       const session = createHanjintourScreenSession({ pacer: hanjinScreenPacer, blockSink: hanjinBlockSink })
       try {
+        // 사람 경로: 메인 메뉴 → 목록(상품 카드 확인) → 상세. 힌트는 DB 값(제목·목적지·나라·도시) — 목록 칸 고르는 순서에만 쓰고, 값은 목록 JSON 에서 확인
+        const p = await prisma.product.findUnique({
+          where: { id: target.productId },
+          select: { title: true, destination: true, primaryDestination: true, country: true, city: true },
+        })
+        const cat = await hanjinCategories.resolve(
+          session,
+          target.code,
+          hintTokens([p?.title, p?.destination, p?.primaryDestination, p?.country, p?.city]),
+        )
+        if (!cat.ok) {
+          const stopped = session.stopped()
+          if (cat.reason === 'screen_stop' && stopped) {
+            return {
+              flight: null,
+              screenStop: stopped.reason,
+              screenStopUrl: stopped.url,
+              screenBlockKeys: stopped.artifacts ?? [],
+            }
+          }
+          return { flight: null, skipReason: `${cat.reason} tried=${cat.tried.join(',') || '-'}` }
+        }
         const raw = await session.collect({
           gdsNo: target.code,
           evtNo: target.evtNo,
+          dspCtgNo: cat.source.dspCtgNo,
           months: hanjinScope.months,
           schedule: hanjinScope.schedule,
         })
@@ -144,7 +170,7 @@ export function createLiveRecollectOps(prisma: PrismaClient, opts: LiveRecollect
           .find((n) => n.status === 200 && n.path === '/api/v1/dp/display/event-detail' && (n.query ?? '').includes(target.evtNo) && n.json != null)
         return {
           flight: hit ? parseHanjintourFlightsFromEventDetail(hit.json) : null,
-          screenRaw: raw,
+          screenRaw: { ...raw, category: cat.source },
           screenStop: raw.stop?.reason ?? null,
           screenStopUrl: raw.stop?.url ?? null,
           screenBlockKeys: raw.stop?.artifacts ?? [],

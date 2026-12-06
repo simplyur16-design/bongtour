@@ -4,7 +4,7 @@
  * 입력: 화면 원문(HanjintourScreenRaw, NCloud hanjintour/<코드>/<해시>.json) + DB SELECT 결과(ProductDeparture 행·Product 항공 편명).
  */
 import { hasValue, type Got, type Parse2Product } from '@/lib/parse2/common/spec'
-import { parseHanjintourScreenRawToSpec } from '@/lib/parse2/hanjintour/screen'
+import { parseHanjintourScreenFlightNos, parseHanjintourScreenRawToSpec } from '@/lib/parse2/hanjintour/screen'
 import type { HanjintourScreenRaw } from '@/lib/hanjintour-screen/types'
 
 export type HanjinDbDepartureRow = {
@@ -72,9 +72,11 @@ export function buildHanjinScreenCompare(
       status: cell(s ? (v(s.status)?.raw ?? null) : null, d?.statusRaw ?? null),
     }
   })
+  // 화면 JSON 항공이 없으면 화면 글자의 'KE2117편' 꼴(녹화 화면 표기)을 쓴다
+  const domFlight = parseHanjintourScreenFlightNos(raw.pageText)
   const flight = {
-    out: cell(flightNo(product, 'out'), db.flight?.out ?? null),
-    back: cell(flightNo(product, 'back'), db.flight?.back ?? null),
+    out: cell(flightNo(product, 'out') ?? domFlight.out, db.flight?.out ?? null),
+    back: cell(flightNo(product, 'back') ?? domFlight.back, db.flight?.back ?? null),
   }
   const both = rows.filter((r) => r.inScreen && r.inDb).length
   const differences =

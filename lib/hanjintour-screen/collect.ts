@@ -39,6 +39,8 @@ import {
   nextInferredYm,
   normalizeCardText,
   parseIsoDate,
+  isoFromCalendarCellAttr,
+  ymFromCalendarHeader,
   scheduleBlockScore,
   scheduleTabScore,
   ymFromText,
@@ -64,20 +66,39 @@ import type {
   HanjintourScreenBlockCapture,
 } from '@/lib/hanjintour-screen/types'
 
-export const HANJINTOUR_SCREEN_BASE = 'https://www.hanjintravel.com'
-/** 상세 화면 주소(옛 DEV/scripts/verify-hanjintour-kw36098.ts:13-14 와 같은 모양) */
-export function hanjintourDetailUrl(gdsNo: string, evtNo?: string | null): string {
+/**
+ * 사람 경로(사장님 2026-12-06 23:20 직접 녹화 /workspace/live/parser-fix-1206/hanjin-rec-1206/rec2.mp4 주소창, 0:01~1:14):
+ *  메인 https://i.hanjintravel.com/ → 목록 /dp/display/displayList?siteNo=1000000470&dspCtgNo=1000002826
+ *  → 상세 /dp/display/displayDetail?dspCtgNo=1000002826&gdsNo=KW26142&evtNo=OP202612180692 → '출발일 변경' 모달.
+ * 2026-12-06 22:44~22:46 박스 시험은 www 호스트에 dspCtgNo 없이 상세를 바로 열어 메인으로 넘어갔다(probe/).
+ */
+export const HANJINTOUR_SCREEN_BASE = 'https://i.hanjintravel.com'
+/** 녹화 목록 주소의 siteNo(rec2.mp4 0:10 주소창). 화면이 받은 gnb-menu/{siteNo} 가 있으면 그 값을 쓴다 */
+export const HANJINTOUR_SCREEN_SITE_NO_FROM_RECORDING = '1000000470'
+
+/** 상세 화면 주소 — 녹화와 같은 순서(dspCtgNo → gdsNo → evtNo). dspCtgNo 는 목록 화면에서 확인된 값만 넣는다(추측 금지) */
+export function hanjintourDetailUrl(gdsNo: string, evtNo?: string | null, dspCtgNo?: string | null): string {
   const u = new URL('/dp/display/displayDetail', HANJINTOUR_SCREEN_BASE)
+  if (dspCtgNo) u.searchParams.set('dspCtgNo', dspCtgNo)
   u.searchParams.set('gdsNo', gdsNo)
   if (evtNo) u.searchParams.set('evtNo', evtNo)
   return u.toString()
 }
-/** 화면이 받는 공개 JSON 중 저장할 경로(상세·달력·행사·일정) */
-const CAPTURE_PATH_RE = /^\/api\/v1\/dp\/display(\/|$)/
+/** 목록 화면 주소(녹화와 같은 모양) */
+export function hanjintourListUrl(dspCtgNo: string, siteNo: string = HANJINTOUR_SCREEN_SITE_NO_FROM_RECORDING): string {
+  const u = new URL('/dp/display/displayList', HANJINTOUR_SCREEN_BASE)
+  u.searchParams.set('siteNo', siteNo)
+  u.searchParams.set('dspCtgNo', dspCtgNo)
+  return u.toString()
+}
+/** 화면이 받는 공개 JSON 중 저장할 경로(메뉴·목록·상세·달력·행사·일정) */
+const CAPTURE_PATH_RE = /^\/api\/v1\/(dp\/display(\/|$)|main\/gnb-menu\/)/
 
 export type ScreenCollectOptions = {
   gdsNo: string
   evtNo?: string | null
+  /** 목록 화면에서 확인한 분류 번호(사람 경로). 없으면 상세 주소에 넣지 않는다 */
+  dspCtgNo?: string | null
   /** 달력 달 수(처음 달 포함). 0 이면 달력을 열지 않고 상세 화면·일정만 */
   months: number
   /** 일정 탭 글자도 읽을지 */
@@ -275,6 +296,9 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
         text: el.textContent ?? '',
         outer: (el as HTMLElement).outerHTML.slice(0, 400),
         parent: el.parentElement?.textContent ?? null,
+        // 화면 칸의 날짜 속성(li.calendar__day[data-date] > a[aria-label='YYYY-MM-DD 날짜 선택'])
+        dataDate: el.closest('[data-date]')?.getAttribute('data-date') ?? null,
+        aria: el.closest('[aria-label]')?.getAttribute('aria-label') ?? null,
         depth: (() => {
           let d = 0
           let x: Element | null = el
@@ -294,20 +318,22 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
       const key = calendarCellDedupeKey(c.text, c.outer)
       if (seen.has(key)) continue
       seen.add(key)
-      const tkey = c.text.replace(/\s+/g, ' ').trim()
+      // 새 규칙(1206 박스 실측): 칸 글자가 가격만('576만')이라 13·20·27일이 한 칸으로 합쳐졌다 → 화면 날짜 속성이 있으면 그 날짜로 구분
+      const tkey = isoFromCalendarCellAttr(c.dataDate, c.aria) ?? c.text.replace(/\s+/g, ' ').trim()
       const prev = byText.get(tkey)
       if (!prev || c.depth > prev.depth) byText.set(tkey, c)
     }
     const cells = [...byText.values()].sort((a, b) => a.i - b.i)
-    const month: HanjintourScreenMonth = { ym: ymFromText(calendarText) ?? prevYm, calendarText, clicks: [] }
+    const month: HanjintourScreenMonth = { ym: ymFromCalendarHeader(calendarText) ?? ymFromText(calendarText) ?? prevYm, calendarText, clicks: [] }
     let inferredYm = month.ym
     for (const c of cells) {
       try {
         await act(() => cand.nth(c.i).click({ timeout: 10_000 }))
         const listAfter = ((await modal.textContent()) ?? '').replace(/\s+/g, ' ').trim()
         const label = cellLabel(c.text, c.parent)
-        inferredYm = nextInferredYm(inferredYm, listAfter, label)
-        const iso = parseIsoDate(label, inferredYm)
+        const attrIso = isoFromCalendarCellAttr(c.dataDate, c.aria)
+        inferredYm = attrIso ? attrIso.slice(0, 7) : (ymFromCalendarHeader(listAfter) ?? nextInferredYm(inferredYm, listAfter, label))
+        const iso = attrIso ?? parseIsoDate(label, inferredYm)
         const raws = await readCards(p)
         const cards: HanjintourDepartureCardSnapshot[] = raws.map((raw, idx) => {
           const snap: HanjintourDepartureCardSnapshot = {
@@ -411,7 +437,7 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
   async function collect(opts: ScreenCollectOptions): Promise<HanjintourScreenRaw> {
     if (busy) throw new Error('hanjintour screen: 동시 수집 금지(세션당 1개)')
     busy = true
-    const url = hanjintourDetailUrl(opts.gdsNo, opts.evtNo)
+    const url = hanjintourDetailUrl(opts.gdsNo, opts.evtNo, opts.dspCtgNo)
     assertHanjintravelUrl(url)
     net = []
     const log: string[] = []
@@ -475,7 +501,7 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
             raw.modalText = ((await modal.textContent()) ?? '').replace(/\s+/g, ' ').trim()
             raw.modalHtml = await modal.evaluate((el) => (el as HTMLElement).outerHTML)
             const counter = { n: 0 }
-            let ym: string | null = ymFromText(raw.modalText)
+            let ym: string | null = ymFromCalendarHeader(raw.modalText) ?? ymFromText(raw.modalText)
             for (let m = 0; m < opts.months; m++) {
               const month = await walkMonth(p, url, ym, counter, failures)
               raw.months.push(month)

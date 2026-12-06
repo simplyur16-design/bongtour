@@ -100,6 +100,24 @@ export function isNextMonthControlWithPlainLabel(ariaLabel: string, text: string
 }
 
 /** 원본 e2e-scraper.ts:112-118 — 연월 추출: 'YYYY.MM' / 'YYYY년 M' 우선, 없으면 'YY.MM' */
+/**
+ * 달력 머리 '이전26.12다음'(박스 실측 2026-12-06 KW41B17: <span class="calendar__current-month">26.12</span>)의 연월.
+ * 모달 글자에는 '(27.01.03 기준 최저가)' 같은 다른 날짜가 먼저 나와 ymFromText 가 엉뚱한 달을 읽었다 → 머리글을 먼저 본다.
+ */
+export function ymFromCalendarHeader(blob: string): string | null {
+  const m = blob.replace(/\s+/g, '').match(/이전(\d{2})\.(\d{2})다음/u)
+  return m ? `20${m[1]}-${m[2]}` : null
+}
+
+/** 달력 칸의 data-date(YYYY-MM-DD) 또는 aria-label 'YYYY-MM-DD 날짜 선택'. 화면이 준 날짜 그대로, 없으면 null */
+export function isoFromCalendarCellAttr(dataDate: string | null, aria: string | null): string | null {
+  for (const v of [dataDate, aria]) {
+    const m = (v ?? '').match(/^\s*(\d{4})-(\d{2})-(\d{2})(?:\s|$)/)
+    if (m && Number(m[2]) >= 1 && Number(m[2]) <= 12 && Number(m[3]) >= 1 && Number(m[3]) <= 31) return `${m[1]}-${m[2]}-${m[3]}`
+  }
+  return null
+}
+
 export function ymFromText(blob: string): string | null {
   const m = blob.match(/(\d{4})\s*[.\-/년]\s*(\d{1,2})/u)
   if (m) return `${m[1]}-${m[2]!.padStart(2, '0')}`
@@ -161,7 +179,8 @@ export function assertHanjintravelUrl(urlStr: string): URL {
   } catch {
     throw new Error('hanjintour screen: invalid URL')
   }
-  const host = u.hostname.replace(/^www\./i, '').toLowerCase()
+  // 원본은 hanjintravel.com(www 포함)만. 녹화(rec2.mp4)의 사람 경로 호스트 i.hanjintravel.com 을 더한다(그 밖의 하위 호스트는 막음)
+  const host = u.hostname.replace(/^(www|i)\./i, '').toLowerCase()
   if (host !== 'hanjintravel.com') throw new Error('hanjintour screen: only hanjintravel.com URLs are allowed')
   return u
 }
