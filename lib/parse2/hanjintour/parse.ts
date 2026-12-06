@@ -96,7 +96,7 @@ export function hanjintourFlightsToSpec(f: FlightStructured | null, src: RawRef,
   }
 }
 
-type DayIn = {
+export type DayIn = {
   day: number
   title?: string | null
   description?: string | null
@@ -108,7 +108,7 @@ type DayIn = {
   countries?: (string | null)[] | null
 }
 
-function dayToSpec(d: DayIn, src: RawRef): Parse2Day {
+export function dayToSpec(d: DayIn, src: RawRef): Parse2Day {
   const body = [d.description, ...(d.descriptions ?? [])].filter((x): x is string => !!x && !!x.trim()).join('\n')
   const cities = (d.cities ?? []).filter(Boolean)
   const spots = (d.spots ?? []).filter(Boolean)
@@ -135,7 +135,7 @@ function dayToSpec(d: DayIn, src: RawRef): Parse2Day {
   }
 }
 
-function dayCountFrom(days: DayIn[], title: string, listingDays: number | null, src: RawRef): Got<number> {
+export function dayCountFrom(days: DayIn[], title: string, listingDays: number | null, src: RawRef): Got<number> {
   if (listingDays && listingDays > 0) {
     if (days.length && days.length !== listingDays) return why('AMBIGUOUS_IN_RAW', `목록 ${listingDays}일 vs 일정 ${days.length}일`, src)
     return val(listingDays, src)

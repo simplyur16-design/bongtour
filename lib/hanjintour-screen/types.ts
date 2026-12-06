@@ -1,0 +1,64 @@
+import type { HanjintourDepartureCardSnapshot } from '@/lib/hanjintour-screen/legacy/hanjintour-types'
+
+export type { HanjintourDepartureCardSnapshot }
+
+/** 화면이 스스로 부른 공개 JSON 응답(사람이 화면을 열 때 브라우저가 받는 것 그대로). 헤더·쿠키는 저장하지 않는다. */
+export type HanjintourScreenNetworkRow = {
+  at: string
+  method: string
+  status: number
+  path: string
+  query: string | null
+  requestBody: string | null
+  /** /api/v1/dp/display/* 응답 본문(JSON 해석된 값). 해석 실패면 null */
+  json: unknown
+}
+
+export type HanjintourScreenDateClick = {
+  label: string
+  iso: string | null
+  cellPrice: number | null
+  listAfterText: string | null
+  cards: HanjintourDepartureCardSnapshot[]
+}
+
+export type HanjintourScreenMonth = {
+  ym: string | null
+  calendarText: string | null
+  clicks: HanjintourScreenDateClick[]
+}
+
+/** NCloud `hanjintour/<코드>/<해시>.json` 으로 저장되는 화면 원문 한 건 */
+export type HanjintourScreenRaw = {
+  kind: 'hanjintour-screen'
+  version: 1
+  gdsNo: string
+  evtNo: string | null
+  url: string
+  finalUrl: string | null
+  mainStatus: number | null
+  collectedAt: string
+  userAgent: string
+  pageHtml: string | null
+  pageText: string | null
+  modalText: string | null
+  modalHtml: string | null
+  months: HanjintourScreenMonth[]
+  scheduleText: string | null
+  network: HanjintourScreenNetworkRow[]
+  log: string[]
+  failures: string[]
+  /** 막힘 사유. artifacts = 그 화면 HTML·스크린샷 NCloud 키(hanjintour-screen-block/<코드>/<시각>.html·.png) */
+  stop: { reason: string; url: string; at: string; artifacts?: string[] } | null
+}
+
+/** 막힘(차단·메인 넘어감·빈 화면 등)으로 멈춘 그 순간의 화면 */
+export type HanjintourScreenBlockCapture = {
+  gdsNo: string | null
+  reason: string
+  url: string
+  finalUrl: string | null
+  at: string
+  html: string | null
+  png: Buffer | null
+}
