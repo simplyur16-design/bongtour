@@ -59,6 +59,21 @@ describe('노랑풍선 내용 칸 — 상세 원문(1207 수집, 사진 제거�
     expect(shifted.dinnerText ?? null).toBeNull()
   })
 
+  it('PAP1316 1일·AVP7103 1·5일: 저장 식사 값이 비어 보이는 것은 저장 상품의 출발(evCd·항공사)이 수집 출발과 달라서이고, 새 파서는 수집한 원문 값을 그대로 가져온다', () => {
+    const meals = (c: string, day: number) => {
+      const d = run(c).days.find((x) => x.day === day)!
+      return [v(d.breakfast), v(d.lunch), v(d.dinner)]
+    }
+    expect(meals('AVP7103', 1)).toEqual([undefined, undefined, '기내식'])
+    expect(meals('AVP7103', 5)).toEqual(['기내식', undefined, undefined])
+    expect(meals('PAP1316', 1)).toEqual([undefined, '기내식', '기내식'])
+    expect(meals('PAP1316', 7)).toEqual(['기내식', undefined, undefined])
+    // 빈 칸은 사유 NOT_IN_RAW — 값이 있는데 못 읽은 칸(RAW_HAS_VALUE_PARSED_EMPTY)은 없다
+    for (const [c, day] of [['AVP7103', 1], ['AVP7103', 5], ['PAP1316', 1], ['PAP1316', 7]] as const) {
+      const d = run(c).days.find((x) => x.day === day)!
+      for (const slot of [d.breakfast, d.lunch, d.dinner]) if (v(slot) === undefined) expect(reason(slot)).toBe('NOT_IN_RAW')
+    }
+  })
   it('호텔: 미확정 안내문(※ …·미정, …)은 호텔명이 아니고 실제 이름만 값', () => {
     // EEP1316 원문 accommNm 8칸 중 6칸은 「숙박시설은 현재미정」 안내문 — 실제 이름은 6일차 1칸과 7일차 「기내박」
     expect(run('EEP1316').days.filter((d) => v(d.hotelName) !== undefined).map((d) => d.day)).toEqual([6, 7])
