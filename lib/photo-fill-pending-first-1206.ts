@@ -26,3 +26,11 @@ export function pendingFillCapAtMs(fillStartedAtMs: number, fillDeadlineAtMs: nu
   const span = Math.max(0, fillDeadlineAtMs - fillStartedAtMs)
   return fillStartedAtMs + Math.floor((span * FILL_PENDING_SHARE_PERCENT) / 100)
 }
+
+/** 등록대기 판정 패스(채움 호출이 필요 없는 행의 힐·검사·판정)가 매 회차 쓰는 최대 시간. 전체 50분 한도 안에서 쓰고, 단계 한도 상수는 늘리지 않는다. */
+export const PENDING_JUDGE_STAGE_BUDGET_MS = 6 * 60 * 1000
+
+/** 판정 패스 마감: 작업 마감과 (지금 + 6분) 중 먼저 오는 시각. */
+export function pendingJudgeDeadlineAtMs(nowMs: number, workDeadlineAtMs: number): number {
+  return Math.min(workDeadlineAtMs, nowMs + PENDING_JUDGE_STAGE_BUDGET_MS)
+}
