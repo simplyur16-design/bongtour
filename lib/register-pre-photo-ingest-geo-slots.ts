@@ -247,6 +247,20 @@ export type RegisterPrePhotoIngestGeoSlot = {
 export const REGISTER_PRE_PHOTO_INGEST_SUPPLIERS = CANONICAL_OVERSEAS_SUPPLIER_KEYS
 export type RegisterPrePhotoIngestSupplier = CanonicalOverseasSupplierKey
 
+/**
+ * SUPPLIER-SCHEDULE-RETIRED[naeiltour]: 야간 신규 수집에서 뺀 공급사(사장님 2026-12-06 21:05·21:23).
+ * canonical 목록·기존 상품 조회에는 남기고, 새로 고르는 순번·슬롯에서만 뺀다.
+ */
+export const REGISTER_PRE_PHOTO_INGEST_RETIRED_SUPPLIERS: readonly RegisterPrePhotoIngestSupplier[] = ['naeiltour']
+
+export function isRegisterPrePhotoIngestRetiredSupplier(s: string): boolean {
+  return (REGISTER_PRE_PHOTO_INGEST_RETIRED_SUPPLIERS as readonly string[]).includes(s)
+}
+
+/** 야간 신규 수집이 실제로 도는 공급사(canonical − retired, 순서 유지). */
+export const REGISTER_PRE_PHOTO_INGEST_ACTIVE_SUPPLIERS: readonly RegisterPrePhotoIngestSupplier[] =
+  REGISTER_PRE_PHOTO_INGEST_SUPPLIERS.filter((s) => !isRegisterPrePhotoIngestRetiredSupplier(s))
+
 export function isRegisterPrePhotoIngestSupplier(s: string): s is RegisterPrePhotoIngestSupplier {
   return (REGISTER_PRE_PHOTO_INGEST_SUPPLIERS as readonly string[]).includes(s)
 }
@@ -421,7 +435,7 @@ export function buildRegisterPrePhotoIngestGeoSlots(
   }
 
   const slots: RegisterPrePhotoIngestGeoSlot[] = []
-  for (const supplier of REGISTER_PRE_PHOTO_INGEST_SUPPLIERS) {
+  for (const supplier of REGISTER_PRE_PHOTO_INGEST_ACTIVE_SUPPLIERS) {
     for (const [country, rec] of citiesByCountry.entries()) {
       const useCities = rec.cities.size > 0
       const geos: Array<{ cityKey: string | null }> = useCities

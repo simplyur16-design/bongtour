@@ -69,6 +69,8 @@ import {
   REGISTER_PRE_PHOTO_INGEST_PER_GEO,
   REGISTER_PRE_PHOTO_INGEST_PER_SUPPLIER,
   REGISTER_PRE_PHOTO_INGEST_SUPPLIERS,
+  REGISTER_PRE_PHOTO_INGEST_ACTIVE_SUPPLIERS,
+  isRegisterPrePhotoIngestRetiredSupplier,
   buildRegisterPrePhotoIngestGeoSlots,
   interleaveRegisterPrePhotoIngestLanes,
   isRegisterPrePhotoIngestSupplier,
@@ -227,10 +229,12 @@ export async function ingestUnregisteredRegisterPendingPrePhoto(
     Number.isFinite(opts?.perSupplier) && (opts?.perSupplier ?? 0) >= 1
       ? Math.min(registerPrePhotoIngestMaxSlotsPerSupplier(), Math.floor(opts!.perSupplier as number))
       : REGISTER_PRE_PHOTO_INGEST_PER_SUPPLIER
-  const suppliers =
+  // SUPPLIER-SCHEDULE-RETIRED[naeiltour]: 지정 목록에 있어도 빠진 공급사는 돌리지 않는다.
+  const suppliers = (
     parseRegisterPrePhotoIngestOnlySuppliers(opts?.onlySuppliers?.join(',')) ??
     parseRegisterPrePhotoIngestOnlySuppliers(process.env.REGISTER_PRE_PHOTO_INGEST_ONLY) ??
-    [...REGISTER_PRE_PHOTO_INGEST_SUPPLIERS]
+    [...REGISTER_PRE_PHOTO_INGEST_ACTIVE_SUPPLIERS]
+  ).filter((s) => !isRegisterPrePhotoIngestRetiredSupplier(s))
 
   const result: IngestUnregisteredPrePhotoResult = {
     scannedGeos: 0,
