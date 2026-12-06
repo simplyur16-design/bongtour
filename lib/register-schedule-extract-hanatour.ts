@@ -7,7 +7,7 @@
  */
 import { getGenAI, getModelName, geminiTimeoutOpts } from '@/lib/gemini-client'
 import { REGISTER_SCHEDULE_EXTRACT_IMAGE_KEYWORD_LINE } from '@/lib/register-schedule-image-keyword-prompt'
-import { applyHanatourScheduleImageKeywordsToRows } from '@/lib/hanatour-schedule-image-keyword'
+import { applyItineraryPlaceKeywordsToRows } from '@/lib/parse2/common/register-keywords'
 import { buildScheduleExtractToneBlock } from '@/lib/bongtour-tone-manner-llm-ssot'
 import { parseLlmJsonObject } from '@/lib/llm-json-extract'
 import { extractRelevantSections } from '@/lib/paste-relevant-sections'
@@ -198,7 +198,7 @@ function parseScheduleRowsFromLlmJson(
     if (!row && byDay.size === 1) {
       row = [...byDay.values()][0]!
     }
-    if (row) return applyHanatourScheduleImageKeywordsToRows([{ ...row, day: want }])
+    if (row) return applyItineraryPlaceKeywordsToRows([{ ...row, day: want }])
     return []
   }
   const out: CommonScheduleDayRow[] = []
@@ -206,7 +206,7 @@ function parseScheduleRowsFromLlmJson(
     const row = byDay.get(d)
     if (row) out.push(row)
   }
-  return applyHanatourScheduleImageKeywordsToRows(out)
+  return applyItineraryPlaceKeywordsToRows(out)
 }
 
 /** 풀 등록 프롬프트 JSON 예시의 schedule 배열을 []로 바꿔 출력 토큰·모델 복사를 줄인다. */

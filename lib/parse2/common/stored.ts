@@ -4,7 +4,9 @@
  * 일차·장소·일수·대상·항공 구간 변환을 여기서 한 번만 정의하고, 공급사 고유 판정(가격 원문·코드 규칙)은 공급사 파서에서 한다.
  * 값은 저장 원문에서 읽은 것만. 가격 추정·LLM 보정·다른 칸 대입 없음.
  */
-import { extractDayPlaces, isKoreaOrigin, placeCountryLabel } from './places'
+import { extractDayPlaces, isKoreaOrigin, placeCountryLabel, placeCountryOf } from './places'
+import { assignDayKeywords } from './keywords'
+import { itineraryKeywordOpts } from './register-keywords'
 import { detectDomesticKoreaProduct } from '@/lib/register-ingest-reject-domestic-korea'
 import { isHealComposed } from '@/lib/parse2/hanjintour/parse'
 import { rawDayCountHints, rawFlightNoTokens } from '@/lib/parse2/common/validate'
@@ -198,7 +200,7 @@ export function storedDaysToSpec(
 ): Parse2Day[] {
   const country = countryKey ? val(countryKey, { raw: 'db:Product.countryKey' }) : why<string>('NOT_IN_RAW', 'countryKey 없음')
   let prevCity: string | null = null
-  return (sch ?? [])
+  const days: Parse2Day[] = (sch ?? [])
     .slice()
     .sort((a, b) => a.day - b.day)
     .map((d) => {
@@ -213,13 +215,6 @@ export function storedDaysToSpec(
       const ext = extractDayPlaces({ day: d.day, items: placeItems, routeText: d.routeText, prevCity, countryKey: country, S })
       prevCity = ext.lastCity
       const places = ext.places
-      const kwPlace = places.find((x) => hasValue(x.name) && hasValue(x.city) && x.name.value !== x.city.value) ?? places.find((x) => hasValue(x.name))
-      const imageKeyword: Got<string> = kwPlace && hasValue(kwPlace.name)
-        ? val(
-            [kwPlace.name.value, hasValue(kwPlace.city) && kwPlace.city.value !== kwPlace.name.value ? kwPlace.city.value : null, hasValue(kwPlace.country) ? placeCountryLabel(kwPlace.country.value) : null].filter(Boolean).join(' '),
-            { ...S, path: `day${d.day} places` },
-          )
-        : why<string>('NOT_IN_RAW', '일정 원문에 장소 없음', S)
       const desc = String(d.description ?? '').trim()
       const iday = (idays ?? []).find((x) => x.day === d.day)
       // 일정 요약·설명은 우리가 원문 사실로 다시 쓰는 글이다(사장님 11/7·12/7 기준). 원문과 같은지가 아니라 원문 사실과 어긋나는 것이 없는지로 판정한다.
@@ -240,11 +235,21 @@ export function storedDaysToSpec(
             : val({ breakfast: b, lunch: l, dinner: dn }, S),
         hotel: hotel ? val(hotel, S) : why('NOT_IN_RAW', undefined, S),
         places,
-        imageKeyword,
         ...(bodyFacts ? { bodyFacts: { composed: isComposedScheduleBody(desc), contradictions: bodyFacts } } : {}),
         ...(places.length ? {} : { placesReason: so == null && !d.routeText ? ('RAW_NOT_STORED' as const) : ('NOT_IN_RAW' as const) }),
       }
     })
+  // 이미지 키워드는 일정 원문 장소에서만(상품명·제목·생성 문장 사용 안 함) — 규칙은 keywords.ts
+  const kws = assignDayKeywords(days.map((d) => ({ day: d.day, places: d.places.filter((x) => hasValue(x.name)).map((x) => ({ name: (x.name as { value: string }).value, city: hasValue(x.city) ? x.city.value : null, countryLabel: hasValue(x.country) ? placeCountryLabel(x.country.value) : null, isCity: placeCountryOf((x.name as { value: string }).value) != null })) })), itineraryKeywordOpts)
+  return days.map((d) => {
+    const k = kws.find((x) => x.day === d.day)
+    const S: RawRef = { raw: 'db:Product.schedule', path: `day${d.day} places` }
+    return {
+      ...d,
+      imageKeyword: k?.imageKeyword ? val(k.imageKeyword, S) : why<string>('NOT_IN_RAW', '일정 원문에 장소 없음', S),
+      ...(k?.imageKeyword2 ? { imageKeyword2: val(k.imageKeyword2, S) } : {}),
+    }
+  })
 }
 
 /** 대상: 국내 판정은 기존 공통 SSOT(lib/register-ingest-reject-domestic-korea.ts detectDomesticKoreaProduct) 그대로 */

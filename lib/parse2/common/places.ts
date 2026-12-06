@@ -23,7 +23,7 @@ const ORIGINS = new Set(PLACE_DICT_KOREA_ORIGINS.map((x) => nospace(x.replace(/\
 const DICT_LABELS = [...CITY_COUNTRY.keys()].filter((k) => k.length >= 3 && !ORIGINS.has(k)).sort((a, b) => b.length - a.length)
 
 /** 방문지가 아닌 안내 카드 */
-const NOTICE_RE = /입국\s*규정|안내|유의\s*사항|여행\s*지도|입국\s*(?:시|심사)|투숙|휴식|가이드\s*미팅|미팅\s*안내|참고\s*사항|주의\s*사항|이용\s*안내/u
+const NOTICE_RE = /입국\s*규정|안내|유의\s*사항|여행\s*지도|입국\s*(?:시|심사)|투숙|휴식|가이드\s*미팅|미팅\s*안내|참고\s*사항|주의\s*사항|이용\s*안내|안전\s*수칙|기타\s*정보|입국\s*절차|지도(?:\s|$)|한눈에\s*보기|포인트\s*맵|미팅\s*보드/u
 
 const SIGHT_KEYS = Object.keys(PLACE_DICT_SIGHTS).sort((a, b) => b.length - a.length)
 export const placeCountryOf = (city: string): string | null => CITY_COUNTRY.get(nospace(city)) ?? null

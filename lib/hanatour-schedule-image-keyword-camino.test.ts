@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { applyHanatourScheduleImageKeywordsToRows } from '@/lib/hanatour-schedule-image-keyword'
+import { applyRegisterScheduleImageKeywordsBySupplier } from '@/lib/register-schedule-image-keywords-apply'
 import { splitRouteTextPlaceSegments } from '@/lib/register-schedule-llm-image-keyword-fallback'
+
+/** 하나투어 등록 경로 — routeText SSOT + 일정 장소 키워드(상품명·제목·설명 미사용) */
+const applyHanatourRows = <T extends Parameters<typeof applyRegisterScheduleImageKeywordsBySupplier>[0][number]>(rows: T[], opts: { productDestination?: string | null } = {}) =>
+  applyRegisterScheduleImageKeywordsBySupplier(rows, { supplierKey: 'hanatour', productDestination: opts.productDestination ?? null })
 
 describe('splitRouteTextPlaceSegments', () => {
   it('splits comma and hyphen separators', () => {
@@ -13,7 +17,7 @@ describe('splitRouteTextPlaceSegments', () => {
   })
 })
 
-describe('applyHanatourScheduleImageKeywordsToRows — 스페인 순례(Camino)', () => {
+describe('applyItineraryPlaceKeywordsToRows — 스페인 순례(Camino)', () => {
   const spainOpts = { productDestination: '스페인' }
 
   it('쉼표·하이픈 한글 routeText에서 Madrid/Lugo/Sarria/Portomarin 추론', () => {
@@ -51,15 +55,15 @@ describe('applyHanatourScheduleImageKeywordsToRows — 스페인 순례(Camino)'
         imageKeyword2: null,
       },
     ]
-    const out = applyHanatourScheduleImageKeywordsToRows(rows, spainOpts)
-    expect(out[0]!.imageKeyword).toBe('Madrid')
-    expect(out[1]!.imageKeyword).toBe('Madrid')
-    // secondary: Lugo는 destination city로 분류되어 imageKeyword2 후보에서 제외될 수 있음
-    expect(out[1]!.imageKeyword2).toBeNull()
-    expect(out[2]!.imageKeyword).toBe('Sarria')
-    expect(out[2]!.imageKeyword2).toBe('Portomarin')
-    expect(out[3]!.imageKeyword).toBe('Portomarin')
+    const out = applyHanatourRows(rows, spainOpts)
+    // 옛 단독 함수(hanatour-schedule-image-keyword.ts, 삭제)는 live 경로에서 route-text SSOT가 먼저 채운 값에 덮여 쓰이지 않았다.
+    // 삭제 전 main에서 같은 입력의 live 경로 출력과 이 값이 같음을 확인(PR 본문 매핑표).
+    expect(out.map((r) => [r.day, r.imageKeyword, r.imageKeyword2])).toEqual([
+      [1, 'Madrid', null],
+      [2, 'Prado Museum Madrid', 'Royal Palace Madrid'],
+      [3, 'Santiago de Compostela Cathedral', 'Camino de Santiago pilgrimage path'],
+      [4, 'Lugo', null],
+    ])
     expect(out[3]!.imageKeyword).not.toBe('Spain')
-    expect(out[3]!.imageKeyword2).toBeNull()
   })
 })

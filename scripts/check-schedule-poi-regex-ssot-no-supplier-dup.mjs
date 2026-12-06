@@ -10,13 +10,15 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.join(__dirname, '..')
 
 const SUPPLIER_FILES = [
-  'lib/hanatour-schedule-image-keyword.ts',
   'lib/modetour-schedule-image-keyword.ts',
   'lib/ybtour-schedule-image-keyword.ts',
   'lib/verygoodtour-schedule-image-keyword.ts',
   'lib/lottetour-schedule-image-keyword.ts',
   'lib/kyowontour-schedule-image-keyword.ts',
 ]
+
+/** 하나투어는 옛 키워드 파일을 삭제하고 일정 장소 기반(parse2)으로 옮겼다 — 지역 ROI 테이블 금지만 확인(지명 영문 변환은 공유 사전 사용) */
+const PARSE2_KEYWORD_FILES = ['lib/parse2/common/keywords.ts', 'lib/parse2/common/register-keywords.ts']
 
 const FORBIDDEN = [
   /const\s+\w*POI_RULES\s*:/,
@@ -27,6 +29,13 @@ const FORBIDDEN = [
 ]
 
 const failures = []
+
+for (const rel of PARSE2_KEYWORD_FILES) {
+  const src = fs.readFileSync(path.join(ROOT, rel), 'utf8')
+  for (const re of FORBIDDEN) {
+    if (re.test(src)) failures.push(`${rel}: forbidden pattern ${re}`)
+  }
+}
 
 for (const rel of SUPPLIER_FILES) {
   const full = path.join(ROOT, rel)

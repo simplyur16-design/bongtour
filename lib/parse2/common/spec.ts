@@ -56,6 +56,8 @@ export type Parse2Day = {
   placesReason?: Parse2Reason
   /** 이미지 키워드 — 일정 원문 장소(장소명·도시·나라)에서만 만든다(상품명·제목·생성 문장 사용 안 함) */
   imageKeyword?: Got<string>
+  /** 2순위 키워드 — 중간일에만, 1순위와 겹치지 않는 다음 방문지 */
+  imageKeyword2?: Got<string>
   /** 일정 설명(우리가 다시 쓴 글)이 원문 사실과 어긋나는 항목 — 비어야 한다 */
   bodyFacts?: { composed: boolean; contradictions: string[] }
 }

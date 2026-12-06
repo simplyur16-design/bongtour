@@ -2,7 +2,7 @@
  * routeText SSOT 1순위 — 공급사별 allocate는 routeText 키워드가 비었을 때만 fallback.
  * per-supplier switch는 apply.ts가 아닌 이 모듈에만 둔다 (routing-parity freeze).
  */
-import { applyHanatourScheduleImageKeywordsToRows } from '@/lib/hanatour-schedule-image-keyword'
+import { applyItineraryPlaceKeywordsToRows } from '@/lib/parse2/common/register-keywords'
 import { applyKyowontourScheduleImageKeywordsToRows } from '@/lib/kyowontour-schedule-image-keyword'
 import { applyLottetourScheduleImageKeywordsToRows } from '@/lib/lottetour-schedule-image-keyword'
 import { applyModetourScheduleImageKeywordsToRows } from '@/lib/modetour-schedule-image-keyword'
@@ -64,6 +64,7 @@ function mergeRouteTextKeywordWithSupplierKeyword<T extends RegisterScheduleRout
   routeRows: T[],
   supplierRows: T[],
   productDestination: string | null | undefined,
+  itineraryOnly = false,
 ): T[] {
   const supplierByDay = new Map(supplierRows.map((r) => [Number(r.day), r]))
   const maxDay = routeRows.reduce((m, r) => Math.max(m, Number(r.day)), 0)
@@ -107,7 +108,8 @@ function mergeRouteTextKeywordWithSupplierKeyword<T extends RegisterScheduleRout
       imageKeyword = supplierKw
       const kw2 = String(imageKeyword2 ?? '').trim()
       if (!kw2 || isBareCityOrCountryKeyword(kw2) || scheduleImageKeywordsSemanticallyOverlap(kw2, imageKeyword)) {
-        const hay = [row.routeText, row.title, row.description].filter(Boolean).join('\n')
+        // 하나투어는 일정(routeText)에서만 2순위를 찾는다 — 생성된 제목·설명 문장은 읽지 않는다
+        const hay = (itineraryOnly ? [row.routeText] : [row.routeText, row.title, row.description]).filter(Boolean).join('\n')
         const second = findAllMappedKoreanPoisInText(hay).find(
           (en) =>
             !isBareCityOrCountryKeyword(en) &&
@@ -140,11 +142,8 @@ function applySupplierScheduleImageKeywordFallback(
 
   switch (supplier) {
     case 'hanatour':
-      return applyHanatourScheduleImageKeywordsToRows(supplierRows, {
-        productDestination: dest,
-        optionalTourNames: opts.optionalTourNames,
-        scheduleSectionByDay: opts.scheduleSectionByDay ?? null,
-      }) as RegisterScheduleRouteTextKeywordRow[]
+      // 하나투어: 일정 원문 장소(supplierOriginal.items·routeText)에서만 — 상품명·제목·설명·LLM 키워드 미사용 (lib/parse2/common/keywords.ts)
+      return applyItineraryPlaceKeywordsToRows(supplierRows as unknown as Parameters<typeof applyItineraryPlaceKeywordsToRows>[0]) as unknown as RegisterScheduleRouteTextKeywordRow[]
     case 'modetour':
       return applyModetourScheduleImageKeywordsToRows(supplierRows, { productDestination: dest }) as RegisterScheduleRouteTextKeywordRow[]
     case 'ybtour':
@@ -176,5 +175,6 @@ export function applyRegisterScheduleRouteTextKeywordsWithSupplierFallback<
 >(rows: T[], opts: RegisterScheduleRouteSupplierFallbackOpts): T[] {
   const routeTextOut = applyRegisterScheduleRouteTextImageKeywordsToRows(rows)
   const supplierOut = applySupplierScheduleImageKeywordFallback(rows, opts) as T[]
-  return mergeRouteTextKeywordWithSupplierKeyword(routeTextOut, supplierOut, opts.productDestination ?? null)
+  const itineraryOnly = (normalizeSupplierOrigin(String(opts.supplierKey ?? '').trim()) ?? String(opts.supplierKey ?? '').trim()) === 'hanatour'
+  return mergeRouteTextKeywordWithSupplierKeyword(routeTextOut, supplierOut, opts.productDestination ?? null, itineraryOnly)
 }
