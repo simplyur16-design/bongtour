@@ -32,6 +32,9 @@ async function tickVerygoodtourSweepCron() {
       return
     }
     const { prisma } = await import('@/lib/prisma')
+    // 승인 재수집(parse2-recollect-1206) 실행 중이면 이번 회차는 건너뛰고 다음 정기 시각에 돈다(봉실장 21:56)
+    const { deferIfRecollect1206Active } = await import('@/lib/parse2/recollect/active-1206')
+    if (await deferIfRecollect1206Active('verygoodtour-sweep-cron', prisma)) return
     const { sweepDueVerygoodtourProducts } = await import('@/lib/verygoodtour-sweep')
     const result = await sweepDueVerygoodtourProducts(prisma, { limit: 200 })
     console.log('[verygoodtour-sweep-cron]', result)
