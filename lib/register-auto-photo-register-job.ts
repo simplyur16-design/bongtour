@@ -26,6 +26,7 @@ import {
 } from '@/lib/cleared-slot-refill-priority'
 import {
   autoPhotoFillRequest,
+  autoPhotoNeedsProcessImages,
   scheduleHasMissingEligiblePhotoSlot,
   scheduleReplacingLodgingKeywords,
 } from '@/lib/register-auto-photo-missing-day'
@@ -41,6 +42,7 @@ import { hydrateSharedPexelsStop } from '@/lib/register-photo-stock-rate-guard'
 import { findReusablePixabayPoolPhoto } from '@/lib/pixabay-pool-reuse-1204'
 import { pixabaySlotFilledLog, pixabaySlotsPersistedLog } from '@/lib/pixabay-slot-filled-log-1204'
 import { evaluatePixabaySlotGuard, filterPixabayCandidatesByGuard, pixabaySlotGuardSkipLog } from '@/lib/pixabay-slot-guard-1204'
+import { publicContinuedCapAtMs, publicWrongCapAtMs, siteHealthDeadlineAtMs } from '@/lib/photo-run-pending-share-1206'
 import { buildRegistrationPhotoInput, runPendingWrongPhotoReplaceLive, runPhotoHealForProduct, runPublicPhotoNightlyAuditLive, runPublicWrongPhotoReplaceLive } from '@/lib/photo-gate-runner'
 import {
   autoPhotoFillStageBudgetMs,
@@ -73,6 +75,7 @@ import { generateProductSlug } from '@/lib/product-slug'
 import { HealPhotoFillRun, healPhotoProductCap } from '@/lib/heal-photo-fill-budget'
 import { photoSlotQueryCityFallbackEnabled, photoSlotQueryV2Enabled } from '@/lib/photo-slot-query-1204'
 import { evaluatedRowWriteGuard, pixabaySlotImageFields } from '@/lib/register-after-photo-1205'
+import { photoJobSwitchesStopReason, photoJobSwitchesWarning, resolvePhotoJobSwitches } from '@/lib/photo-job-switches-1206'
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -212,12 +215,14 @@ export async function runAutoPhotoRegisterJob(opts?: {
   runStateStore?: RunStateStore
   /** 가짜 시계(테스트). 운영은 Date.now */
   clock?: { now: () => number }
+  /** 프로세스 역할(테스트용 주입). 기본은 BONGTOUR_INSTRUMENTATION_ROLE·서비스 이름에서 읽는다. */
+  processRole?: InstrumentationProcessRole
 }): Promise<AutoPhotoRegisterRunResult> {
   const env = opts?.env ?? process.env
   const nowMs = opts?.clock?.now ?? Date.now
   const runStateStore = opts?.runStateStore ?? liveRunStateStore()
   // REGRESSION-FREEZE[photo-run-budget-judge-1129]: 회차 ID·시작/종료·단계별 stopReason 을 ScraperSupplierState 행에 남긴다(SELECT 로 확인, 실패해도 계속) — manifest
-  const processRole = resolveInstrumentationProcessRole()
+  const processRole = opts?.processRole ?? resolveInstrumentationProcessRole()
   // 운영 저장소(주입 없음)일 때만 회차를 돌린 프로세스 역할(worker/web)을 'photo-autofill:role:<역할>' 행에 남긴다(worker 이전 확인용, 12/01)
   const runRec = createPhotoRunRecorder(runStateStore, nowMs, {
     role: opts?.runStateStore ? null : processRole,
@@ -233,7 +238,11 @@ export async function runAutoPhotoRegisterJob(opts?: {
   // REGRESSION-FREEZE[pexels-stop-persist-1128]: 재배포·재시작 직후에도 저장된 Pexels 멈춤을 먼저 복원 — 이 실행의 모든 칸이 처음부터 Pixabay 순서로 간다(Unsplash 경로 없음)(R03-06/17) — manifest
   if (String(env.PEXELS_API_KEY ?? '').trim()) await hydrateSharedPexelsStop()
   const f = opts?.fetchImpl ?? fetch
-  const sw = autoRegisterSwitches(env)
+  // REGRESSION-FREEZE[photo-job-worker-fill-default-1206]: worker 는 BONGTOUR_AUTO_PHOTO_FILL 미설정이어도 교체·채움(sw.fill) 단계를 돈다. 명시적 0/false/off/no 만 끈다 — manifest
+  const sw = resolvePhotoJobSwitches(env, processRole)
+  await runRec.stage('switches', photoJobSwitchesStopReason(sw), nowMs())
+  const swWarning = photoJobSwitchesWarning(sw, processRole)
+  if (swWarning) console.warn(swWarning)
   // 한 번 호출로 현재 등록대기 전체를 본다. 정기 cron 은 50을 넘긴다.
   const limit = Math.max(1, Math.min(100, opts?.limit ?? 20))
   const gapMs = opts?.gapMs ?? 1500
@@ -291,7 +300,8 @@ export async function runAutoPhotoRegisterJob(opts?: {
       await runRec.stage('site-health', 'time_budget', nowMs())
     } else {
     try {
-      const h = await runSiteHealthHourly({ origin: appOrigin(env), now: opts?.now, fetchImpl: f, clearBudget: publicLimit, deadlineAtMs: workDeadline, nowMs })
+      // REGRESSION-FREEZE[photo-run-pending-share-1206]: 점검은 최대 3분(12/06 00:30 회차 5.5분) — 등록대기 단계 시간을 먹지 않는다 — manifest
+      const h = await runSiteHealthHourly({ origin: appOrigin(env), now: opts?.now, fetchImpl: f, clearBudget: publicLimit, deadlineAtMs: siteHealthDeadlineAtMs(nowMs(), workDeadline), nowMs })
       result.siteHealth = h.totals
       healthRefillIds = h.refillIds
       await runRec.stage('site-health', 'done', nowMs())
@@ -318,7 +328,8 @@ export async function runAutoPhotoRegisterJob(opts?: {
         now: opts?.now,
         nowMs,
         resumeProductIds: publicResume,
-        deadlineAtMs: Math.min(clipDeadlineAtMs(publicStartedAtMs, PUBLIC_WRONG_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline),
+        // REGRESSION-FREEZE[photo-run-pending-share-1206]: 공개 틀린 칸은 등록대기 단계(틀린 칸+이어하기+채움) 보장 시간을 남기고 멈춘다 — manifest
+        deadlineAtMs: Math.min(clipDeadlineAtMs(publicStartedAtMs, PUBLIC_WRONG_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline, publicWrongCapAtMs(runDeadlineAtMs, autoPhotoFillStageBudgetMs(env))),
       })
       await runRec.stage('public-wrong', w.stopReason, publicStartedAtMs)
       wrongRemainingIds = w.remainingProductIds
@@ -427,7 +438,8 @@ export async function runAutoPhotoRegisterJob(opts?: {
         now: opts?.now,
         nowMs,
         onlyProductIds: wrongRemainingIds,
-        deadlineAtMs: Math.min(clipDeadlineAtMs(publicContinuedStartedAtMs, PUBLIC_WRONG_CONTINUED_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline),
+        // REGRESSION-FREEZE[photo-run-pending-share-1206]: 공개 이어하기는 채움 단계 한도를 남기고 멈춘다 — manifest
+        deadlineAtMs: Math.min(clipDeadlineAtMs(publicContinuedStartedAtMs, PUBLIC_WRONG_CONTINUED_STAGE_BUDGET_MS, runDeadlineAtMs), workDeadline, publicContinuedCapAtMs(runDeadlineAtMs, autoPhotoFillStageBudgetMs(env))),
       })
       await runRec.stage('public-wrong-continued', c.stopReason, publicContinuedStartedAtMs)
       await saveRunCursor(runStateStore, 'public-wrong', c.remainingProductIds, nowMs, runDeadlineAtMs)
@@ -526,7 +538,8 @@ export async function runAutoPhotoRegisterJob(opts?: {
     // REGRESSION-FREEZE[auto-photo-missing-day-fill]: missing-day-only — manifest
     const hasMainPhoto = String(bgImageUrl ?? '').trim() !== ''
     const missingDay = scheduleHasMissingEligiblePhotoSlot(schedule)
-    if (sw.fill && missingDay) {
+    // REGRESSION-FREEZE[photo-job-cover-only-fill-1206]: 일차는 다 찼는데 대표만 빈 등록대기도 같은 process-images(가진 사진→Pixabay) 로 대표를 채운다 — manifest
+    if (sw.fill && autoPhotoNeedsProcessImages({ missingDay, hasMainPhoto, publicRow: row.publicRow })) {
       const attemptAt = new Date().toISOString()
       const secret = getAdminServiceBearerSecret()
       if (!secret) {

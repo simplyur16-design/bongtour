@@ -35743,7 +35743,7 @@
         "prebuild",
         "ci"
       ],
-      "summary": "사장님 2026-11-29 17:34 기존 Wikimedia 사진은 그대로 둔다. 공개·등록대기 교체 목록에서 photo_banned_source 를 빼고, 그 사유만으로는 비우지 않으며, 관리자 선택 예외로 기존 Wikimedia 를 건드리지 않는다. 신규 후보 Wikimedia 차단(photoIsBannedSource)은 유지. 단계·fill 목록 시작 전 회차 50분 상한 가드.",
+      "summary": "사장님 2026-11-29 17:34 기존 Wikimedia 사진은 그대로 둔다(등록대기 부분은 2026-12-06 00:21 로 대체: pending-wikimedia-replace-1206, 공개 상품은 이 기준 그대로). 공개 교체 목록에서 photo_banned_source 를 빼고, 그 사유만으로는 비우지 않으며, 관리자 선택 예외로 기존 Wikimedia 를 건드리지 않는다. 신규 후보 Wikimedia 차단(photoIsBannedSource)은 유지. 단계·fill 목록 시작 전 회차 50분 상한 가드.",
       "checks": [
         {
           "file": "lib/photo-replace-wrong-1128.ts",
@@ -35761,9 +35761,10 @@
           "file": "lib/photo-heal.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[photo-leave-existing-wikimedia-1129]",
-            "if (reasons.every((r) => r === 'photo_banned_source')) continue",
-            "const overrideManual = false",
-            "if (photoIsBannedSource(res.photo))"
+            "if (bannedOnly && deps.replaceBannedSource !== true) continue",
+            "const overrideManual = deps.replaceBannedSource === true && reasons.includes('photo_banned_source')",
+            "if (photoIsBannedSource(res.photo))",
+            "REGRESSION-FREEZE[pending-wikimedia-replace-1206]"
           ],
           "mustNotInclude": [
             "const overrideManual = reasons.includes('photo_banned_source')"
@@ -37152,6 +37153,137 @@
       "vitestSuites": [
         "lib/photo-autofill-owned-first-1205.test.ts"
       ]
+    },
+    {
+      "id": "photo-job-worker-fill-default-1206",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "사진 자동 회차는 worker 에서 BONGTOUR_AUTO_PHOTO_FILL 미설정이어도 교체·채움(sw.fill) 단계가 돈다. 명시적 0/false/off/no 만 끈다. web·fulfill·all 은 기존대로 FILL=1 일 때만. 회차 시작 때 스위치 상태 코드를 ScraperSupplierState 'switches' 단계 행에 남기고 FILL 미설정 경고를 로그에 남긴다(12/01 PR #203 이후 worker 에 FLIP 만 켜져 교체 단계가 12/01 14:39 이후 0회였던 원인 교정). 기존 한도·겹침 보호·기한은 그대로(사장님 12/05 23:56, 봉실장 12/06 00:14 b안, R03-28·R03-29).",
+      "checks": [
+        {
+          "file": "lib/photo-job-switches-1206.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-job-worker-fill-default-1206]",
+            "export function resolvePhotoJobSwitches",
+            "if (role === 'worker') return { fill: true, flip, record, fillSource: 'worker_default' }",
+            "const OFF_VALUES = new Set(['0', 'false', 'off', 'no'])"
+          ]
+        },
+        {
+          "file": "lib/register-auto-photo-register-job.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-job-worker-fill-default-1206]",
+            "const sw = resolvePhotoJobSwitches(env, processRole)",
+            "await runRec.stage('switches', photoJobSwitchesStopReason(sw), nowMs())",
+            "if (swWarning) console.warn(swWarning)",
+            "sw.fill && isNightlyAuditWindowKst(new Date())"
+          ]
+        },
+        {
+          "file": "lib/instrumentation-register-pre-photo-self-heal-cron.ts",
+          "mustInclude": [
+            "const switches = resolvePhotoJobSwitches(process.env, role)",
+            "auto-photo skip: switches_off"
+          ]
+        },
+        {
+          "file": "lib/photo-run-state-1129.ts",
+          "mustInclude": [
+            "| 'switches'"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "photo-job-cover-only-fill-1206",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "일차 사진은 다 찼는데 대표사진만 빈 등록대기 상품도 같은 process-images(가진 사진 → Pixabay, 목록 카드 대표 중복 금지)로 대표를 채운다. 공개 상품은 대표를 건드리지 않는다(R03-29).",
+      "checks": [
+        {
+          "file": "lib/register-auto-photo-missing-day.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-job-cover-only-fill-1206]",
+            "export function autoPhotoNeedsProcessImages",
+            "return !input.publicRow && !input.hasMainPhoto"
+          ]
+        },
+        {
+          "file": "lib/register-auto-photo-register-job.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-job-cover-only-fill-1206]",
+            "if (sw.fill && autoPhotoNeedsProcessImages({ missingDay, hasMainPhoto, publicRow: row.publicRow }))"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pending-wikimedia-replace-1206",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "등록대기(pending) 상품의 기존 Wikimedia·Wikipedia·Commons 원본 사진 칸(일차·대표, 관리자 선택 포함)은 교체 대상이다: 가진 사진(풀·다른 상품 저장본) → Pixabay(영어·현지어) 순(acquire). 못 찾으면 비우지 않고 기존 사진 유지(등록대기 단계는 clearUnreplaceable 을 넘기지 않고, 출처만 문제인 칸은 이동일이어도 비우지 않는다). 공개 상품(publicWrongPhotoBlocks)은 변경 없음. 게이트·신규 후보 Wikimedia 금지 유지(사장님 2026-12-06 00:21 '픽사베이나 기존 사진으로 변경해').",
+      "checks": [
+        {
+          "file": "lib/photo-replace-wrong-1128.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pending-wikimedia-replace-1206]"
+          ]
+        },
+        {
+          "file": "lib/photo-heal.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pending-wikimedia-replace-1206]",
+            "replaceBannedSource?: boolean",
+            "if (bannedOnly && plan.action === 'empty')"
+          ]
+        },
+        {
+          "file": "lib/photo-gate-runner.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pending-wikimedia-replace-1206]",
+            "replaceBannedSource: true"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "photo-run-pending-share-1206",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "회차 시간 배분(봉실장 2026-12-06 01:29): 사이트 점검은 최대 3분, 공개 틀린 칸·이어하기는 등록대기 단계(틀린 칸 8+이어하기 5+채움 5분) 보장 시간을 남기고 멈춘다. 전체 50분 한도·기존 단계 한도 상수는 그대로(늘리지 않음). 12/06 00:30 회차에서 점검 5.5+공개 19.7+공개 이어하기 12.0분이 한도를 써 등록대기 틀린 칸 1칸·채움 0건이었다.",
+      "checks": [
+        {
+          "file": "lib/photo-run-pending-share-1206.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-run-pending-share-1206]",
+            "SITE_HEALTH_STAGE_BUDGET_MS = 3 * 60 * 1000",
+            "PENDING_WRONG_STAGE_BUDGET_MS + PENDING_WRONG_CONTINUED_STAGE_BUDGET_MS + fillBudgetMs"
+          ]
+        },
+        {
+          "file": "lib/register-auto-photo-register-job.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-run-pending-share-1206]",
+            "siteHealthDeadlineAtMs(nowMs(), workDeadline)",
+            "publicWrongCapAtMs(runDeadlineAtMs, autoPhotoFillStageBudgetMs(env))",
+            "publicContinuedCapAtMs(runDeadlineAtMs, autoPhotoFillStageBudgetMs(env))"
+          ]
+        },
+        {
+          "file": "lib/photo-run-order-cap-1129.ts",
+          "mustInclude": [
+            "export const PHOTO_RUN_TOTAL_BUDGET_MS = 50 * 60 * 1000"
+          ]
+        }
+      ]
     }
   ],
   "vitestSuites": [
@@ -37794,6 +37926,36 @@
       "summary": "가진 사진 먼저·Openverse 유지·Pixabay 나라 키·원본 페이지 필수·내부 출처 기록",
       "files": [
         "lib/photo-autofill-owned-first-1205.test.ts"
+      ]
+    },
+    {
+      "id": "photo-job-worker-fill-default-1206-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "FILL 미설정·FLIP 만 켜진 worker 의 가짜 시계 회차에서 틀린 칸 교체·사이트 점검·04b 힐·빈 일차·대표만 빈 상품 채움 호출, 명시적 FILL=0 은 건너뜀, web 은 기존대로, 스위치 상태 단계 행 기록·경고",
+      "files": [
+        "lib/photo-job-worker-fill-default-1206.test.ts"
+      ]
+    },
+    {
+      "id": "pending-wikimedia-replace-1206-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "등록대기 기존 Wikimedia 칸 교체·못 바꾸면 비우지 않음·공개 상품은 그대로·신규 후보 Wikimedia 거부",
+      "files": [
+        "lib/photo-banned-source-1129.test.ts"
+      ]
+    },
+    {
+      "id": "photo-run-pending-share-1206-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "점검·공개 단계가 한도를 다 쓰려 해도 등록대기 틀린 칸·이어하기·빈칸 채움이 매 회차 자기 시간을 받는다(가짜 시계, 50분 불변)",
+      "files": [
+        "lib/photo-run-pending-share-1206.test.ts"
       ]
     }
   ]

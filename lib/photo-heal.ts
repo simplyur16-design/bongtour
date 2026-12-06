@@ -57,6 +57,12 @@ export type HealDeps = {
    * 맞는 사진을 못 찾았을 때 이 칸을 비울지 정한다(공개 상품 교체 단계만 넘긴다. 등록대기 단계는 넘기지 않아 교체만 한다).
    * 틀린·쓰지 않는 출처(Wikimedia 등) 사진을 그대로 두지 않기 위한 것(사장님 2026-11-29 00:14).
    */
+  /**
+   * true 면 쓰지 않는 출처(Wikimedia 등)만이 사유인 기존 칸도 교체한다(등록대기 전용, 사장님 2026-12-06 00:21).
+   * 못 찾으면 비우지 않고 기존 사진을 둔다. 기본 false(공개 상품은 11/29 17:34 대로 그대로 둔다).
+   * REGRESSION-FREEZE[pending-wikimedia-replace-1206]: 등록대기만 기존 Wikimedia 칸을 교체 — manifest
+   */
+  replaceBannedSource?: boolean
   clearUnreplaceable?: (ctx: { productId: string; day: number | null; reasons: readonly string[]; details: readonly string[]; externalId?: unknown }) => boolean
 }
 
@@ -164,7 +170,8 @@ export async function healBlockedSlots(input: HealInput, deps: HealDeps): Promis
     healed++
     const reasonText = reasons.join(',')
     // 사장님 2026-11-29 17:34: 기존 Wikimedia 는 그 이유만으로 교체·비우지 않는다. 다른 사유는 그대로.
-    if (reasons.every((r) => r === 'photo_banned_source')) continue
+    const bannedOnly = reasons.every((r) => r === 'photo_banned_source')
+    if (bannedOnly && deps.replaceBannedSource !== true) continue
 
     if (block.kind === 'cover') {
       const cover = input.cover
@@ -260,7 +267,8 @@ export async function healBlockedSlots(input: HealInput, deps: HealDeps): Promis
       continue
     }
     // 관리자가 고른 칸은 건드리지 않는다. 기존 Wikimedia 도 사장님 2026-11-29 17:34로 이 사유만으로는 예외가 아니다.
-    const overrideManual = false
+    // 등록대기의 기존 Wikimedia 칸은 관리자가 골랐어도 교체한다(사장님 2026-12-06 00:21). 다른 사유는 그대로 건드리지 않는다.
+    const overrideManual = deps.replaceBannedSource === true && reasons.includes('photo_banned_source')
     if (row.imageManualSelected === true && !overrideManual) continue
     const rowsNow = parseRows(result.schedule)
     const maxDay = Math.max(1, ...rowsNow.map((r, i) => (Math.floor(Number(r.day)) > 0 ? Math.floor(Number(r.day)) : i + 1)))
@@ -278,6 +286,11 @@ export async function healBlockedSlots(input: HealInput, deps: HealDeps): Promis
       },
       { destinationText: dest, maxDay, allRows: rowsNow as never },
     )
+    if (bannedOnly && plan.action === 'empty') {
+      // 출처만 문제인 칸은 사진이 필요 없는 날이어도 비우지 않는다(교체 못 하면 기존 사진 유지)
+      await addException({ productId: input.productId, day, kind: 'day', sight: null, query: null, reason: 'clear_skipped', detail: `${reasonText}; banned-source slot is never cleared`, origin: 'heal', at })
+      continue
+    }
     if (plan.action === 'empty' || reasons.includes('photo_travel_day_empty')) {
       if (deps.allowClear === false) {
         await addException({ productId: input.productId, day, kind: 'day', sight: null, query: null, reason: 'clear_skipped', detail: `${reasonText}; clear not allowed in wrong-photo replace stage`, origin: 'heal', at })

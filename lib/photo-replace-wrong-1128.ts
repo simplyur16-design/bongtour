@@ -191,8 +191,9 @@ export function pendingWrongPhotoBlocks(blocks: readonly RegistrationPhotoBlock[
     if (!WRONG_PHOTO_REPLACE_REASONS.has(b.reason)) return false
     if (b.reason === 'photo_travel_day_empty') return false
     if (b.reason === 'photo_public_duplicate') return false
-    // 사장님 2026-11-29 17:34: 기존 Wikimedia 는 등록대기에서도 교체·비우기 대상이 아니다.
-    if (b.reason === 'photo_banned_source') return false
+    // REGRESSION-FREEZE[pending-wikimedia-replace-1206]: 등록대기의 Wikimedia·Wikipedia·Commons 원본 칸은 교체 대상이다
+    // (사장님 2026-12-06 00:21 '픽사베이나 기존 사진으로 변경해', 11/29 17:34 '그냥 나둬'를 대체). 가진 사진 → Pixabay 순으로 바꾸고,
+    // 못 바꾸면 비우지 않고 기존 사진을 둔다(등록대기 단계는 clearUnreplaceable 을 넘기지 않는다). 공개 상품(publicWrongPhotoBlocks)은 이번 범위 아님 — manifest
     return true
   })
 }
