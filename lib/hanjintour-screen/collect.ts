@@ -5,7 +5,7 @@
  * 읽은 원문(HTML·화면 글자·달력 글자·카드 글자·화면이 받은 공개 JSON)은 HanjintourScreenRaw 로 돌려주고 저장은 raw-store.ts 가 한다.
  * Puppeteer 대신 저장소에 이미 있는 Playwright(package.json playwright, nixpacks.toml:13 chromium 설치)를 쓴다. 스텔스 플러그인 없음.
  */
-import type { Browser, BrowserContext, Page, Response } from 'playwright'
+import type { Browser, BrowserContext, ElementHandle, Locator, Page, Response } from 'playwright'
 import {
   CALENDAR_CELL_CANDIDATE_SELECTOR,
   CALENDAR_MODAL_MARKER,
@@ -339,6 +339,13 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
     return out
   }
 
+  /** 후보 요소 핸들과 그 글자를 같은 순간에 잡는다(순번이 아니라 요소 자체를 누르기 위해) */
+  async function snapshotCandidates(loc: Locator): Promise<{ handles: ElementHandle[]; texts: string[] }> {
+    const handles = await loc.elementHandles()
+    const texts = await Promise.all(handles.map((h) => h.evaluate((el) => el.textContent ?? '').catch(() => '')))
+    return { handles, texts }
+  }
+
   async function walkMonth(
     p: Page,
     detailUrl: string,
@@ -508,14 +515,13 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
       const snap: HanjintourScreenTabSnap = { label: tab.label, clicked: false, at: now().toISOString(), text: null, html: null }
       out.push(snap)
       try {
-        const els = p.locator(SCHEDULE_TAB_SELECTOR)
-        const texts = await els.evaluateAll((list) => list.map((el) => el.textContent ?? ''))
+        const { handles, texts } = await snapshotCandidates(p.locator(SCHEDULE_TAB_SELECTOR))
         const idx = findContentTabIndex(texts, tab.re)
         if (idx < 0) {
           failures.push(`content_tab_not_found: ${tab.label}`)
           continue
         }
-        const el = els.nth(idx)
+        const el = handles[idx]!
         await el.scrollIntoViewIfNeeded({ timeout: 10_000 }).catch(() => undefined)
         await act(() => el.click({ timeout: 10_000 }), LEGACY_WAITS_MS.scheduleAfterTab)
         snap.clicked = true
@@ -575,12 +581,12 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
       }
       await dismissBlockingDialogs(p, log)
       if (opts.months > 0) {
-        const clickers = p.locator(OPEN_MODAL_CLICKER_SELECTOR)
-        const texts = await clickers.evaluateAll((els) => els.map((el) => el.textContent ?? ''))
+        // 글자를 읽은 그 요소 자체(핸들)를 누른다: 화면이 늦게 바뀌어 순번이 밀려도 다른 요소(예: 슬라이더 이전 버튼)를 누르지 않는다(2026-12-07 서버 1건 실패 원인)
+        const { handles, texts } = await snapshotCandidates(p.locator(OPEN_MODAL_CLICKER_SELECTOR))
         const idx = texts.findIndex((t) => isOpenDepartureModalControl(t))
         if (idx < 0) failures.push(OPEN_MODAL_FAILURE)
         else {
-          await act(() => clickers.nth(idx).click({ timeout: 10_000 }), LEGACY_WAITS_MS.afterOpenModal[1])
+          await act(() => handles[idx]!.click({ timeout: 10_000 }), LEGACY_WAITS_MS.afterOpenModal[1])
           log.push('clicked 출발일 변경 (compact control only)')
           await p.waitForTimeout(LEGACY_WAITS_MS.afterOpenModal[0])
           // 달력 칸(data-date)이 제한 시간 안에 안 나오면 멈춘다(재시도 없음)

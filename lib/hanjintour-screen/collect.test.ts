@@ -153,10 +153,16 @@ describe('한진 내용 전용 수집(contentTabs): 탭만 누르고 출발일 �
         return {
           count: async () => 0,
           evaluateAll: async (fn: (els: { textContent: string }[]) => unknown) => fn(labels.map((t) => ({ textContent: t }))),
-          nth: (i: number) => ({
-            scrollIntoViewIfNeeded: async () => {},
-            click: async () => void clicked.push(labels[i]!),
-          }),
+          // 글자를 읽은 요소 자체(핸들)를 누른다 — 읽은 뒤 순번이 밀려도 누르는 요소는 그대로
+          elementHandles: async () =>
+            labels.map((t) => ({
+              evaluate: async (fn: (el: { textContent: string }) => unknown) => fn({ textContent: t }),
+              scrollIntoViewIfNeeded: async () => {},
+              click: async () => void clicked.push(t),
+            })),
+          nth: () => {
+            throw new Error('순번(nth)으로 누르면 안 됨')
+          },
         }
       },
     }
@@ -201,5 +207,46 @@ describe('출발일 클릭 상한(1건 시험은 최대 3개)', () => {
     expect(limitDateCells(cells, 3, 2)).toEqual(['13'])
     expect(limitDateCells(cells, 3, 3)).toEqual([])
     expect(limitDateCells(cells, undefined, 9)).toEqual(cells)
+  })
+})
+
+describe('요소 핸들로 누르기(순번 밀림 방지)', () => {
+  it('글자를 읽은 뒤 화면 순서가 바뀌어도(앞에 요소가 끼어듦) 읽은 그 요소를 누른다', async () => {
+    const clicked: string[] = []
+    let labels = ['X', '일정표']
+    const handle = (t: string) => ({
+      evaluate: async (fn: (el: { textContent: string }) => unknown) => fn({ textContent: t }),
+      scrollIntoViewIfNeeded: async () => {},
+      click: async () => void clicked.push(t),
+    })
+    const p = {
+      on: () => {},
+      goto: async (url: string) => ({ url: () => url, status: () => 200, request: () => ({ resourceType: () => 'document', method: () => 'GET', postData: () => null }), json: async () => null }),
+      waitForTimeout: async () => {},
+      waitForSelector: async () => ({}),
+      waitForResponse: async () => ({}),
+      url: () => 'https://www.hanjintravel.com/dp/display/displayDetail?gdsNo=KW41B20',
+      evaluate: async () => '한진관광 상품 상세 '.repeat(40),
+      title: async () => '',
+      content: async () => '<html></html>',
+      screenshot: async () => Buffer.from('PNG'),
+      keyboard: { press: async () => {} },
+      locator: () => ({
+        count: async () => 0,
+        // 읽는 순간의 핸들 목록; 읽은 뒤에 labels 가 바뀌어도(슬라이더 버튼이 앞에 끼어듦) 핸들은 그대로
+        elementHandles: async () => {
+          const hs = labels.map(handle)
+          labels = ['슬라이더 이전', ...labels]
+          return hs
+        },
+        nth: () => {
+          throw new Error('순번(nth)으로 누르면 안 됨')
+        },
+      }),
+    }
+    const browser = { newContext: async () => ({ newPage: async () => p, close: async () => {} }), close: async () => {} } as unknown as Browser
+    const s = createHanjintourScreenSession({ launch: async () => browser, pacer: quickPacer(), now: () => NOW })
+    await s.collect({ gdsNo: 'KW41B20', months: 0, contentTabs: true })
+    expect(clicked).toEqual(['일정표'])
   })
 })
