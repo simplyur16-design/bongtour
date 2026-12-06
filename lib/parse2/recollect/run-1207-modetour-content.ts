@@ -58,7 +58,7 @@ export type ModetourContentReport = {
   jobsPlanned: number
   jobsRun: number
   counts: Record<ModetourContentStatus, number>
-  /** detail: 연결 실패 원인(오류 이름·코드·짧게 자른 메시지, URL·쿼리·헤더 값 없음) */
+  /** detail: 연결 실패 원인(오류 name·code·요청 단계만, message·URL·헤더 값 없음) */
   stop: { reason: string; url: string; detail?: RecollectStopDetail } | null
   httpCalls: number
   dbProductWrites: 0
