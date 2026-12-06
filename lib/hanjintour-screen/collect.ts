@@ -16,6 +16,11 @@ import {
   DISMISS_MAX_ATTEMPTS,
   LEGACY_WAITS_MS,
   NAV_TIMEOUT_MS,
+  NAV_WAIT_UNTIL,
+  READY_WAIT_MS,
+  READY_SELECTORS,
+  LIST_READY_RESPONSE_PATH,
+  screenKindOfUrl,
   NO_CARDS_FAILURE,
   OPEN_MODAL_CLICKER_SELECTOR,
   OPEN_MODAL_FAILURE,
@@ -253,6 +258,50 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
     }
   }
 
+  /**
+   * 이동 1회: domcontentloaded 까지 → 그 화면에 필요한 요소(또는 목록 자료 응답)를 기다림. 안 나오면 element_missing 으로 멈춤.
+   * (networkidle 대기 없음 — rules.ts NAV_WAIT_UNTIL 주석)
+   */
+  async function gotoReady(p: Page, url: string) {
+    const kind = screenKindOfUrl(url)
+    const listReply =
+      kind === 'list'
+        ? p
+            .waitForResponse((r) => isHanjintravelHost(r.url()) && new URL(r.url()).pathname === LIST_READY_RESPONSE_PATH && r.request().method() === 'POST', {
+              timeout: READY_WAIT_MS,
+            })
+            .then(() => true)
+            .catch(() => false)
+        : null
+    const nav = await act(async () => {
+      try {
+        return await p.goto(url, { waitUntil: NAV_WAIT_UNTIL, timeout: NAV_TIMEOUT_MS })
+      } catch (e) {
+        markStop('nav_error', url)
+        throw e
+      }
+    })
+    if (!nav) markStop('nav_error', url)
+    throwIfStopped()
+    let ready = true
+    if (kind === 'main' || kind === 'detail') {
+      ready = await p
+        .waitForSelector(READY_SELECTORS[kind], { state: 'attached', timeout: READY_WAIT_MS })
+        .then(() => true)
+        .catch(() => false)
+    } else if (listReply) ready = await listReply
+    // 응답 처리기가 403·차단을 먼저 잡았으면 그 사유가 남는다
+    throwIfStopped()
+    if (!ready) {
+      // 사유를 가린다: 차단·빈 화면이면 그 사유, 상세를 열었는데 다른 주소(메인 등)면 detail_not_rendered, 그 밖은 element_missing
+      await checkScreen(p, url)
+      if (kind === 'detail' && !new URL(p.url()).pathname.startsWith('/dp/display/displayDetail')) markStop('detail_not_rendered', url)
+      else markStop('element_missing', url)
+      throwIfStopped()
+    }
+    return nav
+  }
+
   function calendarModal(p: Page) {
     return p.locator(DIALOG_SELECTOR).filter({ has: p.locator(CALENDAR_MODAL_MARKER) }).first()
   }
@@ -315,7 +364,8 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
     const byText = new Map<string, (typeof info)[number]>()
     for (const c of info) {
       if (!isPricedDayCellText(c.text)) continue
-      const key = calendarCellDedupeKey(c.text, c.outer)
+      // 옛 키(글자+outerHTML 앞부분)는 가격만 같은 다른 날짜 칸(13·20·27일 '576만')을 같은 칸으로 봤다 → 화면 날짜 속성을 앞에 붙인다(저장 원문 run1 재생으로 확인)
+      const key = `${isoFromCalendarCellAttr(c.dataDate, c.aria) ?? ''}|${calendarCellDedupeKey(c.text, c.outer)}`
       if (seen.has(key)) continue
       seen.add(key)
       // 새 규칙(1206 박스 실측): 칸 글자가 가격만('576만')이라 13·20·27일이 한 칸으로 합쳐졌다 → 화면 날짜 속성이 있으면 그 날짜로 구분
@@ -407,7 +457,10 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
       }
     })
     if (best >= 0) {
-      await act(() => tabs.nth(best).click({ timeout: 10_000 }), LEGACY_WAITS_MS.scheduleAfterTab)
+      // 박스 실측(2026-12-06 KW41B17): 일정 탭이 화면 밖이라 클릭 10초 초과 → 먼저 화면 안으로 굴린 뒤 누른다(주소 이동 없음)
+      const tab = tabs.nth(best)
+      await tab.scrollIntoViewIfNeeded({ timeout: 10_000 }).catch(() => undefined)
+      await act(() => tab.click({ timeout: 10_000 }), LEGACY_WAITS_MS.scheduleAfterTab)
       log.push(`clicked_tab:${texts[best]!.replace(/\s+/g, ' ').trim()}`)
     }
     const ex = p.locator(SCHEDULE_EXPAND_SELECTOR)
@@ -465,17 +518,8 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
     }
     try {
       const p = await ensurePage()
-      const nav = await act(async () => {
-        try {
-          return await p.goto(url, { waitUntil: 'networkidle', timeout: NAV_TIMEOUT_MS })
-        } catch (e) {
-          markStop('nav_error', url)
-          throw e
-        }
-      })
+      const nav = await gotoReady(p, url)
       raw.mainStatus = nav?.status() ?? null
-      if (!nav) markStop('nav_error', url)
-      throwIfStopped()
       await p.waitForTimeout(LEGACY_WAITS_MS.afterGoto[1])
       raw.finalUrl = p.url()
       raw.pageText = await checkScreen(p, url)
@@ -495,6 +539,13 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
           await act(() => clickers.nth(idx).click({ timeout: 10_000 }), LEGACY_WAITS_MS.afterOpenModal[1])
           log.push('clicked 출발일 변경 (compact control only)')
           await p.waitForTimeout(LEGACY_WAITS_MS.afterOpenModal[0])
+          // 달력 칸(data-date)이 제한 시간 안에 안 나오면 멈춘다(재시도 없음)
+          const calReady = await p
+            .waitForSelector(READY_SELECTORS.calendar, { state: 'attached', timeout: READY_WAIT_MS })
+            .then(() => true)
+            .catch(() => false)
+          if (!calReady) markStop('element_missing', url)
+          throwIfStopped()
           const modal = calendarModal(p)
           if ((await modal.count()) === 0) failures.push('calendar_modal: .change-date dialog not found')
           else {
@@ -523,6 +574,8 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
       if (!(e instanceof HanjintourScreenStopError)) failures.push(`scrape_error: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       await Promise.allSettled(pending.splice(0))
+      // 요소 대기 중에 멈춰도 넘어간 주소는 남긴다
+      if (!raw.finalUrl && page) raw.finalUrl = page.url()
       await captureBlock(opts.gdsNo, log)
       raw.stop = stopped
       busy = false
@@ -540,16 +593,7 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
     const rows = net
     try {
       const p = await ensurePage()
-      const nav = await act(async () => {
-        try {
-          return await p.goto(url, { waitUntil: 'networkidle', timeout: NAV_TIMEOUT_MS })
-        } catch (e) {
-          markStop('nav_error', url)
-          throw e
-        }
-      })
-      if (!nav) markStop('nav_error', url)
-      throwIfStopped()
+      await gotoReady(p, url)
       await p.waitForTimeout(LEGACY_WAITS_MS.afterGoto[1])
       const pageText = await checkScreen(p, url)
       return { network: rows, pageText, finalUrl: p.url(), stop: stopped }

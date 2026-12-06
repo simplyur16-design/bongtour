@@ -22,6 +22,8 @@ export type ScreenStopReason =
   | 'empty_screen'
   | 'detail_not_rendered'
   | 'nav_error'
+  /** 이동 뒤 필요한 화면 요소(메뉴·목록 자료·상세·달력)가 제한 시간 안에 안 나옴 — 재시도 없이 멈춘다 */
+  | 'element_missing'
 
 export class HanjintourScreenStopError extends Error {
   constructor(readonly reason: ScreenStopReason, readonly url: string) {

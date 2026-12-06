@@ -170,6 +170,30 @@ export const LEGACY_WAITS_MS = {
   scheduleAfterExpand: 800,
 } as const
 export const NAV_TIMEOUT_MS = 120_000 // 원본 e2e-scraper.ts:157 · schedule-live-fetch.ts:84
+/**
+ * 이동 대기 방식(봉실장 2026-12-07 00:11 결정): networkidle 대기는 쓰지 않는다(박스 실측 2026-12-06 23:50 — 메인 화면은 다 그려졌는데
+ * 광고·분석 요청이 끝나지 않아 120초 초과 nav_error). 이동은 domcontentloaded → 필요한 요소를 기다림 → 고정 멈춤(afterGoto).
+ * 요소가 이 시간 안에 안 나오면 element_missing 으로 멈추고 그 화면 HTML·스크린샷을 남긴다(재시도·우회 없음).
+ */
+export const NAV_WAIT_UNTIL = 'domcontentloaded' as const
+export const READY_WAIT_MS = 30_000
+/** 화면별로 기다리는 요소(저장 HTML 에서 확인: 메인 probe2/run2 html 'nav class="gnb"', 상세·달력 probe2/run1 pageHtml·modalHtml) */
+export const READY_SELECTORS = {
+  main: 'nav.gnb',
+  detail: '.product-detail',
+  calendar: '.change-date .calendar__day[data-date]',
+} as const
+/** 목록 화면은 카드 묶음 class 를 저장 HTML 로 확인하지 못해, 카드를 그리는 목록 자료 응답(POST /api/v1/dp/display 200)을 기다린다 */
+export const LIST_READY_RESPONSE_PATH = '/api/v1/dp/display'
+
+/** 열려는 주소가 어떤 화면인지(기다릴 요소 고르기용) */
+export function screenKindOfUrl(urlStr: string): 'main' | 'list' | 'detail' | 'other' {
+  const path = new URL(urlStr).pathname
+  if (path === '/' || path === '') return 'main'
+  if (path.startsWith('/dp/display/displayList')) return 'list'
+  if (path.startsWith('/dp/display/displayDetail')) return 'detail'
+  return 'other'
+}
 
 /** 원본 schedule-live-fetch.ts:15-27 — hanjintravel.com 주소만 허용 */
 export function assertHanjintravelUrl(urlStr: string): URL {

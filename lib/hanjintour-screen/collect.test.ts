@@ -10,7 +10,7 @@ import { createHanjintourScreenBlockSink, hanjintourScreenBlockKeys } from '@/li
 const CF = fs.readFileSync(path.join(__dirname, '__fixtures__', 'cloudflare-block-page-1206.txt'), 'utf8')
 const LONG_MAIN = '한진관광 메인 '.repeat(40)
 
-function fakeBrowser(page: { status: number; finalUrl?: string; text: string; html: string; title?: string }) {
+function fakeBrowser(page: { status: number; finalUrl?: string; text: string; html: string; title?: string; readySelectors?: string[] }) {
   let onResponse: ((r: unknown) => void) | null = null
   let current = ''
   const shots: number[] = []
@@ -30,6 +30,16 @@ function fakeBrowser(page: { status: number; finalUrl?: string; text: string; ht
       return res
     },
     waitForTimeout: async () => {},
+    // 기다리는 요소: readySelectors 에 있으면 바로, 없으면 제한 시간 초과처럼 실패
+    waitedFor: [] as string[],
+    waitForSelector: async (sel: string) => {
+      p.waitedFor.push(sel)
+      if ((page.readySelectors ?? []).includes(sel)) return {}
+      throw new Error(`Timeout waiting for ${sel}`)
+    },
+    waitForResponse: async () => {
+      throw new Error('Timeout waiting for response')
+    },
     url: () => current,
     evaluate: async () => page.text,
     title: async () => page.title ?? '',
@@ -43,7 +53,7 @@ function fakeBrowser(page: { status: number; finalUrl?: string; text: string; ht
     newContext: async () => ({ newPage: async () => p, close: async () => {} }),
     close: async () => {},
   } as unknown as Browser
-  return { browser, shots }
+  return { browser, shots, page: p }
 }
 
 function sinkStore() {
@@ -92,5 +102,26 @@ describe('한진 화면 막힘 → 그 화면 HTML·스크린샷 저장', () => 
     const raw = await s.collect({ gdsNo: 'KW41B17', months: 0 })
     expect(raw.stop?.reason).toBe('empty_screen')
     expect(raw.stop?.artifacts).toBeUndefined()
+  })
+
+  it('상세 요소(.product-detail)가 제한 시간 안에 안 나오면 element_missing 으로 멈추고 저장(networkidle 대기 없음, 재시도 없음)', async () => {
+    const { browser, page } = fakeBrowser({ status: 200, text: LONG_MAIN, html: '<html>half</html>' })
+    const { puts, sink } = sinkStore()
+    const s = createHanjintourScreenSession({ launch: async () => browser, pacer: quickPacer(), now: () => NOW, blockSink: sink })
+    const raw = await s.collect({ gdsNo: 'KW41B17', evtNo: 'OP202612130291', dspCtgNo: '1000001438', months: 1 })
+    expect(raw.stop?.reason).toBe('element_missing')
+    expect(page.waitedFor).toEqual(['.product-detail'])
+    expect(puts).toHaveLength(3)
+  })
+
+  it('메인 화면은 메뉴(nav.gnb)를 기다리고, 목록 화면은 목록 자료 응답이 안 오면 element_missing', async () => {
+    const ok = fakeBrowser({ status: 200, text: LONG_MAIN, html: '<html><nav class="gnb"></nav></html>', readySelectors: ['nav.gnb'] })
+    const s1 = createHanjintourScreenSession({ launch: async () => ok.browser, pacer: quickPacer(), now: () => NOW })
+    const v1 = await s1.visit('https://i.hanjintravel.com/')
+    expect(v1.stop).toBeNull()
+    expect(ok.page.waitedFor).toEqual(['nav.gnb'])
+    const s2 = createHanjintourScreenSession({ launch: async () => fakeBrowser({ status: 200, text: LONG_MAIN, html: '<html></html>' }).browser, pacer: quickPacer(), now: () => NOW })
+    const v2 = await s2.visit('https://i.hanjintravel.com/dp/display/displayList?siteNo=1000000470&dspCtgNo=1000001438')
+    expect(v2.stop?.reason).toBe('element_missing')
   })
 })
