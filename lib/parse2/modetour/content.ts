@@ -25,6 +25,10 @@ export type ModetourContentDayRow = {
   d?: string | null
   mealSum?: string | null
   meals?: string | null
+  /** 원문 listHotelPlace.address (후보 호텔 순서, ' / ' 로 이음) — 원문 입력기(raw.ts)만 채운다 */
+  hotelAddress?: string | null
+  /** 원문 listHotelPlace.rating('★★★★', 후보 호텔 순서) — 원문 입력기(raw.ts)만 채운다 */
+  hotelRating?: string[] | null
 }
 
 export type ModetourContentRow = {
@@ -66,6 +70,35 @@ function mealSlot(text: string | null | undefined, dayHasMealCards: boolean, S: 
 const HOTEL_UNDECIDED_RE = /^예정\s*호텔|^\s*미정|출발\s*\d+\s*일?\s*전\s*(?:문자|확정|안내)|^※/u
 const HOTEL_NONE_RE = /^(?:숙박\s*없음|숙박\s*안\s*함|기내|귀국|-)/u
 
+/** 호텔 등급: 'N성'·'N star' 또는 호텔명·원문 rating 의 ★ 개수(후보 호텔마다, 같으면 하나로). 없으면 null */
+export function modetourHotelGrade(name: string, rating: string[] | null): string | null {
+  const one = (t: string): string | null => {
+    const m = t.match(/(\d(?:\.\d)?)\s*성급?|(\d(?:\.\d)?)\s*star/i)
+    if (m) return `${m[1] ?? m[2]}성`
+    const stars = t.match(/★+/u)
+    return stars ? `${stars[0].length}성` : null
+  }
+  const parts = name.split(/\s+\/\s+/u)
+  const out: string[] = []
+  parts.forEach((p, i) => {
+    const g = one(p) ?? (rating && rating[i] ? one(rating[i]!) : null)
+    if (g && !out.includes(g)) out.push(g)
+  })
+  return out.length ? out.join(' / ') : null
+}
+
+/** 아동·유아 나이 기준 문구('유아(만2세 미만)', '만 12세 미만 아동') — 포함·불포함·예약 안내 줄에서 읽는다 */
+const CHILD_AGE_RE = /(?:유아|아동|소아)\s*\(?\s*만\s*\d+\s*세\s*(?:미만|이하|~\s*만?\s*\d+\s*세\s*(?:미만|이하)?)\s*\)?|만\s*\d+\s*세\s*(?:미만|이하)\s*(?:의\s*)?(?:유아|아동|소아)/u
+export function modetourChildAgeBasis(sources: Array<{ text: string; S: RawRef }>): Got<string> | null {
+  for (const src of sources) {
+    for (const ln of lines(src.text)) {
+      const m = CHILD_AGE_RE.exec(ln)
+      if (m) return val(m[0].replace(/\s+/g, ' ').trim(), src.S)
+    }
+  }
+  return null
+}
+
 function daysToContent(row: ModetourContentRow): Parse2ContentDay[] {
   return (row.idays2 ?? [])
     .slice()
@@ -76,7 +109,8 @@ function daysToContent(row: ModetourContentRow): Parse2ContentDay[] {
       const name = nz(d.hotel).replace(/\s*\(출발\s*전\s*확정\)\s*$/u, '') || nz(d.accommodation)
       const undecided = !!name && HOTEL_UNDECIDED_RE.test(name)
       const none = !!name && HOTEL_NONE_RE.test(name)
-      const grade = name.match(/(\d(?:\.\d)?)\s*성급?|(\d(?:\.\d)?)\s*star/i)
+      const grade = modetourHotelGrade(name, d.hotelRating ?? null)
+      const addr = nz(d.hotelAddress)
       const noName = (why0: string) => why<string>('NOT_IN_RAW', why0, S)
       return {
         day: d.day,
@@ -93,9 +127,13 @@ function daysToContent(row: ModetourContentRow): Parse2ContentDay[] {
           : none
             ? noName(`숙박 없음 표기(${name})`)
             : grade
-              ? val(`${grade[1] ?? grade[2]}성`, S)
-              : why('NOT_IN_RAW', '호텔명에 성급 표기 없음(일정 원문 scheduleHotel 은 문자열 1칸, lib/register-facts/modetour-register-fact-mappers.ts:206)', S),
-        hotelAddress: !name || undecided || none ? noName('호텔 없음') : why('NOT_IN_RAW', '일정 원문 scheduleHotel 에 주소 칸 없음(lib/register-facts/modetour-register-fact-mappers.ts:206)', S),
+              ? val(grade, S)
+              : why('NOT_IN_RAW', '호텔명·원문 rating 에 성급(N성·★) 표기 없음(일정 원문 scheduleHotel 은 문자열 1칸, lib/register-facts/modetour-register-fact-mappers.ts:206)', S),
+        hotelAddress: !name || undecided || none
+          ? noName('호텔 없음')
+          : addr
+            ? val(addr, { raw: 'raw:schedule.listHotelPlace.address', path: `day${d.day}` })
+            : why('NOT_IN_RAW', '일정 원문 scheduleHotel 에 주소 칸 없음(lib/register-facts/modetour-register-fact-mappers.ts:206)', S),
       }
     })
 }
@@ -273,7 +311,12 @@ export function parseModetourContentFromStored(row: ModetourContentRow): Parse2C
       ),
       guideLeader: notInTyped(nz(row.guidetype) || nz(row.leadertype), { raw: 'db:Product.guideTypeRaw' }, '인솔자·가이드 안내'),
       reservationNotice: notInTyped(row.resvnotice, { raw: 'db:Product.reservationNoticeRaw' }, 'notice.essenInfo·miscInfo 예약 안내'),
-      childAgeBasis: notInTyped('', { raw: 'db:Product' }, '아동·유아 나이 기준'),
+      childAgeBasis:
+        modetourChildAgeBasis([
+          { text: row.inc ?? '', S: SI },
+          { text: row.exc ?? '', S: SE },
+          { text: row.resvnotice ?? '', S: { raw: 'db:Product.reservationNoticeRaw' } },
+        ]) ?? notInTyped('', { raw: 'db:Product' }, '아동·유아 나이 기준'),
     },
   }
 }

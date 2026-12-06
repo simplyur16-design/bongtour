@@ -27,6 +27,8 @@ import type { ModetourStoredRow } from './parse'
 import type { ModetourContentRow } from './content'
 
 type Rec = Record<string, unknown>
+/** 저장 일정 형식 + 원문 호텔 주소·등급(내용 파서 입력용, 저장 칸 아님) */
+export type ModetourRawScheduleDay = StoredScheduleDay & { hotelAddress?: string | null; hotelRating?: string[] | null }
 export type ModetourRawAction = {
   itiSeq?: number | null
   itiServiceCode?: string | null
@@ -37,6 +39,8 @@ export type ModetourRawAction = {
   serviceExplaination?: string | null
   cityName?: string | null
   countryName?: string | null
+  address?: string | null
+  rating?: string | null
 }
 export type ModetourRawDay = {
   first?: number | null
@@ -72,7 +76,7 @@ function actionLine(a: ModetourRawAction): string {
 
 /** 일차 원문 → 저장 일정 형식(supplierOriginal.items 는 원문 순서, 라벨=원문 서비스 이름) */
 export function modetourRawDays(raw: ModetourRawBundle): {
-  sch: StoredScheduleDay[]
+  sch: ModetourRawScheduleDay[]
   idays: StoredItineraryDay[]
   hotelCities: Record<number, string[]>
   /** 일차별 원문 숙박 후보(listHotelPlace)의 도시·나라 — parse.ts 그날 머무는 도시 보조 */
@@ -80,7 +84,7 @@ export function modetourRawDays(raw: ModetourRawBundle): {
 } {
   const list = raw.schedule?.result?.scheduleItemList ?? []
   const stayHotels: Record<number, Array<{ city: string | null; country: string | null }>> = {}
-  const sch: StoredScheduleDay[] = []
+  const sch: ModetourRawScheduleDay[] = []
   const idays: StoredItineraryDay[] = []
   const hotelCities: Record<number, string[]> = {}
   for (const d of list) {
@@ -118,6 +122,10 @@ export function modetourRawDays(raw: ModetourRawBundle): {
       return m ? nz(m.itiSummaryDes) || null : null
     }
     const hotels = [...new Set((d.listHotelPlace ?? []).map((h) => nz(h.itiPlaceName)).filter(Boolean))]
+    // 후보 호텔별 원문 주소·등급(이름 중복은 처음 것 하나) — 호텔 이름 순서와 맞춘다
+    const hotelRows = hotels.map((n) => (d.listHotelPlace ?? []).find((h) => nz(h.itiPlaceName) === n)!)
+    const hotelAddress = [...new Set(hotelRows.map((h) => nz(h.address)).filter(Boolean))].join(' / ') || null
+    const hotelRating = hotelRows.map((h) => nz(h.rating))
     const hc = [...new Set((d.listHotelPlace ?? []).map((h) => nz(h.cityName)).filter(Boolean))]
     if (hc.length) hotelCities[day] = hc
     const hs = (d.listHotelPlace ?? []).map((h) => ({ city: nz(h.cityName) || null, country: nz(h.countryName) || null })).filter((h) => h.city || h.country)
@@ -134,6 +142,8 @@ export function modetourRawDays(raw: ModetourRawBundle): {
       breakfastText: meal('SSCML1'),
       lunchText: meal('SSCML2'),
       dinnerText: meal('SSCML3'),
+      hotelAddress,
+      hotelRating,
       supplierOriginal: { items, hotelText: notice || null, breakfastText: meal('SSCML1'), lunchText: meal('SSCML2'), dinnerText: meal('SSCML3') },
     })
     idays.push({ day, summary: lines.join(' / ') || null, city: null, hotel: hotelText })
@@ -186,7 +196,15 @@ export function modetourRawToContentRow(raw: ModetourRawBundle, code: string): M
     mindepcnt: typeof det.minimumDepartureNumberOfPeople === 'number' ? det.minimumDepartureNumberOfPeople : null,
     guidetype: leader || null,
     resvnotice: plain(det.noticeNote) || null,
-    idays2: sch.map((d) => ({ day: d.day, hotel: d.hotelText ?? null, b: d.breakfastText ?? null, l: d.lunchText ?? null, d: d.dinnerText ?? null })),
+    idays2: sch.map((d) => ({
+      day: d.day,
+      hotel: d.hotelText ?? null,
+      b: d.breakfastText ?? null,
+      l: d.lunchText ?? null,
+      d: d.dinnerText ?? null,
+      hotelAddress: d.hotelAddress ?? null,
+      hotelRating: d.hotelRating ?? null,
+    })),
     ss: {
       ...(singleOk ? { singleRoomSurchargeAmount: single, singleRoomSurchargeCurrency: 'KRW', singleRoomSurchargeRaw: `addFareSingleRoom ${single}원` } : {}),
       mustKnowItems: extractModetourMustKnowFromKeyPointInfo(kp),

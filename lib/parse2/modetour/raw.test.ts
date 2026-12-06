@@ -109,3 +109,43 @@ describe('parse2 modetour — 1207 원문 묶음 → 새 파서', () => {
     expect(modetourCleanPlaceName('빅토리아 피크')).toBe('빅토리아 피크')
   })
 })
+
+describe('모두투어 원문 호텔 주소·등급·아동 나이 기준 (1207 칸표 빠짐 26건)', () => {
+  const hb: ModetourRawBundle = {
+    detail: { productName: '후쿠오카 3일', unincludedNote: '가이드/기사 경비 1인당 3,000엔 현지지불 (성인/아동 동일, 유아(만2세 미만) 제외)<br>개인 경비' },
+    schedule: {
+      result: {
+        scheduleItemList: [
+          {
+            first: 1, placeHeader: ['프라하'], scheduleHotel: '총 2개의 예정 호텔이 있습니다.',
+            listHotelPlace: [
+              { itiPlaceName: 'UNO PRAGUE (★★★★)', cityName: '프라하', countryName: '체코', address: 'Praha 1' },
+              { itiPlaceName: 'HOTEL DVORAK(★★★)', cityName: '체스케부데요비체', countryName: '체코', address: 'České Budějovice 1' },
+            ],
+          },
+          {
+            first: 2, placeHeader: ['유후인'],
+            listHotelPlace: [{ itiPlaceName: '아마가세 우키하 호텔(온천호텔급)', cityName: '히타', countryName: '일본', address: 'Hita, Oita', rating: '★★★★' }],
+          },
+          { first: 3, placeHeader: ['인천'], scheduleHotel: '' },
+        ],
+      },
+    },
+  }
+  const c = parseModetourContentFromStored(modetourRawToContentRow(hb, 'T1'))
+  it('호텔 주소: 원문 listHotelPlace.address 를 후보 순서로 가져온다', () => {
+    expect(g(c.days[0]!.hotelAddress)).toBe('Praha 1 / České Budějovice 1')
+    expect(g(c.days[1]!.hotelAddress)).toBe('Hita, Oita')
+    expect(reasonOf(c.days[2]!.hotelAddress as never)).toBe('NOT_IN_RAW')
+  })
+  it('호텔 등급: 호텔명의 ★ 개수, 없으면 원문 rating 의 ★ 를 읽는다', () => {
+    expect(g(c.days[0]!.hotelGrade)).toBe('4성 / 3성')
+    expect(g(c.days[1]!.hotelGrade)).toBe('4성')
+  })
+  it('아동 나이 기준: 불포함 줄의 「유아(만2세 미만)」 원문 문구를 가져온다', () => {
+    expect(g(c.notices.childAgeBasis)).toBe('유아(만2세 미만)')
+    // 보험·호텔 안내의 '만 19세 미만의 미성년자' 같은 문구는 아동 기준이 아니다
+    const none = parseModetourContentFromStored(modetourRawToContentRow({ detail: { noticeNote: '만 19세 미만의 미성년자끼리의 여행계약' } }, 'T2'))
+    expect(hasValue(none.notices.childAgeBasis)).toBe(false)
+  })
+})
