@@ -1,0 +1,2299 @@
+[
+ {
+  "id": "cmwjcd3zq01in8j3opsx9ksi0",
+  "code": "AVP7312",
+  "title": "나트랑/달랏 5일 #노옵션 #보코호텔2박 #머드온천 #달랏화원생태공원 #마사지3회 #ZE561",
+  "duration": "5일",
+  "airline": null,
+  "priceFrom": 549900,
+  "countryKey": "vietnam",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "localDepartureTag": [],
+  "originUrl": "https://prdt.ybtour.co.kr/product/detailPackage?menu=PKG&evCd=AVP7312-261109VJ00",
+  "tripNights": null,
+  "tripDays": null,
+  "st": "pending",
+  "sch": [
+   {
+    "day": 1,
+    "title": "인천 국제공항 3층 · 나트랑",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%82%98%ED%8A%B8%EB%9E%91_Nha_Trang_Cam_Ranh_Bay_Pixabay__mx0kjrn9.webp",
+    "hotelText": "※ 본 여행상품의 호텔은 출발 1~2일 전 확정되며, 확정 시 별도로 안내 드립니다. 또한 호텔 사정상 예정호텔 외 동급호텔로 배정 될 수 있으니 참고 부탁드립니다.",
+    "imageUrl2": null,
+    "lunchText": "소불고기",
+    "routeText": "인천 국제공항 3층 - 깜란 - 나트랑",
+    "description": "깜란을 둘러봅니다. 이어서 나트랑도 방문합니다. 식사는 조식 쌀국수, 중식 소불고기입니다. 이어서 인천 국제공항 3층도 방문합니다.",
+    "imageSource": {
+     "sight": "Cam Ranh Bay",
+     "source": "Pixabay",
+     "cityMatch": "meta",
+     "externalId": "pb-4584385",
+     "sightMatch": "core:cam+ranh",
+     "originalLink": "https://pixabay.com/photos/setting-panoramic-coast-beach-4584385/",
+     "photographer": "loilamtan"
+    },
+    "imageKeyword": "Cam Ranh Bay",
+    "breakfastText": "쌀국수",
+    "imageKeyword2": null,
+    "mealSummaryText": "쌀국수 / 소불고기",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "인천 국제공항 3층",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "깜란",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "나트랑",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "ybtour",
+     "hotelText": "※ 본 여행상품의 호텔은 출발 1~2일 전 확정되며, 확정 시 별도로 안내 드립니다. 또한 호텔 사정상 예정호텔 외 동급호텔로 배정 될 수 있으니 참고 부탁드립니다.",
+     "lunchText": "소불고기",
+     "capturedAt": "2026-11-16T14:10:45.374Z",
+     "dinnerText": null,
+     "breakfastText": "쌀국수"
+    },
+    "imagePhotographer": "loilamtan",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://pixabay.com/photos/setting-panoramic-coast-beach-4584385/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "heal"
+   },
+   {
+    "day": 2,
+    "title": "오전 11시 경 가이드 · 베트남",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%82%98%ED%8A%B8%EB%9E%91_Po_Nagar_Cham_Towers_Pixabay__mx07lnvu.webp",
+    "hotelText": "※ 본 여행상품의 호텔은 출발 1~2일 전 확정되며, 확정 시 별도로 안내 드립니다. 또한 호텔 사정상 예정호텔 외 동급호텔로 배정 될 수 있으니 참고 부탁드립니다.",
+    "imageUrl2": null,
+    "lunchText": "반쎄오 정식",
+    "routeText": "오전 11시 경 가이드 - 포나가르 참 사원 - 사원인 롱선사 - 나트랑 대표 시장인 담 재래시장 - 베트남",
+    "dinnerText": "제육볶음",
+    "description": "오전 11시 경 가이드와 나트랑을 둘러봅니다. 포나가르 참 사원과 사원인 롱선사를 이어서 방문합니다. 이어서 베트남도 방문합니다.",
+    "imageSource": {
+     "tags": [
+      "cham",
+      "po nagar",
+      "temple",
+      "ancient",
+      "vietnam",
+      "tower",
+      "religion",
+      "landmark",
+      "asia",
+      "history",
+      "indochina",
+      "architecture"
+     ],
+     "sight": "Po Nagar Cham Towers",
+     "title": "cham po nagar temple ancient",
+     "source": "Pixabay",
+     "cityMatch": "meta",
+     "externalId": "pb-2414572",
+     "originalLink": "https://pixabay.com/photos/cham-po-nagar-temple-ancient-2414572/",
+     "photographer": "vietnam-lt"
+    },
+    "imageKeyword": "Po Nagar Cham Towers",
+    "breakfastText": "호텔식",
+    "imageKeyword2": "Long Son Pagoda",
+    "mealSummaryText": "호텔식 / 반쎄오 정식 / 제육볶음",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "오전 11시 경 가이드",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "나트랑",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "포나가르 참 사원",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "사원인 롱선사",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "나트랑 대표 시장인 담 재래시장",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "베트남",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "ybtour",
+     "hotelText": "※ 본 여행상품의 호텔은 출발 1~2일 전 확정되며, 확정 시 별도로 안내 드립니다. 또한 호텔 사정상 예정호텔 외 동급호텔로 배정 될 수 있으니 참고 부탁드립니다.",
+     "lunchText": "반쎄오 정식",
+     "capturedAt": "2026-11-16T14:10:45.374Z",
+     "dinnerText": "제육볶음",
+     "breakfastText": "호텔식"
+    },
+    "imagePhotographer": "vietnam-lt",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://pixabay.com/photos/cham-po-nagar-temple-ancient-2414572/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "heal"
+   },
+   {
+    "day": 3,
+    "title": "베트남 · 달랏 야시장",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%82%98%ED%8A%B8%EB%9E%91_Nha_Trang_Da_Lat_Vietnam_Highland_Pexels__mwqkj21n.webp",
+    "hotelText": "※ 본 여행상품의 호텔은 출발 1~2일 전 확정되며, 확정 시 별도로 안내 드립니다. 또한 호텔 사정상 예정호텔 외 동급호텔로 배정 될 수 있으니 참고 부탁드립니다.",
+    "imageUrl2": null,
+    "lunchText": "상황버섯 백숙",
+    "routeText": "베트남 - 달랏 도멘드마리 성당 - 달랏 야시장",
+    "dinnerText": "무제한삼겹살",
+    "description": "달랏과 베트남을 둘러봅니다. 달랏 도멘드마리 성당과 달랏 야시장을 이어서 방문합니다. 식사는 조식 호텔식, 중식 상황버섯 백숙, 석식 무제한삼겹살입니다.",
+    "imageSource": {
+     "source": "PhotoPool",
+     "externalId": "30317697",
+     "originalLink": "https://www.pexels.com/photo/misty-pine-forest-in-da-l-t-vietnam-at-sunrise-30317697/",
+     "photographer": "Dongdilac"
+    },
+    "imageKeyword": "Domaine de Marie Church",
+    "breakfastText": "호텔식",
+    "imageKeyword2": "Da Lat Vietnam Highland",
+    "mealSummaryText": "호텔식 / 상황버섯 백숙 / 무제한삼겹살",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "달랏",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "베트남",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "달랏 도멘드마리 성당",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "달랏 야시장",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "ybtour",
+     "hotelText": "※ 본 여행상품의 호텔은 출발 1~2일 전 확정되며, 확정 시 별도로 안내 드립니다. 또한 호텔 사정상 예정호텔 외 동급호텔로 배정 될 수 있으니 참고 부탁드립니다.",
+     "lunchText": "상황버섯 백숙",
+     "capturedAt": "2026-11-16T14:10:45.374Z",
+     "dinnerText": "무제한삼겹살",
+     "breakfastText": "호텔식"
+    },
+    "imagePhotographer": "Dongdilac",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://www.pexels.com/photo/misty-pine-forest-in-da-l-t-vietnam-at-sunrise-30317697/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "heal"
+   },
+   {
+    "day": 4,
+    "title": "달랏 · 여행의 또다른 즐거움, 쇼핑센터",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%82%98%ED%8A%B8%EB%9E%91_%EB%82%98%ED%8A%B8%EB%9E%91_1_Pexels__mvzbz1ef.webp",
+    "hotelText": "숙박 없음(기내박)",
+    "imageUrl2": null,
+    "lunchText": "분짜정식",
+    "routeText": "달랏 - 나트랑 - 여행의 또다른 즐거움, 쇼핑센터",
+    "dinnerText": "김치전골",
+    "description": "달랏과 나트랑을 둘러봅니다. 여행의 또다른 즐거움, 쇼핑센터를 이어서 방문합니다. 이날은 기내에서 1박합니다.",
+    "imageSource": {
+     "source": "Pexels",
+     "externalId": "32434143",
+     "originalLink": "https://www.pexels.com/photo/beach-umbrella-on-nha-trang-shoreline-in-vietnam-32434143/",
+     "photographer": "Tong Quan"
+    },
+    "imageKeyword": "Nha Trang Beach",
+    "breakfastText": "호텔식",
+    "imageKeyword2": "Da Lat Vietnam Highland Pine Forest",
+    "mealSummaryText": "호텔식 / 분짜정식 / 김치전골",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "달랏",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "나트랑",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "여행의 또다른 즐거움, 쇼핑센터",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "ybtour",
+     "hotelText": "기내숙박",
+     "lunchText": "분짜정식",
+     "capturedAt": "2026-11-16T14:10:45.374Z",
+     "dinnerText": "김치전골",
+     "breakfastText": "호텔식"
+    },
+    "imagePhotographer": "Tong Quan",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://www.pexels.com/photo/beach-umbrella-on-nha-trang-shoreline-in-vietnam-32434143/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "chain-pexels"
+   },
+   {
+    "day": 5,
+    "title": "나트랑",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%82%98%ED%8A%B8%EB%9E%91_Nha_Trang_Beach_Pexels__mwqkf4zq.webp",
+    "imageUrl2": null,
+    "routeText": "나트랑",
+    "description": "나트랑에서 출발해 귀국합니다.",
+    "imageSource": {
+     "source": "PhotoPool",
+     "externalId": "40688303",
+     "originalLink": "https://www.pexels.com/photo/aerial-view-of-round-boats-on-sandy-beach-40688303/",
+     "photographer": "Hữu Thịnh 79"
+    },
+    "imageKeyword": "Nha Trang",
+    "imageKeyword2": null,
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "인천 국제공항 도착",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "ybtour",
+     "hotelText": null,
+     "lunchText": null,
+     "capturedAt": "2026-11-16T14:10:45.374Z",
+     "dinnerText": null,
+     "breakfastText": null
+    },
+    "imagePhotographer": "Hữu Thịnh 79",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://www.pexels.com/photo/aerial-view-of-round-boats-on-sandy-beach-40688303/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "heal"
+   }
+  ],
+  "ss": {
+   "routeRaw": "VJ835 인천 → 나트랑 / VJ834 나트랑 → 인천",
+   "flightRaw": null,
+   "hotelNames": [],
+   "airlineName": "베트남항공",
+   "hasFreeTime": false,
+   "hasShopping": false,
+   "mustKnowRaw": null,
+   "headerBadges": null,
+   "hotelInfoRaw": null,
+   "dayHotelPlans": [
+    {
+     "raw": "숙박 없음(기내박)",
+     "label": "4일차 예정호텔",
+     "hotels": [
+      "숙박 없음(기내박)"
+     ],
+     "dayIndex": 4
+    }
+   ],
+   "hotelPasteRaw": null,
+   "mustKnowItems": [],
+   "shoppingStops": null,
+   "hotelNoticeRaw": null,
+   "meetingInfoRaw": null,
+   "mustKnowSource": null,
+   "hasOptionalTour": null,
+   "hotelStatusText": null,
+   "hotelStructured": null,
+   "inboundFlightNo": "VJ834",
+   "meetingPlaceRaw": null,
+   "detailBodyReview": null,
+   "flightStructured": {
+    "debug": {
+     "status": "success",
+     "selectedInRaw": "VJ834",
+     "candidateCount": 2,
+     "exposurePolicy": "public_full",
+     "selectedOutRaw": "VJ835",
+     "supplierBrandKey": "ybtour",
+     "partialStructured": false,
+     "expectFlightNumber": true
+    },
+    "inbound": {
+     "flightNo": "VJ834",
+     "arrivalDate": null,
+     "arrivalTime": null,
+     "durationText": null,
+     "departureDate": "2026-11-13",
+     "departureTime": "22:45",
+     "arrivalAirport": "인천",
+     "departureAirport": "나트랑",
+     "arrivalAirportCode": null,
+     "departureAirportCode": null
+    },
+    "outbound": {
+     "flightNo": "VJ835",
+     "arrivalDate": "2026-11-09",
+     "arrivalTime": "09:35",
+     "durationText": null,
+     "departureDate": "2026-11-09",
+     "departureTime": "06:45",
+     "arrivalAirport": "나트랑",
+     "departureAirport": "인천",
+     "arrivalAirportCode": null,
+     "departureAirportCode": null
+    },
+    "airlineName": "베트남항공",
+    "reviewNeeded": false,
+    "reviewReasons": [],
+    "rawFlightLines": []
+   },
+   "hotelSummaryText": null,
+   "meetingNoticeRaw": null,
+   "outboundFlightNo": "VJ835",
+   "shoppingPasteRaw": null,
+   "mustKnowNoticeRaw": null,
+   "optionalTourCount": null,
+   "priceTableRawHtml": null,
+   "priceTableRawText": null,
+   "productPriceTable": {
+    "adultPrice": 889900,
+    "infantPrice": null,
+    "childNoBedPrice": null,
+    "childExtraBedPrice": null
+   },
+   "returnSegmentText": null,
+   "shoppingNoticeRaw": null,
+   "arrivalDateTimeRaw": "2026-11-13 05:35",
+   "currentBookedCount": null,
+   "detailBodySections": null,
+   "shoppingStructured": null,
+   "shoppingVisitCount": 0,
+   "departureStatusText": null,
+   "freeTimeRawMentions": [],
+   "freeTimeSummaryText": null,
+   "meetingFallbackText": null,
+   "departureDateTimeRaw": "2026-11-09 06:45",
+   "departureSegmentText": null,
+   "heroReturnDateSource": "duration_fallback",
+   "meetingOperatorFinal": null,
+   "minimumDepartureText": null,
+   "extractionFieldIssues": [],
+   "isDepartureGuaranteed": null,
+   "minimumDepartureCount": null,
+   "optionalTourNoticeRaw": null,
+   "optionalToursPasteRaw": null,
+   "flightManualCorrection": {
+    "inbound": {
+     "auto": {
+      "airline": "베트남항공",
+      "flightNo": "VJ834",
+      "arrivalDate": "2026-11-13",
+      "arrivalTime": "05:35",
+      "departureDate": "2026-11-13",
+      "departureTime": "22:45",
+      "arrivalAirport": "인천",
+      "departureAirport": "나트랑"
+     },
+     "final": null
+    },
+    "outbound": {
+     "auto": {
+      "airline": "베트남항공",
+      "flightNo": "VJ835",
+      "arrivalDate": "2026-11-09",
+      "arrivalTime": "09:35",
+      "departureDate": "2026-11-09",
+      "departureTime": "06:45",
+      "arrivalAirport": "나트랑",
+      "departureAirport": "인천"
+     },
+     "final": null
+    }
+   },
+   "hasSingleRoomSurcharge": false,
+   "singleRoomSurchargeRaw": null,
+   "detailBodyNormalizedRaw": null,
+   "heroDepartureDateSource": "calendar",
+   "optionalTourNoticeItems": [],
+   "singleRoomSurchargeAmount": null,
+   "includedExcludedStructured": null,
+   "singleRoomSurchargeCurrency": null,
+   "optionalTourDisplayNoticeFinal": "현지옵션은 현지에서 신청 후 진행되며, 비용과 진행 여부는 현지 기준에 따라 달라질 수 있습니다.",
+   "optionalToursLlmSupplementJson": null,
+   "shoppingStopsLlmSupplementJson": null,
+   "singleRoomSurchargeDisplayText": null,
+   "optionalTourDisplayNoticeManual": null,
+   "optionalToursStructuredCanonical": null
+  },
+  "deps": [
+   {
+    "date": "2026-12-07",
+    "adult": 659900,
+    "childBed": 659900,
+    "childNoBed": 659900,
+    "infant": null,
+    "local": null,
+    "status": "예약가능",
+    "seats": "잔여2",
+    "confirmed": null,
+    "bookable": true,
+    "minPax": 6,
+    "carrier": "제주항공",
+    "obNo": null,
+    "obAt": null,
+    "ibNo": null,
+    "ibAt": null,
+    "resv": null,
+    "seatCount": 2,
+    "key": null
+   },
+   {
+    "date": "2026-12-18",
+    "adult": 909900,
+    "childBed": 911900,
+    "childNoBed": 909900,
+    "infant": 200000,
+    "local": "ybtour:by-goods+price evCd=AVP7312-261218ZE01",
+    "status": "출발확정",
+    "seats": "잔여6석",
+    "confirmed": true,
+    "bookable": true,
+    "minPax": 6,
+    "carrier": "이스타항공",
+    "obNo": null,
+    "obAt": null,
+    "ibNo": null,
+    "ibAt": null,
+    "resv": null,
+    "seatCount": 6,
+    "key": null
+   },
+   {
+    "date": "2026-12-08",
+    "adult": 659900,
+    "childBed": 659900,
+    "childNoBed": 659900,
+    "infant": null,
+    "local": null,
+    "status": "예약가능",
+    "seats": "잔여20",
+    "confirmed": null,
+    "bookable": true,
+    "minPax": 6,
+    "carrier": "이스타항공",
+    "obNo": null,
+    "obAt": null,
+    "ibNo": null,
+    "ibAt": null,
+    "resv": null,
+    "seatCount": 20,
+    "key": null
+   }
+  ],
+  "idays": null
+ },
+ {
+  "id": "cmwnlc45f157sx5n7of58uhzw",
+  "code": "CCP1031",
+  "title": "[★출발확정] 서안/화산 5일 #TOP PICK #노팁노옵션노쇼핑 #4명부터출발확정",
+  "duration": "5일",
+  "airline": null,
+  "priceFrom": 1249900,
+  "countryKey": "china",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "localDepartureTag": [],
+  "originUrl": "https://prdt.ybtour.co.kr/product/detailPackage?menu=PKG&evCd=CCP1031-261113OZ00",
+  "tripNights": null,
+  "tripDays": null,
+  "st": "pending",
+  "sch": [
+   {
+    "day": 1,
+    "title": "서안 · 시안",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EC%84%9C%EC%95%88_%EC%84%9C%EC%95%88_pixabay__mx8woem7.webp",
+    "hotelText": "미정, 본 여행상품의 호텔은 현재 미정으로 출발 2일전 문자 또는 전화로 알려드리겠습니다.",
+    "imageUrl2": null,
+    "lunchText": "덕발장 교자연",
+    "routeText": "서안 - 다양한 먹거리가 가득한 회족거리 - 서안박물관&소안탑 - 고루 광장 - 시안",
+    "description": "인천에서 출발해 서안에 도착합니다. 서안과 다양한 먹거리가 가득한 회족거리를 둘러봅니다. 서안박물관&소안탑과 고루 광장을 이어서 방문합니다. 이어서 시안도 방문합니다.",
+    "imageSource": {
+     "tags": [
+      "china",
+      "xian",
+      "grave keeper",
+      "sightseeing",
+      "terracotta army"
+     ],
+     "sight": "Terracotta Army",
+     "title": "china xian grave keeper sightseeing",
+     "source": "Pixabay",
+     "cityMatch": "meta",
+     "externalId": "pb-2090558",
+     "originalLink": "https://pixabay.com/photos/china-xian-grave-keeper-sightseeing-2090558/"
+    },
+    "imageKeyword": "Xian",
+    "breakfastText": "기내식",
+    "imageKeyword2": null,
+    "mealSummaryText": "기내식 / 덕발장 교자연",
+    "imageDisplayName": "서안",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "서안",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "다양한 먹거리가 가득한 회족거리",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "서안박물관&소안탑",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "고루 광장",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "시안",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "ybtour",
+     "hotelText": "미정, 본 여행상품의 호텔은 현재 미정으로 출발 2일전 문자 또는 전화로 알려드리겠습니다.",
+     "lunchText": "덕발장 교자연",
+     "capturedAt": "2026-11-19T13:31:28.435Z",
+     "dinnerText": null,
+     "breakfastText": "기내식"
+    },
+    "imagePhotographer": "karl-ferdinand",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://pixabay.com/photos/china-xian-grave-keeper-sightseeing-2090558/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "heal"
+   },
+   {
+    "day": 2,
+    "title": "재현한 지하궁전 · 시안",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EC%84%9C%EC%95%88_Terracotta_Army_Pixabay__mx1k2ct8.webp",
+    "hotelText": "미정, 본 여행상품의 호텔은 현재 미정으로 출발 2일전 문자 또는 전화로 알려드리겠습니다.",
+    "imageUrl2": null,
+    "lunchText": "삼겹살 무제한",
+    "routeText": "재현한 지하궁전 - 시안",
+    "dinnerText": "사천식",
+    "description": "재현한 지하궁전과 시안을 둘러봅니다. 식사는 조식 호텔식, 중식 삼겹살 무제한, 석식 사천식입니다.",
+    "imageSource": {
+     "sight": "재현한 지하궁전",
+     "source": "Pixabay",
+     "externalId": "pb-1864972",
+     "originalLink": "https://pixabay.com/photos/terracotta-army-china-xian-soldier-1864972/"
+    },
+    "imageKeyword": "Xian Muslim Quarter",
+    "breakfastText": "호텔식",
+    "imageKeyword2": null,
+    "mealSummaryText": "호텔식 / 삼겹살 무제한 / 사천식",
+    "imageDisplayName": "재현한 지하궁전",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "재현한 지하궁전",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "시안",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "ybtour",
+     "hotelText": "미정, 본 여행상품의 호텔은 현재 미정으로 출발 2일전 문자 또는 전화로 알려드리겠습니다.",
+     "lunchText": "삼겹살 무제한",
+     "capturedAt": "2026-11-19T13:31:28.435Z",
+     "dinnerText": "사천식",
+     "breakfastText": "호텔식"
+    },
+    "imagePhotographer": "christels",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://pixabay.com/photos/terracotta-army-china-xian-soldier-1864972/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "heal"
+   },
+   {
+    "day": 3,
+    "title": "시안 · 중국 오악(五岳) 중 하나인 화산",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EC%84%9C%EC%95%88_%EC%8B%9C%EC%95%88_pixabay__mx8wp61i.webp",
+    "hotelText": "미정, 본 여행상품의 호텔은 현재 미정으로 출발 2일전 문자 또는 전화로 알려드리겠습니다.",
+    "imageUrl2": null,
+    "lunchText": "현지식",
+    "routeText": "시안 - 중국 오악(五岳) 중 하나인 화산",
+    "dinnerText": "샤브샤브",
+    "description": "시안과 중국 오악 중 하나인 화산을 둘러봅니다. 식사는 조식 호텔식, 중식 현지식, 석식 샤브샤브입니다.",
+    "imageSource": {
+     "tags": [
+      "terracotta warriors",
+      "xi'an",
+      "china",
+      "army",
+      "soldier",
+      "terracotta",
+      "pottery",
+      "ancient",
+      "qin",
+      "tomb",
+      "dynasty",
+      "xian"
+     ],
+     "sight": "Terracotta Army",
+     "title": "terracotta warriors xian china",
+     "source": "Pixabay",
+     "cityMatch": "meta",
+     "externalId": "pb-2542028",
+     "originalLink": "https://pixabay.com/photos/terracotta-warriors-xian-china-2542028/"
+    },
+    "imageKeyword": "Xian Giant Wild Goose Pagoda",
+    "breakfastText": "호텔식",
+    "imageKeyword2": null,
+    "mealSummaryText": "호텔식 / 현지식 / 샤브샤브",
+    "imageDisplayName": "시안",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "시안",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "중국 오악(五岳) 중 하나인 화산",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "ybtour",
+     "hotelText": "미정, 본 여행상품의 호텔은 현재 미정으로 출발 2일전 문자 또는 전화로 알려드리겠습니다.",
+     "lunchText": "현지식",
+     "capturedAt": "2026-11-19T13:31:28.435Z",
+     "dinnerText": "샤브샤브",
+     "breakfastText": "호텔식"
+    },
+    "imagePhotographer": "broquitos",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://pixabay.com/photos/terracotta-warriors-xian-china-2542028/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "heal"
+   },
+   {
+    "day": 4,
+    "title": "실크로드 출발점 · 시안",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EC%84%9C%EC%95%88_%EC%8B%A4%ED%81%AC%EB%A1%9C%EB%93%9C_%EC%A0%90_pixabay__mx8wpayw.webp",
+    "imageUrl2": null,
+    "lunchText": "기내식",
+    "routeText": "실크로드 출발점 - 시안",
+    "description": "시안을 둘러봅니다. 이어서 실크로드 출발점도 방문합니다. 시안에서 출발해 귀국합니다.",
+    "imageSource": {
+     "tags": [
+      "china",
+      "xi'an",
+      "terracotta",
+      "warriors",
+      "statue",
+      "soldier",
+      "history",
+      "ancient",
+      "army",
+      "archeology",
+      "tourism",
+      "brown history"
+     ],
+     "sight": "Terracotta Army",
+     "title": "china xian terracotta warriors",
+     "source": "Pixabay",
+     "cityMatch": "meta",
+     "externalId": "pb-3999974",
+     "originalLink": "https://pixabay.com/photos/china-xian-terracotta-warriors-3999974/"
+    },
+    "imageKeyword": "Xian",
+    "breakfastText": "호텔식",
+    "imageKeyword2": null,
+    "mealSummaryText": "호텔식 / 기내식",
+    "imageDisplayName": "실크로드 점",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "실크로드 출발점",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "시안",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "ybtour",
+     "hotelText": null,
+     "lunchText": "기내식",
+     "capturedAt": "2026-11-19T13:31:28.435Z",
+     "dinnerText": null,
+     "breakfastText": "호텔식"
+    },
+    "imagePhotographer": "Squirrel_photos",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://pixabay.com/photos/china-xian-terracotta-warriors-3999974/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "heal"
+   }
+  ],
+  "ss": {
+   "routeRaw": "OZ347 인천 → 시안 / OZ348 시안 → 인천",
+   "flightRaw": null,
+   "hotelNames": [],
+   "airlineName": "대한항공",
+   "hasFreeTime": false,
+   "hasShopping": false,
+   "mustKnowRaw": null,
+   "headerBadges": null,
+   "hotelInfoRaw": null,
+   "dayHotelPlans": null,
+   "hotelPasteRaw": null,
+   "mustKnowItems": [],
+   "shoppingStops": null,
+   "hotelNoticeRaw": null,
+   "meetingInfoRaw": null,
+   "mustKnowSource": null,
+   "hasOptionalTour": null,
+   "hotelStatusText": null,
+   "hotelStructured": null,
+   "inboundFlightNo": "OZ348",
+   "meetingPlaceRaw": null,
+   "detailBodyReview": null,
+   "flightStructured": {
+    "debug": {
+     "status": "success",
+     "selectedInRaw": "OZ348",
+     "candidateCount": 2,
+     "exposurePolicy": "public_full",
+     "selectedOutRaw": "OZ347",
+     "supplierBrandKey": "ybtour",
+     "partialStructured": false,
+     "expectFlightNumber": true
+    },
+    "inbound": {
+     "flightNo": "OZ348",
+     "arrivalDate": "2026-11-16",
+     "arrivalTime": "17:10",
+     "durationText": null,
+     "departureDate": "2026-11-16",
+     "departureTime": "13:25",
+     "arrivalAirport": "인천",
+     "departureAirport": "시안",
+     "arrivalAirportCode": null,
+     "departureAirportCode": null
+    },
+    "outbound": {
+     "flightNo": "OZ347",
+     "arrivalDate": "2026-11-13",
+     "arrivalTime": "12:25",
+     "durationText": null,
+     "departureDate": "2026-11-13",
+     "departureTime": "10:10",
+     "arrivalAirport": "시안",
+     "departureAirport": "인천",
+     "arrivalAirportCode": null,
+     "departureAirportCode": null
+    },
+    "airlineName": "대한항공",
+    "reviewNeeded": false,
+    "reviewReasons": [],
+    "rawFlightLines": []
+   },
+   "hotelSummaryText": null,
+   "meetingNoticeRaw": null,
+   "outboundFlightNo": "OZ347",
+   "shoppingPasteRaw": null,
+   "mustKnowNoticeRaw": null,
+   "optionalTourCount": null,
+   "priceTableRawHtml": null,
+   "priceTableRawText": null,
+   "productPriceTable": {
+    "adultPrice": 1399900,
+    "infantPrice": null,
+    "childNoBedPrice": null,
+    "childExtraBedPrice": null
+   },
+   "returnSegmentText": null,
+   "shoppingNoticeRaw": null,
+   "arrivalDateTimeRaw": "2026-11-16 17:10",
+   "currentBookedCount": null,
+   "detailBodySections": null,
+   "shoppingStructured": null,
+   "shoppingVisitCount": 0,
+   "departureStatusText": null,
+   "freeTimeRawMentions": [],
+   "freeTimeSummaryText": null,
+   "meetingFallbackText": null,
+   "departureDateTimeRaw": "2026-11-13 10:10",
+   "departureSegmentText": null,
+   "heroReturnDateSource": "duration_fallback",
+   "meetingOperatorFinal": null,
+   "minimumDepartureText": null,
+   "extractionFieldIssues": [],
+   "isDepartureGuaranteed": null,
+   "minimumDepartureCount": null,
+   "optionalTourNoticeRaw": null,
+   "optionalToursPasteRaw": null,
+   "flightManualCorrection": {
+    "inbound": {
+     "auto": {
+      "airline": "대한항공",
+      "flightNo": "OZ348",
+      "arrivalDate": "2026-11-16",
+      "arrivalTime": "17:10",
+      "departureDate": "2026-11-16",
+      "departureTime": "13:25",
+      "arrivalAirport": "인천",
+      "departureAirport": "시안"
+     },
+     "final": null
+    },
+    "outbound": {
+     "auto": {
+      "airline": "대한항공",
+      "flightNo": "OZ347",
+      "arrivalDate": "2026-11-13",
+      "arrivalTime": "12:25",
+      "departureDate": "2026-11-13",
+      "departureTime": "10:10",
+      "arrivalAirport": "시안",
+      "departureAirport": "인천"
+     },
+     "final": null
+    }
+   },
+   "hasSingleRoomSurcharge": false,
+   "singleRoomSurchargeRaw": null,
+   "detailBodyNormalizedRaw": null,
+   "heroDepartureDateSource": "calendar",
+   "optionalTourNoticeItems": [],
+   "singleRoomSurchargeAmount": null,
+   "includedExcludedStructured": null,
+   "singleRoomSurchargeCurrency": null,
+   "optionalTourDisplayNoticeFinal": "현지옵션은 현지에서 신청 후 진행되며, 비용과 진행 여부는 현지 기준에 따라 달라질 수 있습니다.",
+   "optionalToursLlmSupplementJson": null,
+   "shoppingStopsLlmSupplementJson": null,
+   "singleRoomSurchargeDisplayText": null,
+   "optionalTourDisplayNoticeManual": null,
+   "optionalToursStructuredCanonical": null
+  },
+  "deps": [
+   {
+    "date": "2026-12-07",
+    "adult": 1399900,
+    "childBed": 1399900,
+    "childNoBed": 1399900,
+    "infant": null,
+    "local": null,
+    "status": "예약가능",
+    "seats": "잔여16",
+    "confirmed": null,
+    "bookable": true,
+    "minPax": 4,
+    "carrier": "아시아나항공",
+    "obNo": null,
+    "obAt": null,
+    "ibNo": null,
+    "ibAt": null,
+    "resv": null,
+    "seatCount": 16,
+    "key": null
+   },
+   {
+    "date": "2026-12-08",
+    "adult": 1299900,
+    "childBed": 1299900,
+    "childNoBed": 1299900,
+    "infant": null,
+    "local": null,
+    "status": "예약가능",
+    "seats": "잔여16",
+    "confirmed": null,
+    "bookable": true,
+    "minPax": 4,
+    "carrier": "아시아나항공",
+    "obNo": null,
+    "obAt": null,
+    "ibNo": null,
+    "ibAt": null,
+    "resv": null,
+    "seatCount": 16,
+    "key": null
+   }
+  ],
+  "idays": [
+   {
+    "day": 1,
+    "dateText": null,
+    "summary": "인천에서 출발해 서안에 도착합니다. 서안과 다양한 먹거리가 가득한 회족거리를 둘러봅니다. 서안박물관&소안탑과 고루 광장을 이어서 방문합니다. 이어서 시안도 방문합니다.",
+    "city": "인천 - 시안",
+    "poi": null,
+    "hotel": "미정, 본 여행상품의 호텔은 현재 미정으로 출발 2일전 문자 또는 전화로 알려드리겠습니다.",
+    "meals": "기내식 / 덕발장 교자연",
+    "b": "기내식",
+    "l": "덕발장 교자연",
+    "d": null,
+    "transport": null,
+    "raw": "{\"title\":\"서안 · 시안\",\"description\":\"인천에서 출발해 서안에 도착합니다. 서안과 다양한 먹거리가 가득한 회족거리를 둘러봅니다. 서안박물관&소안탑과 고루 광장을 이어서 방문합니다. 이어서 시안도 방문합니다.\",\"imageKeyword\":\"Xian\"}"
+   },
+   {
+    "day": 2,
+    "dateText": null,
+    "summary": "재현한 지하궁전과 시안을 둘러봅니다. 식사는 조식 호텔식, 중식 삼겹살 무제한, 석식 사천식입니다.",
+    "city": "시안",
+    "poi": null,
+    "hotel": "미정, 본 여행상품의 호텔은 현재 미정으로 출발 2일전 문자 또는 전화로 알려드리겠습니다.",
+    "meals": "호텔식 / 삼겹살 무제한 / 사천식",
+    "b": "호텔식",
+    "l": "삼겹살 무제한",
+    "d": "사천식",
+    "transport": null,
+    "raw": "{\"title\":\"재현한 지하궁전 · 시안\",\"description\":\"재현한 지하궁전과 시안을 둘러봅니다. 식사는 조식 호텔식, 중식 삼겹살 무제한, 석식 사천식입니다.\",\"imageKeyword\":\"Xian Muslim Quarter\"}"
+   },
+   {
+    "day": 3,
+    "dateText": null,
+    "summary": "시안과 중국 오악 중 하나인 화산을 둘러봅니다. 식사는 조식 호텔식, 중식 현지식, 석식 샤브샤브입니다.",
+    "city": "시안",
+    "poi": null,
+    "hotel": "미정, 본 여행상품의 호텔은 현재 미정으로 출발 2일전 문자 또는 전화로 알려드리겠습니다.",
+    "meals": "호텔식 / 현지식 / 샤브샤브",
+    "b": "호텔식",
+    "l": "현지식",
+    "d": "샤브샤브",
+    "transport": null,
+    "raw": "{\"title\":\"시안 · 중국 오악(五岳) 중 하나인 화산\",\"description\":\"시안과 중국 오악 중 하나인 화산을 둘러봅니다. 식사는 조식 호텔식, 중식 현지식, 석식 샤브샤브입니다.\",\"imageKeyword\":\"Xian Giant Wild Goose Pagoda\"}"
+   },
+   {
+    "day": 4,
+    "dateText": null,
+    "summary": "시안을 둘러봅니다. 이어서 실크로드 출발점도 방문합니다. 시안에서 출발해 귀국합니다.",
+    "city": "시안 - 인천",
+    "poi": null,
+    "hotel": null,
+    "meals": "호텔식 / 기내식",
+    "b": "호텔식",
+    "l": "기내식",
+    "d": null,
+    "transport": null,
+    "raw": "{\"title\":\"실크로드 출발점 · 시안\",\"description\":\"시안을 둘러봅니다. 이어서 실크로드 출발점도 방문합니다. 시안에서 출발해 귀국합니다.\",\"imageKeyword\":\"Xian\"}"
+   }
+  ]
+ },
+ {
+  "id": "cmwjcm0mr0007gheo3izzj9zh",
+  "code": "CSP1049",
+  "title": "[홈쇼핑따라잡기]부산출발 계림+양삭 6일 #계림직항#2대야경",
+  "duration": "6일",
+  "airline": null,
+  "priceFrom": null,
+  "countryKey": "china",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "localDepartureTag": [
+   "busan"
+  ],
+  "originUrl": "https://prdt.ybtour.co.kr/product/detailPackage?menu=PKG&evCd=CSP1049-2611227C00",
+  "tripNights": null,
+  "tripDays": null,
+  "st": "pending",
+  "sch": [
+   {
+    "day": 1,
+    "title": "계림",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EA%B5%AC%EC%9D%B4%EB%A6%B0_Yangshuo_countryside_Guilin_Pixabay__mx33xi8e.webp",
+    "hotelText": "계림 V-STAR국제호텔 또는 동급 / 출발 2~3일전 문자 또는 전화로 알려드리겠습니다.",
+    "imageUrl2": null,
+    "routeText": "계림",
+    "description": "숙소는 계림 V-STAR국제호텔 또는 동급 호텔입니다.",
+    "imageSource": {
+     "tags": [
+      "tree",
+      "clouds",
+      "fields",
+      "grass",
+      "grasslands",
+      "meadow",
+      "hill",
+      "cloudy sky",
+      "gloomy",
+      "weather",
+      "rural",
+      "countryside"
+     ],
+     "sight": "Yangshuo countryside Guilin",
+     "title": "tree clouds fields grass",
+     "source": "Pixabay",
+     "cityMatch": "meta",
+     "externalId": "pb-832079",
+     "originalLink": "https://pixabay.com/photos/tree-clouds-fields-grass-832079/"
+    },
+    "imageKeyword": "Li River Guilin Cruise",
+    "imageKeyword2": null,
+    "imageDisplayName": "계림",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "계림",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "ybtour",
+     "hotelText": "계림 V-STAR국제호텔 또는 동급 / 출발 2~3일전 문자 또는 전화로 알려드리겠습니다.",
+     "lunchText": null,
+     "capturedAt": "2026-11-16T14:17:23.284Z",
+     "dinnerText": null,
+     "breakfastText": null
+    },
+    "imagePhotographer": "Bessi",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://pixabay.com/photos/tree-clouds-fields-grass-832079/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "heal"
+   },
+   {
+    "day": 2,
+    "title": "구이린 · 양삭",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EA%B5%AC%EC%9D%B4%EB%A6%B0_Elephant_Trunk_Hill_Guilin_Pixabay__mx011y64.webp",
+    "hotelText": "계림 V-STAR국제호텔 또는 동급 / 출발 2~3일전 문자 또는 전화로 알려드리겠습니다.",
+    "imageUrl2": null,
+    "lunchText": "김치찌개",
+    "routeText": "구이린 - 양삭",
+    "dinnerText": "현지식",
+    "description": "구이린을 둘러봅니다. 이어서 양삭도 방문합니다. 숙소는 계림 V-STAR국제호텔 또는 동급 호텔입니다.",
+    "imageSource": {
+     "tags": [
+      "大象",
+      "树干",
+      "象牙",
+      "森林",
+      "丛林",
+      "厚皮动物",
+      "野生动物",
+      "荒野",
+      "动物",
+      "动物世界",
+      "野生动物摄影",
+      "亚洲"
+     ],
+     "sight": "Xiangbi Shan",
+     "title": "elephant trunk tusks forest jungle",
+     "source": "Pixabay",
+     "cityMatch": "meta",
+     "externalId": "pb-1822636",
+     "originalLink": "https://pixabay.com/zh/photos/elephant-trunk-tusks-forest-jungle-1822636/"
+    },
+    "imageKeyword": "Li River Guilin Cruise",
+    "breakfastText": "호텔식",
+    "imageKeyword2": "Xiangbi Shan",
+    "mealSummaryText": "호텔식 / 김치찌개 / 현지식",
+    "imageDisplayName": "구이린",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "구이린",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "ybtour",
+     "hotelText": "계림 V-STAR국제호텔 또는 동급 / 출발 2~3일전 문자 또는 전화로 알려드리겠습니다.",
+     "lunchText": "김치찌개",
+     "capturedAt": "2026-11-16T14:17:23.284Z",
+     "dinnerText": "현지식",
+     "breakfastText": "호텔식"
+    },
+    "imagePhotographer": "sasint",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://pixabay.com/zh/photos/elephant-trunk-tusks-forest-jungle-1822636/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "chain-pixabay"
+   },
+   {
+    "day": 3,
+    "title": "상공산 · 양삭",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EA%B5%AC%EC%9D%B4%EB%A6%B0_Reed_Flute_Cave_Pixabay__mx06hjpz.webp",
+    "hotelText": "양삭 비엔나 호텔 또는 동급 / 출발 2~3일전 문자 또는 전화로 알려드리겠습니다.",
+    "imageUrl2": null,
+    "lunchText": "농가식",
+    "routeText": "상공산 - 계림 - 양삭",
+    "dinnerText": "토란연",
+    "description": "상공산과 계림을 둘러봅니다. 이어서 양삭도 방문합니다. 숙소는 양삭 비엔나 호텔 또는 동급 호텔입니다.",
+    "imageSource": {
+     "sight": "Reed Flute Cave",
+     "source": "Pixabay",
+     "cityMatch": "pool",
+     "externalId": "pb-2951006",
+     "sightMatch": "reed flute cave",
+     "originalLink": "https://pixabay.com/photos/reed-flute-cave-guilin-stalactite-2951006/",
+     "photographer": "foursummers"
+    },
+    "imageKeyword": "Reed Flute Cave Guilin",
+    "breakfastText": "호텔식",
+    "imageKeyword2": null,
+    "mealSummaryText": "호텔식 / 농가식 / 토란연",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "상공산",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "계림",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "양삭",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "ybtour",
+     "hotelText": "양삭 비엔나 호텔 또는 동급 / 출발 2~3일전 문자 또는 전화로 알려드리겠습니다.",
+     "lunchText": "농가식",
+     "capturedAt": "2026-11-16T14:17:23.284Z",
+     "dinnerText": "토란연",
+     "breakfastText": "호텔식"
+    },
+    "imagePhotographer": "foursummers",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://pixabay.com/photos/reed-flute-cave-guilin-stalactite-2951006/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "chain-pixabay"
+   },
+   {
+    "day": 4,
+    "title": "천하제일의 계림 산수를 가장 가까이 · 양삭",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EA%B5%AC%EC%9D%B4%EB%A6%B0_Reed_Flute_Cave_Guilin_Pixabay__mx01rzq4.webp",
+    "hotelText": "양삭 비엔나 호텔 또는 동급 / 출발 2~3일전 문자 또는 전화로 알려드리겠습니다.",
+    "imageUrl2": null,
+    "lunchText": "맥주어",
+    "routeText": "천하제일의 계림 산수를 가장 가까이 - 양삭",
+    "dinnerText": "현지식",
+    "description": "천하제일의 계림 산수를 가장 가까이를 둘러봅니다. 이어서 양삭도 방문합니다. 숙소는 양삭 비엔나 호텔 또는 동급 호텔입니다.",
+    "imageSource": {
+     "sight": "Reed Flute Cave",
+     "source": "Pixabay",
+     "cityMatch": "pool",
+     "externalId": "pb-2328165",
+     "sightMatch": "reed flute cave",
+     "originalLink": "https://pixabay.com/photos/reed-flute-cave-guilin-rock-2328165/",
+     "photographer": "Maomaooooooo"
+    },
+    "imageKeyword": "Li River Guilin Cruise",
+    "breakfastText": "호텔식",
+    "imageKeyword2": null,
+    "mealSummaryText": "호텔식 / 맥주어 / 현지식",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "천하제일의 계림 산수를 가장 가까이",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "양삭",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "ybtour",
+     "hotelText": "양삭 비엔나 호텔 또는 동급 / 출발 2~3일전 문자 또는 전화로 알려드리겠습니다.",
+     "lunchText": "맥주어",
+     "capturedAt": "2026-11-16T14:17:23.284Z",
+     "dinnerText": "현지식",
+     "breakfastText": "호텔식"
+    },
+    "imagePhotographer": "Maomaooooooo",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://pixabay.com/photos/reed-flute-cave-guilin-rock-2328165/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "chain-pixabay"
+   },
+   {
+    "day": 5,
+    "title": "구이린 · 양삭",
+    "imageUrl": null,
+    "imageUrl2": null,
+    "lunchText": "쌀국수",
+    "routeText": "구이린 - 양삭",
+    "dinnerText": "닭도리탕",
+    "description": "구이린을 둘러봅니다. 이어서 양삭도 방문합니다. 식사는 조식 호텔식, 중식 쌀국수, 석식 닭도리탕입니다.",
+    "imageKeyword": "Li River Guilin Cruise",
+    "breakfastText": "호텔식",
+    "imageKeyword2": null,
+    "mealSummaryText": "호텔식 / 쌀국수 / 닭도리탕",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "구이린",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "ybtour",
+     "hotelText": null,
+     "lunchText": "쌀국수",
+     "capturedAt": "2026-11-16T14:17:23.284Z",
+     "dinnerText": "닭도리탕",
+     "breakfastText": "호텔식"
+    },
+    "imagePhotographer": null,
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": null,
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "itinerary_hero"
+   },
+   {
+    "day": 6,
+    "title": "구이린 · 부산 김해",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%B6%80%EC%82%B0%ED%95%AD_%EC%B6%9C%EB%B0%9C_%EC%86%8C%EC%95%84%EB%A3%A8%EB%A6%AC%EC%A1%B0%ED%8A%B8_Gamcheon_Culture_Village_Pexels__mwqkln5m.webp",
+    "imageUrl2": null,
+    "routeText": "구이린 - 부산 김해",
+    "description": "구이린과 부산 김해를 둘러봅니다. 구이린에서 출발해 귀국합니다.",
+    "imageSource": {
+     "source": "Pexels",
+     "externalId": "38440406",
+     "originalLink": "https://www.pexels.com/photo/aerial-view-of-colorful-gamcheon-culture-village-busan-38440406/",
+     "photographer": "Christian S."
+    },
+    "imageKeyword": "Busan Gamcheon Village",
+    "imageKeyword2": null,
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "구이린",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "부산 김해",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "ybtour",
+     "hotelText": null,
+     "lunchText": null,
+     "capturedAt": "2026-11-16T14:17:23.284Z",
+     "dinnerText": null,
+     "breakfastText": null
+    },
+    "imagePhotographer": "Christian S.",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://www.pexels.com/photo/aerial-view-of-colorful-gamcheon-culture-village-busan-38440406/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "chain-pexels"
+   }
+  ],
+  "ss": {
+   "routeRaw": "7C8653 부산 → 구이린 / 7C8654 구이린 → 부산",
+   "flightRaw": null,
+   "hotelNames": [],
+   "airlineName": "제주항공",
+   "hasFreeTime": false,
+   "hasShopping": false,
+   "mustKnowRaw": null,
+   "headerBadges": null,
+   "hotelInfoRaw": null,
+   "dayHotelPlans": [
+    {
+     "raw": "계림 V-STAR국제호텔 또는 동급 / 출발 2~3일전 문자 또는 전화로 알려드리겠습니다.",
+     "label": "1일차 예정호텔",
+     "hotels": [
+      "계림 V-STAR국제호텔",
+      "동급",
+      "출발 2~3일전 문자",
+      "전화로 알려드리겠습니다."
+     ],
+     "dayIndex": 1
+    },
+    {
+     "raw": "계림 V-STAR국제호텔 또는 동급 / 출발 2~3일전 문자 또는 전화로 알려드리겠습니다.",
+     "label": "2일차 예정호텔",
+     "hotels": [
+      "계림 V-STAR국제호텔",
+      "동급",
+      "출발 2~3일전 문자",
+      "전화로 알려드리겠습니다."
+     ],
+     "dayIndex": 2
+    },
+    {
+     "raw": "양삭 비엔나 호텔 또는 동급 / 출발 2~3일전 문자 또는 전화로 알려드리겠습니다.",
+     "label": "3일차 예정호텔",
+     "hotels": [
+      "양삭 비엔나 호텔",
+      "동급",
+      "출발 2~3일전 문자",
+      "전화로 알려드리겠습니다."
+     ],
+     "dayIndex": 3
+    },
+    {
+     "raw": "양삭 비엔나 호텔 또는 동급 / 출발 2~3일전 문자 또는 전화로 알려드리겠습니다.",
+     "label": "4일차 예정호텔",
+     "hotels": [
+      "양삭 비엔나 호텔",
+      "동급",
+      "출발 2~3일전 문자",
+      "전화로 알려드리겠습니다."
+     ],
+     "dayIndex": 4
+    }
+   ],
+   "hotelPasteRaw": null,
+   "mustKnowItems": [],
+   "shoppingStops": null,
+   "hotelNoticeRaw": null,
+   "meetingInfoRaw": null,
+   "mustKnowSource": null,
+   "hasOptionalTour": null,
+   "hotelStatusText": null,
+   "hotelStructured": null,
+   "inboundFlightNo": "7C8654",
+   "meetingPlaceRaw": null,
+   "detailBodyReview": null,
+   "flightStructured": {
+    "debug": {
+     "status": "success",
+     "selectedInRaw": "7C8654",
+     "candidateCount": 2,
+     "exposurePolicy": "public_full",
+     "selectedOutRaw": "7C8653",
+     "supplierBrandKey": "ybtour",
+     "partialStructured": false,
+     "expectFlightNumber": true
+    },
+    "inbound": {
+     "flightNo": "7C8654",
+     "arrivalDate": "2026-11-27",
+     "arrivalTime": "06:10",
+     "durationText": null,
+     "departureDate": "2026-11-27",
+     "departureTime": "01:45",
+     "arrivalAirport": "부산",
+     "departureAirport": "구이린",
+     "arrivalAirportCode": null,
+     "departureAirportCode": null
+    },
+    "outbound": {
+     "flightNo": "7C8653",
+     "arrivalDate": null,
+     "arrivalTime": null,
+     "durationText": null,
+     "departureDate": "2026-11-22",
+     "departureTime": "21:40",
+     "arrivalAirport": "구이린",
+     "departureAirport": "부산",
+     "arrivalAirportCode": null,
+     "departureAirportCode": null
+    },
+    "airlineName": "제주항공",
+    "reviewNeeded": false,
+    "reviewReasons": [],
+    "rawFlightLines": []
+   },
+   "hotelSummaryText": null,
+   "meetingNoticeRaw": null,
+   "outboundFlightNo": "7C8653",
+   "shoppingPasteRaw": null,
+   "mustKnowNoticeRaw": null,
+   "optionalTourCount": null,
+   "priceTableRawHtml": null,
+   "priceTableRawText": null,
+   "productPriceTable": {
+    "adultPrice": 479000,
+    "infantPrice": null,
+    "childNoBedPrice": null,
+    "childExtraBedPrice": null
+   },
+   "returnSegmentText": null,
+   "shoppingNoticeRaw": null,
+   "arrivalDateTimeRaw": "2026-11-27 06:10",
+   "currentBookedCount": null,
+   "detailBodySections": null,
+   "shoppingStructured": null,
+   "shoppingVisitCount": 0,
+   "departureStatusText": null,
+   "freeTimeRawMentions": [],
+   "freeTimeSummaryText": null,
+   "meetingFallbackText": null,
+   "departureDateTimeRaw": "2026-11-22 21:40",
+   "departureSegmentText": null,
+   "heroReturnDateSource": "duration_fallback",
+   "meetingOperatorFinal": null,
+   "minimumDepartureText": null,
+   "extractionFieldIssues": [],
+   "isDepartureGuaranteed": null,
+   "minimumDepartureCount": null,
+   "optionalTourNoticeRaw": null,
+   "optionalToursPasteRaw": null,
+   "flightManualCorrection": {
+    "inbound": {
+     "auto": {
+      "airline": "제주항공",
+      "flightNo": "7C8654",
+      "arrivalDate": "2026-11-27",
+      "arrivalTime": "06:10",
+      "departureDate": "2026-11-27",
+      "departureTime": "01:45",
+      "arrivalAirport": "부산",
+      "departureAirport": "구이린"
+     },
+     "final": null
+    },
+    "outbound": {
+     "auto": {
+      "airline": "제주항공",
+      "flightNo": "7C8653",
+      "arrivalDate": "2026-11-22",
+      "arrivalTime": "00:45",
+      "departureDate": "2026-11-22",
+      "departureTime": "21:40",
+      "arrivalAirport": "구이린",
+      "departureAirport": "부산"
+     },
+     "final": null
+    }
+   },
+   "hasSingleRoomSurcharge": false,
+   "singleRoomSurchargeRaw": null,
+   "detailBodyNormalizedRaw": null,
+   "heroDepartureDateSource": "calendar",
+   "optionalTourNoticeItems": [],
+   "singleRoomSurchargeAmount": null,
+   "includedExcludedStructured": null,
+   "singleRoomSurchargeCurrency": null,
+   "optionalTourDisplayNoticeFinal": "현지옵션은 현지에서 신청 후 진행되며, 비용과 진행 여부는 현지 기준에 따라 달라질 수 있습니다.",
+   "optionalToursLlmSupplementJson": null,
+   "shoppingStopsLlmSupplementJson": null,
+   "singleRoomSurchargeDisplayText": null,
+   "optionalTourDisplayNoticeManual": null,
+   "optionalToursStructuredCanonical": null
+  },
+  "deps": [
+   {
+    "date": "2026-11-19",
+    "adult": 569000,
+    "childBed": 569000,
+    "childNoBed": 569000,
+    "infant": 150000,
+    "local": "ybtour:by-goods+price evCd=CSP1049-2611197C00",
+    "status": "출발예정",
+    "seats": "잔여10석",
+    "confirmed": null,
+    "bookable": true,
+    "minPax": null,
+    "carrier": "제주항공",
+    "obNo": null,
+    "obAt": null,
+    "ibNo": null,
+    "ibAt": null,
+    "resv": null,
+    "seatCount": 10,
+    "key": null
+   },
+   {
+    "date": "2026-11-21",
+    "adult": 569000,
+    "childBed": 569000,
+    "childNoBed": 569000,
+    "infant": 150000,
+    "local": "ybtour:by-goods+price evCd=CSP1049-2611217C00",
+    "status": "출발예정",
+    "seats": "잔여16석",
+    "confirmed": null,
+    "bookable": true,
+    "minPax": null,
+    "carrier": "제주항공",
+    "obNo": null,
+    "obAt": null,
+    "ibNo": null,
+    "ibAt": null,
+    "resv": null,
+    "seatCount": 16,
+    "key": null
+   }
+  ],
+  "idays": [
+   {
+    "day": 1,
+    "dateText": null,
+    "summary": "숙소는 계림 V-STAR국제호텔 또는 동급 호텔입니다.",
+    "city": "부산 - 구이린",
+    "poi": null,
+    "hotel": "계림 V-STAR국제호텔 또는 동급 / 출발 2~3일전 문자 또는 전화로 알려드리겠습니다.",
+    "meals": null,
+    "b": null,
+    "l": null,
+    "d": null,
+    "transport": null,
+    "raw": "{\"title\":\"계림\",\"description\":\"숙소는 계림 V-STAR국제호텔 또는 동급 호텔입니다.\",\"imageKeyword\":\"Li River Guilin Cruise\"}"
+   },
+   {
+    "day": 2,
+    "dateText": null,
+    "summary": "구이린을 둘러봅니다. 이어서 양삭도 방문합니다. 숙소는 계림 V-STAR국제호텔 또는 동급 호텔입니다.",
+    "city": "구이린",
+    "poi": null,
+    "hotel": "계림 V-STAR국제호텔 또는 동급 / 출발 2~3일전 문자 또는 전화로 알려드리겠습니다.",
+    "meals": "호텔식 / 김치찌개 / 현지식",
+    "b": "호텔식",
+    "l": "김치찌개",
+    "d": "현지식",
+    "transport": null,
+    "raw": "{\"title\":\"구이린 · 양삭\",\"description\":\"구이린을 둘러봅니다. 이어서 양삭도 방문합니다. 숙소는 계림 V-STAR국제호텔 또는 동급 호텔입니다.\",\"imageKeyword\":\"Li River Guilin Cruise\"}"
+   },
+   {
+    "day": 3,
+    "dateText": null,
+    "summary": "상공산과 계림을 둘러봅니다. 이어서 양삭도 방문합니다. 숙소는 양삭 비엔나 호텔 또는 동급 호텔입니다.",
+    "city": "양삭",
+    "poi": null,
+    "hotel": "양삭 비엔나 호텔 또는 동급 / 출발 2~3일전 문자 또는 전화로 알려드리겠습니다.",
+    "meals": "호텔식 / 농가식 / 토란연",
+    "b": "호텔식",
+    "l": "농가식",
+    "d": "토란연",
+    "transport": null,
+    "raw": "{\"title\":\"상공산 · 양삭\",\"description\":\"상공산과 계림을 둘러봅니다. 이어서 양삭도 방문합니다. 숙소는 양삭 비엔나 호텔 또는 동급 호텔입니다.\",\"imageKeyword\":\"Reed Flute Cave Guilin\"}"
+   },
+   {
+    "day": 4,
+    "dateText": null,
+    "summary": "천하제일의 계림 산수를 가장 가까이를 둘러봅니다. 이어서 양삭도 방문합니다. 숙소는 양삭 비엔나 호텔 또는 동급 호텔입니다.",
+    "city": "양삭",
+    "poi": null,
+    "hotel": "양삭 비엔나 호텔 또는 동급 / 출발 2~3일전 문자 또는 전화로 알려드리겠습니다.",
+    "meals": "호텔식 / 맥주어 / 현지식",
+    "b": "호텔식",
+    "l": "맥주어",
+    "d": "현지식",
+    "transport": null,
+    "raw": "{\"title\":\"천하제일의 계림 산수를 가장 가까이 · 양삭\",\"description\":\"천하제일의 계림 산수를 가장 가까이를 둘러봅니다. 이어서 양삭도 방문합니다. 숙소는 양삭 비엔나 호텔 또는 동급 호텔입니다.\",\"imageKeyword\":\"Li River Guilin Cruise\"}"
+   },
+   {
+    "day": 5,
+    "dateText": null,
+    "summary": "구이린을 둘러봅니다. 이어서 양삭도 방문합니다. 식사는 조식 호텔식, 중식 쌀국수, 석식 닭도리탕입니다.",
+    "city": "구이린",
+    "poi": null,
+    "hotel": null,
+    "meals": "호텔식 / 쌀국수 / 닭도리탕",
+    "b": "호텔식",
+    "l": "쌀국수",
+    "d": "닭도리탕",
+    "transport": null,
+    "raw": "{\"title\":\"구이린 · 양삭\",\"description\":\"구이린을 둘러봅니다. 이어서 양삭도 방문합니다. 식사는 조식 호텔식, 중식 쌀국수, 석식 닭도리탕입니다.\",\"imageKeyword\":\"Li River Guilin Cruise\"}"
+   },
+   {
+    "day": 6,
+    "dateText": null,
+    "summary": "구이린과 부산 김해를 둘러봅니다. 구이린에서 출발해 귀국합니다.",
+    "city": "구이린 - 부산",
+    "poi": null,
+    "hotel": null,
+    "meals": null,
+    "b": null,
+    "l": null,
+    "d": null,
+    "transport": null,
+    "raw": "{\"title\":\"구이린 · 부산 김해\",\"description\":\"구이린과 부산 김해를 둘러봅니다. 구이린에서 출발해 귀국합니다.\",\"imageKeyword\":\"Busan Gamcheon Village\"}"
+   }
+  ]
+ },
+ {
+  "id": "cmwjc5c8r00ha8j3ot5duupga",
+  "code": "ATP5048",
+  "title": "치앙마이/치앙라이5일 #NO팁NO옵션NO쇼핑 #5성호텔#재즈라이브#야시장#무에타이",
+  "duration": "5일",
+  "airline": null,
+  "priceFrom": 1199000,
+  "countryKey": "thailand",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "localDepartureTag": [],
+  "originUrl": "https://prdt.ybtour.co.kr/product/detailPackage?menu=PKG&evCd=ATP5048-261109ZE00",
+  "tripNights": null,
+  "tripDays": null,
+  "st": "pending",
+  "sch": [
+   {
+    "day": 1,
+    "title": "태국공항 입국 & 가이드",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EC%B9%98%EC%95%99%EB%A7%88%EC%9D%B4_Chiang_Mai_Old_City_wall_Pexels__mwrk7y7r.webp",
+    "hotelText": "윈트리 시티 리조트 치앙마이",
+    "imageUrl2": null,
+    "routeText": "태국공항 입국 & 가이드",
+    "description": "인천에서 출발해 치앙마이에 도착합니다. 이어서 태국공항 입국 & 가이드도 방문합니다. 숙소는 윈트리 시티 리조트 치앙마이입니다.",
+    "imageSource": {
+     "source": "PhotoPool",
+     "externalId": "28902164",
+     "originalLink": "https://www.pexels.com/photo/intricate-stone-carving-wall-in-chiang-mai-thailand-28902164/",
+     "photographer": "Messy Moe"
+    },
+    "imageKeyword": "Chiang Mai",
+    "imageKeyword2": null,
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "치앙마이",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "태국공항 입국 & 가이드",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "ybtour",
+     "hotelText": "윈트리 시티 리조트 치앙마이",
+     "lunchText": null,
+     "capturedAt": "2026-11-16T14:03:34.654Z",
+     "dinnerText": null,
+     "breakfastText": null
+    },
+    "imagePhotographer": "Messy Moe",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://www.pexels.com/photo/intricate-stone-carving-wall-in-chiang-mai-thailand-28902164/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "chain-pexels"
+   },
+   {
+    "day": 2,
+    "title": "매땡 코끼리 캠프 · 삼왕동상",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EC%B9%98%EC%95%99%EB%A7%88%EC%9D%B4_%EB%A7%A4%EB%95%A1_%EC%BD%94%EB%81%BC%EB%A6%AC_%EC%BA%A0%ED%94%84_pixabay__mx9sbfeg.webp",
+    "hotelText": "시리판나 리조트",
+    "imageUrl2": null,
+    "lunchText": "현지식",
+    "routeText": "매땡 코끼리 캠프 - 코끼리 먹이주기 및 코끼리 쇼 관람 - 란나 왕국 고대 유적지 둘러보기 - 왓 체디 루엉 - 북부 최대크기의 불탑이 있는 사원 - 타페 게이트의 성벽 - 삼왕동상",
+    "dinnerText": "현지식 또는 한식",
+    "description": "매땡 코끼리 캠프와 코끼리 먹이주기 및 코끼리 쇼 관람을 둘러봅니다. 란나 왕국 고대 유적지 둘러보기와 왓 체디 루엉을 이어서 방문합니다. 이어서 북부 최대크기의 불탑이 있는 사원, 타페 게이트의 성벽, 삼왕동상도 방문합니다. 숙소는 시리판나 리조트입니다.",
+    "imageSource": {
+     "tags": [
+      "three kings",
+      "chiang mai",
+      "thailand",
+      "sculpture",
+      "monument",
+      "chiang mai",
+      "chiang mai",
+      "chiang mai",
+      "chiang mai",
+      "chiang mai"
+     ],
+     "sight": "Three Kings Monument",
+     "title": "three kings chiang mai thailand",
+     "source": "Pixabay",
+     "cityMatch": "meta",
+     "externalId": "pb-686224",
+     "originalLink": "https://pixabay.com/photos/three-kings-chiang-mai-thailand-686224/"
+    },
+    "imageKeyword": "",
+    "breakfastText": "호텔식",
+    "imageKeyword2": null,
+    "mealSummaryText": "호텔식 / 현지식 / 현지식 또는 한식",
+    "imageDisplayName": "매땡 코끼리 캠프",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "매땡 코끼리 캠프",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "코끼리 먹이주기 및 코끼리 쇼 관람",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "란나 왕국 고대 유적지 둘러보기",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "왓 체디 루엉",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "북부 최대크기의 불탑이 있는 사원",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "타페 게이트의 성벽",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "삼왕동상",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "ybtour",
+     "hotelText": "시리판나 리조트",
+     "lunchText": "현지식",
+     "capturedAt": "2026-11-16T14:03:34.654Z",
+     "dinnerText": "현지식 또는 한식",
+     "breakfastText": "호텔식"
+    },
+    "imagePhotographer": "iTenz",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://pixabay.com/photos/three-kings-chiang-mai-thailand-686224/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "itinerary_hero"
+   },
+   {
+    "day": 3,
+    "title": "치앙라이 · 음료 1잔 또는 맥주 1잔 제공",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EC%B9%98%EC%95%99%EB%A7%88%EC%9D%B4_Doi_Inthanon_National_Park_Pexels__mwgg498k.webp",
+    "imageUrl2": null,
+    "lunchText": "현지식",
+    "routeText": "치앙라이 - 왓롱 쓰아 땐(블루사원) - 왓롱쿤(백색사원) - 매력적인 사원 - 싱하파크 - 매카찬 족욕 온천 후 치앙마이 - 음료 1잔 또는 맥주 1잔 제공",
+    "dinnerText": "현지식",
+    "description": "치앙라이와 왓롱 쓰아 땐을 둘러봅니다. 왓롱쿤과 매력적인 사원을 이어서 방문합니다. 이어서 싱하파크, 매카찬 족욕 온천 후 치앙마이, 음료 1잔 또는 맥주 1잔 제공도 방문합니다.",
+    "imageSource": {
+     "source": "PhotoPool",
+     "externalId": "36125734",
+     "originalLink": "https://www.pexels.com/photo/magnificent-pagodas-at-doi-inthanon-national-park-thailand-36125734/",
+     "photographer": "Frank van Dijk"
+    },
+    "imageKeyword": "Doi Inthanon National Park",
+    "breakfastText": "호텔식",
+    "imageKeyword2": "Mae Ya Waterfall",
+    "mealSummaryText": "호텔식 / 현지식 / 현지식",
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "치앙라이",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "왓롱 쓰아 땐(블루사원)",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "왓롱쿤(백색사원)",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "매력적인 사원",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "싱하파크",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "매카찬 족욕 온천 후 치앙마이",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "음료 1잔 또는 맥주 1잔 제공",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "ybtour",
+     "hotelText": null,
+     "lunchText": "현지식",
+     "capturedAt": "2026-11-16T14:03:34.654Z",
+     "dinnerText": "현지식",
+     "breakfastText": "호텔식"
+    },
+    "imagePhotographer": "Frank van Dijk",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://www.pexels.com/photo/magnificent-pagodas-at-doi-inthanon-national-park-thailand-36125734/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": null
+   },
+   {
+    "day": 4,
+    "title": "왓프라탓 도이수텝 · 치앙마이",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EC%B9%98%EC%95%99%EB%A7%88%EC%9D%B4_%EC%99%93%ED%94%84%EB%9D%BC%ED%83%93_%EB%8F%84%EC%9D%B4%EC%88%98%ED%85%9D_pixabay__mxaij9yf.webp",
+    "imageUrl2": null,
+    "lunchText": "현지식",
+    "routeText": "왓프라탓 도이수텝 - 073M에 위치 - 반캉왓 ( 사원 옆에 있는 집 ) - 공연 등 예술적인 느낌 만끽 - 싼캄팽 수공예단지 - 치앙마이",
+    "dinnerText": "현지식 또는 한식",
+    "imageWidth": null,
+    "description": "왓프라탓 도이수텝과 073M에 위치를 둘러봅니다. 반캉왓과 공연 등 예술적인 느낌 만끽을 이어서 방문합니다. 이어서 싼캄팽 수공예단지, 치앙마이도 방문합니다.",
+    "imageHeight": null,
+    "imageSource": {
+     "tags": [
+      "thailand",
+      "chang mai",
+      "doi suthep",
+      "temple",
+      "praying",
+      "gold",
+      "yellow",
+      "chang mai",
+      "chang mai",
+      "chang mai",
+      "doi suthep",
+      "doi suthep"
+     ],
+     "sight": "Doi Suthep",
+     "title": "thailand chang mai doi suthep",
+     "source": "Pixabay",
+     "cityMatch": "meta",
+     "externalId": "pb-5245307",
+     "originalLink": "https://pixabay.com/photos/thailand-chang-mai-doi-suthep-5245307/"
+    },
+    "imageKeyword": "Nimmanhaemin",
+    "breakfastText": "호텔식",
+    "imageKeyword2": "Ping River Chiang Mai Bridge",
+    "imageSourceUrl": null,
+    "imageExternalId": null,
+    "imageSourceType": null,
+    "mealSummaryText": "호텔식 / 현지식 / 현지식 또는 한식",
+    "imageDisplayName": "왓프라탓 도이수텝",
+    "imageStoragePath": null,
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "왓프라탓 도이수텝",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "073M에 위치",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "반캉왓 ( 사원 옆에 있는 집 )",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "공연 등 예술적인 느낌 만끽",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "싼캄팽 수공예단지",
+       "text": null,
+       "label": null
+      },
+      {
+       "name": "치앙마이",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "ybtour",
+     "hotelText": null,
+     "lunchText": "현지식",
+     "capturedAt": "2026-11-16T14:03:34.654Z",
+     "dinnerText": "현지식 또는 한식",
+     "breakfastText": "호텔식"
+    },
+    "imagePhotographer": "Robythai543",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://pixabay.com/photos/thailand-chang-mai-doi-suthep-5245307/",
+    "imageStorageBucket": null,
+    "imageManualSelected": false,
+    "imageCandidateOrigin": "heal-clear"
+   },
+   {
+    "day": 5,
+    "title": "치앙마이",
+    "imageUrl": "https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EC%B9%98%EC%95%99%EB%A7%88%EC%9D%B4_Mae_Ya_Waterfall_Chiang_Mai_Pexels__mwrk775q.webp",
+    "imageUrl2": null,
+    "routeText": "치앙마이",
+    "description": "치앙마이에서 출발해 귀국합니다.",
+    "imageSource": {
+     "source": "Pexels",
+     "externalId": "11320923",
+     "originalLink": "https://www.pexels.com/photo/brown-wooden-signage-on-rocky-river-11320923/",
+     "photographer": "Picas Joe"
+    },
+    "imageKeyword": "Mae Ya Waterfall Chiang Mai",
+    "imageKeyword2": null,
+    "supplierOriginal": {
+     "v": 1,
+     "items": [
+      {
+       "name": "[ZE518편] 인천국제공항 도착",
+       "text": null,
+       "label": null
+      }
+     ],
+     "source": "ybtour",
+     "hotelText": null,
+     "lunchText": null,
+     "capturedAt": "2026-11-16T14:03:34.654Z",
+     "dinnerText": null,
+     "breakfastText": null
+    },
+    "imagePhotographer": "Picas Joe",
+    "imageSelectionMode": null,
+    "imageSourcePageUrl": "https://www.pexels.com/photo/brown-wooden-signage-on-rocky-river-11320923/",
+    "imageManualSelected": false,
+    "imageCandidateOrigin": null
+   }
+  ],
+  "ss": {
+   "routeRaw": "ZE517 인천 → 치앙마이 / ZE518 치앙마이 → 인천",
+   "flightRaw": null,
+   "hotelNames": [],
+   "airlineName": "진에어",
+   "hasFreeTime": false,
+   "hasShopping": false,
+   "mustKnowRaw": null,
+   "headerBadges": null,
+   "hotelInfoRaw": null,
+   "dayHotelPlans": [
+    {
+     "raw": "윈트리 시티 리조트 치앙마이",
+     "label": "1일차 예정호텔",
+     "hotels": [
+      "윈트리 시티 리조트 치앙마이"
+     ],
+     "dayIndex": 1
+    },
+    {
+     "raw": "시리판나 리조트",
+     "label": "2일차 예정호텔",
+     "hotels": [
+      "시리판나 리조트"
+     ],
+     "dayIndex": 2
+    }
+   ],
+   "hotelPasteRaw": null,
+   "mustKnowItems": [],
+   "shoppingStops": null,
+   "hotelNoticeRaw": null,
+   "meetingInfoRaw": null,
+   "mustKnowSource": null,
+   "hasOptionalTour": null,
+   "hotelStatusText": null,
+   "hotelStructured": null,
+   "inboundFlightNo": "ZE518",
+   "meetingPlaceRaw": null,
+   "detailBodyReview": null,
+   "flightStructured": {
+    "debug": {
+     "status": "success",
+     "selectedInRaw": "ZE518",
+     "candidateCount": 2,
+     "exposurePolicy": "public_full",
+     "selectedOutRaw": "ZE517",
+     "supplierBrandKey": "ybtour",
+     "partialStructured": false,
+     "expectFlightNumber": true
+    },
+    "inbound": {
+     "flightNo": "ZE518",
+     "arrivalDate": null,
+     "arrivalTime": null,
+     "durationText": null,
+     "departureDate": "2026-11-13",
+     "departureTime": "22:20",
+     "arrivalAirport": "인천",
+     "departureAirport": "치앙마이",
+     "arrivalAirportCode": null,
+     "departureAirportCode": null
+    },
+    "outbound": {
+     "flightNo": "ZE517",
+     "arrivalDate": "2026-11-09",
+     "arrivalTime": "21:20",
+     "durationText": null,
+     "departureDate": "2026-11-09",
+     "departureTime": "17:25",
+     "arrivalAirport": "치앙마이",
+     "departureAirport": "인천",
+     "arrivalAirportCode": null,
+     "departureAirportCode": null
+    },
+    "airlineName": "진에어",
+    "reviewNeeded": false,
+    "reviewReasons": [],
+    "rawFlightLines": []
+   },
+   "hotelSummaryText": null,
+   "meetingNoticeRaw": null,
+   "outboundFlightNo": "ZE517",
+   "shoppingPasteRaw": null,
+   "mustKnowNoticeRaw": null,
+   "optionalTourCount": null,
+   "priceTableRawHtml": null,
+   "priceTableRawText": null,
+   "productPriceTable": {
+    "adultPrice": 1529000,
+    "infantPrice": null,
+    "childNoBedPrice": null,
+    "childExtraBedPrice": null
+   },
+   "returnSegmentText": null,
+   "shoppingNoticeRaw": null,
+   "arrivalDateTimeRaw": "2026-11-13 05:30",
+   "currentBookedCount": null,
+   "detailBodySections": null,
+   "shoppingStructured": null,
+   "shoppingVisitCount": 0,
+   "departureStatusText": null,
+   "freeTimeRawMentions": [],
+   "freeTimeSummaryText": null,
+   "meetingFallbackText": null,
+   "departureDateTimeRaw": "2026-11-09 17:25",
+   "departureSegmentText": null,
+   "heroReturnDateSource": "duration_fallback",
+   "meetingOperatorFinal": null,
+   "minimumDepartureText": null,
+   "extractionFieldIssues": [],
+   "isDepartureGuaranteed": null,
+   "minimumDepartureCount": null,
+   "optionalTourNoticeRaw": null,
+   "optionalToursPasteRaw": null,
+   "flightManualCorrection": {
+    "inbound": {
+     "auto": {
+      "airline": "진에어",
+      "flightNo": "ZE518",
+      "arrivalDate": "2026-11-13",
+      "arrivalTime": "05:30",
+      "departureDate": "2026-11-13",
+      "departureTime": "22:20",
+      "arrivalAirport": "인천",
+      "departureAirport": "치앙마이"
+     },
+     "final": null
+    },
+    "outbound": {
+     "auto": {
+      "airline": "진에어",
+      "flightNo": "ZE517",
+      "arrivalDate": "2026-11-09",
+      "arrivalTime": "21:20",
+      "departureDate": "2026-11-09",
+      "departureTime": "17:25",
+      "arrivalAirport": "치앙마이",
+      "departureAirport": "인천"
+     },
+     "final": null
+    }
+   },
+   "hasSingleRoomSurcharge": false,
+   "singleRoomSurchargeRaw": null,
+   "detailBodyNormalizedRaw": null,
+   "heroDepartureDateSource": "calendar",
+   "optionalTourNoticeItems": [],
+   "singleRoomSurchargeAmount": null,
+   "includedExcludedStructured": null,
+   "singleRoomSurchargeCurrency": null,
+   "optionalTourDisplayNoticeFinal": "현지옵션은 현지에서 신청 후 진행되며, 비용과 진행 여부는 현지 기준에 따라 달라질 수 있습니다.",
+   "optionalToursLlmSupplementJson": null,
+   "shoppingStopsLlmSupplementJson": null,
+   "singleRoomSurchargeDisplayText": null,
+   "optionalTourDisplayNoticeManual": null,
+   "optionalToursStructuredCanonical": null
+  },
+  "deps": [
+   {
+    "date": "2026-12-07",
+    "adult": 1349000,
+    "childBed": 1349000,
+    "childNoBed": 1349000,
+    "infant": null,
+    "local": null,
+    "status": "예약가능",
+    "seats": "잔여22",
+    "confirmed": null,
+    "bookable": true,
+    "minPax": null,
+    "carrier": "제주항공",
+    "obNo": null,
+    "obAt": null,
+    "ibNo": null,
+    "ibAt": null,
+    "resv": null,
+    "seatCount": 22,
+    "key": null
+   },
+   {
+    "date": "2026-12-07",
+    "adult": 1679000,
+    "childBed": 1629000,
+    "childNoBed": 1679000,
+    "infant": 150000,
+    "local": "ybtour:by-goods+price evCd=ATP5048-261207KE00",
+    "status": "예약진행",
+    "seats": "잔여2석",
+    "confirmed": null,
+    "bookable": true,
+    "minPax": null,
+    "carrier": "대한항공",
+    "obNo": null,
+    "obAt": null,
+    "ibNo": null,
+    "ibAt": null,
+    "resv": null,
+    "seatCount": 2,
+    "key": null
+   },
+   {
+    "date": "2026-12-08",
+    "adult": 1299000,
+    "childBed": 1299000,
+    "childNoBed": 1299000,
+    "infant": null,
+    "local": null,
+    "status": "출발확정",
+    "seats": "잔여20",
+    "confirmed": true,
+    "bookable": true,
+    "minPax": null,
+    "carrier": "제주항공",
+    "obNo": null,
+    "obAt": null,
+    "ibNo": null,
+    "ibAt": null,
+    "resv": null,
+    "seatCount": 20,
+    "key": null
+   }
+  ],
+  "idays": [
+   {
+    "day": 1,
+    "dateText": null,
+    "summary": "인천에서 출발해 치앙마이에 도착합니다. 이어서 태국공항 입국 & 가이드도 방문합니다. 숙소는 윈트리 시티 리조트 치앙마이입니다.",
+    "city": "인천 - 치앙마이",
+    "poi": null,
+    "hotel": "윈트리 시티 리조트 치앙마이",
+    "meals": null,
+    "b": null,
+    "l": null,
+    "d": null,
+    "transport": null,
+    "raw": "{\"title\":\"태국공항 입국 & 가이드\",\"description\":\"인천에서 출발해 치앙마이에 도착합니다. 이어서 태국공항 입국 & 가이드도 방문합니다. 숙소는 윈트리 시티 리조트 치앙마이입니다.\",\"imageKeyword\":\"\"}"
+   },
+   {
+    "day": 2,
+    "dateText": null,
+    "summary": "매땡 코끼리 캠프와 코끼리 먹이주기 및 코끼리 쇼 관람을 둘러봅니다. 란나 왕국 고대 유적지 둘러보기와 왓 체디 루엉을 이어서 방문합니다. 이어서 북부 최대크기의 불탑이 있는 사원, 타페 게이트의 성벽, 삼왕동상도 방문합니다. 숙소는 시리판나 리조트입니다.",
+    "city": "치앙마이",
+    "poi": null,
+    "hotel": "시리판나 리조트",
+    "meals": "호텔식 / 현지식 / 현지식 또는 한식",
+    "b": "호텔식",
+    "l": "현지식",
+    "d": "현지식 또는 한식",
+    "transport": null,
+    "raw": "{\"title\":\"매땡 코끼리 캠프 · 삼왕동상\",\"description\":\"매땡 코끼리 캠프와 코끼리 먹이주기 및 코끼리 쇼 관람을 둘러봅니다. 란나 왕국 고대 유적지 둘러보기와 왓 체디 루엉을 이어서 방문합니다. 이어서 북부 최대크기의 불탑이 있는 사원, 타페 게이트의 성벽, 삼왕동상도 방문합니다. 숙소는 시리판나 리조트입니다.\",\"imageKeyword\":\"\"}"
+   },
+   {
+    "day": 3,
+    "dateText": null,
+    "summary": "치앙라이와 왓롱 쓰아 땐을 둘러봅니다. 왓롱쿤과 매력적인 사원을 이어서 방문합니다. 이어서 싱하파크, 매카찬 족욕 온천 후 치앙마이, 음료 1잔 또는 맥주 1잔 제공도 방문합니다.",
+    "city": "치앙마이 - 치앙라이",
+    "poi": null,
+    "hotel": null,
+    "meals": "호텔식 / 현지식 / 현지식",
+    "b": "호텔식",
+    "l": "현지식",
+    "d": "현지식",
+    "transport": null,
+    "raw": "{\"title\":\"치앙라이 · 음료 1잔 또는 맥주 1잔 제공\",\"description\":\"치앙라이와 왓롱 쓰아 땐을 둘러봅니다. 왓롱쿤과 매력적인 사원을 이어서 방문합니다. 이어서 싱하파크, 매카찬 족욕 온천 후 치앙마이, 음료 1잔 또는 맥주 1잔 제공도 방문합니다.\",\"imageKeyword\":\"Doi Inthanon National Park\"}"
+   },
+   {
+    "day": 4,
+    "dateText": null,
+    "summary": "왓프라탓 도이수텝과 073M에 위치를 둘러봅니다. 반캉왓과 공연 등 예술적인 느낌 만끽을 이어서 방문합니다. 이어서 싼캄팽 수공예단지, 치앙마이도 방문합니다.",
+    "city": "치앙마이",
+    "poi": null,
+    "hotel": null,
+    "meals": "호텔식 / 현지식 / 현지식 또는 한식",
+    "b": "호텔식",
+    "l": "현지식",
+    "d": "현지식 또는 한식",
+    "transport": null,
+    "raw": "{\"title\":\"왓프라탓 도이수텝 · 치앙마이\",\"description\":\"왓프라탓 도이수텝과 073M에 위치를 둘러봅니다. 반캉왓과 공연 등 예술적인 느낌 만끽을 이어서 방문합니다. 이어서 싼캄팽 수공예단지, 치앙마이도 방문합니다.\",\"imageKeyword\":\"Nimmanhaemin\"}"
+   },
+   {
+    "day": 5,
+    "dateText": null,
+    "summary": "치앙마이에서 출발해 귀국합니다.",
+    "city": "인천",
+    "poi": null,
+    "hotel": null,
+    "meals": null,
+    "b": null,
+    "l": null,
+    "d": null,
+    "transport": null,
+    "raw": "{\"title\":\"치앙마이\",\"description\":\"치앙마이에서 출발해 귀국합니다.\",\"imageKeyword\":\"Mae Ya Waterfall Chiang Mai\"}"
+   }
+  ]
+ }
+]

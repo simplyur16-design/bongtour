@@ -7,10 +7,12 @@ import fs from 'node:fs'
 import { judgeParse2Product } from '../lib/parse2/common/check'
 import type { Parse2Product } from '../lib/parse2/common/spec'
 import { parseHanatourStoredToSpec, type HanatourStoredRow } from '../lib/parse2/hanatour/parse'
+import { parseYbtourStoredToSpec, type YbtourStoredRow } from '../lib/parse2/ybtour/parse'
 
 type Parser = (row: Record<string, unknown>, today: string) => Parse2Product & { extra?: unknown }
 const PARSERS: Record<string, Parser> = {
   hanatour: (r, t) => parseHanatourStoredToSpec(r as unknown as HanatourStoredRow, t),
+  ybtour: (r, t) => parseYbtourStoredToSpec(r as unknown as YbtourStoredRow, t),
 }
 
 function arg(name: string): string | undefined {

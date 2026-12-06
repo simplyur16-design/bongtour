@@ -20,6 +20,7 @@ import {
   storedDayCount,
   storedDaysToSpec,
   storedFlightsToSpec,
+  storedKind,
   storedTarget,
   type StoredFlightManualCorrection,
   type StoredFlightStructured,
@@ -180,6 +181,7 @@ export function parseHanatourStoredToSpec(row: HanatourStoredRow, todayIso: stri
     code: row.code,
     originUrl: row.originUrl,
     sch,
+    kind: storedKind('hanatour', row.code, row.originUrl, row.title),
   })
   return {
     supplier: 'hanatour',
