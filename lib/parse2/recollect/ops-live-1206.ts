@@ -1,12 +1,14 @@
 /**
  * 재수집 1회 실행기의 운영 구현. 공급사 요청은 모두 guard 로 들어간다:
- * - 한진: createHanjintourClient({ fetchImpl })
+ * - 한진: 화면 방식(lib/hanjintour-screen, 사장님 22:37 '한진은 API가 안될거야 화면녹화형으로 변경해') — 브라우저 1개·동시 1·4~7초·고정 UA·막힘 즉시 멈춤
  * - 하나·모두·참좋은·노랑: 수집 함수가 전역 fetch 를 쓰므로 실행기(trigger-1206.ts)가 실행 동안 전역 fetch 를 guard 로 바꾼다.
  * 가격은 공급사 API 수집 함수만 쓴다(E2E·Playwright 폴백 함수는 import 하지 않음). 출발 행은 upsert 만(prune 없음).
  */
 import type { PrismaClient } from '@prisma/client'
-import { createHanjintourClient } from '@/lib/hanjintour-http'
-import { fetchHanjintourEventDetail } from '@/lib/hanjintour-api'
+import { createHanjintourScreenSession } from '@/lib/hanjintour-screen/collect'
+import { getSharedScreenPacer } from '@/lib/hanjintour-screen/guard'
+import { createHanjintourScreenBlockSink } from '@/lib/hanjintour-screen/raw-store'
+import { createHanjintourCategoryResolver, hintTokens } from '@/lib/hanjintour-screen/category-resolve'
 import { parseHanjintourFlightsFromEventDetail } from '@/lib/flight-parser-hanjintour'
 import { addDaysUtcYmd, kstTodayYmd } from '@/lib/calendar-ymd'
 import { RULE_A_WINDOW_DAYS } from '@/lib/product-sales-policy'
@@ -32,6 +34,9 @@ import { uploadStorageObjectPrivate } from '@/lib/object-storage'
 import { buildDetailUrl } from '@/lib/admin-departure-rescrape'
 import type { RecollectOps } from '@/lib/parse2/recollect/run-1206'
 import type { RecollectTarget } from '@/lib/parse2/recollect/targets-1206'
+
+/** 한진 화면 동작 간격은 대상 사이에도 이어진다(브라우저를 대상마다 새로 띄워도 간격·시간당 상한 유지) */
+const hanjinScreenPacer = getSharedScreenPacer()
 
 type DepTarget = Extract<RecollectTarget, { kind: 'departure-price' | 'ybtour-schedule' }>
 type DepInput = updHanatour.DepartureInput
@@ -80,7 +85,23 @@ function upsertModule(supplier: DepTarget['supplier']) {
   return updYbtour
 }
 
-export function createLiveRecollectOps(prisma: PrismaClient): RecollectOps {
+export type LiveRecollectOpsOptions = {
+  /**
+   * 한진 화면 범위. 기본 { months: 0, schedule: false } = 상세 화면만(항공).
+   * 1206c 첫 1건 시험은 { months: 1, schedule: true } 로 달력 첫 달 칸·카드·일정까지 남겨 비교표(출발일 수·성인/아동/유아·상태·항공)를 만든다.
+   */
+  hanjinScreen?: { months: number; schedule: boolean; maxDateClicks?: number }
+}
+
+/** 막힘 화면 저장(비공개) — hanjintour-screen-block/<코드>/<시각>.html·.png·.json */
+const hanjinBlockSink = createHanjintourScreenBlockSink((objectKey, body, contentType) =>
+  uploadStorageObjectPrivate({ objectKey, body, contentType }),
+)
+
+export function createLiveRecollectOps(prisma: PrismaClient, opts: LiveRecollectOpsOptions = {}): RecollectOps {
+  const hanjinScope = opts.hanjinScreen ?? { months: 0, schedule: false }
+  // 분류 번호(dspCtgNo)는 메뉴 → 목록 화면에서 확인한 것만(이 실행 동안 캐시)
+  const hanjinCategories = createHanjintourCategoryResolver()
   const window = () => {
     const from = kstTodayYmd()
     return { from, to: addDaysUtcYmd(from, RULE_A_WINDOW_DAYS) }
@@ -111,10 +132,53 @@ export function createLiveRecollectOps(prisma: PrismaClient): RecollectOps {
       })
     },
 
-    async collectHanjinFlight(target, fetchImpl) {
-      const client = createHanjintourClient({ fetchImpl })
-      const body = await fetchHanjintourEventDetail(client, target.evtNo)
-      return { flight: parseHanjintourFlightsFromEventDetail(body) }
+    async collectHanjinFlight(target) {
+      // 상세 화면(gdsNo+evtNo)을 사람처럼 열고, 화면이 받은 행사 상세(event-detail) 원문에서 항공을 읽는다.
+      const session = createHanjintourScreenSession({ pacer: hanjinScreenPacer, blockSink: hanjinBlockSink })
+      try {
+        // 사람 경로: 메인 메뉴 → 목록(상품 카드 확인) → 상세. 힌트는 DB 값(제목·목적지·나라·도시) — 목록 칸 고르는 순서에만 쓰고, 값은 목록 JSON 에서 확인
+        const p = await prisma.product.findUnique({
+          where: { id: target.productId },
+          select: { title: true, destination: true, primaryDestination: true, country: true, city: true },
+        })
+        const cat = await hanjinCategories.resolve(
+          session,
+          target.code,
+          hintTokens([p?.title, p?.destination, p?.primaryDestination, p?.country, p?.city]),
+        )
+        if (!cat.ok) {
+          const stopped = session.stopped()
+          if (cat.reason === 'screen_stop' && stopped) {
+            return {
+              flight: null,
+              screenStop: stopped.reason,
+              screenStopUrl: stopped.url,
+              screenBlockKeys: stopped.artifacts ?? [],
+            }
+          }
+          return { flight: null, skipReason: `${cat.reason} tried=${cat.tried.join(',') || '-'}` }
+        }
+        const raw = await session.collect({
+          gdsNo: target.code,
+          evtNo: target.evtNo,
+          dspCtgNo: cat.source.dspCtgNo,
+          months: hanjinScope.months,
+          schedule: hanjinScope.schedule,
+          maxDateClicks: hanjinScope.maxDateClicks,
+        })
+        const hit = [...raw.network]
+          .reverse()
+          .find((n) => n.status === 200 && n.path === '/api/v1/dp/display/event-detail' && (n.query ?? '').includes(target.evtNo) && n.json != null)
+        return {
+          flight: hit ? parseHanjintourFlightsFromEventDetail(hit.json) : null,
+          screenRaw: { ...raw, category: cat.source },
+          screenStop: raw.stop?.reason ?? null,
+          screenStopUrl: raw.stop?.url ?? null,
+          screenBlockKeys: raw.stop?.artifacts ?? [],
+        }
+      } finally {
+        await session.close()
+      }
     },
 
     async writeHanjinFlight(productId, flight, meta) {

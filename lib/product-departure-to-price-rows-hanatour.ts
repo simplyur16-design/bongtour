@@ -51,6 +51,9 @@ export function enrichHanatourDepartureInputsFromProductPriceTable(
     hanatourPositiveSlot(table.childExtraBedPrice) ?? hanatourPositiveSlot(table.childNoBedPrice)
   const tableChildNoBed = hanatourPositiveSlot(table.childNoBedPrice)
   const tableInfant = hanatourPositiveSlot(table.infantPrice)
+  const tableAdult = hanatourPositiveSlot(table.adultPrice)
+  /** 기본상품 표에서 아동가가 성인가와 같으면(원문 '아동 = 성인') 출발일마다 그 날짜의 성인가가 아동가다 — 표의 한 값을 모든 날짜에 쓰지 않는다 */
+  const childEqualsAdultInTable = tableChild != null && tableAdult != null && tableChild === tableAdult
 
   const anyDistinctChild = inputs.some(hanatourDepartureHasDistinctChild)
   const anyDistinctInfant = inputs.some((d) => {
@@ -63,7 +66,7 @@ export function enrichHanatourDepartureInputsFromProductPriceTable(
     const next = { ...d }
 
     if (tableChild != null && !anyDistinctChild && hanatourDepartureChildMirrorsAdult(d)) {
-      next.childBedPrice = tableChild
+      next.childBedPrice = childEqualsAdultInTable ? (hanatourPositiveSlot(d.adultPrice) ?? tableChild) : tableChild
     }
     if (tableChildNoBed != null && !anyDistinctChild) {
       const cnb = hanatourPositiveSlot(d.childNoBedPrice)
@@ -92,6 +95,8 @@ export function enrichHanatourParsedPricesFromProductPriceTable(
     hanatourPositiveSlot(table.childExtraBedPrice) ?? hanatourPositiveSlot(table.childNoBedPrice)
   const tableChildNoBed = hanatourPositiveSlot(table.childNoBedPrice)
   const tableInfant = hanatourPositiveSlot(table.infantPrice)
+  const tableAdultP = hanatourPositiveSlot(table.adultPrice)
+  const childEqualsAdultInTableP = tableChild != null && tableAdultP != null && tableChild === tableAdultP
 
   const anyDistinctChild = prices.some((p) => {
     const ad = (Number(p.adultBase) || 0) + (Number(p.adultFuel) || 0)
@@ -108,7 +113,8 @@ export function enrichHanatourParsedPricesFromProductPriceTable(
     const childMirrorsAdult = childTotal == null || (ad > 0 && childTotal === ad)
 
     if (tableChild != null && !anyDistinctChild && childMirrorsAdult) {
-      next.childBedBase = Math.max(0, tableChild - fuel)
+      const childTotalTarget = childEqualsAdultInTableP && ad > 0 ? ad : tableChild
+      next.childBedBase = Math.max(0, childTotalTarget - fuel)
     }
     if (tableChildNoBed != null && !anyDistinctChild && p.childNoBedBase == null) {
       next.childNoBedBase = tableChildNoBed - fuel

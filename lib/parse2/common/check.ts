@@ -67,8 +67,10 @@ export function judgeParse2Product(p: Parse2Product, todayIso: string): Parse2Ve
   // 5. 장소: 첫날·마지막날 제외, 하루마다 장소명 또는 도시 값 1개 이상, 아니면 사유
   let places: Parse2ItemVerdict = ok()
   const mid = p.days.slice(1, -1)
+  const noKw = mid.filter((d) => !d.placesReason && d.imageKeyword !== undefined && d.places.some((x) => hasValue(x.name)) && !hasValue(d.imageKeyword))
   const empty = mid.filter((d) => !d.placesReason && !d.places.some((x) => hasValue(x.name) || hasValue(x.city)))
-  if (empty.length) places = fail(`장소 없음 일차 ${empty.map((d) => d.day).join(',')}`)
+  if (noKw.length) places = fail(`이미지 키워드 없음 일차 ${noKw.map((d) => d.day).join(',')}`)
+  else if (empty.length) places = fail(`장소 없음 일차 ${empty.map((d) => d.day).join(',')}`)
   else if (mid.some((d) => d.placesReason)) places = reason(mid.find((d) => d.placesReason)!.placesReason!)
 
   return { departures, target, days, flights, places }

@@ -9,6 +9,12 @@
  * - 노랑 출발별 일정 2건은 원문 수집·저장과 출발일 upsert 까지만. Product.schedule 덮어쓰기는 일차 사진 칸을 지우므로
  *   이 실행기에서 하지 않는다(새 노랑 파서 PR 에서 저장 원문으로 반영).
  */
+import { stripHanjintourScreenImages } from '@/lib/hanjintour-screen/strip-images'
+import type { HanjintourScreenRaw } from '@/lib/hanjintour-screen/types'
+
+function isHanjinScreenRaw(x: unknown): x is HanjintourScreenRaw {
+  return !!x && typeof x === 'object' && (x as { kind?: unknown }).kind === 'hanjintour-screen' && Array.isArray((x as { network?: unknown }).network)
+}
 import { createHash } from 'node:crypto'
 import { RECOLLECT_1206_TARGETS, type RecollectTarget } from '@/lib/parse2/recollect/targets-1206'
 import {
@@ -68,7 +74,18 @@ export type RecollectOps = {
   collectHanjinFlight(
     target: Extract<RecollectTarget, { kind: 'hanjin-flight' }>,
     fetchImpl: typeof fetch,
-  ): Promise<{ flight: unknown | null }>
+  ): Promise<{
+    flight: unknown | null
+    /** 한진 화면 원문(HanjintourScreenRaw) — 실행기가 hanjintour/<코드>/<해시>.json 으로 저장 */
+    screenRaw?: unknown
+    /** 화면 막힘 사유(있으면 정지) */
+    screenStop?: string | null
+    screenStopUrl?: string | null
+    /** 막힘 때 저장한 그 화면 HTML·스크린샷 NCloud 키(hanjintour-screen-block/…) */
+    screenBlockKeys?: string[]
+    /** 막힘이 아닌 이유로 그 상품만 건너뜀(예: 'dsp_ctg_not_found tried=…' — 분류 번호를 목록에서 확인 못 함). 다른 상품은 계속 */
+    skipReason?: string
+  }>
   writeHanjinFlight(productId: string, flight: unknown, meta: { rawKeys: string[]; at: string }): Promise<void>
   /** 가격: 공급사 API 수집만(E2E 없음). 오늘~180일 창 안 출발 행 */
   collectDepartures(
@@ -87,6 +104,14 @@ export type RecollectOps = {
     fetchImpl: typeof fetch,
   ): Promise<{ dayCount: number | null }>
   now(): Date
+}
+
+/** 한진 화면 막힘 정지(브라우저 요청은 guard 를 거치지 않아 guard 정지와 따로 둔다). 보고서 status 는 'stopped' */
+export class RecollectScreenStopError extends Error {
+  constructor(readonly reason: string, readonly url: string) {
+    super(`recollect_screen_stop reason=${reason}`)
+    this.name = 'RecollectScreenStopError'
+  }
 }
 
 export function rawObjectKey(supplier: string, code: string, body: string): string {
@@ -182,8 +207,25 @@ export async function runRecollect1206(
       }
       if (target.kind === 'hanjin-flight') {
         const got = await ops.collectHanjinFlight(target, guard.fetch)
+        // 한진은 화면 방식(사장님 22:37): 화면 원문은 브라우저가 받아 guard 를 거치지 않으므로 여기서 따로 저장한다.
+        if (got.screenRaw !== undefined) {
+          // 공급사 사진 주소는 저장하지 않는다(lib/hanjintour-screen/strip-images.ts)
+          const stripped = isHanjinScreenRaw(got.screenRaw) ? stripHanjintourScreenImages(got.screenRaw).raw : got.screenRaw
+          const body = JSON.stringify(stripped)
+          const key = rawObjectKey(target.supplier, target.code, body)
+          await ops.putPrivateJson(key, stripped)
+          row.rawKeys.push(key)
+        }
+        // 막힘(차단·메인 넘어감·빈 화면)이면 그 화면 HTML·스크린샷 경로를 남기고 정지(1206b 이후: 그 공급사만)
+        if (got.screenBlockKeys?.length) row.rawKeys.push(...got.screenBlockKeys)
+        if (!got.screenStop && got.skipReason) {
+          row.status = 'no_value'
+          row.detail = `hanjintour_screen_skip ${got.skipReason}`.slice(0, 300)
+          continue
+        }
+        if (got.screenStop) throw new RecollectScreenStopError(`hanjintour_screen_${got.screenStop}`, got.screenStopUrl ?? target.code)
         throwIfStopped(guard, sup)
-        row.rawKeys = await saveRaw(ops, target, guard.takeCaptured(), runId)
+        row.rawKeys.push(...(await saveRaw(ops, target, guard.takeCaptured(), runId)))
         if (!got.flight) {
           row.status = 'no_value'
           row.detail = 'event-detail 에 항공 구간 없음'
@@ -229,7 +271,7 @@ export async function runRecollect1206(
       }
       if (perSupplier) haltedSuppliers.add(target.supplier)
       else halted = true
-      if (e instanceof RecollectHardStopError) {
+      if (e instanceof RecollectHardStopError || e instanceof RecollectScreenStopError) {
         row.status = 'stopped'
         row.detail = e.reason
       } else {

@@ -31,7 +31,7 @@ export const hasValue = <T>(g: Got<T> | undefined | null): g is { value: T; src:
 export const reasonOf = (g: Got<unknown> | undefined | null): Parse2Reason | null =>
   g && 'reason' in g ? g.reason : null
 
-export type Parse2Supplier = 'hanatour' | 'modetour' | 'verygoodtour' | 'ybtour' | 'hanjintour'
+export type Parse2Supplier = 'hanatour' | 'modetour' | 'verygoodtour' | 'ybtour' | 'hanjintour' | 'kyowontour' | 'lottetour'
 export type Parse2Target = 'package' | 'land_only' | 'airtel' | 'domestic' | 'other'
 export type Parse2DepartureStatus = 'available' | 'confirmed' | 'soldout' | 'closed' | 'other'
 
@@ -54,6 +54,10 @@ export type Parse2Day = {
   hotel: Got<string>
   places: Parse2Place[]
   placesReason?: Parse2Reason
+  /** 이미지 키워드 — 일정 원문 장소(장소명·도시·나라)에서만 만든다(상품명·제목·생성 문장 사용 안 함) */
+  imageKeyword?: Got<string>
+  /** 일정 설명(우리가 다시 쓴 글)이 원문 사실과 어긋나는 항목 — 비어야 한다 */
+  bodyFacts?: { composed: boolean; contradictions: string[] }
 }
 
 export type Parse2Leg = {
@@ -76,6 +80,8 @@ export type Parse2Product = {
   departures: Parse2Departure[]
   departuresReason?: Parse2Reason
   departuresDetail?: string
+  /** 대표 가격: 남은 출발일 성인 원문 가격 중 최저(추정 없음). 없으면 사유 */
+  priceFrom?: Got<number>
   dayCount: Got<number>
   nightCount: Got<number>
   days: Parse2Day[]

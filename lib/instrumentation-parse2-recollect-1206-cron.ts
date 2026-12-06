@@ -51,6 +51,26 @@ async function tickParse2Recollect1206Cron() {
         counts: r2.report.counts,
       })
     }
+    // 3차 한진 화면(1206c): 첫 1건 → (그 실행이 끝난 뒤) 나머지 38건. 각각 요청 행이 있을 때만, 평생 1번(trigger-1206c-hanjin.ts)
+    const { tickRecollect1206c, RECOLLECT_1206C_HANJIN1, RECOLLECT_1206C_HANJIN1B, RECOLLECT_1206C_HANJIN_REST } = await import('@/lib/parse2/recollect/trigger-1206c-hanjin')
+    for (const run of [RECOLLECT_1206C_HANJIN1, RECOLLECT_1206C_HANJIN1B, RECOLLECT_1206C_HANJIN_REST]) {
+      const r3 = await tickRecollect1206c(run, prisma, (screen) => createLiveRecollectOps(prisma, { hanjinScreen: screen }))
+      if (r3.ran) {
+        console.log('[parse2-recollect-1206-cron] 1206c done', {
+          runId: run.runId,
+          jobsRun: r3.report.jobsRun,
+          stopsBySupplier: r3.report.stopsBySupplier ?? null,
+          counts: r3.report.counts,
+        })
+      }
+    }
+    // 한진 내용 전용(요청 행 parse2-recollect-1206c-hanjin-content:request 가 있고 hanjin1 실행이 끝난 뒤에만, 평생 1번, DB 는 실행 행만)
+    const { tickRecollect1206cContent } = await import('@/lib/parse2/recollect/trigger-1206c-hanjin-content')
+    const { createLiveHanjinContentOps } = await import('@/lib/parse2/recollect/ops-live-1206c-content')
+    const r4 = await tickRecollect1206cContent(prisma, () => createLiveHanjinContentOps(prisma))
+    if (r4.ran) {
+      console.log('[parse2-recollect-1206-cron] 1206c content done', { jobsRun: r4.report.jobsRun, stop: r4.report.stop?.reason ?? null, counts: r4.report.counts })
+    }
   } catch (e) {
     console.error('[parse2-recollect-1206-cron] error', e instanceof Error ? e.message : String(e))
   } finally {

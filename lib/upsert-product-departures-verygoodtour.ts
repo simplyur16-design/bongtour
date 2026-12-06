@@ -319,9 +319,11 @@ export async function upsertProductDepartures(
     // REGRESSION-FREEZE[supplier-urgent-deal-baseline]: baselineAdultPrice 최초 고정 — manifest
     const baselineAdultPrice = computeBaselineAdultPriceOnUpsert(previous, adultPrice)
     const childBedRaw = pickPreservedChildPriceVerygoodtour(d.childBedPrice, previous?.childBedPrice)
-    const childBedPrice = childBedRaw ?? adultPrice
+    // 2026-12-06 봉실장 22:12: 아동가가 원문에 없으면 성인가로 채우지 않는다(추정 가격 저장 금지) — 빈칸(null)으로 두고 화면은 '문의'로 처리
+    // (기존 성인가 대입은 APP1982-2612037C35 상세 표 아동 1,399,000 을 성인 999,000 으로 저장)
+    const childBedPrice = childBedRaw
     const childNoBedRaw = pickPreservedChildPriceVerygoodtour(d.childNoBedPrice, previous?.childNoBedPrice)
-    const childNoBedPrice = childNoBedRaw ?? adultPrice
+    const childNoBedPrice = childNoBedRaw
     const infantPrice = pickPreservedInfantPriceVerygoodtour(d.infantPrice, previous?.infantPrice)
     const minPax = d.minPax != null && !Number.isNaN(d.minPax) ? d.minPax : null
     const localPriceText = d.localPriceText != null && String(d.localPriceText).trim() ? String(d.localPriceText).trim().slice(0, 200) : null
