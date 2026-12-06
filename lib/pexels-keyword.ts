@@ -1943,6 +1943,18 @@ function normalize(s: string): string {
   return s.trim().replace(/\s+/g, ' ')
 }
 
+// 성능(12/06 PR #227 CI 시간 초과): 같은 토큰의 경계 정규식을 호출마다 새로 만들지 않는다(전역 플래그 없음 → 상태 없음, 결과 같음).
+const koreanTokenBoundaryReMemo = new Map<string, RegExp>()
+function koreanTokenBoundaryRe(ko: string): RegExp {
+  let re = koreanTokenBoundaryReMemo.get(ko)
+  if (!re) {
+    const escaped = ko.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    re = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'u')
+    koreanTokenBoundaryReMemo.set(ko, re)
+  }
+  return re
+}
+
 /** 짧은 한글 토큰(나라 등) — "나라의" 같은 부분문자열 오매칭 방지 */
 export function koreanHaystackIncludesMapToken(haystack: string, token: string): boolean {
   const t = haystack.trim()
@@ -1951,8 +1963,7 @@ export function koreanHaystackIncludesMapToken(haystack: string, token: string):
   const compactHay = t.replace(/\s+/g, '')
   const compactKo = ko.replace(/\s+/g, '')
   if ([...ko].length <= 3) {
-    const escaped = ko.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    if (new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'u').test(t)) return true
+    if (koreanTokenBoundaryRe(ko).test(t)) return true
     if (compactKo.length <= 3 && compactHay.includes(compactKo)) {
       const idx = compactHay.indexOf(compactKo)
       const before = idx > 0 ? compactHay[idx - 1]! : ''

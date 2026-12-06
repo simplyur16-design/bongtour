@@ -213,13 +213,19 @@ export function sightCoreQuery(nameRaw: string): string {
   return foldPhotoText(q) === foldPhotoText(nameRaw) ? '' : q
 }
 
+// 성능(12/06 PR #227 CI 시간 초과): 별칭 묶음은 바뀌지 않는 상수라 접은 글자를 한 번만 만든다. 판정 순서·결과는 같다.
+let aliasFoldedMemo: ReadonlyArray<{ g: readonly string[]; members: string[] }> | null = null
+function aliasGroupsFolded(): ReadonlyArray<{ g: readonly string[]; members: string[] }> {
+  if (!aliasFoldedMemo) aliasFoldedMemo = SIGHT_ALIAS_GROUPS.map((g) => ({ g, members: g.map(foldPhotoText) }))
+  return aliasFoldedMemo
+}
+
 function aliasRawGroupOf(folded: string): readonly string[] | null {
-  for (const g of SIGHT_ALIAS_GROUPS) {
-    const members = g.map(foldPhotoText)
+  const groups = aliasGroupsFolded()
+  for (const { g, members } of groups) {
     if (members.includes(folded)) return g
   }
-  for (const g of SIGHT_ALIAS_GROUPS) {
-    const members = g.map(foldPhotoText)
+  for (const { g, members } of groups) {
     if (members.some((m) => m.length >= 5 && ` ${folded} `.includes(` ${m} `))) return g
   }
   return null
@@ -354,6 +360,24 @@ function aliasLookupFolds(sight: string): string[] {
 /** 부분 문자열 일치에 쓰면 다른 장소와 섞이는 짧은 현지어·도시명. 확인된 별칭 목록에서도 뺀다(문과장 06:50). 台南·高雄·張家界 는 도시명(도시 대체 규칙의 표기)이라 같은 기준으로 함께 뺀다. */
 const AMBIGUOUS_NATIVE_ALIASES: ReadonlySet<string> = new Set(['竹林', '六合', '富士', '石寨', '黄石', '城隍', '监狱', '丽江', '台南', '高雄', '張家界'])
 
+// 성능(12/06 PR #227 CI 시간 초과): 명소 규칙에서 뽑는 현지어 리터럴·영문 접은 글자는 규칙 상수에서만 나오므로
+// 호출마다 규칙 전체를 다시 풀지 않고 한 번만 만든다. 현지어가 없는 규칙은 기존과 같이 건너뛴다(결과 같음).
+type SpotRuleNativeData = { natives: string[]; enFold: string; enCore: string; nativeFolds: string[]; coreOk: boolean }
+let spotRuleNativeMemo: SpotRuleNativeData[] | null = null
+function spotRuleNativeData(): SpotRuleNativeData[] {
+  if (spotRuleNativeMemo) return spotRuleNativeMemo
+  const out: SpotRuleNativeData[] = []
+  for (const rule of SCHEDULE_SPOT_KO_REGEX_RULES) {
+    const natives = nativeScriptLiteralsFromRegexSource(rule.re.source)
+    if (natives.length === 0) continue
+    const enFold = foldPhotoText(rule.en)
+    const enCore = foldPhotoText(stripCityWordsFromQuery(rule.en) || rule.en)
+    out.push({ natives, enFold, enCore, nativeFolds: natives.map(foldPhotoText), coreOk: Boolean(enCore && isDistinctiveSightFold(enCore)) })
+  }
+  spotRuleNativeMemo = out
+  return out
+}
+
 export function verifiedNativeSightAliases(sight: string): VerifiedNativeAlias[] {
   const lookup = aliasLookupFolds(sight)
   const compact = compactKo(sight)
@@ -398,13 +422,7 @@ export function verifiedNativeSightAliases(sight: string): VerifiedNativeAlias[]
   }
   NATIVE_SIGHT_SCRIPT_RE.lastIndex = 0
   for (const g of considerGroups) for (const a of g) add(a, 'sight_alias_groups')
-  for (const rule of SCHEDULE_SPOT_KO_REGEX_RULES) {
-    const natives = nativeScriptLiteralsFromRegexSource(rule.re.source)
-    if (natives.length === 0) continue
-    const enFold = foldPhotoText(rule.en)
-    const enCore = foldPhotoText(stripCityWordsFromQuery(rule.en) || rule.en)
-    const nativeFolds = natives.map(foldPhotoText)
-    const coreOk = Boolean(enCore && isDistinctiveSightFold(enCore))
+  for (const { natives, enFold, enCore, nativeFolds, coreOk } of spotRuleNativeData()) {
     if (lookup.includes(enFold) || (coreOk && lookup.includes(enCore)) || nativeFolds.some((n) => n && isDistinctiveSightFold(n) && lookup.includes(n)) || natives.includes(sight) || natives.some((n) => compact && compactKo(n) === compact)) {
       for (const a of natives) add(a, 'schedule_poi_regex_ssot')
     }
