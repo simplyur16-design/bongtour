@@ -29,6 +29,18 @@ const SIGHT_KEYS = Object.keys(PLACE_DICT_SIGHTS).sort((a, b) => b.length - a.le
 export const placeCountryOf = (city: string): string | null => CITY_COUNTRY.get(nospace(city)) ?? null
 export const placeCountryLabel = (countryKey: string): string => PLACE_DICT_COUNTRIES[countryKey] ?? countryKey
 export const isKoreaOrigin = (city: string): boolean => ORIGINS.has(nospace(city.replace(/\s*출발$/, '')))
+/** 사전 도시의 정규화 키 → 사전 표기(공백·괄호 보존) */
+const CITY_LABEL = new Map<string, string>()
+for (const c of PLACE_DICT_CITIES) CITY_LABEL.set(nospace(c.label), c.label)
+for (const k of Object.keys(PLACE_DICT_SUPPLEMENT)) if (!CITY_LABEL.has(nospace(k))) CITY_LABEL.set(nospace(k), k)
+/** 이름 안에서 사전 도시를 찾는다: 이름(괄호 영문 제외)이 도시와 같으면 그 도시, 아니면 3자 이상 사전 도시 중 가장 긴 것이 이름 안에 들어 있을 때(한국 출발지 제외). 없으면 null. 반환은 사전 표기 */
+export const findDictCityInName = (name: string): string | null => {
+  const n = nospace(name)
+  if (!n) return null
+  if (!ORIGINS.has(n) && CITY_LABEL.has(n)) return CITY_LABEL.get(n)!
+  const lab = DICT_LABELS.find((l) => n.includes(l))
+  return lab ? (CITY_LABEL.get(lab) ?? null) : null
+}
 export const isPlaceNoticeCard = (name: string): boolean => NOTICE_RE.test(name)
 /** 'A(English / 日本語)' → 'A' */
 export const cleanPlaceName = (name: string): string => name.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim() || name.trim()

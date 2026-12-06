@@ -6,6 +6,7 @@
  */
 import { OVERSEAS_LOCATION_TREE_DATA } from '@/lib/overseas-location-tree.data'
 import { findAllScheduleSpotMatchesInText } from '@/lib/schedule-poi-regex-ssot'
+import { findDictCityInName, isKoreaOrigin, placeCountryLabel, placeCountryOf } from '@/lib/parse2/common/places'
 
 type Obj = Record<string, unknown>
 const isObj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x)
@@ -15,8 +16,15 @@ const arr = (x: unknown): Obj[] => (Array.isArray(x) ? x.filter(isObj) : [])
 const foldKey = (s: string) => s.toLowerCase().replace(/[\s·.,()-]/g, '')
 
 let cityToCountries: Map<string, Set<string>> | null = null
-/** 장소 사전: 도시(별칭 포함) → 나라 라벨 후보들. 트리의 도시 노드 라벨·별칭만 쓴다(나라 별칭은 도시가 아니라서 제외). */
+/**
+ * 장소 사전: 도시(별칭 포함) → 나라 라벨 후보들.
+ * 새 사전(lib/parse2/common/place-dict.ts 마스터 City·Country + 보충)을 먼저 보고, 거기 없을 때만 옛 트리(OVERSEAS_LOCATION_TREE_DATA)를 본다.
+ * (2026-12-07 content5: 한진만 옛 트리를 읽어 자그레브·스플리트·자다르·두브로브니크가 '사전에 없는 도시'로 남았다)
+ * 옛 트리는 도시 노드 라벨·별칭만 쓴다(나라 별칭은 도시가 아니라서 제외).
+ */
 export function countriesOfCity(city: string): string[] {
+  const key = placeCountryOf(city)
+  if (key) return [placeCountryLabel(key)]
   if (!cityToCountries) {
     const m = new Map<string, Set<string>>()
     const add = (k: string, c: string) => {
@@ -45,7 +53,7 @@ export type HanjinPlaceRow = {
   city: string | null
   country: string | null
   nameBasis: 'tripList' | 'body' | 'none'
-  countryBasis: 'tripList.nationKorNm' | 'dict' | 'dict+displayCountries' | 'displayCountries(single)' | 'none'
+  countryBasis: 'tripList.nationKorNm' | 'dict' | 'dict+displayCountries' | 'displayCountries(single)' | 'korea-origin' | 'none'
   verdict: HanjinPlaceVerdict
   why?: string
 }
@@ -63,6 +71,8 @@ function productCountries(eventDetail: unknown): string[] {
 
 function pickCountry(city: string | null, nation: string | null, pc: string[]): { country: string | null; basis: HanjinPlaceRow['countryBasis']; ambiguous?: string } {
   if (nation) return { country: nation, basis: 'tripList.nationKorNm' }
+  // 국내 출발지(인천·김포 등)는 한국. 행사 나라(해외)를 붙이지 않는다(2026-12-07 KW41285 1일차 '인천 | 스위스')
+  if (city && isKoreaOrigin(city)) return { country: placeCountryLabel('korea'), basis: 'korea-origin' }
   const cand = city ? countriesOfCity(city) : []
   if (cand.length === 1) {
     if (pc.length === 0) return { country: cand[0]!, basis: 'dict' }
@@ -94,7 +104,9 @@ export function extractHanjintourPlaces(schedule: unknown, eventDetail: unknown)
     const mine = trip.filter((x) => x.schdlDtlSn === sn).sort((a, b) => Number(a.srtSeq ?? 0) - Number(b.srtSeq ?? 0))
     const spots = mine.filter((x) => str(x.trdstnClsfCd) === SPOT_CLSF && str(x.trdstnNm))
     const dayCities = [...new Set([...mine.map((x) => str(x.cityKorNm)), ...lodg.filter((x) => x.schdlDtlSn === sn).map((x) => str(x.cityNm))].filter((x): x is string => !!x))]
-    const push = (name: string | null, city: string | null, nation: string | null, nameBasis: HanjinPlaceRow['nameBasis']) => {
+    const push = (name: string | null, cityIn: string | null, nation: string | null, nameBasis: HanjinPlaceRow['nameBasis']) => {
+      // 도시 칸이 비었으면 일차 원문(장소명)에 사전 도시명이 있을 때 그 값으로 정한다(예: 장소명 '스플리트' → 도시 스플리트). 사전에 없으면 만들지 않는다.
+      const city = cityIn ?? (name && !NOT_A_PLACE_RE.test(name) ? findDictCityInName(name) : null)
       const c = pickCountry(city, nation, pc)
       const ambiguous = name && NOT_A_PLACE_RE.test(name) ? '장소가 아닌 안내 줄' : name && !city ? '도시 없음' : c.ambiguous
       rows.push({
