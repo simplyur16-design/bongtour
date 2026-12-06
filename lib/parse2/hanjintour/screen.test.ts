@@ -35,6 +35,30 @@ describe('parse2 한진 화면 원문 → 공통 규격', () => {
     expect(got.product.raws.every((r) => r.startsWith('screen:hanjintour/KWWEU0048/x.json|'))).toBe(true)
   })
 
+  it('옛 등록 경로(hanjintour-register.ts:138 carrierName)가 저장하던 출발일별 항공사·evtNo·상태·성인·아동·유아를 화면이 받은 JSON 에서 전부 만든다', () => {
+    const raw = base({ network: net })
+    const got = parseHanjintourScreenRawToSpec(raw, { title: '제목', todayIso: TODAY }).product
+    const ev = (event as { eventList: { evtNo: string; dpfcArlnNm?: string; chldFare?: unknown; infntFare?: unknown; tktrrDstgNm?: string }[] }).eventList
+    const withEvent = ev.filter((e) => e.evtNo && e.dpfcArlnNm)
+    expect(withEvent.length).toBeGreaterThan(0)
+    for (const e of withEvent) {
+      const d = got.departures.find((x) => x.eventCode === e.evtNo)!
+      expect(d, e.evtNo).toBeTruthy()
+      // 항공사: 행사 목록 응답 값 그대로
+      expect(d.airline).toMatchObject({ value: e.dpfcArlnNm })
+      // 상태·성인은 달력, 아동·유아는 행사 목록 — 칸이 비어 있지 않거나(값) 원문에 없음(NOT_IN_RAW)이어야 하고, 저장 안 함(RAW_NOT_STORED)이면 안 된다
+      expect(hasValue(d.status)).toBe(true)
+      expect(hasValue(d.adult)).toBe(true)
+      for (const k of ['child', 'infant'] as const) {
+        const g = d[k]
+        expect(hasValue(g) || (g as { reason?: string }).reason === 'NOT_IN_RAW', `${e.evtNo} ${k}`).toBe(true)
+      }
+    }
+    // 행사 목록을 안 받은 출발일(누르지 않은 날짜)은 옛 경로(첫 출발일만 조회)와 같이 RAW_NOT_STORED 사유가 붙는다
+    const other = got.departures.find((x) => !withEvent.some((e) => e.evtNo === x.eventCode))
+    if (other) expect((other.airline as { reason?: string }).reason).toBe('RAW_NOT_STORED')
+  })
+
   it('카드 가격이 JSON 성인가와 다르면 domMismatch 로 알림(덮어쓰지 않음)', () => {
     const first = (calendar as { eventCalendarList: { tofDe: string; adltFare: number }[] }).eventCalendarList[0]!
     const iso = `${first.tofDe.slice(0, 4)}-${first.tofDe.slice(4, 6)}-${first.tofDe.slice(6, 8)}`
