@@ -20,7 +20,8 @@ import { createRecordingFetch, type RecordedExchange, type SupplierFixtureFile }
 /** 상한·정지로 끝난 회차의 응답(재생 테스트는 안 씀) — 다음 회차가 같은 URL 을 다시 치지 않게 seed 로 쓴다 */
 export const YBTOUR_TAIWAN_GATE_PARTIAL = `${YBTOUR_TAIWAN_GATE_FIXTURE}.partial.json`
 
-export const YBTOUR_GATE_RECORD_CALL_CAP = 4
+/** 총 상한 10 (봉실장 22:12 결정: 22:10 회차가 상한 4에서 정지 → 총 10, 사장님 22:06 '지금그냥해' 범위) */
+export const YBTOUR_GATE_RECORD_CALL_CAP = 10
 export const YBTOUR_GATE_RECORD_GAP_MIN_MS = 4_000
 export const YBTOUR_GATE_RECORD_GAP_MAX_MS = 7_000
 /** 노랑풍선 승인 시간대 13~15시 KST */

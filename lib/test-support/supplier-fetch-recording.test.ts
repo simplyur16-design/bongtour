@@ -27,7 +27,7 @@ const base = { callCap: 4, gapMinMs: 4000, gapMaxMs: 7000, userAgent: 'UA-FIXED'
 
 describe('녹화', () => {
   it('상한 4·고정 UA·같은 URL 재요청은 녹화본', async () => {
-    expect(YBTOUR_GATE_RECORD_CALL_CAP).toBe(4)
+    expect(YBTOUR_GATE_RECORD_CALL_CAP).toBe(10)
     const { f, seen } = fake([200])
     const sleeps: number[] = []
     const r = createRecordingFetch({ ...base, fetchImpl: f, sleep: async (ms) => void sleeps.push(ms), random: () => 0 })
