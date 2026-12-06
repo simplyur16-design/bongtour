@@ -15,6 +15,7 @@ import {
 } from '../common/content'
 import { HOTEL_UNDECIDED_NOTICE_RE } from '../common/stored'
 import { type Got, type RawRef, val, why } from '../common/spec'
+import { ybtourRawDays, ybtourRawMeeting, ybtourRawNotices, type YbtourRawBundle } from './content-raw'
 
 export type YbtourContentDayRow = {
   day: number
@@ -46,6 +47,8 @@ export type YbtourContentRow = {
   resvnotice?: string | null
   idays2?: YbtourContentDayRow[] | null
   ss?: Record<string, unknown> | null
+  /** 1207 수집 러너가 저장한 상세 원문(사진 제거본) — 있으면 일차 식사·호텔과 미팅·최소 인원·인솔자·예약 안내·아동 기준은 원문에서 읽는다 */
+  raw?: YbtourRawBundle | null
 }
 
 const nz = (s: unknown): string => (typeof s === 'string' ? s.trim() : '')
@@ -243,6 +246,7 @@ const notInTyped = (v: unknown, S: RawRef, key: string): Got<string> =>
 
 export function parseYbtourContentFromStored(row: YbtourContentRow): Parse2Content {
   const ss = row.ss ?? {}
+  const rawN = row.raw ? ybtourRawNotices(row.raw) : null
   const inc = lines(row.inc)
   const exc = lines(row.exc)
   const SI: RawRef = { raw: 'db:Product.includedText' }
@@ -251,7 +255,7 @@ export function parseYbtourContentFromStored(row: YbtourContentRow): Parse2Conte
   const mustKnow = Array.isArray(ss.mustKnowItems) ? (ss.mustKnowItems as unknown[]).length : 0
   const meetings = nz(ss.meetingInfoRaw) || nz(ss.meetingPlaceRaw) || nz(ss.meetingNoticeRaw) || nz(ss.meetingFallbackText) || ''
   return {
-    days: daysToContent(row),
+    days: row.raw?.schedule?.scheduleDetail?.length ? ybtourRawDays(row.raw) : daysToContent(row),
     included: mk(inc, SI, '포함사항'),
     excluded: mk(exc, SE, '불포함사항'),
     singleRoom: singleRoom(row, inc, exc),
@@ -260,20 +264,20 @@ export function parseYbtourContentFromStored(row: YbtourContentRow): Parse2Conte
     notices: {
       mustKnow: mustKnow ? val(mustKnow, { raw: 'db:rawMeta.structuredSignals.mustKnowItems' }) : why('NOT_IN_RAW', '꼭 확인 항목 없음'),
       highlight: textGot(row.hlraw, { raw: 'db:Product.highlightPointsRaw' }, '핵심 포인트 없음'),
-      meeting: meetings
+      meeting: row.raw ? ybtourRawMeeting(row.raw) : meetings
         ? val(meetings, { raw: 'db:rawMeta.structuredSignals.meetingInfoRaw' })
         : why('RAW_NOT_STORED', '저장 meeting*Raw 4칸 모두 비어 있음 — 원문 일정 TM 의 meetAirPlace·meetAirTm·meetAirNote(lib/ybtour-register-api-detail.ts:68-70)는 옛 코드가 타입만 두고 읽지 않음, 원문 확인은 상세 원문 수집 뒤', { raw: 'db:rawMeta.structuredSignals.meetingInfoRaw' }),
       optionalNotice: textGot(ss.optionalTourDisplayNoticeFinal, { raw: 'db:rawMeta.structuredSignals.optionalTourDisplayNoticeFinal' }, '선택관광 안내 없음'),
       shoppingNotice: textGot(ss.shoppingNoticeRaw, { raw: 'db:rawMeta.structuredSignals.shoppingNoticeRaw' }, '쇼핑 안내 없음'),
       hotelSummary: textGot(row.hotelsumraw, { raw: 'db:Product.hotelSummaryRaw' }, '호텔 요약 없음'),
-      minimumDeparture: notInTyped(
+      minimumDeparture: rawN ? rawN.minimumDeparture : notInTyped(
         row.mindeptext || (typeof row.mindepcnt === 'number' ? `최소 ${row.mindepcnt}명` : '') || nz(ss.minimumDepartureText) || (typeof ss.minimumDepartureCount === 'number' ? `최소 ${ss.minimumDepartureCount}명` : ''),
         { raw: 'db:Product.minimumDepartureText' },
         'notice·schedule 의 최소 출발 인원',
       ),
-      guideLeader: notInTyped(nz(row.guidetype) || nz(row.leadertype), { raw: 'db:Product.guideTypeRaw' }, '인솔자·가이드 안내'),
-      reservationNotice: notInTyped(row.resvnotice, { raw: 'db:Product.reservationNoticeRaw' }, 'notice.essenInfo·miscInfo 예약 안내'),
-      childAgeBasis: notInTyped('', { raw: 'db:Product' }, '아동·유아 나이 기준'),
+      guideLeader: rawN ? rawN.guideLeader : notInTyped(nz(row.guidetype) || nz(row.leadertype), { raw: 'db:Product.guideTypeRaw' }, '인솔자·가이드 안내'),
+      reservationNotice: rawN ? rawN.reservationNotice : notInTyped(row.resvnotice, { raw: 'db:Product.reservationNoticeRaw' }, 'notice.essenInfo·miscInfo 예약 안내'),
+      childAgeBasis: rawN ? rawN.childAgeBasis : notInTyped('', { raw: 'db:Product' }, '아동·유아 나이 기준'),
     },
   }
 }
