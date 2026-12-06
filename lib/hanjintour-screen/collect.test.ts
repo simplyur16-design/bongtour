@@ -309,23 +309,53 @@ describe('앱이 안 그려진 뼈대 화면(#__nuxt 비어 있음)', () => {
   })
 })
 
-describe('상세 주소로 바로 진입 · 우리가 API 를 따로 부르지 않는다 (content3)', () => {
+describe('메인→목록→상세 경로 복원 · 상품 단위 정지 · 우리가 API 를 따로 부르지 않는다 (content4)', () => {
   const target = { kind: 'hanjin-flight', supplier: 'hanjintour', code: 'KW41C10', productId: 'p', evtNo: 'OP202701010161', departureDate: '2027-01-01' } as const
 
-  it('내용 수집 옵션은 분류 번호 없이 상세 주소만 쓴다(메인·목록 화면을 열지 않음)', async () => {
-    const opts = hanjinContentCollectOptions(target)
-    expect(opts).toEqual({ gdsNo: 'KW41C10', evtNo: 'OP202701010161', dspCtgNo: null, months: 0, schedule: false, contentTabs: true })
-    const fb = fakeBrowser({ status: 200, finalUrl: undefined, text: LONG_MAIN, html: '<html>detail</html>', readySelectors: ['.product-detail'] })
+  it('내용 수집 옵션은 목록에서 확인한 분류 번호를 상세 주소에 넣고(없이 들어가면 한진 페이지가 메인으로 돌려보냄), 상세 못 연 상품은 넘어가는 옵션을 켠다', async () => {
+    const opts = hanjinContentCollectOptions(target, '1000001438')
+    expect(opts).toEqual({ gdsNo: 'KW41C10', evtNo: 'OP202701010161', dspCtgNo: '1000001438', months: 0, schedule: false, contentTabs: true, continueAfterDetailNotRendered: true })
+    const fb = fakeBrowser({ status: 200, text: LONG_MAIN, html: '<html>detail</html>', readySelectors: ['.product-detail'] })
     const s = createHanjintourScreenSession({ launch: async () => fb.browser, pacer: quickPacer(), now: () => NOW })
     await s.collect(opts)
-    // 연 주소는 상세 하나뿐(메인 '/'·목록 displayList 없음), 분류 번호(dspCtgNo) 없음
-    expect(fb.page.gotos).toEqual(['https://i.hanjintravel.com/dp/display/displayDetail?gdsNo=KW41C10&evtNo=OP202701010161'])
+    expect(fb.page.gotos).toEqual(['https://i.hanjintravel.com/dp/display/displayDetail?dspCtgNo=1000001438&gdsNo=KW41C10&evtNo=OP202701010161'])
+  })
+
+  it('상세가 메인으로 넘어가면(detail_not_rendered) 그 상품만 멈춤 기록을 남기고 세션은 다음 상품을 열 수 있다(옵션 켠 경우). 옵션 없으면 예전처럼 세션 전체 정지', async () => {
+    const make = () => fakeBrowser({ status: 200, finalUrl: 'https://i.hanjintravel.com/', text: LONG_MAIN, html: '<html>main</html>', readySelectors: ['.product-detail'] })
+    const on = make()
+    const { puts, sink } = sinkStore()
+    const s1 = createHanjintourScreenSession({ launch: async () => on.browser, pacer: quickPacer(), now: () => NOW, blockSink: sink })
+    const a = await s1.collect({ ...hanjinContentCollectOptions(target, '1000001438') })
+    expect(a.stop?.reason).toBe('detail_not_rendered')
+    expect(a.stop?.artifacts?.length).toBe(3)
+    expect(puts).toHaveLength(3)
+    expect(s1.stopped()).toBeNull()
+    const b = await s1.collect({ ...hanjinContentCollectOptions({ ...target, code: 'KW41285', evtNo: 'OP202704010002' }, '1000001438') })
+    expect(on.page.gotos).toHaveLength(2)
+    expect(b.stop?.reason).toBe('detail_not_rendered')
+    const off = make()
+    const s2 = createHanjintourScreenSession({ launch: async () => off.browser, pacer: quickPacer(), now: () => NOW })
+    await s2.collect({ gdsNo: 'KW41C10', evtNo: 'OP202701010161', dspCtgNo: '1000001438', months: 0, contentTabs: true })
+    const again = await s2.collect({ gdsNo: 'KW41285', months: 0 })
+    expect(again.stop?.reason).toBe('detail_not_rendered')
+    expect(off.page.gotos).toHaveLength(1)
+  })
+
+  it('차단 신호(403)는 옵션을 켜도 세션 전체를 멈춘다', async () => {
+    const fb = fakeBrowser({ status: 403, text: CF, html: `<html><title>Attention Required! | Cloudflare</title>${CF}</html>` })
+    const s = createHanjintourScreenSession({ launch: async () => fb.browser, pacer: quickPacer(), now: () => NOW })
+    const a = await s.collect(hanjinContentCollectOptions(target, '1000001438'))
+    expect(a.stop?.reason).toBe('http_403')
+    const b = await s.collect(hanjinContentCollectOptions({ ...target, code: 'KW41285' }, '1000001438'))
+    expect(b.stop?.reason).toBe('http_403')
+    expect(fb.page.gotos).toHaveLength(1)
   })
 
   it('화면 수집 코드에는 공급사로 직접 요청을 보내는 호출이 없다(주소 열기·화면 요소 누르기·화면이 받은 응답 받아 적기만)', async () => {
     const { readFileSync } = await import('node:fs')
     const BAD = /\bfetch\s*\(|\.request\.(?:get|post|put|fetch|newContext)|APIRequestContext|request\.newContext|\.route\s*\(|\.setExtraHTTPHeaders|XMLHttpRequest|node:https?|from 'axios'|undici|\.evaluate\([^)]*fetch/
-    for (const f of ['lib/hanjintour-screen/collect.ts', 'lib/parse2/recollect/ops-live-1206c-content.ts', 'lib/parse2/recollect/run-1206c-hanjin-content.ts']) {
+    for (const f of ['lib/hanjintour-screen/collect.ts', 'lib/hanjintour-screen/category-resolve.ts', 'lib/parse2/recollect/ops-live-1206c-content.ts', 'lib/parse2/recollect/run-1206c-hanjin-content.ts']) {
       expect(readFileSync(f, 'utf8'), f).not.toMatch(BAD)
     }
     // 응답은 page.on('response') 로 '받기만' 한다
