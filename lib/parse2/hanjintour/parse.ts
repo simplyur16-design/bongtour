@@ -60,6 +60,11 @@ function departureToSpec(d: HanjintourDeparture, src: RawRef, priceSrc: PriceSrc
     child: money(d.childPrice, 'child'),
     infant: money(d.infantPrice, 'infant'),
     eventCode: d.evtNo,
+    airline: d.airline
+      ? val(d.airline, src)
+      : priceSrc.child === 'raw'
+        ? why('NOT_IN_RAW', '행사 목록(event) 응답에 항공사(dpfcArlnNm) 없음', src)
+        : why('RAW_NOT_STORED', '행사 목록(event)은 누른 출발일만 조회(scripts/hanjintour-ingest-pending.ts:146-153)', src),
   }
 }
 

@@ -42,6 +42,8 @@ export type Parse2Departure = {
   child: Got<number>
   infant: Got<number>
   eventCode?: string
+  /** 출발일별 항공사(옛 hanjintour-register.ts:138 carrierName). 행사 목록(event) 응답에 있을 때만 */
+  airline?: Got<string>
 }
 
 export type Parse2Place = { country: Got<string>; city: Got<string>; name: Got<string> }
