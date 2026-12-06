@@ -128,10 +128,37 @@ export function isComposedScheduleBody(body: string): boolean {
 }
 
 /** 일차 JSON → 규격 일차. 장소는 supplierOriginal.items(name=관광지, text=도시 줄) → 없으면 routeText ' - ' 구간. */
+/** 저장 식사 칸이 '조식'·'중식'·'석식' 이름뿐 — 공급사 원문의 포함·불포함(하나투어 mealTypeNm 등)이 빠진 값 (12-07 라이브 1상품 대조 HCZ112270419ACZ 8일차 '조식' vs 원문 '조식 불포함') */
+const BARE_MEAL_LABEL_RE = /^(조식|중식|석식)$/
+
+const normPlace = (x: string) => x.replace(/\([^)]*\)/g, '').replace(/\s+/g, '').toLowerCase()
+
+/**
+ * 저장 일차 제목(routeText 계열) — 원문 items(관광지 이름·도시 줄)에 없는 토큰이 있으면 AMBIGUOUS_IN_RAW.
+ * (12-07 라이브 1상품 대조 HCZ112270419ACZ: 8일차 제목이 1일차 밴쿠버 일정 복사, 2·6·7일차 끝에 '그랜빌 아일랜드' 덧붙음 — 원문엔 없음)
+ */
+export function storedDayTitle(title: string | null | undefined, rawItems: string[] | null, S: RawRef): Got<string> {
+  const t = String(title ?? '').trim()
+  if (!t) return why('NOT_IN_RAW', undefined, S)
+  // 경로형 제목('A - B - C', routeText 복사)만 대조. '·' 합성 제목·문장형 제목은 대조 기준이 없어 그대로 둔다.
+  if (!rawItems || !rawItems.length || !/\s-\s/.test(t)) return val(t, S)
+  const pool = rawItems.map(normPlace).filter(Boolean)
+  const miss = t
+    .split(/\s+-\s+/)
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .filter((tok) => {
+      const n = normPlace(tok)
+      return n && !pool.some((p) => p.includes(n) || n.includes(p))
+    })
+  return miss.length ? why('AMBIGUOUS_IN_RAW', `저장 제목 토큰이 원문 items 에 없음: ${miss.join('·')}`, S) : val(t, S)
+}
+
 export function storedDaysToSpec(
   sch: StoredScheduleDay[] | null | undefined,
   idays: StoredItineraryDay[] | null | undefined,
   countryKey: string | null | undefined,
+  opts?: { titleVsItems?: boolean },
 ): Parse2Day[] {
   const country = countryKey ? val(countryKey, { raw: 'db:Product.countryKey' }) : why<string>('NOT_IN_RAW', 'countryKey 없음')
   return (sch ?? [])
@@ -169,9 +196,13 @@ export function storedDaysToSpec(
       const hotel = String(so?.hotelText ?? d.hotelText ?? iday?.hotel ?? '').trim()
       return {
         day: d.day,
-        title: d.title ? val(d.title, S) : why('NOT_IN_RAW', undefined, S),
+        title: storedDayTitle(d.title, opts?.titleVsItems && items.length ? [...names, ...cities] : null, S),
         body,
-        meals: b || l || dn ? val({ breakfast: b, lunch: l, dinner: dn }, S) : why('NOT_IN_RAW', undefined, S),
+        meals: !(b || l || dn)
+          ? why('NOT_IN_RAW', undefined, S)
+          : [b, l, dn].some((x) => BARE_MEAL_LABEL_RE.test(String(x ?? '').trim()))
+            ? why('RAW_NOT_STORED', `식사 포함·불포함 미저장 — 저장값이 식사 이름만(${[b, l, dn].filter(Boolean).join('/')})`, S)
+            : val({ breakfast: b, lunch: l, dinner: dn }, S),
         hotel: hotel ? val(hotel, S) : why('NOT_IN_RAW', undefined, S),
         places,
         ...(places.length ? {} : { placesReason: so == null && !d.routeText ? ('RAW_NOT_STORED' as const) : ('NOT_IN_RAW' as const) }),
@@ -226,6 +257,7 @@ function legOf(
   src: RawRef,
   unread: string[],
   side: string,
+  legRawLine?: string | null,
 ): Got<Parse2Leg> {
   const F: RawRef = { raw: 'db:rawMeta.flightManualCorrection.final', path: side }
   const has = (l: { flightNo?: string | null; departureTime?: string | null; departureAirport?: string | null } | null | undefined) =>
@@ -239,8 +271,14 @@ function legOf(
       : why('NOT_IN_RAW', `저장 항공 ${side} 비어 있음·원문 편명 없음`, src)
   }
   const g = (v: string | null | undefined, p: string): Got<string> => (v ? val(v, { ...S, path: `${side} ${p}` }) : why('NOT_IN_RAW', undefined, S))
-  const at = (date: string | null | undefined, time: string | null | undefined, p: string): Got<string> =>
-    time ? val(date ? `${date} ${time}` : time, { ...S, path: `${side} ${p}` }) : date ? val(date, { ...S, path: `${side} ${p}` }) : why('NOT_IN_RAW', undefined, S)
+  // 저장 날짜 '2026-06-05 (금)'·'2026.06.05' → 'YYYY-MM-DD' (요일 괄호만 뗌, 값 변경 없음)
+  const dnorm = (d: string | null | undefined) => (d ? d.replace(/\s*\([^)]*\)\s*$/, '').replace(/^(\d{4})\.(\d{2})\.(\d{2})$/, '$1-$2-$3') : d)
+  const at = (date0: string | null | undefined, time: string | null | undefined, p: string): Got<string> => {
+    const date = dnorm(date0)
+    return time ? val(date ? `${date} ${time}` : time, { ...S, path: `${side} ${p}` }) : date ? val(date, { ...S, path: `${side} ${p}` }) : why('NOT_IN_RAW', undefined, S)
+  }
+  // 구간 편명이 비었을 때 같은 구간 원문 줄(flightStructured.debug.selectedOutRaw/InRaw, 예 '출발 : … VN0409총 10시간')의 편명 (12-07 전수 AVP241260605VNB)
+  const rawLineNo = String(legRawLine ?? '').match(/(?<![A-Za-z0-9])((?:[A-Z]{2}|[A-Z][0-9]|[0-9][A-Z])\d{3,4})(?![0-9])/)?.[1] ?? null
   const code = (name: string | null | undefined, c: string | null | undefined) => (c ? `${name ?? ''}(${c})` : name)
   const ap = (k: 'departure' | 'arrival') =>
     useFinal ? (final as StoredManualLeg)[`${k}Airport`] : code((leg as StoredFlightLeg)[`${k}Airport`], (leg as StoredFlightLeg)[`${k}AirportCode`])
@@ -248,7 +286,9 @@ function legOf(
     {
       flightNo: L!.flightNo
         ? val(L!.flightNo, { ...S, path: `${side} flightNo` })
-        : unread.length
+        : !useFinal && rawLineNo
+          ? val(rawLineNo, { ...src, path: `${side} debug.selected${side === '가는편' ? 'Out' : 'In'}Raw` })
+          : unread.length
           ? why('RAW_HAS_VALUE_PARSED_EMPTY', `원문 편명 ${unread.join(',')} ${side} 판정 실패`, src)
           : why('NOT_IN_RAW', '저장 원문에 편명 없음(시각·공항만)', S),
       airline: (useFinal && final?.airline) ? val(final.airline, F) : airline ? val(airline, { raw: 'db:rawMeta.flightStructured.airlineName' }) : why('NOT_IN_RAW', undefined, S),
@@ -275,8 +315,8 @@ export function storedFlightsToSpec(
   const unread = tokens.filter((t) => t !== outNo && t !== backNo)
   const airline = fs?.airlineName ?? fallbackAirline
   return {
-    out: legOf(fs?.outbound, manual?.outbound?.final, airline, src, outNo ? [] : unread, '가는편'),
-    back: legOf(fs?.inbound, manual?.inbound?.final, airline, src, backNo ? [] : unread, '오는편'),
+    out: legOf(fs?.outbound, manual?.outbound?.final, airline, src, outNo ? [] : unread, '가는편', fs?.debug?.selectedOutRaw),
+    back: legOf(fs?.inbound, manual?.inbound?.final, airline, src, backNo ? [] : unread, '오는편', fs?.debug?.selectedInRaw),
   }
 }
 
