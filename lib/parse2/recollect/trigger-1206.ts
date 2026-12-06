@@ -8,6 +8,12 @@
  */
 import type { PrismaClient } from '@prisma/client'
 import { createRecollectGuard } from '@/lib/parse2/recollect/guard'
+import {
+  isRecollect1206OwnerContext,
+  markRecollect1206Active,
+  runAsRecollect1206Owner,
+  waitRecollect1206End,
+} from '@/lib/parse2/recollect/active-1206'
 import { runRecollect1206, RECOLLECT_1206_RUN_ID, type RecollectOps, type RecollectReport } from '@/lib/parse2/recollect/run-1206'
 
 export const RECOLLECT_1206_REQUEST_KEY = `${RECOLLECT_1206_RUN_ID}:request`
@@ -40,16 +46,23 @@ export async function tickRecollect1206(
   }
 
   const original = deps?.fetchImpl ?? globalThis.fetch.bind(globalThis)
-  const guard = createRecollectGuard({ fetchImpl: original })
+  // 실행 동안 다른 정기 수집은 틱 입구에서 다음 회차로 미루고(active-1206.ts), 이미 나가던 요청은 끝까지 붙잡는다
+  const guard = createRecollectGuard({
+    fetchImpl: original,
+    isOwner: isRecollect1206OwnerContext,
+    waitNonOwner: waitRecollect1206End,
+  })
+  const endActive = markRecollect1206Active()
   const swap = deps?.swapGlobalFetch !== false
   const prevGlobal = globalThis.fetch
   // 하나·모두·참좋은·노랑 수집 함수는 전역 fetch 를 쓴다 — 실행 동안만 공급사 호스트 요청을 guard 로 보낸다(다른 호스트는 그대로 통과).
   if (swap) globalThis.fetch = guard.fetch
   try {
-    const report = await runRecollect1206(opsFactory(), guard)
+    const report = await runAsRecollect1206Owner(() => runRecollect1206(opsFactory(), guard))
     return { ran: true, report }
   } finally {
     if (swap) globalThis.fetch = prevGlobal
+    endActive()
     await db.scraperSupplierState.update({
       where: { supplierKey: RECOLLECT_1206_RUN_KEY },
       data: { lastFinishedAt: new Date() },

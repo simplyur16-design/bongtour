@@ -53,6 +53,12 @@ export type RecollectGuardDeps = {
   random?: () => number
   now?: () => Date
   httpCap?: number
+  /**
+   * 재수집 본 작업의 요청인지(lib/parse2/recollect/active-1206.ts AsyncLocalStorage). 없으면 모든 공급사 요청을 재수집 요청으로 본다.
+   * false 인 요청(같은 시각에 이미 돌던 정기 수집)은 세지 않고 waitNonOwner() 가 풀릴 때까지 붙잡았다가 원래 fetch 로 보낸다.
+   */
+  isOwner?: () => boolean
+  waitNonOwner?: () => Promise<void>
 }
 
 function requestUrl(input: Parameters<typeof fetch>[0]): string {
@@ -68,6 +74,7 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
   const cap = deps.httpCap ?? RECOLLECT_HTTP_HARD_CAP
   let chain: Promise<unknown> = Promise.resolve()
   let calls = 0
+  let held = 0
   let lastEndMs = 0
   let stopped: { reason: RecollectStopReason; url: string } | null = null
   const log: RecollectHttpLogRow[] = []
@@ -115,6 +122,11 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
   const guardedFetch: typeof fetch = (input, init) => {
     const url = requestUrl(input)
     if (!isRecollectSupplierHost(url)) return deps.fetchImpl(input, init)
+    if (deps.isOwner && !deps.isOwner()) {
+      held += 1
+      const wait = deps.waitNonOwner ?? (() => Promise.resolve())
+      return wait().then(() => deps.fetchImpl(input, init))
+    }
     const p = chain.then(() => one(input, init))
     chain = p.catch(() => undefined)
     return p
@@ -123,6 +135,8 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
   return {
     fetch: guardedFetch,
     callCount: () => calls,
+    /** 실행 동안 붙잡았던 다른 정기 작업 요청 수(재수집 요청 수에 안 들어감) */
+    heldCount: () => held,
     stopped: () => stopped,
     log: () => [...log],
     /** 작업 하나가 끝날 때 그 작업 동안 받은 원문을 넘기고 비운다 */
