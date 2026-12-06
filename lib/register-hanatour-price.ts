@@ -83,6 +83,25 @@ function krwAmountsFromSegmentSkippingFuel(segment: string): number[] {
 }
 
 /**
+ * 기본상품 한 줄에 '성인 N원 아동 N원 유아 N원' 처럼 라벨이 붙어 있으면 라벨 그대로 3슬롯을 읽는다.
+ * 아동가가 성인가와 같아도(예: 성인 899,000원 아동 899,000원 유아 150,000원) 아동 칸을 건너뛰지 않는다 —
+ * 연속 같은 값을 하나로 합치던 옛 경로는 아동=성인일 때 아동 칸에 유아 값을 넣었다(12-07 하나 아동가 14상품·254행).
+ * 라벨이 없으면 null → 기존 순서 기반 경로를 그대로 쓴다.
+ */
+export function labeledBasicThreeSlotsFromSegment(segment: string): HanatourThreeSlotExtract | null {
+  const pick = (label: string): number | null => {
+    const m = segment.match(new RegExp(`${label}\\s*[:：]?\\s*([\\d,]{2,14})\\s*원`))
+    if (!m?.[1]) return null
+    const n = Number(m[1].replace(/,/g, ''))
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : null
+  }
+  const adultPrice = pick('성인')
+  const childPrice = pick('아동')
+  if (adultPrice == null || childPrice == null) return null
+  return { adultPrice, childPrice, infantPrice: pick('유아') }
+}
+
+/**
  * 「기본상품」 행에서만 성인·아동·유아 3슬롯 추출.
  * 현지합류 다음 줄·1인 객실 줄로 흘러가며 섞이는 것을 막는다.
  */
@@ -121,6 +140,8 @@ export function extractBasicProductThreeSlotsFromBlob(blob: string): HanatourThr
     if (end < 200) end = Math.min(fromKw.length, 2400)
     fromKw = fromKw.slice(0, Math.max(end, 200))
   }
+  const labeledSlots = labeledBasicThreeSlotsFromSegment(fromKw)
+  if (labeledSlots) return labeledSlots
   const rawSeq = krwAmountsFromSegmentSkippingFuel(fromKw)
   const dedupeConsecutive = (nums: number[]): number[] => {
     const out: number[] = []
@@ -224,6 +245,8 @@ function extractHanatourProductPriceTableKrw(blob: string): HanatourThreeSlotExt
       if (end < 200) end = Math.min(tail.length, 2400)
       scanBl = tail.slice(0, Math.max(end, 200))
     }
+    const labeledLegacy = labeledBasicThreeSlotsFromSegment(scanBl)
+    if (labeledLegacy) return labeledLegacy
     const dedupeConsecutiveNums = (nums: number[]): number[] => {
       const o: number[] = []
       for (const n of nums) {
