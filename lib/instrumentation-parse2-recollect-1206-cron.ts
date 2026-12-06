@@ -78,6 +78,13 @@ async function tickParse2Recollect1206Cron() {
     if (r5.ran) {
       console.log('[parse2-recollect-1206-cron] 1207 ybtour content done', { jobsRun: r5.report.jobsRun, httpCalls: r5.report.httpCalls, stop: r5.report.stop?.reason ?? null, counts: r5.report.counts })
     }
+    // 모두투어 내용 전용(요청 행 parse2-recollect-1207-modetour-content:request 가 있을 때만, 평생 1번, DB 는 실행 행만)
+    const { tickRecollect1207ModetourContent } = await import('@/lib/parse2/recollect/trigger-1207-modetour-content')
+    const { createLiveModetourContentOps } = await import('@/lib/parse2/recollect/ops-live-1207-modetour-content')
+    const r6 = await tickRecollect1207ModetourContent(prisma, (httpCalls) => createLiveModetourContentOps(prisma, httpCalls))
+    if (r6.ran) {
+      console.log('[parse2-recollect-1206-cron] 1207 modetour content done', { jobsRun: r6.report.jobsRun, httpCalls: r6.report.httpCalls, stop: r6.report.stop?.reason ?? null, counts: r6.report.counts })
+    }
   } catch (e) {
     console.error('[parse2-recollect-1206-cron] error', e instanceof Error ? e.message : String(e))
   } finally {
