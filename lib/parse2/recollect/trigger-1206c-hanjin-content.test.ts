@@ -71,9 +71,9 @@ describe('한진 내용 전용 수집 실행기 (공급사 요청·DB 상품 쓰
     expect(targets.map((t) => t.code)).not.toContain('KW41B17')
     expect(targets.length).toBe(5)
   })
-  it('일회용 키는 content4(content2 03:25 empty_screen·content3 03:55 detail_not_rendered 로 닫혀 못 씀), 대상 5개는 그대로, 정기 수집 미루기 표시 키도 같은 이름', () => {
-    expect(RECOLLECT_1206C_HANJIN_CONTENT.requestKey).toBe('parse2-recollect-1206c-hanjin-content4:request')
-    expect(RECOLLECT_1206C_HANJIN_CONTENT.runKey).toBe('parse2-recollect-1206c-hanjin-content4:run')
+  it('일회용 키는 content5(content2 03:25 empty_screen·content3 03:55 detail_not_rendered 로 닫혀 못 씀), 대상 5개는 그대로, 정기 수집 미루기 표시 키도 같은 이름', () => {
+    expect(RECOLLECT_1206C_HANJIN_CONTENT.requestKey).toBe('parse2-recollect-1206c-hanjin-content5:request')
+    expect(RECOLLECT_1206C_HANJIN_CONTENT.runKey).toBe('parse2-recollect-1206c-hanjin-content5:run')
     expect(RECOLLECT_1206C_HANJIN_CONTENT.runKey).toBe(RECOLLECT_1206C_HANJIN_CONTENT_RUN_STATE_KEY)
     expect(targets.map((t) => t.code).sort()).toEqual(['KW41285', 'KW41B02', 'KW41C10', 'KW42678', 'KW42693'])
   })
