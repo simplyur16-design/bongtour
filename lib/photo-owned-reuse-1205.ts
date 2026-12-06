@@ -3,7 +3,7 @@
  * 다른 상품 일정 칸에 이미 들어가 있는 우리 저장소(NCLOUD) 사진 중, 자동 채움 관문을 통과해 방문지 근거(sight·sightMatch)가
  * 기록된 것만 같은 방문지 빈칸 후보로 돌려준다. 새 외부 호출 없음(저장본 측정만).
  * - 출처 표기 의무 없는 출처만: Pexels·Pixabay·CC0(PDM 포함). Unsplash·Wikimedia·CC BY·AI·공급사 원본은 제외.
- * - 원본 페이지 주소(originalLink)가 없는 사진은 제외(12/05 18:18 '출처하고 내용들 다').
+ * - 원본 페이지 주소가 비어도 가진 사진은 쓴다(사장님 2026-12-05 22:47 정정 — 12/05 18:18 기준은 새로 가져오는 사진에만).
  * - 판정은 호출 측 관문(evaluateAutofillCandidate·흑백·용량)을 그대로 거친다 — 여기서 완화하지 않는다.
  * REGRESSION-FREEZE[photo-owned-first-1205]: 다른 상품 일정의 같은 방문지 저장본 재사용(출처 표기 불필요·원본 페이지 있는 것만) — manifest
  */
@@ -25,6 +25,9 @@ export type OwnedPhotoEntry = {
   externalId: string | null
   sight: string
   sightMatch: string
+  /** 저장된 출처 메타(있으면). 재사용할 때 같이 넘겨 게이트가 같은 근거를 본다 */
+  title?: string | null
+  tags?: string[]
 }
 
 const OUR_STORAGE_RE = /^https:\/\/kr\.object\.ncloudstorage\.com\/bongtour\//i
@@ -44,6 +47,15 @@ export function ownedOriginOf(source: unknown, originalLink: string): OwnedPhoto
   }
   if (s === 'pexels' && host === 'pexels.com') return 'Pexels'
   if (s === 'pixabay' && host === 'pixabay.com') return 'Pixabay'
+  // 풀 재사용으로 저장된 칸(source 'PhotoPool')은 원본 페이지 호스트로 원 출처를 정한다(12/06: 47칸이 재사용 목록에서 빠지던 것)
+  if (s === 'photopool' && host === 'pexels.com') return 'Pexels'
+  if (s === 'photopool' && host === 'pixabay.com') return 'Pixabay'
+  // 원본 주소가 비어 있는 가진 사진: 저장된 출처 이름이 표기 불필요 출처일 때만(사장님 2026-12-05 22:47)
+  if (!originalLink.trim()) {
+    if (s === 'pexels') return 'Pexels'
+    if (s === 'pixabay') return 'Pixabay'
+    if (s === 'cc0') return 'CC0'
+  }
   // CC0 는 Openverse(cc0·pdm, wikimedia 제외) 단계에서만 저장된다. Wikimedia 원본은 아래 차단 판정이 다시 거른다.
   if (s === 'cc0' && host && !/wikimedia|wikipedia/.test(host)) return 'CC0'
   return null
@@ -73,7 +85,9 @@ export function buildOwnedPhotoIndex(rows: ReadonlyArray<{ id: string; schedule:
       const src = r.imageSource && typeof r.imageSource === 'object' ? (r.imageSource as Record<string, unknown>) : null
       if (!src) continue
       const originalLink = str(src.originalLink) || str(r.imageSourcePageUrl)
-      if (!isPhotoPageLink(originalLink)) continue
+      // 원본 주소가 비어도 가진 사진은 쓴다(사장님 2026-12-05 22:47). 값이 있는데 사진 페이지 주소가 아니면(도메인만 등) 제외.
+      // REGRESSION-FREEZE[pending-heal-sources-1206]: 가진 사진은 원본 주소 없어도 재사용 — manifest
+      if (originalLink && !isPhotoPageLink(originalLink)) continue
       const sight = str(src.sight)
       const sightMatch = str(src.sightMatch)
       if (!sight || !sightMatch) continue
@@ -91,6 +105,8 @@ export function buildOwnedPhotoIndex(rows: ReadonlyArray<{ id: string; schedule:
         externalId: str(src.externalId) || null,
         sight,
         sightMatch,
+        title: str(src.title) || null,
+        tags: Array.isArray(src.tags) ? src.tags.filter((x): x is string => typeof x === 'string') : [],
       })
     }
   }
@@ -115,7 +131,8 @@ export function ownedCandidatesForSight(index: readonly OwnedPhotoEntry[], sight
       photographer: e.photographer,
       originalLink: e.originalLink,
       altText: [e.sightMatch, e.sight, sourcePageEvidenceText(e.originalLink)].filter(Boolean).join(' '),
-      title: null,
+      title: e.title ?? null,
+      ...(e.tags && e.tags.length > 0 ? { tags: e.tags } : {}),
       storedBytes: null,
     })
   }

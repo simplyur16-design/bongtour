@@ -14,6 +14,7 @@ import { photoIsBannedSource } from '@/lib/photo-banned-source-1129'
 import { planDayPhotoSave } from '@/lib/photo-day-save-gate-1128'
 import type { PhotoException } from '@/lib/photo-exception-list'
 import { shouldSkipItemForOverallCap } from '@/lib/photo-run-order-cap-1129'
+import { coverPhotoGateTrial, dayPhotoGateTrial } from '@/lib/photo-gate-trial-1206'
 
 export const HEAL_MAX_SLOTS_PER_PRODUCT = 8
 
@@ -217,6 +218,8 @@ export async function healBlockedSlots(input: HealInput, deps: HealDeps): Promis
         usage: deps.usage,
         exclude,
         origin: 'heal',
+        // REGRESSION-FREEZE[pending-heal-gate-trial-1206]: 게이트가 대표 칸을 다시 막을 사진은 넣지 않는다 — manifest
+        gateTrial: (ph) => coverPhotoGateTrial({ productId: input.productId, destinationTerms: input.destinationTerms, placeLabel: cover?.placeLabel ?? null, photo: ph }).map((b) => b.reason),
       })
       if (!res.ok) {
         await addException({ ...res.exception, detail: `${reasonText}; ${res.exception.detail}` })
@@ -369,6 +372,8 @@ export async function healBlockedSlots(input: HealInput, deps: HealDeps): Promis
       usage: deps.usage,
       exclude,
       origin: 'heal',
+      // REGRESSION-FREEZE[pending-heal-gate-trial-1206]: 그 일차에 넣었을 때 게이트가 다시 막을 사진(출처 메타 불일치 등)은 넣지 않는다 — manifest
+      gateTrial: (ph) => dayPhotoGateTrial({ productId: input.productId, destinationTerms: input.destinationTerms, schedule: result.schedule, day, photo: ph }).map((b) => b.reason),
     })
     if (!res.ok) {
       await addException({ ...res.exception, detail: `${reasonText}; ${res.exception.detail}` })

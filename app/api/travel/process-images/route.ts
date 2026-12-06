@@ -103,6 +103,7 @@ import { AUTOFILL_COVER_MAX_BYTES, AUTOFILL_DAY_MAX_BYTES, photoIdentityKeys } f
 import { coverSearchSights, scheduleOtherDaysText, scheduleRowSupplierText, sightProfile, sightSearchQueries } from '@/lib/photo-autofill-sight'
 import { isSupplierPhotoSource, isSupplierPhotoUrl } from '@/lib/thumbnail-pick'
 import { createLiveAcquireDeps } from '@/lib/photo-autofill-live-deps'
+import { dayPhotoGateTrial } from '@/lib/photo-gate-trial-1206'
 import { createOwnedPhotoLookup } from '@/lib/photo-owned-reuse-1205'
 import { loadPublicPhotoUsageCached } from '@/lib/photo-autofill-public-usage'
 import { destinationTermsOf } from '@/lib/photo-gate-runner'
@@ -180,6 +181,9 @@ type PhotoResult = {
   query?: string
   filledAt?: string
   via?: string
+  /** 후보 판정에 쓴 출처 메타(원본 제목·태그) — 등록 게이트가 같은 근거를 읽는다(12/06, 화면 표기 없음) */
+  title?: string | null
+  tags?: string[]
 }
 
 type ItineraryRowLite = {
@@ -1309,6 +1313,9 @@ export async function POST(req: Request) {
             usage: strictPublicUsage!,
             exclude,
             origin: 'autofill',
+            // REGRESSION-FREEZE[pending-heal-gate-trial-1206]: 넣은 뒤 등록 게이트가 다시 불일치로 막을 사진은 채우지 않는다 — manifest
+            gateTrial: (ph) =>
+              dayPhotoGateTrial({ productId: String(product.id), destinationTerms: strictTerms.terms, schedule: JSON.stringify(workingSchedule), day: dayNum, photo: ph }).map((b) => b.reason),
           },
           strictDeps!,
         ), { productId: String(product.id), day: dayNum, kind: 'day', sight: plan.sights[0] ?? (sched?.imageKeyword?.trim() || null), origin: 'autofill' })
@@ -1330,6 +1337,8 @@ export async function POST(req: Request) {
           query: res.photo.query,
           filledAt: res.photo.filledAt,
           via: res.photo.via,
+          title: res.photo.title,
+          tags: res.photo.tags,
         }
         strictAdopt(adopted, 'day')
         keywordUsed = res.photo.sight
@@ -1703,6 +1712,8 @@ export async function POST(req: Request) {
               ...(photo.query ? { query: photo.query } : {}),
               ...(photo.filledAt ? { filledAt: photo.filledAt } : {}),
               ...(photo.via ? { via: photo.via } : {}),
+              ...(photo.title ? { title: photo.title } : {}),
+              ...(photo.tags && photo.tags.length > 0 ? { tags: photo.tags } : {}),
               ...(photo.aiLabel ? photo.aiLabel : {}),
             }
           : item.imageSource,

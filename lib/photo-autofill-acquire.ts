@@ -99,12 +99,41 @@ export type AcquireInput = {
   exclude?: ReadonlySet<string>
   maxCandidates?: number
   origin: PhotoExceptionOrigin
+  /**
+   * 넣기 전 등록 게이트 시험 판정(lib/photo-gate-trial-1206). 후보를 그 칸에 넣었을 때 게이트가 남길 차단 사유를 돌려준다(빈 배열=통과).
+   * 저장 전(후보 메타)과 저장 후(저장본 메타) 두 번 본다. 없으면 생략.
+   * REGRESSION-FREEZE[pending-heal-gate-trial-1206]: 게이트가 다시 막을 사진은 넣지 않는다 — manifest
+   */
+  gateTrial?: (photo: GateTrialPhoto) => readonly string[]
+}
+
+/** 게이트 시험 판정에 넘기는 사진(ReplacementPhoto 와 같은 모양) */
+export type GateTrialPhoto = {
+  url: string
+  source: string
+  photographer: string
+  originalLink: string
+  externalId?: string
+  sight: string
+  matched: string
+  title: string | null
+  tags: string[]
+}
+
+/** 후보의 출처 메타(제목·태그) — 저장해서 게이트가 같은 근거를 읽게 한다 */
+function candidateTitle(c: Pick<AutofillCandidate, 'title'>): string | null {
+  const t = String(c.title ?? '').trim()
+  return t ? t.slice(0, 200) : null
+}
+function candidateTags(c: AutofillCandidate): string[] {
+  const raw = (c as { tags?: unknown }).tags
+  return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim()).slice(0, 30) : []
 }
 
 export type AcquireOk = {
   ok: true
   /** license·filledAt: 넣는 사진의 내부 기록(화면 출처 표기 없음, 사장님 12/05 18:18 '출처하고 내용들 다') */
-  photo: AcquireCommitOk & { sight: string; matched: string; query: string; via: AcquireTried['tier']; license: string; filledAt: string }
+  photo: AcquireCommitOk & { sight: string; matched: string; query: string; via: AcquireTried['tier']; license: string; filledAt: string; title: string | null; tags: string[] }
   tried: AcquireTried[]
 }
 export type AcquireFail = {
@@ -117,6 +146,16 @@ export type AcquireFail = {
 export type AcquireResult = AcquireOk | AcquireFail
 
 const MAX_SIGHTS_PER_SLOT = 2
+
+/** 'A B / 묘사 / 구도' → 첫 구간 'A B' 를 맨 앞 검색어로, 꼬리를 붙인 전체 검색어는 뺀다(첫 구간이 4자 미만이면 그대로). */
+export function slashHeadFirst(sight: string, queries: readonly string[]): string[] {
+  const parts = String(sight ?? '').split('/').map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  if (parts.length < 2 || parts[0].length < 4 || /[가-힣]/.test(parts[0])) return [...queries]
+  const head = parts[0]
+  const full = parts.join(' ').toLowerCase()
+  const rest = queries.filter((q) => q.trim().toLowerCase() !== head.toLowerCase() && q.replace(/\s+/g, ' ').trim().toLowerCase() !== full)
+  return [head, ...rest]
+}
 
 /** 원본 페이지 주소(내부 기록). 없으면 '' — 이런 사진은 쓰지 않는다(12/05 18:18). */
 export function candidateOriginalLink(c: Pick<AutofillCandidate, 'originalLink' | 'pageUrl'>): string {
@@ -216,8 +255,10 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
         bump('excluded')
         continue
       }
-      // 원본 페이지 주소가 없는 사진(풀 재사용 포함)은 쓰지 않는다 — 사장님 2026-12-05 18:18 '출처하고 내용들 다'
-      if (!candidateOriginalLink(c)) {
+      // 원본 페이지 주소가 없는 사진은 새로 가져오는 것만 쓰지 않는다 — 사장님 2026-12-05 18:18 '출처하고 내용들 다'.
+      // 이미 가진 사진(다른 상품 저장본)은 원본 주소가 비어도 쓴다(사장님 2026-12-05 22:47 정정, 장소 일치는 관문이 본다).
+      // REGRESSION-FREEZE[pending-heal-sources-1206]: 가진 사진(owned)은 원본 주소 없어도 후보 — manifest
+      if (tier !== 'owned' && !candidateOriginalLink(c)) {
         bump('no_original_link')
         tried.push({ tier, query, id: c.id, outcome: 'rejected', reasons: ['no_original_link'] })
         continue
@@ -235,6 +276,24 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
         for (const r of verdict.reasons) bump(r)
         tried.push({ tier, query, id: c.id, outcome: 'rejected', reasons: verdict.reasons })
         continue
+      }
+      if (input.gateTrial) {
+        const gateReasons = input.gateTrial({
+          url: c.url,
+          source: String(c.poolOriginSource || c.source),
+          photographer: String(c.photographer ?? ''),
+          originalLink: candidateOriginalLink(c),
+          ...(c.id ? { externalId: c.id } : {}),
+          sight: sightLabel,
+          matched: verdict.matched ?? sightLabel,
+          title: candidateTitle(c),
+          tags: candidateTags(c),
+        })
+        if (gateReasons.length > 0) {
+          for (const r of gateReasons) bump(`gate_${r}`)
+          tried.push({ tier, query, id: c.id, outcome: 'rejected', reasons: gateReasons.map((r) => `gate_${r}`) })
+          continue
+        }
       }
       passing.push({ candidate: c, matched: verdict.matched })
     }
@@ -276,7 +335,7 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
       // 저장본이 다른 원본(다른 id)인데 원본 주소가 없으면 후보 주소를 빌려 쓰지 않는다
       const otherOriginal = !!String(res.externalId || '').trim() && !!String(p.candidate.id || '').trim() && String(res.externalId) !== String(p.candidate.id)
       const keptLink = resLink || (otherOriginal ? '' : candidateOriginalLink(p.candidate))
-      if (!keptLink) {
+      if (!keptLink && tier !== 'owned') {
         bump('stored_no_original_link')
         tried.push({ tier, query, id: p.candidate.id, outcome: 'stored_rejected', reasons: ['no_original_link'] })
         continue
@@ -293,6 +352,24 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
       const prevId = String(p.candidate.id || '').trim()
       const storedId = String(res.externalId || '').trim()
       const swapped = (storedLink && prevLink && storedLink !== prevLink) || (storedId && prevId && storedId !== prevId)
+      const meta = swapped ? { title: null as string | null, tags: [] as string[] } : { title: candidateTitle(p.candidate), tags: candidateTags(p.candidate) }
+      if (input.gateTrial) {
+        const gateReasons = input.gateTrial({
+          url: res.url,
+          source: res.source,
+          photographer: String(res.photographer || p.candidate.photographer || ''),
+          originalLink: keptLink,
+          ...(res.externalId ? { externalId: res.externalId } : {}),
+          sight: sightLabel,
+          matched: p.matched ?? sightLabel,
+          ...meta,
+        })
+        if (gateReasons.length > 0) {
+          for (const r of gateReasons) bump(`stored_gate_${r}`)
+          tried.push({ tier, query, id: p.candidate.id, outcome: 'stored_rejected', reasons: gateReasons.map((r) => `gate_${r}`) })
+          continue
+        }
+      }
       if (swapped) {
         const storedVerdict = evaluateAutofillCandidate({
           candidate: {
@@ -316,10 +393,10 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
           continue
         }
         tried.push({ tier, query, id: p.candidate.id, outcome: 'adopted', reasons: [] })
-        return { ok: true, tried, photo: { ...res, originalLink: keptLink, photographer: String(res.photographer || p.candidate.photographer || ''), sight: sightLabel, matched: storedVerdict.matched ?? p.matched ?? sightLabel, query, via: tier, license: photoLicenseOf(res.source, p.candidate), filledAt: (deps.now?.() ?? new Date()).toISOString() } }
+        return { ok: true, tried, photo: { ...res, originalLink: keptLink, photographer: String(res.photographer || p.candidate.photographer || ''), sight: sightLabel, matched: storedVerdict.matched ?? p.matched ?? sightLabel, query, via: tier, license: photoLicenseOf(res.source, p.candidate), filledAt: (deps.now?.() ?? new Date()).toISOString(), ...meta } }
       }
       tried.push({ tier, query, id: p.candidate.id, outcome: 'adopted', reasons: [] })
-      return { ok: true, tried, photo: { ...res, originalLink: keptLink, photographer: String(res.photographer || p.candidate.photographer || ''), sight: sightLabel, matched: p.matched ?? sightLabel, query, via: tier, license: photoLicenseOf(res.source, p.candidate), filledAt: (deps.now?.() ?? new Date()).toISOString() } }
+      return { ok: true, tried, photo: { ...res, originalLink: keptLink, photographer: String(res.photographer || p.candidate.photographer || ''), sight: sightLabel, matched: p.matched ?? sightLabel, query, via: tier, license: photoLicenseOf(res.source, p.candidate), filledAt: (deps.now?.() ?? new Date()).toISOString(), ...meta } }
     }
     return null
   }
@@ -358,7 +435,9 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
     }
     // REGRESSION-FREEZE[photo-source-order-1127]: 사장님 2026-11-28 20:13·20:16(R03-25·R03-26)으로 순서 갱신 — 풀 → Pexels → Pixabay → Openverse(cc0·pdm). AI 생성 없음 — manifest
     const queries = sightSearchQueries(sight)
-    const queriesWithNative = sightSearchQueriesWithNative(sight)
+    // imageKeyword 의 '/ 묘사 / 구도' 꼬리('Bow Falls Banff / river cascade / wide angle')는 검색어에서 뗀다 — 꼬리까지 넣으면 Pixabay 장소 낱말 전부 일치 조건에 걸려 0건(12/06 추적).
+    // 판정(sightProfile)은 그대로 원래 이름으로 한다. REGRESSION-FREEZE[pending-heal-sources-1206]: 첫 구간 검색어 우선 — manifest
+    const queriesWithNative = slashHeadFirst(sight, sightSearchQueriesWithNative(sight))
     const stockRound = async (tier: StockTier): Promise<AcquireOk | 'cap' | null> => {
       const off = deps.stockOffReason?.(tier) ?? null
       if (off) {
@@ -450,7 +529,9 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
   // REGRESSION-FREEZE[no-ai-photo-1127] / PHOTO-RULES 5: Gemini·AI 생성 금지. 실사진을 다 돌고도 못 찾으면 빈칸(no_real_photo) — manifest
   if (lastSight && input.kind !== 'cover') limitNotes.add(NO_REAL_PHOTO_NOTE)
 
-  const limit = [...limitNotes].find((n) => n !== 'candidate_cap' && n !== '생성 대상' && n !== NO_REAL_PHOTO_NOTE) ?? null
+  // Pexels 는 일시중지·한도로 부르지도 않았으므로 후보 0건의 사유가 아니다(12/06 추적: 후보 0건이 전부 'pexels_limit' 로 보이던 것).
+  // REGRESSION-FREEZE[pending-heal-sources-1206]: 후보 0건 사유는 실제로 부른 출처 기준(no_candidates) — manifest
+  const limit = [...limitNotes].find((n) => n !== 'candidate_cap' && n !== '생성 대상' && n !== NO_REAL_PHOTO_NOTE && n !== 'pexels_limit' && n !== 'pexels_paused') ?? null
   const reason = limitNotes.has('생성 대상')
     ? '생성 대상'
     : !anyCandidate
