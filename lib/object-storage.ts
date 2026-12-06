@@ -229,6 +229,29 @@ export async function uploadStorageObjectRaw(params: {
   return { objectKey: key, publicUrl, bucket }
 }
 
+/**
+ * 비공개(ACL 없음 = private) 업로드 — 공급사 원문·재수집 백업처럼 공개 URL이 필요 없는 자료용.
+ * 반환에 공개 URL 을 넣지 않는다.
+ */
+export async function uploadStorageObjectPrivate(params: {
+  objectKey: string
+  body: Buffer
+  contentType: string
+}): Promise<{ objectKey: string; bucket: string }> {
+  const { bucket } = getObjectStorageEnv()
+  const key = params.objectKey.replace(/^\/+/, '')
+  const client = getS3Client()
+  await client.send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Body: params.body,
+      ContentType: params.contentType,
+    }),
+  )
+  return { objectKey: key, bucket }
+}
+
 export async function removeStorageObject(objectKey: string): Promise<void> {
   const { bucket } = getObjectStorageEnv()
   const key = objectKey.replace(/^\/+/, '')
