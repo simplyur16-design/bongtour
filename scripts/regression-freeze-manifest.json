@@ -38115,6 +38115,45 @@
           ]
         }
       ]
+    },
+    {
+      "id": "empty-paren-display-1208",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "사장님 2026-12-08 01:24 「빈 괄호는 화면 표시 코드에서 지우게 해」 — 저장된 빈 괄호 \"( )\"는 공개 상세 출력 직전에만 지우고(DB·캐시 불변) 내용 있는 괄호는 그대로 둔다. 규칙은 공통 기준 함수 하나.",
+      "checks": [
+        {
+          "file": "lib/register-standard.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[empty-paren-display-1208]",
+            "export function stripEmptyParensForDisplay(text: string): string"
+          ]
+        },
+        {
+          "file": "lib/product-public-detail/empty-paren-render.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[empty-paren-display-1208]",
+            "import { stripEmptyParensForDisplay } from '@/lib/register-standard'",
+            "export const EMPTY_PAREN_RENDER_DAY_KEYS = ['routeText', 'title', 'description'] as const"
+          ]
+        },
+        {
+          "file": "lib/product-public-detail/get-or-build-model.ts",
+          "mustInclude": [
+            "import { applyEmptyParenCleanupToDetailModel } from '@/lib/product-public-detail/empty-paren-render'",
+            "model: applyEmptyParenCleanupToDetailModel(applyIcnTerminalGuideToDetailModel(applyGeoConsistentPlaceLabelsToDetailModel(normalizeProductPublicDetailModelPlaceNames(cached), placeGeo))), source: 'payload'"
+          ]
+        },
+        {
+          "file": "lib/register-standard.test.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[empty-paren-display-1208]",
+            "불일치: 내용 있는 괄호·빈 괄호 없는 문장은 한 글자도 바꾸지 않는다"
+          ]
+        }
+      ]
     }
   ],
   "vitestSuites": [
