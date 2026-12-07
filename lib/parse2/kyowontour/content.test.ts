@@ -38,10 +38,15 @@ describe('parse2 교원 내용 뼈대(CSP302 실측 고정 데이터)', () => {
     expect(hasValue(c.notices.meeting) && c.notices.meeting.value).toContain('인천')
     expect(hasValue(c.notices.highlight) && c.notices.highlight.value).toContain('옥룡설산')
   })
-  it('아직 읽는 곳이 없는 칸은 NOT_IN_RAW 로 단정하지 않고 파서 빈 칸(fail)으로 둔다', () => {
-    for (const g of [c.notices.minimumDeparture, c.notices.guideLeader, c.notices.childAgeBasis, c.notices.hotelSummary, c.days[0]!.hotelGrade]) {
-      expect(reasonOf(g)).toBe('RAW_HAS_VALUE_PARSED_EMPTY')
+  it('1207 빠짐 수정: 상세 HTML 이 없으면 그 칸은 RAW_NOT_STORED(재수집 대상), 인솔자만 파서 빈 칸(fail) 유지', () => {
+    for (const g of [c.notices.minimumDeparture, c.notices.childAgeBasis, c.notices.currentBooked!, c.notices.remainingSeats!]) {
+      expect(reasonOf(g)).toBe('RAW_NOT_STORED')
     }
+    expect(reasonOf(c.notices.guideLeader)).toBe('RAW_HAS_VALUE_PARSED_EMPTY')
+  })
+  it('1207 빠짐 수정: 호텔 등급·요약은 일정 호텔 행에서 읽는다(성급 표기 4성급)', () => {
+    expect(hasValue(c.days[0]!.hotelGrade) && c.days[0]!.hotelGrade.value).toBe('4성')
+    expect(hasValue(c.notices.hotelSummary) && c.notices.hotelSummary.value).toContain('쿤밍')
   })
   it('원문이 저장돼 있지 않으면 RAW_NOT_STORED', () => {
     const e = parseKyowontourContent({ core: null, schedule: null, reservation: null, optShop: null })
