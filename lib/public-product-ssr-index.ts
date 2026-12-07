@@ -2,6 +2,7 @@
  * 목록 페이지(/products, /travel/overseas) 서버 렌더 상품 목록 — JS 없이도 상품명·링크·짧은 설명이 HTML 에 있도록.
  * REGRESSION-FREEZE[seo-list-ssr-index]: 공개 상품만(registered + publicProductWhereClause), 국외연수 제외 — manifest
  */
+import { REGIONAL_DEPARTURE_EXCLUDE_WHERE } from '@/lib/overseas-regional-departure-where'
 import type { Prisma } from '@prisma/client'
 import { unstable_cache } from 'next/cache'
 import { resolveGeoConsistentDestinationFields } from '@/lib/public-region-place-label'
@@ -44,6 +45,8 @@ export function publicProductSsrIndexWhere(
         OR: [{ listingKind: AIR_HOTEL_LISTING_KIND }, { productType: { in: AIR_HOTEL_PRODUCT_TYPES } }],
       },
     })
+    // 해외 메인 목록과 같게 지방출발 상품은 뺀다(지방출발 메뉴에서만 노출) — lib/overseas-regional-departure.ts
+    and.push(REGIONAL_DEPARTURE_EXCLUDE_WHERE)
   }
   return { registrationStatus: 'registered', AND: and }
 }

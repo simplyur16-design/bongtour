@@ -17,6 +17,11 @@ import { getOverseasHubCatalogForMegaRegionTab } from '@/lib/overseas-hub-catalo
 import { filterCatalogByMegaRegionTab } from '@/lib/overseas-hub-mega-region-bucket'
 import { isMegaMenuRegionCityGroupTabId } from '@/lib/overseas-mega-region-city-group'
 import { parseBrowseQuery } from '@/lib/products-browse-query'
+import {
+  excludeRegionalDepartureItems,
+  pickRegionalDepartureItems,
+  regionalDepartureTagForRegion,
+} from '@/lib/overseas-regional-departure'
 import { isAirHotelProduct, parseAirHotelBrowseTypeParam } from '@/lib/air-hotel-product-ssot'
 
 // REGRESSION-FREEZE[overseas-hub-geo-tag-filter]: hub client filter uses ProductCityTag — manifest
@@ -229,7 +234,7 @@ function filterOverseasHubCatalogByMenuGroup(
  * 중분류=그룹 태그, 하분류=중분류 풀에서 city 재좁힘.
  * type=travel·기본=패키지, type=air-hotel=자유여행. 혼입(all) 금지.
  */
-export function filterOverseasHubCatalogByUrl(
+function filterOverseasHubCatalogByUrlCore(
   items: ResultItem[],
   searchParams: URLSearchParams,
 ): ResultItem[] {
@@ -307,4 +312,28 @@ export function filterOverseasHubCatalogByUrl(
   }
 
   return typed
+}
+
+/**
+ * 지방출발 메뉴 정리(2026-12-07 사장님):
+ * - `region=busan_dep|cheongju_dep|daegu_dep|jeju_dep` → 그 공항 지방출발 상품만 (섹션은 대륙별 — buildOverseasHubCatalogSectionsForUrl 기본 버킷).
+ * - 그 밖의 모든 패키지 목록(해외 메인·대륙·국가·도시·메가메뉴) → 지방출발 상품 제외.
+ * - 테마여행(스포츠)·자유여행(항공+호텔)은 적용하지 않는다.
+ * 기준: lib/overseas-regional-departure.ts
+ */
+export function filterOverseasHubCatalogByUrl(
+  items: ResultItem[],
+  searchParams: URLSearchParams,
+): ResultItem[] {
+  const q = parseBrowseQuery(searchParams)
+  const region = (q.region ?? '').trim()
+  const regionalTag = regionalDepartureTagForRegion(region)
+  if (regionalTag) {
+    const typed = filterOverseasHubCatalogByTravelType(items, parseOverseasHubTravelType(searchParams))
+    return pickRegionalDepartureItems(typed, regionalTag)
+  }
+  const out = filterOverseasHubCatalogByUrlCore(items, searchParams)
+  if (region === 'sports_theme' || (q.sportsTheme ?? '').trim()) return out
+  if (parseOverseasHubTravelType(searchParams) === 'free') return out
+  return excludeRegionalDepartureItems(out)
 }

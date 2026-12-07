@@ -62,6 +62,7 @@ import { normalizeSupplierRegisterListingTitle } from '@/lib/supplier-product-ti
 import { resolvePublicBrowseCardTitle } from '@/lib/bongtour-product-display-title-ssot'
 import { applyLocalDepartureDisplayPrefix, resolveDisplayLocalDepartureTags } from '@/lib/local-departure-display-prefix'
 import { classifyMobileDepartureGroup } from '@/lib/mobile-departure-group'
+import { REGIONAL_DEPARTURE_EXCLUDE_WHERE } from '@/lib/overseas-regional-departure-where'
 import {
   resolveBrowseCountryParamToCountryKeySlugs,
   resolveBrowseCountryParamToDbCountries,
@@ -383,6 +384,25 @@ export async function productsBrowseBuildPayload(queryKey: string) {
       airHotelCategory: q.categories.some((c) => isAirHotelBrowseCategoryToken(c)),
     })
 
+    const wantsAirHotelHubSlice =
+      parseBrowseType(typeParam) === AIR_HOTEL_BROWSE_TYPE ||
+      q.categories.some((c) => isAirHotelBrowseCategoryToken(c)) ||
+      listingKindParsed === 'air_hotel_free'
+
+    /**
+     * 해외 목록(메인·대륙·국가·도시)에서는 지방출발 상품을 뺀다 — 지방출발 메뉴(`*_dep`)에서만 보인다.
+     * - 허브 전량 카탈로그는 예외: 클라이언트가 같은 목록에서 지방출발 메뉴와 메인을 나눈다
+     *   (lib/overseas-hub-client-catalog-filter.ts, 기준 lib/overseas-regional-departure.ts).
+     * - 자유여행(항공+호텔)·테마여행(스포츠)은 적용하지 않는다.
+     */
+    const excludeRegionalDepartureInList =
+      !isHubFullCatalog &&
+      (scope === 'overseas' || Boolean((region ?? '').trim())) &&
+      !localDepartureTagForBrowseRegion((region ?? '').trim()) &&
+      (region ?? '').trim() !== 'sports_theme' &&
+      !sportsThemeParam &&
+      !wantsAirHotelHubSlice
+
     const travelScopeDb =
       prismaWhereForBrowseTravelScope(scopeForLimit) ??
       prismaWhereForBrowseTravelScope(region?.trim() ? 'overseas' : null)
@@ -425,6 +445,7 @@ export async function productsBrowseBuildPayload(queryKey: string) {
           ...(overseasGeoAnd.length > 0 ? overseasGeoAnd : []),
           ...(travelScopeDb ? [travelScopeDb] : []),
           ...listingSliceWhere,
+          ...(excludeRegionalDepartureInList ? [REGIONAL_DEPARTURE_EXCLUDE_WHERE] : []),
           publicProductWhereClause(),
         ],
       },
@@ -490,11 +511,6 @@ export async function productsBrowseBuildPayload(queryKey: string) {
         return lk === listingKindParsed
       })
     }
-
-    const wantsAirHotelHubSlice =
-      parseBrowseType(typeParam) === AIR_HOTEL_BROWSE_TYPE ||
-      q.categories.some((c) => isAirHotelBrowseCategoryToken(c)) ||
-      listingKindParsed === 'air_hotel_free'
 
     if (overseasRegionTabOnlyGeo) {
       const regionTabId = (region ?? '').trim()
@@ -926,6 +942,8 @@ export async function productsBrowseBuildPayload(queryKey: string) {
           }
         : {}),
       sportsThemeTags: normalizeSportsThemeTagsForBrowse(p.sportsThemeTag),
+      // 지방출발 메뉴·해외 메인 분리용 — 저장된 태그(없으면 공항 라벨)만, 제목 추론 없음 (lib/overseas-regional-departure.ts)
+      localDepartureTags: resolveDisplayLocalDepartureTags(p),
       departureAirportLabelDisplay: homeDepartureAirportDisplayText(p.departureAirportLabel),
       // REGRESSION-FREEZE[mobile-departure-group-actual-airport]: browse group uses stored airport — manifest
       mobileDepartureGroup: classifyMobileDepartureGroup({

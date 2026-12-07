@@ -22,6 +22,7 @@ import {
   type SportsThemeTag,
 } from '@/lib/product-listing-kind'
 import { sortProductsBySeason } from '@/lib/product-sort'
+import { regionalDepartureTagForRegion } from '@/lib/overseas-regional-departure'
 import { parseBrowseQuery } from '@/lib/products-browse-query'
 
 export type OverseasHubCatalogSection = {
@@ -222,6 +223,11 @@ export function buildOverseasHubCatalogSectionsForUrl(
   const sportsThemeFilter = (q.sportsTheme ?? '').trim()
   if (region === 'sports_theme' && !sportsThemeFilter) {
     return buildOverseasHubSportsThemeSections(items)
+  }
+
+  // 지방출발 메뉴(부산·청주·대구·제주출발) — 그 안에서 대륙별 섹션 (lib/overseas-regional-departure.ts)
+  if (regionalDepartureTagForRegion(region)) {
+    return buildOverseasHubCatalogSections(items)
   }
 
   const menuGroup = (searchParams.get('menuGroup') ?? '').trim().toLowerCase()
