@@ -8,6 +8,7 @@
  */
 import type { ItineraryDayInput } from '@/lib/upsert-itinerary-days-hanatour'
 import { registerScheduleToDayInputs } from '@/lib/upsert-itinerary-days-hanatour'
+import type { ScheduleDaySupplierOriginal, ScheduleDaySupplierOriginalItem } from '@/lib/schedule-day-supplier-original'
 
 type StoredDay = Record<string, unknown>
 
@@ -127,6 +128,23 @@ export function hanjintourScheduleRow(day: {
   if (b) row.breakfastText = b
   if (l) row.lunchText = l
   if (d) row.dinnerText = d
+  // REGRESSION-FREEZE[register-standard-1207]: 일차 '자세한 일정 보기' 원문(supplierOriginal) — 방문지 이름·일정 설명 줄을 저장값 그대로 복사(요약·추론 없음) — manifest
+  const items: ScheduleDaySupplierOriginalItem[] = [
+    ...uniq(strs(day.spots)).map((name) => ({ label: null, name, text: null })),
+    ...description
+      .split('\n')
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .map((text) => ({ label: null, name: null, text })),
+  ]
+  if (items.length) {
+    const orig: ScheduleDaySupplierOriginal = { v: 1, source: 'hanjintour', items }
+    if (hotels.length) orig.hotelText = hotels.join(' / ')
+    if (b) orig.breakfastText = b
+    if (l) orig.lunchText = l
+    if (d) orig.dinnerText = d
+    row.supplierOriginal = orig
+  }
   return row
 }
 

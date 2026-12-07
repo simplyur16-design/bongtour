@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { checkRegisterStandard, registerStandardKind, type RegisterStandardInput } from '@/lib/register-standard'
+import { checkDayDisplayStandard, checkRegisterStandard, registerStandardKind, type RegisterStandardInput } from '@/lib/register-standard'
 import { extractHanjintourContent } from '@/lib/parse2/hanjintour/content'
 import { hanjintourContentRawFromScreen } from '@/lib/parse2/hanjintour/screen-content-compare'
 import { val } from '@/lib/parse2/common/spec'
@@ -75,5 +75,77 @@ describe('한진 저장 화면 원문 → 기준 칸(빈 칸만 채우는 계획
     }
     const missing = checkRegisterStandard(filled).missing
     for (const k of ['includedText', 'excludedText', 'shopping', 'hotelSummary']) expect(missing).not.toContain(k)
+  })
+})
+
+/* 일차 표시 기준 — 표본: 12/7 이전 기존 패키지(AYP261260825AKH)·자유여행(NHA204OZ6U), 한진 오늘 등록 패키지(KW41285)·에어텔(KW25349). DB 읽기 2026-12-07 23:1x KST */
+type DaySample = {
+  code: string
+  group: string
+  listingKind: string
+  scheduleDays: import('@/lib/register-standard').DayDisplayScheduleDay[]
+  fitDays: import('@/lib/register-standard').DayDisplayFitDay[]
+}
+const daySamples: DaySample[] = JSON.parse(readFileSync('lib/__fixtures__/register-standard-day-samples.json', 'utf8'))
+const dayCheck = (s: DaySample) =>
+  checkDayDisplayStandard(registerStandardKind({ listingKind: s.listingKind, productType: null }), s.scheduleDays, s.fitDays)
+const cells = (r: ReturnType<typeof checkDayDisplayStandard>) => r.issues.map((x) => `${x.day}:${x.cell}`)
+
+/** 알려진 일차 빠짐(DB 기준). 채우면 비워야 통과 — 조용히 두지 않는 장치 */
+const DAY_KNOWN_GAPS_1207: Record<string, string[]> = {
+  NHA204OZ6U: ['4:photo', '6:photo'],
+  KW41285: ['1:detailItems', '1:hotel', '2:detailItems', '3:detailItems', '4:detailItems', '5:detailItems', '6:detailItems', '7:detailItems', '8:detailItems', '8:hotel', '9:detailItems'],
+  KW25349: ['0:fitDays'],
+}
+
+describe('일차 표시 기준 — 패키지·자유여행(에어텔) 같은 배치, 공급사 무관', () => {
+  it('기존 패키지 표본은 모든 일차가 제목·장소 줄·일정 요약·자세한 일정·숙소·식사를 갖는다', () => {
+    const s = daySamples.find((x) => x.group === 'baseline-package')!
+    expect(cells(dayCheck(s))).toEqual([])
+  })
+  it('표본별 빠진 일차 칸은 알려진 목록과 정확히 같다', () => {
+    for (const s of daySamples) expect({ code: s.code, gaps: cells(dayCheck(s)) }).toEqual({ code: s.code, gaps: DAY_KNOWN_GAPS_1207[s.code] ?? [] })
+  })
+  it('에어텔(air_hotel_free)은 자유여행 배치로 검사한다 — Fit 일차가 없으면 미달', () => {
+    expect(registerStandardKind({ listingKind: 'air_hotel_free', productType: null })).toBe('free_travel')
+    expect(checkDayDisplayStandard('free_travel', [{ day: 1, title: 'a', hasImage: true }], []).issues).toEqual([{ day: 0, cell: 'fitDays' }])
+  })
+  it('패키지 자유일정 일차는 추천일정 형식(3~4문장, 시간표·가격 금지)을 지켜야 한다', () => {
+    const base = { day: 1, title: '자유일', routeText: '방콕', detailItems: 1, hotelText: 'h', breakfastText: '호텔식', isFreeDay: true }
+    const good = '방콕 시내에서는 왓아룬과 차이나타운을 천천히 걸어 보세요. 강변 노을이 특히 아름답습니다. 저녁에는 똠얌꿍과 팟타이를 맛보세요.'
+    expect(checkDayDisplayStandard('package', [{ ...base, description: good }, { day: 2, title: 't', routeText: 'r', description: 'd', detailItems: 1, lunchText: 'x' }], null).ok).toBe(true)
+    const bad = checkDayDisplayStandard('package', [{ ...base, description: '09:00 호텔 출발. 자유시간입니다.' }, { day: 2, title: 't', routeText: 'r', description: 'd', detailItems: 1, lunchText: 'x' }], null)
+    expect(bad.issues.some((x) => x.cell.startsWith('freeDayFormat:'))).toBe(true)
+  })
+})
+
+describe('일차 표시 기준 — 등록 경로 출력이 같은 배치로 나온다', () => {
+  it('한진 일차 행(hanjintourScheduleRow)은 자세한 일정 원문(supplierOriginal)을 원문 그대로 담아 패키지 일차 기준을 통과한다', async () => {
+    const { hanjintourScheduleRow } = await import('@/lib/hanjintour-itinerary')
+    const mk = (day: number) =>
+      hanjintourScheduleRow({
+        day,
+        cities: ['베른'],
+        spots: ['베른 구시가지', '장미공원'],
+        descriptions: ['베른 구시가지를 둘러봅니다.', '장미공원에서 시내 전망을 봅니다.'],
+        hotels: day === 2 ? [] : ['노보텔 베른'],
+        meals: { breakfast: '호텔식', lunch: '현지식', dinner: null },
+      }) as Record<string, unknown>
+    const rows = [mk(1), mk(2)]
+    const so = rows[0].supplierOriginal as { source: string; items: Array<{ name: string | null; text: string | null }> }
+    expect(so.source).toBe('hanjintour')
+    expect(so.items.map((x) => x.name ?? x.text)).toEqual(['베른 구시가지', '장미공원', '베른 구시가지를 둘러봅니다.', '장미공원에서 시내 전망을 봅니다.'])
+    const days = rows.map((r) => ({
+      day: Number(r.day),
+      title: r.title as string,
+      routeText: r.routeText as string,
+      description: r.description as string,
+      detailItems: (r.supplierOriginal as { items: unknown[] }).items.length,
+      hotelText: (r.hotelText as string) ?? null,
+      breakfastText: (r.breakfastText as string) ?? null,
+      lunchText: (r.lunchText as string) ?? null,
+      dinnerText: (r.dinnerText as string) ?? null,
+    }))
+    expect(checkDayDisplayStandard('package', days, null)).toEqual({ ok: true, issues: [] })
   })
 })

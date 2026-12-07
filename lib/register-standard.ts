@@ -106,3 +106,93 @@ export function checkRegisterStandard(input: RegisterStandardInput): RegisterSta
   }
   return { kind, ok: missing.length === 0 && recommendedFormatIssues.length === 0, missing, recommendedFormatIssues }
 }
+
+/* ───────────── 일차 표시 기준(사장님 2026-12-07 22:53 캡처 3장 기준) ─────────────
+ * 패키지 일차(Product.schedule[i]) — components/itinerary/ScheduleDayItineraryBlocks.tsx·ScheduleDaySupplierOriginalToggle.tsx 가 그린다:
+ *   DAY 번호(day) · 일차 제목(title, 우리가 씀) · 장소 줄(routeText) · '일정 요약' 카드(description, 우리가 다시 쓴 2~3문장)
+ *   · '자세한 일정 보기' 펼침(supplierOriginal.items 원문 그대로 — 없으면 버튼이 안 나옴) · 숙소(hotelText) · 식사(breakfastText·lunchText·dinnerText)
+ *   · 패키지 안 자유일정 일차는 description 이 추천일정(그날 도시 기준 가볼 곳+먹을 것 3~4문장, 시간표·목록·가격 금지).
+ * 자유여행·에어텔 일차(FitItineraryDay+Activity, status=published 일 때만 — lib/product-public-detail/build-render-model.ts:1100):
+ *   DAY 번호(dayNumber) · 제목(title) · 설명(summary) · 대표사진(Product.schedule[i].imageUrl — components/itinerary/ItineraryView.tsx:704)
+ *   · 항목 카드(category 교통/숙소/식사/관광/쇼핑, title, description, durationMinutes, location, transportMode=이동).
+ *   Fit 마스터가 없으면 schedule 로 대체 표시(fit-public-schedule-fallback) → 자유여행 배치가 아니므로 기준 미달.
+ */
+export type DayDisplayScheduleDay = {
+  day: number
+  title?: string | null
+  routeText?: string | null
+  description?: string | null
+  detailItems?: number | null
+  hotelText?: string | null
+  breakfastText?: string | null
+  lunchText?: string | null
+  dinnerText?: string | null
+  hasImage?: boolean | null
+  /** 새 파서가 표시한 자유일정 일차 */
+  isFreeDay?: boolean | null
+}
+export type DayDisplayFitActivity = {
+  category?: string | null
+  title?: string | null
+  hasDescription?: boolean | null
+  durationMinutes?: number | null
+  location?: string | null
+  transportMode?: string | null
+}
+export type DayDisplayFitDay = { dayNumber: number; title?: string | null; summary?: string | null; activities?: DayDisplayFitActivity[] | null }
+
+export const DAY_DISPLAY_FIT_CATEGORIES = ['transport', 'hotel', 'meal', 'attraction', 'shopping', 'tip', 'leisure'] as const
+
+export type DayDisplayIssue = { day: number; cell: string }
+
+/**
+ * 일차 표시 칸 검사(공급사 무관). 패키지: 모든 일차 제목·장소 줄·일정 요약·자세한 일정 원문 1개 이상·식사 칸 1개 이상,
+ * 숙소는 마지막 일차 빼고 전부. 자유여행/에어텔: Fit 일차가 schedule 일차 수만큼 있고, 일차마다 제목·설명·대표사진·항목 카드 1개 이상,
+ * 카드마다 분류·제목·설명·소요시간·장소. 이동(transportMode)은 선택. 검사만 — 값 추정·채움 없음.
+ */
+export function checkDayDisplayStandard(
+  kind: RegisterStandardKind,
+  scheduleDays: readonly DayDisplayScheduleDay[] | null | undefined,
+  fitDays: readonly DayDisplayFitDay[] | null | undefined
+): { ok: boolean; issues: DayDisplayIssue[] } {
+  const issues: DayDisplayIssue[] = []
+  const sd = [...(scheduleDays ?? [])].sort((a, b) => a.day - b.day)
+  if (!sd.length) return { ok: false, issues: [{ day: 0, cell: 'scheduleDays' }] }
+  const last = sd[sd.length - 1].day
+  if (kind === 'package') {
+    for (const d of sd) {
+      const p = (cell: string) => issues.push({ day: d.day, cell })
+      if (!has(d.title)) p('title')
+      if (!has(d.routeText)) p('routeText')
+      if (!has(d.description)) p('summary')
+      if (!(Number(d.detailItems) > 0)) p('detailItems')
+      if (d.day !== last && !has(d.hotelText)) p('hotel')
+      if (!has(d.breakfastText) && !has(d.lunchText) && !has(d.dinnerText)) p('meals')
+      if (d.isFreeDay) {
+        for (const k of checkBongtourFreeDayFormat('summary', d.description).map((x) => x.kind)) p(`freeDayFormat:${k}`)
+      }
+    }
+  } else {
+    const fd = [...(fitDays ?? [])].sort((a, b) => a.dayNumber - b.dayNumber)
+    if (!fd.length) return { ok: false, issues: [{ day: 0, cell: 'fitDays' }] }
+    if (fd.length !== sd.length) issues.push({ day: 0, cell: 'fitDayCount' })
+    const img = new Map(sd.map((d) => [d.day, !!d.hasImage]))
+    for (const d of fd) {
+      const p = (cell: string) => issues.push({ day: d.dayNumber, cell })
+      if (!has(d.title)) p('title')
+      if (!has(d.summary)) p('description')
+      if (!img.get(d.dayNumber)) p('photo')
+      const acts = d.activities ?? []
+      if (!acts.length) p('cards')
+      acts.forEach((a, i) => {
+        const c = (cell: string) => p(`card${i + 1}.${cell}`)
+        if (!a.category || !(DAY_DISPLAY_FIT_CATEGORIES as readonly string[]).includes(a.category)) c('category')
+        if (!has(a.title)) c('title')
+        if (!a.hasDescription) c('description')
+        if (a.durationMinutes == null) c('duration')
+        if (!has(a.location)) c('place')
+      })
+    }
+  }
+  return { ok: issues.length === 0, issues }
+}
