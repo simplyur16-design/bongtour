@@ -569,8 +569,8 @@ export function ItineraryView({
       {master && (
       <div className="sticky top-[72px] sm:top-20 z-20 bg-white border-b border-[#DAD4EE] shadow-sm">
         {/* REGRESSION-FREEZE[day-tabs-actions-not-cut-1208]: 일차 탭만 옆으로 넘기고 '전체 일정 펼치기'는 탭과 떼어 잘리지 않게 — manifest */}
-        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-3 flex items-center gap-2">
-          <div data-testid="fit-day-tabs-scroll" className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
+        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-3 flex flex-wrap items-center gap-2">
+          <div data-testid="fit-day-tabs-scroll" className="flex min-w-0 basis-full items-center gap-2 overflow-x-auto sm:basis-auto sm:flex-wrap sm:overflow-visible">
           <span className="shrink-0 text-sm md:text-base text-[#888780] font-medium whitespace-nowrap mr-2">
             전체 {master.totalDays}일
           </span>
@@ -595,7 +595,7 @@ export function ItineraryView({
           })}
           </div>
           <div data-testid="fit-day-tabs-actions" className="flex shrink-0 items-center gap-2">
-          <span className="mx-1 text-[#DAD4EE]">|</span>
+          <span className="mx-1 hidden text-[#DAD4EE] sm:inline">|</span>
           <button
             onClick={() => switchPage('all')}
             className={`px-5 py-2 rounded-full text-sm md:text-base whitespace-nowrap transition ${
