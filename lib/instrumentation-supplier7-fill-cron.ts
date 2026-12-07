@@ -1,0 +1,38 @@
+/**
+ * 7곳 빈 칸 채우기 요청 확인 — 5분마다 DB 요청 행만 본다(lib/register-supplier7-fill-tick.ts). 요청 행이 없으면 DB 조회 1번으로 끝.
+ * 한진 수집 등 오래 도는 다른 작업을 기다리지 않도록 따로 돈다(자기 실행 중에만 다음 확인을 건너뜀).
+ * 비활성화: `DISABLE_INSTRUMENTATION_SUPPLIER7_FILL_CRON=1`
+ */
+let running = false
+
+export function startInstrumentationSupplier7FillCron(): void {
+  if (process.env.DISABLE_INSTRUMENTATION_SUPPLIER7_FILL_CRON === '1') return
+  void import('node-cron')
+    .then((m) => {
+      m.default.schedule(
+        '*/5 * * * *',
+        () => {
+          void tickSupplier7FillCron()
+        },
+        { timezone: 'Asia/Seoul' },
+      )
+      console.log('[supplier7-fill-cron] registered: */5 * * * * (Asia/Seoul)')
+    })
+    .catch((e) => console.error('[supplier7-fill-cron] failed to load node-cron', e))
+}
+
+async function tickSupplier7FillCron() {
+  if (running) return
+  running = true
+  try {
+    if (!(process.env.DATABASE_URL ?? '').trim()) return
+    const { prisma } = await import('@/lib/prisma')
+    const { tickSupplier7Fill1208 } = await import('@/lib/register-supplier7-fill-tick')
+    const r = await tickSupplier7Fill1208(prisma)
+    if (r.ran) console.log('[supplier7-fill-cron] done', { prefix: r.prefix, products: r.products, errors: r.errors })
+  } catch (e) {
+    console.error('[supplier7-fill-cron] error', e instanceof Error ? e.message : String(e))
+  } finally {
+    running = false
+  }
+}
