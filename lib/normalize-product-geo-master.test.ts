@@ -379,3 +379,83 @@ describe('detectMultiCountryAutoPlan — 비방문 지명·경유 허브 정리 
     if (plan.kind === 'multi') expect(plan.fromTitle).not.toBe(true)
   })
 })
+
+describe('detectMultiCountryAutoPlan — 장소 이름 속 나라·도시 이름 오판 방지 (태그 오류 4건 실사례)', () => {
+  beforeEach(() => {
+    resetMegaMenuSsotCityKeysCache()
+  })
+  const countries = [
+    { countryKey: 'malaysia', koreanLabel: '말레이시아' },
+    { countryKey: 'netherlands', koreanLabel: '네덜란드' },
+    { countryKey: 'thailand', koreanLabel: '태국' },
+    { countryKey: 'chile', koreanLabel: '칠레' },
+    { countryKey: 'peru', koreanLabel: '페루' },
+    { countryKey: 'australia', koreanLabel: '호주' },
+    { countryKey: 'vietnam', koreanLabel: '베트남' },
+    { countryKey: 'cuba', koreanLabel: '쿠바' },
+  ]
+  const keysOf = (plan: Awaited<ReturnType<typeof detectMultiCountryAutoPlan>>) =>
+    plan.kind === 'multi' ? plan.countryKeys : []
+
+  it('pkg-vg-0056 시드니: 일정의 「라페루즈」는 peru 가 아니다', async () => {
+    const plan = await detectMultiCountryAutoPlan(
+      mockDb(countries) as never,
+      {
+        title: '[시드니 타워 전망대+사막투어] 시드니 6일',
+        primaryDestination: '호주/뉴질랜드',
+        destinationRaw: null,
+        scheduleHaystack: '시드니 - 라페루즈 - 바랑가루\n시드니와 라페루즈를 둘러봅니다. 라페루즈 (La Perouse) 내용보기 시드니 공항 인근',
+      },
+      'australia',
+    )
+    expect(keysOf(plan)).not.toContain('peru')
+  })
+
+  it('pkg-hn-0026 쿠알라룸푸르: 네덜란드 광장·산티아고 요새·방콕의 키오산로드는 netherlands·chile·thailand 가 아니다', async () => {
+    const plan = await detectMultiCountryAutoPlan(
+      mockDb(countries) as never,
+      {
+        title: '쿠알라룸푸르/말라카/겐팅 5일 #5성급호텔 #전일관광',
+        primaryDestination: '쿠알라룸푸르',
+        destinationRaw: null,
+        scheduleHaystack:
+          '쿠알라룸푸르 - 말라카 - 네덜란드 광장 - 산티아고 요새 - 존커 스트리트\n쿠알라룸푸르와 말라카를 둘러봅니다. 네덜란드 광장과 산티아고 요새를 이어서 방문합니다.\n존커 스트리트 말라카에서 가장 유명한 시장 골목으로 방콕의 키오산로드와 같이 늘 여행객으로 북적이는 곳입니다.',
+      },
+      'malaysia',
+    )
+    const keys = keysOf(plan)
+    expect(keys).not.toContain('netherlands')
+    expect(keys).not.toContain('chile')
+    expect(keys).not.toContain('thailand')
+  })
+
+  it('pkg-hn-0345·0349 나트랑: 호텔 이름 하바나(제목 #하바나호텔·일정 Premier Havana Hotel)는 cuba 가 아니다', async () => {
+    const plan = await detectMultiCountryAutoPlan(
+      mockDb(countries) as never,
+      {
+        title: '나트랑 자유여행 5일 #하바나호텔/디럭스오션뷰 #시내중심5성호텔 #호텔조식',
+        primaryDestination: '나트랑',
+        destinationRaw: null,
+        scheduleHaystack: 'Premier Havana Hotel / 프리미어 하바나 호텔\n나트랑 럭셔리 호핑투어 - 빈펄하버',
+      },
+      'vietnam',
+    )
+    expect(keysOf(plan)).not.toContain('cuba')
+  })
+
+  it('실제 페루·산티아고(칠레) 일정은 계속 잡는다', async () => {
+    const plan = await detectMultiCountryAutoPlan(
+      mockDb(countries) as never,
+      {
+        title: '페루/칠레 12일',
+        primaryDestination: null,
+        destinationRaw: null,
+        scheduleHaystack: '리마 - 쿠스코 - 마추픽추\n산티아고 시내 관광',
+      },
+      'peru',
+    )
+    const keys = keysOf(plan)
+    expect(keys).toContain('peru')
+    expect(keys).toContain('chile')
+  })
+})

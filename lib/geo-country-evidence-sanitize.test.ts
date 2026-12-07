@@ -103,3 +103,34 @@ describe('stripFigurativeGeoPhrases / sanitizeScheduleTextForCountryDetection �
     expect(sanitizeScheduleTextForCountryDetection('다낭의 작은 산토리니와 호이안') ?? '').not.toContain('산토리니')
   })
 })
+
+describe('장소 이름 속 나라·도시 이름 · 호텔 이름 (2026-12-07 태그 오류 4건: pkg-hn-0345·0349·0026, pkg-vg-0056)', () => {
+  it('pkg-vg-0056: 「라페루즈」 속 페루를 지운다(시드니 → peru 오태깅)', () => {
+    const out = stripNonVisitGeoPhrases('시드니와 라페루즈를 둘러봅니다. 라페루즈 (La Perouse) 내용보기')
+    expect(out).not.toMatch(/페루|Perouse/i)
+    expect(out).toContain('시드니')
+    // 실제 페루는 남긴다
+    expect(stripNonVisitGeoPhrases('페루 리마 · 마추픽추 관광')).toContain('페루')
+  })
+
+  it('pkg-hn-0026: 「산티아고 요새」「네덜란드 광장」「방콕의 키오산로드」를 지운다(말라카 → chile·netherlands·thailand 오태깅)', () => {
+    const out = stripNonVisitGeoPhrases(
+      '말라카 네덜란드 광장, 산티아고 요새, 존커 스트리트. 말라카에서 가장 유명한 시장 골목으로 방콕의 키오산로드와 같이 늘 북적입니다.',
+    )
+    expect(out).not.toMatch(/네덜란드|산티아고|방콕/)
+    expect(out).toContain('말라카')
+    expect(out).toContain('존커 스트리트')
+    // 실제 방문 표기는 남긴다
+    expect(stripNonVisitGeoPhrases('칠레 산티아고 시내 관광')).toContain('산티아고')
+    expect(stripNonVisitGeoPhrases('암스테르담 · 네덜란드 일주')).toContain('네덜란드')
+    expect(stripNonVisitGeoPhrases('방콕 카오산로드 야시장')).toContain('방콕')
+  })
+
+  it('pkg-hn-0345·0349: 호텔 이름 하바나(한글·영문, 제목 해시태그·일정 호텔 칸)가 다시 들어오지 않는다', () => {
+    const out = stripNonVisitGeoPhrases(
+      '나트랑 자유여행 5일 #하바나호텔/디럭스오션뷰 / 프리미어 하바나 호텔 / Premier Havana Hotel / 프리미어 하바나호텔',
+    )
+    expect(out).not.toMatch(/하바나|havana/i)
+    expect(out).toContain('나트랑')
+  })
+})

@@ -220,14 +220,16 @@ function collectLatinAmericaMasterCountryKeysFromPlaceHints(hay: string): string
     used.add(ck)
     out.push(ck)
   }
-  if (/리마|쿠스코|마추\s*픽추|페루|\bLima\b|\bCusco\b|\bMachu\b/i.test(hay)) push('peru')
+  // 「라페루즈(La Perouse, 시드니 해안)」 속 '페루' 부분 일치 금지 — 앞이 한글이면 지명 일부(pkg-vg-0056 시드니 → peru 오태깅)
+  if (/리마|쿠스코|마추\s*픽추|(?<![가-힣])페루(?!즈)|\bLima\b|\bCusco\b|\bMachu\b/i.test(hay)) push('peru')
   if (/우유니|라파즈|라파스|볼리비아|\bUyuni\b|La\s*Paz/i.test(hay)) push('bolivia')
   if (/리오\s*데\s*자|리우\s*데\s*자|브라질|Rio\s*de\s*Janeiro/i.test(hay)) push('brazil')
   if (/이과수|아르헨|부에노스|Iguazu|Buenos\s*Aires/i.test(hay)) push('argentina')
   // REGRESSION-FREEZE[santiago-compostela-not-chile]: 산티아고 순례길 ≠ 칠레 — manifest
   if (/(칠레|\bChile\b)/i.test(hay)) push('chile')
   else if (
-    /(산티아고|\bSantiago\b)/i.test(hay) &&
+    // 「산티아고 요새」(말라카 Porta de Santiago, pkg-hn-0026 쿠알라룸푸르 → chile 오태깅)는 칠레 근거 아님
+    /(산티아고(?!\s*요새)|\bSantiago\b(?!\s*(?:fort|요새)))/i.test(hay) &&
     !/(순례|Compostela|compostela|스페인|포르투갈|\bSpain\b|\bPortugal\b)/i.test(hay)
   ) {
     push('chile')
