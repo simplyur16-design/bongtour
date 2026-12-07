@@ -33021,6 +33021,20 @@
             "HANJIN_KNOWN_GAPS_1207",
             "checkRegisterStandard"
           ]
+        },
+        {
+          "file": "lib/register-schedule-meal-hotel-merge.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[register-standard-1207]",
+            "supplierOriginal"
+          ]
+        },
+        {
+          "file": "lib/hanjintour-itinerary.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[register-standard-1207]",
+            "supplierOriginal"
+          ]
         }
       ]
     },
