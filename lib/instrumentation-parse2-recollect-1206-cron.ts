@@ -112,6 +112,12 @@ async function tickParse2Recollect1206Cron() {
     if (r9.ran) {
       console.log('[parse2-recollect-1206-cron] 1207 lottetour content done', { jobsRun: r9.report.jobsRun, httpCalls: r9.report.httpCalls, stop: r9.report.stop?.reason ?? null, counts: r9.report.counts })
     }
+    // 교원이지 목록 HTTP 확인(요청 행 parse2-recollect-1207-kyowontour-listing-http:request 가 있을 때만, 평생 1번, HTML 1회, DB 는 실행 행만)
+    const { tickRecollect1207KyowontourListingHttp, createLiveKyowonListingHttpOps } = await import('@/lib/parse2/recollect/trigger-1207-kyowontour-listing-http')
+    const r10 = await tickRecollect1207KyowontourListingHttp(prisma, (httpCalls) => createLiveKyowonListingHttpOps(httpCalls))
+    if (r10.ran) {
+      console.log('[parse2-recollect-1206-cron] 1207 kyowontour listing-http done', { status: r10.report.status, httpCalls: r10.report.httpCalls, stop: r10.report.stop?.reason ?? null, candidates: r10.report.probe?.endpointCandidates.length ?? 0 })
+    }
   } catch (e) {
     console.error('[parse2-recollect-1206-cron] error', e instanceof Error ? e.message : String(e))
   } finally {
