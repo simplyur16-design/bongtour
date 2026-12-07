@@ -227,9 +227,10 @@ export function ItineraryViewPackageMain({
           style={siteHeaderOffsetPx != null ? { top: siteHeaderOffsetPx } : undefined}
         >
           {/* REGRESSION-FREEZE[day-tabs-actions-not-cut-1208]: 사장님 2026-12-08 02:03 「일정상세가 깨지네?」 — 일차 탭만 옆으로 넘기고,
-              '전체 일정 펼치기'·'일정 상세보기' 버튼 묶음은 탭과 떼어 줄이지 않는다(일차가 많아도·모바일 폭에서도 잘리지 않음) — manifest */}
-          <div className="flex items-center gap-2">
-          <div data-testid="package-day-tabs-scroll" className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
+              '전체 일정 펼치기'·'일정 상세보기' 버튼 묶음은 탭과 떼어 줄이지 않는다(일차가 많아도·모바일 폭에서도 잘리지 않음).
+              모바일은 탭 한 줄(옆으로 넘김)+버튼 다음 줄, sm 이상은 탭이 줄바꿈되고 버튼 묶음은 자리가 없으면 다음 줄 — manifest */}
+          <div className="flex flex-wrap items-center gap-2">
+          <div data-testid="package-day-tabs-scroll" className="flex min-w-0 basis-full items-center gap-2 overflow-x-auto sm:basis-auto sm:flex-wrap sm:overflow-visible">
             {!isAirHotelFree ? (
               // tab390: 모바일은 '일정 상세보기'를 맨 앞에 — 옆으로 밀지 않아도 보이게 (sm 이상은 기존 순서)
               <button
@@ -263,7 +264,7 @@ export function ItineraryViewPackageMain({
             })}
           </div>
           <div data-testid="package-day-tabs-actions" className="flex shrink-0 items-center gap-2">
-            <span className="mx-1 text-[#DAD4EE]">|</span>
+            <span className="mx-1 hidden text-[#DAD4EE] sm:inline">|</span>
             <button
               type="button"
               onClick={() => setActivePage('all')}
