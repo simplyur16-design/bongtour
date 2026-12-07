@@ -130,6 +130,8 @@ export function stripRegisterScheduleRouteFlightDurationBlocks(routeText: string
   return s
     .replace(/:\s*약\s*\d+\s*시간(?:\s*\d+\s*분)?\s*소요/gu, ' ')
     .replace(/약\s*\d+\s*시간(?:\s*\d+\s*분)?\s*소요/gu, ' ')
+    // 괄호 안 소요시간만 지우면 `도착 ( )` 빈 괄호가 남는다 — 빈 괄호도 같이 지움
+    .replace(/[(（]\s*[)）]/gu, ' ')
     .replace(/\[[^\]]{0,8}\]/g, ' ')
     .replace(/[\[\]]+/g, ' ')
     .replace(/\s+-\s+/g, ' - ')

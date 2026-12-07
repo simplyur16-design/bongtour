@@ -7,6 +7,7 @@
  * REGRESSION-FREEZE[register-day-text-gemini-1207]: 서버 채우기도 공통 함수 — manifest
  */
 import type { PrismaClient } from '@prisma/client'
+import { reclaimStaleRun } from '@/lib/scraper-state-stale-reclaim'
 import targets from '@/lib/__fixtures__/day-text-fill-targets-1207.json'
 import { fillRegisterDayTexts, geminiDayTextGenerate, type DayTextFillReport } from '@/lib/register-day-text-persist'
 
@@ -29,10 +30,14 @@ export async function tickDayTextFill1207(prisma: PrismaClient): Promise<{ ran: 
       where: { supplierKey: DAY_TEXT_FILL_1207.runKey, lastFinishedAt: { not: null }, lastStartedAt: { lt: req.lastStartedAt } },
       data: { lastStartedAt: now, lastFinishedAt: null },
     })
-    if (c.count !== 1) return { ran: false, why: 'already_claimed' }
+    // 배포로 죽은 실행은 이어서(같은 대상, 이미 기준을 맞춘 일차는 공통 함수가 다시 고르지 않음) — scraper-state-stale-reclaim-1208
+    if (c.count !== 1 && !(await reclaimStaleRun(prisma, DAY_TEXT_FILL_1207.runKey, prev, now))) return { ran: false, why: 'already_claimed' }
   }
   const { uploadStorageObjectPrivate } = await import('@/lib/object-storage')
   const { rebuildProductPublicDetailPayload } = await import('@/lib/product-public-detail/persist-payload')
+  const { generateFitItineraryForProduct } = await import('@/lib/fit-itinerary-generate-for-product')
+  const { isAirHotelFitItineraryProduct } = await import('@/lib/air-hotel-product-ssot')
+  const { DAY_TEXT_STOP_RE } = await import('@/lib/register-day-text-gemini')
   const prefix = `${DAY_TEXT_FILL_1207.prefix}/${now.toISOString().replace(/[:.]/g, '-')}`
   const put = (key: string, v: unknown) =>
     uploadStorageObjectPrivate({ objectKey: `${prefix}/${key}`, body: Buffer.from(JSON.stringify(v), 'utf8'), contentType: 'application/json; charset=utf-8' })
@@ -41,6 +46,15 @@ export async function tickDayTextFill1207(prisma: PrismaClient): Promise<{ ran: 
       concurrency: 3,
       backup: (id, data) => put(`backup/${id}.json`, data),
       afterWrite: (id) => rebuildProductPublicDetailPayload(id),
+      // 사장님 2026-12-08 00:04 「넣어야지」「원래있던거잖아」: Fit(항목 카드·추정 금액)이 없는 에어텔은 기존 생성기로 먼저 만든다(기존 Fit 은 건너뜀, 삭제·교체 0)
+      prepare: async (id) => {
+        const p = await prisma.product.findUnique({ where: { id }, select: { productType: true, listingKind: true } })
+        if (!p || !isAirHotelFitItineraryProduct(p)) return
+        if (await prisma.fitItineraryMaster.findUnique({ where: { productId: id }, select: { id: true } })) return
+        const r = await generateFitItineraryForProduct(id)
+        const msg = 'detail' in r ? String((r as { detail?: unknown }).detail ?? '') : ''
+        if (!r.success && DAY_TEXT_STOP_RE.test(msg)) return { stop: msg.slice(0, 200) }
+      },
       onProgress: (r) => put('report.json', { ...r, finished: false }),
     })
     await put('report.json', { ...report, finished: true })

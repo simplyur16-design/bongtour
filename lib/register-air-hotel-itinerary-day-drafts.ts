@@ -5,6 +5,7 @@
 import { parseFitItineraryGeminiJson } from '@/lib/fit-itinerary-gemini-parse'
 import { registerScheduleToDayInputs } from '@/lib/upsert-itinerary-days-modetour'
 import type { RegisterPreviewItineraryDay } from '@/lib/register-preview-payload-modetour'
+import { localCostLabelFromNote } from '@/lib/fit-local-cost'
 
 function formatActivityLine(act: {
   title?: string
@@ -19,7 +20,9 @@ function formatActivityLine(act: {
   const desc = String(act.description ?? '').trim()
   if (title) parts.push(title)
   if (desc && desc !== title) parts.push(desc)
-  // 사장님 2026-12-07 '추정 금액 숨겨' — Gemini 추정 원화 금액·안내문은 일차 문구에 넣지 않는다(fit-hide-estimated-cost-1207)
+  // 사장님 2026-12-08 00:16 「현지 통화 금액은 기존 메모 칸에 넣어」 — 메모 칸 현지 통화 금액만(원화 추정·옛 추정 메모 넣지 않음, fit-local-cost-note-1208)
+  const cost = localCostLabelFromNote(act.estimatedCostNote)
+  if (cost) parts.push(cost)
   const transport = [act.transportMode, act.transportDuration].map((x) => String(x ?? '').trim()).filter(Boolean)
   if (transport.length) parts.push(transport.join(' '))
   return parts.join(' · ')

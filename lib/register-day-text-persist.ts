@@ -125,6 +125,8 @@ export async function fillRegisterDayTexts(
     dryRun?: boolean
     backup: (productId: string, data: unknown) => Promise<unknown>
     afterWrite?: (productId: string) => Promise<unknown>
+    /** 상품 시작 전 준비(예: Fit 없는 에어텔은 기존 생성기로 추정 금액 포함 Fit 만들기). stop 을 돌려주면 이후 전부 멈춤 */
+    prepare?: (productId: string) => Promise<{ stop?: string } | void>
     onProgress?: (r: DayTextFillReport) => Promise<unknown>
   },
 ): Promise<DayTextFillReport> {
@@ -145,6 +147,13 @@ export async function fillRegisterDayTexts(
   const worker = async () => {
     while (!stopped && next < ids.length) {
       const id = ids[next++]
+      if (!opts.dryRun && opts.prepare) {
+        const pr = await opts.prepare(id).catch((e) => ({ stop: undefined as string | undefined, err: e }))
+        if (pr && 'stop' in pr && pr.stop) {
+          stopped = pr.stop
+          break
+        }
+      }
       if (!opts.dryRun) {
         const p = await db.product.findUnique({ where: { id }, select: { id: true, originSource: true, originCode: true, schedule: true } })
         const m = await db.fitItineraryMaster.findUnique({ where: { productId: id }, select: { id: true } })
