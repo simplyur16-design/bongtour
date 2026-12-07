@@ -33091,6 +33091,38 @@
       ]
     },
     {
+      "id": "hanjin-content-all-1207",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "한진 내용 전체 화면 수집(1207): 12/6 화면 방식 그대로(동시 1·가격 0·차단 즉시 정지·재시도 0·DB 상품 칸 쓰기 0), 등록 상품 포함, 01:45 KST 정지·01:45~05:00 시작 금지, 새 요청이면 이어서 다시 실행",
+      "checks": [
+        {
+          "file": "lib/parse2/recollect/trigger-1207-hanjin-content-all.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[hanjin-content-all-1207]",
+            "allowRegistered: true",
+            "deadline: nextDeadline0145Kst(now())",
+            "inNoStartWindowKst(now())"
+          ],
+          "mustNotInclude": [
+            "departure-price",
+            "months: 1",
+            ".delete(",
+            "deleteMany("
+          ]
+        },
+        {
+          "file": "lib/parse2/recollect/run-1206c-hanjin-content.ts",
+          "mustInclude": [
+            "deadline_0145_kst",
+            "state === 'registered' && !opts.allowRegistered"
+          ]
+        }
+      ]
+    },
+    {
       "id": "register-day-text-gemini-1207",
       "tier": [
         "prebuild",
@@ -33128,6 +33160,17 @@
           ]
         },
         {
+          "file": "lib/register-day-text-fill-tick.ts",
+          "mustInclude": [
+            "fillRegisterDayTexts(",
+            "backup: (id, data) => put(`backup/${id}.json`, data)"
+          ],
+          "mustNotInclude": [
+            ".delete(",
+            "deleteMany("
+          ]
+        },
+        {
           "file": "lib/register-day-text-persist.ts",
           "mustNotInclude": [
             ".delete(",
@@ -33137,7 +33180,7 @@
         {
           "file": "scripts/fill-register-day-texts-1207.ts",
           "mustInclude": [
-            "runRegisterDayTextsForProduct(",
+            "fillRegisterDayTexts(",
             "backup.push("
           ],
           "mustNotInclude": [

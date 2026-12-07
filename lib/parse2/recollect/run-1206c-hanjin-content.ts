@@ -86,7 +86,14 @@ export const HANJIN_CONTENT_PRODUCT_LEVEL_STOPS: readonly string[] = ['detail_no
 export async function runHanjinContent(
   ops: HanjinContentOps,
   targets: readonly HanjinContentTarget[],
-  opts: { runId: string; reportKey: string },
+  opts: {
+    runId: string
+    reportKey: string
+    /** 1207 전체 수집(사장님 23:33 「한진 147 코드 바꾸고 배포해」): 등록 상품도 받는다. 기본은 기존대로 건너뜀 */
+    allowRegistered?: boolean
+    /** 이 시각이 되면 새 상품을 열지 않고 멈춘다(02:00 정기 수집과 안 겹치게 01:45 KST) */
+    deadline?: Date
+  },
 ): Promise<HanjinContentReport> {
   const rows: HanjinContentRow[] = []
   let stop: HanjinContentReport['stop'] = null
@@ -122,13 +129,17 @@ export async function runHanjinContent(
     }
     rows.push(row)
     if (stop) continue
+    if (opts.deadline && ops.now().getTime() >= opts.deadline.getTime()) {
+      stop = { reason: 'deadline_0145_kst', url: '' }
+      continue
+    }
     try {
       const state = await ops.productState(target.productId)
       if (state === null) {
         row.status = 'product_missing'
         continue
       }
-      if (state === 'registered') {
+      if (state === 'registered' && !opts.allowRegistered) {
         row.status = 'registered_skipped'
         row.detail = '이미 등록된 상품 — 공급사 요청 없음'
         continue

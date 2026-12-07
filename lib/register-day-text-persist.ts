@@ -100,3 +100,64 @@ export async function geminiDayTextGenerate(prompt: string): Promise<string> {
   const r = await model.generateContent(prompt, geminiTimeoutOpts())
   return r.response.text()
 }
+
+export type DayTextFillReport = {
+  products: number
+  ran: number
+  targetDays: number
+  writtenDays: number
+  failedDays: number
+  stopped: string | null
+  byStatus: Record<string, number>
+  rows: Array<Omit<DayTextRunResult, 'before'>>
+}
+
+/**
+ * 여러 상품 채우기(채우기 스크립트·서버 요청 실행 공통): 동시 concurrency(최대 3)·간격 없음·상품당 1회,
+ * status=stopped(429·결제·한도) 나오면 새 상품을 시작하지 않는다. 쓰기 전에 backup(상품 일정·Fit 일차 글)을 부른다.
+ */
+export async function fillRegisterDayTexts(
+  db: Db,
+  ids: readonly string[],
+  generate: DayTextGenerate,
+  opts: {
+    concurrency?: number
+    dryRun?: boolean
+    backup: (productId: string, data: unknown) => Promise<unknown>
+    afterWrite?: (productId: string) => Promise<unknown>
+    onProgress?: (r: DayTextFillReport) => Promise<unknown>
+  },
+): Promise<DayTextFillReport> {
+  const conc = Math.min(3, Math.max(1, opts.concurrency ?? 3))
+  const results: DayTextRunResult[] = []
+  let stopped: string | null = null
+  let next = 0
+  const report = (): DayTextFillReport => ({
+    products: ids.length,
+    ran: results.length,
+    targetDays: results.reduce((a, r) => a + r.targetDays, 0),
+    writtenDays: results.reduce((a, r) => a + r.written.length, 0),
+    failedDays: results.reduce((a, r) => a + r.failedDays.length, 0),
+    stopped,
+    byStatus: results.reduce<Record<string, number>>((a, r) => ((a[r.status] = (a[r.status] ?? 0) + 1), a), {}),
+    rows: results.map(({ before: _b, ...r }) => r),
+  })
+  const worker = async () => {
+    while (!stopped && next < ids.length) {
+      const id = ids[next++]
+      if (!opts.dryRun) {
+        const p = await db.product.findUnique({ where: { id }, select: { id: true, originSource: true, originCode: true, schedule: true } })
+        const m = await db.fitItineraryMaster.findUnique({ where: { productId: id }, select: { id: true } })
+        const fitDays = m ? await db.fitItineraryDay.findMany({ where: { masterId: m.id }, select: { id: true, dayNumber: true, summary: true } }) : []
+        await opts.backup(id, { ...p, fitDays })
+      }
+      const r = await runRegisterDayTextsForProduct(db, id, generate, { dryRun: opts.dryRun })
+      results.push(r)
+      if (r.status === 'stopped') stopped = r.reason ?? 'stopped'
+      if (!opts.dryRun && r.written.length && opts.afterWrite) await opts.afterWrite(id).catch(() => undefined)
+      if (opts.onProgress && results.length % 10 === 0) await opts.onProgress(report()).catch(() => undefined)
+    }
+  }
+  await Promise.all(Array.from({ length: conc }, worker))
+  return report()
+}

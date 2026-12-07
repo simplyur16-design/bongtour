@@ -71,6 +71,20 @@ async function tickParse2Recollect1206Cron() {
     if (r4.ran) {
       console.log('[parse2-recollect-1206-cron] 1206c content done', { jobsRun: r4.report.jobsRun, stop: r4.report.stop?.reason ?? null, counts: r4.report.counts })
     }
+    // 일차 글 채우기(1207, 요청 행 register-day-text-fill-1207:request — Gemini, 공급사 요청 0)
+    // 한진 화면 수집과 따로 돈다(기다리지 않음 — 실행 행 선점이 중복 실행을 막는다)
+    const { tickDayTextFill1207 } = await import('@/lib/register-day-text-fill-tick')
+    void tickDayTextFill1207(prisma)
+      .then((rDay) => {
+        if (rDay.ran) console.log('[parse2-recollect-1206-cron] 1207 day-text fill done', { prefix: rDay.prefix, ...rDay.report, rows: undefined })
+      })
+      .catch((e) => console.error('[parse2-recollect-1206-cron] 1207 day-text fill failed', e))
+    // 한진 내용 전체(1207, 요청 행 parse2-recollect-1207-hanjin-content-all:request — 다시 요청하면 이어서, 01:45 KST 정지, DB 는 실행 행만)
+    const { tickRecollect1207HanjinAll, liveHanjinAllDeps } = await import('@/lib/parse2/recollect/trigger-1207-hanjin-content-all')
+    const rHjAll = await tickRecollect1207HanjinAll(liveHanjinAllDeps(prisma), () => createLiveHanjinContentOps(prisma))
+    if (rHjAll.ran) {
+      console.log('[parse2-recollect-1206-cron] 1207 hanjin content-all done', { jobsRun: rHjAll.report.jobsRun, stop: rHjAll.report.stop?.reason ?? null, counts: rHjAll.report.counts })
+    }
     // 노랑풍선 내용 전용(요청 행 parse2-recollect-1207-ybtour-content:request 가 있을 때만, 평생 1번, DB 는 실행 행만)
     const { tickRecollect1207YbtourContent } = await import('@/lib/parse2/recollect/trigger-1207-ybtour-content')
     const { createLiveYbtourContentOps } = await import('@/lib/parse2/recollect/ops-live-1207-ybtour-content')
