@@ -25,6 +25,7 @@ import {
 } from '@/lib/register-facts/product-kind'
 import { departureInputToYmd } from '@/lib/scrape-date-bounds'
 import { splitItineraryDayCityText } from '@/lib/itinerary-day-city'
+import { seqAll, seqSkip, seqMap } from '@/lib/supplier-sequential'
 
 function thinFactDaysFromScheduleDetail(rows: YbtourScheduleDetailRow[]): RegisterFactScheduleDay[] {
   const out: RegisterFactScheduleDay[] = []
@@ -153,13 +154,14 @@ export async function collectYbtourRegisterFacts(originUrl: string): Promise<Sup
   const toYmd = addDaysUtcYmd(fromYmd, RULE_A_WINDOW_DAYS)
   // REGRESSION-FREEZE[register-facts-fetch-resilience]: ybtour facts lite — enrichEvCdPrice false + detail notice/schedule only — manifest
   // by-goods 성인가만(출발일마다 /price N회 금지). schedule·TM은 detailBundle 1회로.
-  const [apiHit, detailBundle] = await Promise.all([
-    collectYbtourByGoodsApiDepartureInputsForUrl(originUrl, fromYmd, toYmd, {
-      enrichEvCdPrice: false,
-      // 같은 goodsCd 의 다른 기간(박·일) 출발을 가격행에 섞지 않음 — URL evCd 행 기간 기준(모르면 거르지 않음)
-      expectedTripDurationFromUrlEvCd: true,
-    }),
-    fetchYbtourRegisterDetailBundle(originUrl, { includeTourDetail: false }),
+  const [apiHit, detailBundle] = await seqAll('ybtour', [
+    () =>
+      collectYbtourByGoodsApiDepartureInputsForUrl(originUrl, fromYmd, toYmd, {
+        enrichEvCdPrice: false,
+        // 같은 goodsCd 의 다른 기간(박·일) 출발을 가격행에 섞지 않음 — URL evCd 행 기간 기준(모르면 거르지 않음)
+        expectedTripDurationFromUrlEvCd: true,
+      }),
+    () => fetchYbtourRegisterDetailBundle(originUrl, { includeTourDetail: false }),
   ])
 
   const thinScheduleDays = thinFactDaysFromScheduleDetail(detailBundle?.schedule?.scheduleDetail ?? [])

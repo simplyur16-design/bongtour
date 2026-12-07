@@ -45,6 +45,7 @@ import { applyRegisterScheduleImageKeywordsBySupplier } from '@/lib/register-sch
 import { isRegisterAirHotelListing } from '@/lib/register-admin-airtel-listing'
 
 import { collectModetourRegisterFacts } from '@/lib/register-facts/modetour'
+import { seqAll, seqSkip, seqMap } from '@/lib/supplier-sequential'
 
 export type ModetourRegisterDetailAugmentCtx = {
   originUrl?: string | null
@@ -219,16 +220,15 @@ export async function augmentModetourParsedWithDetailCollect(
 
   const needDetailBundle =
     needInclExcl || needShop || needMustKnow || needOpt || needFlight || needFeeSupplement || needHighlight
-  const [facts, detailBundle] = await Promise.all([
-    needSchedule
-      ? collectModetourRegisterFacts(originUrl, { adminTravelScope: ctx?.travelScope ?? null })
-      : Promise.resolve(null),
+  const [facts, detailBundle] = await seqAll('modetour', [
+    needSchedule ? () => collectModetourRegisterFacts(originUrl, { adminTravelScope: ctx?.travelScope ?? null }) : seqSkip,
     needDetailBundle
-      ? fetchModetourRegisterDetailBundle(originUrl, {
-          includeOptShop: needOpt || needShop,
-          includeFlight: needFlight,
-        })
-      : Promise.resolve(null),
+      ? () =>
+          fetchModetourRegisterDetailBundle(originUrl, {
+            includeOptShop: needOpt || needShop,
+            includeFlight: needFlight,
+          })
+      : seqSkip,
   ])
 
   if (needSchedule && facts?.scheduleDays.length) {

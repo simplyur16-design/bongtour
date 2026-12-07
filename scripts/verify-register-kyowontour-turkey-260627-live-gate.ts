@@ -6,6 +6,7 @@
  * npx tsx scripts/verify-register-kyowontour-turkey-260627-live-gate.ts
  */
 import assert from 'node:assert/strict'
+import './seq-gap-noop-for-live-gate'
 import { parseKyowontourRegisterFromApi } from '@/lib/kyowontour-register-api-parse'
 import { buildRegisterAdminPreviewCardData } from '@/lib/register-admin-preview-card-build'
 import { registerFlightCollectLooksComplete } from '@/lib/register-detail-collect-flight-apply'

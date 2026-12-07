@@ -54,6 +54,7 @@ import {
   type ModetourFlightRouteItem,
   type ModetourScheduleItem,
 } from '@/lib/register-facts/modetour-register-fact-mappers'
+import { seqAll, seqSkip, seqMap } from '@/lib/supplier-sequential'
 
 export { modetourFlightRoutesToFactLegs, modetourScheduleItemsToFactDays }
 
@@ -324,19 +325,22 @@ export async function collectModetourRegisterFacts(
   const headers = modetourHeaders(referer, productNo)
   const base = MODETOUR_API_BASE.replace(/\/$/, '')
 
-  const [detailJson, scheduleJson, flightJson] = await Promise.all([
-    fetchModetourJson<{ result?: Record<string, unknown> }>(
-      `${base}/Package/GetProductDetailInfo?productNo=${encodeURIComponent(productNo)}&companyNo=undefined&companyStaffNo=undefined`,
-      headers,
-    ),
-    fetchModetourJson<{ result?: { scheduleItemList?: ModetourScheduleItem[] } }>(
-      `${base}/Package/GetScheduleList?productNo=${encodeURIComponent(productNo)}`,
-      headers,
-    ),
-    fetchModetourJson<{ result?: ModetourFlightRouteItem[] }>(
-      `${base}/Package/ItineraryDlgFlightRoute?productNo=${encodeURIComponent(productNo)}`,
-      headers,
-    ),
+  const [detailJson, scheduleJson, flightJson] = await seqAll('modetour', [
+    () =>
+      fetchModetourJson<{ result?: Record<string, unknown> }>(
+        `${base}/Package/GetProductDetailInfo?productNo=${encodeURIComponent(productNo)}&companyNo=undefined&companyStaffNo=undefined`,
+        headers,
+      ),
+    () =>
+      fetchModetourJson<{ result?: { scheduleItemList?: ModetourScheduleItem[] } }>(
+        `${base}/Package/GetScheduleList?productNo=${encodeURIComponent(productNo)}`,
+        headers,
+      ),
+    () =>
+      fetchModetourJson<{ result?: ModetourFlightRouteItem[] }>(
+        `${base}/Package/ItineraryDlgFlightRoute?productNo=${encodeURIComponent(productNo)}`,
+        headers,
+      ),
   ])
 
   const detail = detailJson?.result ?? {}

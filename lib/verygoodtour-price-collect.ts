@@ -66,20 +66,23 @@ export function verygoodCalendarJsonRowTripDuration(
 
 /**
  * 같은 MasterCode 달력 JSON 행 → 상품 기간이 같은 판매중 출발만, 날짜당 1행.
- * 같은 날짜 여러 행: 시드와 같은 상품코드 → 같은 마스터·접미 → 같은 접미(항공·박일 코드) → 없으면 최저 성인가 → ProductCode 사전순.
+ * 같은 날짜 여러 행: 시드와 같은 상품코드 → 같은 마스터·접미 → 같은 접미(항공·박일 코드) 안에서 최저 성인가 → ProductCode 사전순.
+ * 시드 접미(항공·박일 코드, 예 7C35)를 아는데 그 날짜에 같은 접미 행이 하나도 없으면 그 날짜는 비운다(droppedNoOwnCode) —
+ * 같은 날 다른 항공(TW35·ZE35·BX35 …) 최저가로 채우지 않는다(2026-12-07 APP1982-7C35 항공 섞임). 시드 접미를 모를 때만 날짜 전체 최저가.
  * 기간을 못 읽는 행은 남기고 개수만 센다. 가격은 응답 AdultPrice 그대로(추정 없음).
  */
 export function pickVerygoodCalendarJsonRowsForTripDuration(
   rows: readonly VerygoodCalendarProductJsonRow[],
   expected: SupplierTripDuration,
   seedProCode: string | null | undefined,
-): { inputs: DepartureInput[]; droppedMismatch: number; droppedClosed: number; keptUnknown: number; droppedSeedClosed?: number } {
+): { inputs: DepartureInput[]; droppedMismatch: number; droppedClosed: number; keptUnknown: number; droppedSeedClosed?: number; droppedNoOwnCode?: number } {
   const seedSuffix = verygoodProCodeSuffix(seedProCode)
   const seedMaster = seedProCode ? parseVerygoodProCodeMasterCode(seedProCode) : null
   let droppedMismatch = 0
   let droppedClosed = 0
   let keptUnknown = 0
   let droppedSeedClosed = 0
+  let droppedNoOwnCode = 0
   const byDate = new Map<string, VerygoodCalendarProductJsonRow[]>()
   // 시드 상품코드 자신의 행이 마감이면 그 날짜는 비운다 — 같은 날 다른 상품(다른 항공·접미) 가격으로 채우지 않음(2026-12-06 페이지 성인가≠저장가)
   const seedClosedDates = new Set<string>()
@@ -116,6 +119,11 @@ export function pickVerygoodCalendarJsonRowsForTripDuration(
     const sameMaster = seedMaster ? group.filter((r) => parseVerygoodProCodeMasterCode(String(r.proCode ?? '')) === seedMaster) : []
     const sameMasterSuffix = seedSuffix ? sameMaster.filter((r) => verygoodProCodeSuffix(r.proCode) === seedSuffix) : []
     const sameSuffix = seedSuffix ? group.filter((r) => verygoodProCodeSuffix(r.proCode) === seedSuffix) : []
+    // 시드 접미를 알면 자기 항공·박일 코드 행만 쓴다. 없으면 이 날짜는 비운다(다른 항공 최저가로 채우지 않음)
+    if (seedSuffix && sameCode.length === 0 && sameMasterSuffix.length === 0 && sameSuffix.length === 0) {
+      droppedNoOwnCode += 1
+      continue
+    }
     const pool = sameCode.length > 0 ? sameCode : sameMasterSuffix.length > 0 ? sameMasterSuffix : sameSuffix.length > 0 ? sameSuffix : group
     const pick = [...pool].sort((a, b) => {
       if (a.adultPrice !== b.adultPrice) return a.adultPrice - b.adultPrice
@@ -130,7 +138,7 @@ export function pickVerygoodCalendarJsonRowsForTripDuration(
       carrierName: pick.carrierText,
     })
   }
-  return { inputs, droppedMismatch, droppedClosed, keptUnknown, droppedSeedClosed }
+  return { inputs, droppedMismatch, droppedClosed, keptUnknown, droppedSeedClosed, droppedNoOwnCode }
 }
 
 const VERYGOOD_FETCH_HEADERS = {

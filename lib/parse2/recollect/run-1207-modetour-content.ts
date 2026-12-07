@@ -6,7 +6,7 @@
  * - 막힘 신호(403·429·5xx·빈 응답·연결 실패)는 가드(lib/parse2/recollect/guard.ts)가 던지는 RecollectHardStopError 로 그 자리에서 정지, 재시도 없음.
  * - 횟수 상한으로 멈추지 않는다(가드의 동시 1·4~7초·고정 UA 가 요청을 늦출 뿐). 코드 오류 3상품 연속이면 실행기 고장으로 멈춘다.
  */
-import { RecollectHardStopError, type RecollectStopDetail } from '@/lib/parse2/recollect/guard'
+import { RecollectHardStopError, type RecollectStopDetail, type RecollectStopInfo } from '@/lib/parse2/recollect/guard'
 import { rawObjectKey } from '@/lib/parse2/recollect/run-1206'
 
 export type ModetourContentTarget = { code: string; productId: string; /** 상세 URL(productNo) */ originUrl: string }
@@ -59,7 +59,7 @@ export type ModetourContentReport = {
   jobsRun: number
   counts: Record<ModetourContentStatus, number>
   /** detail: 연결 실패 원인(오류 name·code·요청 단계만, message·URL·헤더 값 없음) */
-  stop: { reason: string; url: string; detail?: RecollectStopDetail } | null
+  stop: { reason: string; url: string; detail?: RecollectStopDetail; /** 첫 실패 요청의 순번·경로(쿼리 값 없음)·시각 */ info?: RecollectStopInfo } | null
   httpCalls: number
   dbProductWrites: 0
   rows: ModetourContentRow[]
@@ -95,7 +95,7 @@ export function stripModetourImages(value: unknown): { raw: unknown; count: numb
 export async function runModetourContent(
   ops: ModetourContentOps,
   targets: readonly ModetourContentTarget[],
-  opts: { runId: string; reportKey: string; priceCheckCode: string },
+  opts: { runId: string; reportKey: string; priceCheckCode: string; /** 내용 수집 없이 이 상품의 가격 확인만(출발별 상세 요청 확인용) — 있으면 targets 는 비워 둔다 */ priceTarget?: ModetourContentTarget },
 ): Promise<ModetourContentReport> {
   const rows: ModetourContentRow[] = []
   let stop: ModetourContentReport['stop'] = null
@@ -155,7 +155,7 @@ export async function runModetourContent(
       if (e instanceof RecollectHardStopError) {
         row.status = 'stopped'
         row.detail = `modetour_${e.reason}`
-        stop = { reason: e.reason, url: e.url, ...(e.detail ? { detail: e.detail } : {}) }
+        stop = { reason: e.reason, url: e.url, ...(e.detail ? { detail: e.detail } : {}), ...(e.info ? { info: e.info } : {}) }
       } else {
         row.status = 'error'
         row.detail = (e instanceof Error ? e.message : String(e)).slice(0, 300)
@@ -171,7 +171,7 @@ export async function runModetourContent(
   }
 
   // 출발일별 가격 확인: 1상품, 미래 출발 최대 3개(달력 1회 + pId 상세 1회씩). 앞 단계에서 막혔으면 보내지 않는다.
-  const pt = targets.find((t) => t.code === opts.priceCheckCode)
+  const pt = opts.priceTarget ?? targets.find((t) => t.code === opts.priceCheckCode)
   if (pt) {
     priceCheck = { code: pt.code, pIds: [], rawKey: null, status: 'not_run' }
     if (!stop) {
@@ -197,7 +197,7 @@ export async function runModetourContent(
         if (e instanceof RecollectHardStopError) {
           priceCheck.status = 'stopped'
           priceCheck.detail = `modetour_${e.reason}`
-          stop = { reason: e.reason, url: e.url, ...(e.detail ? { detail: e.detail } : {}) }
+          stop = { reason: e.reason, url: e.url, ...(e.detail ? { detail: e.detail } : {}), ...(e.info ? { info: e.info } : {}) }
         } else {
           priceCheck.status = 'error'
           priceCheck.detail = (e instanceof Error ? e.message : String(e)).slice(0, 300)

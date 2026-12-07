@@ -583,23 +583,16 @@ export async function enrichYbtourDepartureInputsWithEvCdPrice(
   const pauseMs = Math.max(0, options?.pauseMs ?? ybtourEvCdPriceEnrichPauseMs())
   const out = [...inputs]
 
-  for (let start = 0; start < out.length; start += concurrency) {
-    const slice = out.slice(start, start + concurrency)
-    const enrichedSlice = await Promise.all(
-      slice.map(async (input) => {
-        const evCd = ybtourEvCdFromDepartureInput(input)
-        if (!evCd) return input
-        if (input.childBedPrice != null && input.infantPrice != null) return input
-
-        const price = await fetchYbtourEventPrice(evCd, referer)
-        if (!price) return input
-        return mergeYbtourEvCdPriceIntoDepartureInput(input, evCd, price)
-      }),
-    )
-    for (let j = 0; j < enrichedSlice.length; j += 1) {
-      out[start + j] = enrichedSlice[j]!
-    }
-    if (start + concurrency < out.length && pauseMs > 0) {
+  // 사장님 규칙 '동시 1개'(봉실장 05:13): concurrency 옵션·환경값이 2 이상이어도 하나씩 보낸다(concurrency 는 읽기만 하고 무시)
+  void concurrency
+  for (let start = 0; start < out.length; start += 1) {
+    const input = out[start]!
+    const evCd = ybtourEvCdFromDepartureInput(input)
+    if (!evCd) continue
+    if (input.childBedPrice != null && input.infantPrice != null) continue
+    const price = await fetchYbtourEventPrice(evCd, referer)
+    if (price) out[start] = mergeYbtourEvCdPriceIntoDepartureInput(input, evCd, price)
+    if (start + 1 < out.length && pauseMs > 0) {
       await sleepMs(pauseMs)
     }
   }
