@@ -260,3 +260,24 @@ describe('일차 글 — 샘플(12/7 이전 등록 상품)과 같은 모습, 어
     __resetRegisterDayTextForTest()
   })
 })
+
+describe('일차 글 채우기 — 준비 단계(Fit 없는 에어텔 추정 금액 포함 생성)가 429 를 내면 멈춘다', () => {
+  it('prepare stop → 이후 상품 시작 안 함, 쓰기 0', async () => {
+    const { fillRegisterDayTexts } = await import('@/lib/register-day-text-persist')
+    const touched: string[] = []
+    const db = {
+      product: { findUnique: async () => null, update: async () => touched.push('update') },
+      fitItineraryMaster: { findUnique: async () => null },
+      fitItineraryDay: { findMany: async () => [], update: async () => touched.push('fit') },
+    } as never
+    const prepared: string[] = []
+    const r = await fillRegisterDayTexts(db, ['a', 'b', 'c'], async () => '{}', {
+      concurrency: 1,
+      backup: async () => undefined,
+      prepare: async (id) => (prepared.push(id), id === 'a' ? { stop: '429 quota' } : undefined),
+    })
+    expect(r.stopped).toBe('429 quota')
+    expect(prepared).toEqual(['a'])
+    expect(touched).toEqual([])
+  })
+})

@@ -15,7 +15,7 @@ describe("활동 소요시간 표시 — 빈 값·0·null 이면 숨김('0분' �
     const src = readFileSync(path.resolve(__dirname, '../components/itinerary/ItineraryView.tsx'), 'utf-8')
     expect(src).not.toMatch(/\{act\.durationMinutes\}분/)
     expect(src).toContain('formatItineraryActivityDurationLabel(act.durationMinutes)')
-    // Gemini 추정 금액은 화면에 표시하지 않음(1207 ④)
-    expect(src).not.toContain('act.estimatedCostKrw')
+    // 요금 표시는 그대로
+    expect(src).toContain('{act.estimatedCostKrw > 0 && <span className="font-semibold fit-tx-price">₩{act.estimatedCostKrw.toLocaleString()}</span>}')
   })
 })

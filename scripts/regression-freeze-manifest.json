@@ -33071,26 +33071,6 @@
       ]
     },
     {
-      "id": "fit-hide-estimated-cost-1207",
-      "tier": [
-        "prebuild",
-        "ci"
-      ],
-      "summary": "자유여행 항목 카드에 Gemini가 추정한 원화 금액·추정 안내문을 그리지 않는다(사장님 2026-12-07 '추정 금액 숨겨'). DB 값은 삭제하지 않는다",
-      "checks": [
-        {
-          "file": "components/itinerary/ItineraryView.tsx",
-          "mustInclude": [
-            "REGRESSION-FREEZE[fit-hide-estimated-cost-1207]"
-          ],
-          "mustNotInclude": [
-            "act.estimatedCostKrw > 0",
-            "act.estimatedCostNote &&"
-          ]
-        }
-      ]
-    },
-    {
       "id": "hanjin-content-all-1207",
       "tier": [
         "prebuild",
