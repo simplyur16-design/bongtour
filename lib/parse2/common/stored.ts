@@ -5,7 +5,7 @@
  * 값은 저장 원문에서 읽은 것만. 가격 추정·LLM 보정·다른 칸 대입 없음.
  */
 import { deriveDayStay, deriveStayFromCities, detectFreeDay } from '@/lib/parse2/common/free-day'
-import { extractDayPlaces, isKoreaOrigin, placeCountryLabel } from './places'
+import { extractDayPlaces, isKoreaOrigin, placeCountryLabel, routeTextToItems } from './places'
 import { detectDomesticKoreaProduct } from '@/lib/register-ingest-reject-domestic-korea'
 import {
   inferRegisterFactProductKindFromListingHaystack,
@@ -215,7 +215,7 @@ export function storedDaysToSpec(
   sch: StoredScheduleDay[] | null | undefined,
   idays: StoredItineraryDay[] | null | undefined,
   countryKey: string | null | undefined,
-  opts?: { titleVsItems?: boolean; /** 일정 JSON 에 도시 줄이 없는 공급사(노랑풍선): ItineraryDay.city(공급사 일정 TM cityNm)를 도시 줄로 쓴다 */ cityFromItineraryDay?: boolean },
+  opts?: { productTitle?: string | null; titleVsItems?: boolean; /** 일정 JSON 에 도시 줄이 없는 공급사(노랑풍선): ItineraryDay.city(공급사 일정 TM cityNm)를 도시 줄로 쓴다 */ cityFromItineraryDay?: boolean },
 ): Parse2Day[] {
   const country = countryKey ? val(countryKey, { raw: 'db:Product.countryKey' }) : why<string>('NOT_IN_RAW', 'countryKey 없음')
   let prevCity: string | null = null
@@ -227,9 +227,9 @@ export function storedDaysToSpec(
       const S: RawRef = { raw: 'db:Product.schedule', path: `day${d.day}` }
       const so = d.supplierOriginal ?? null
       const items = so?.items ?? []
-      const route = items.length ? [] : String(d.routeText ?? '').split(/\s+-\s+/).map((x) => x.trim()).filter(Boolean)
       const idayCity = String((idays ?? []).find((x) => x.day === d.day)?.city ?? '').trim()
-      const baseItems = items.length ? items : route.map((n) => ({ name: n, text: null as string | null }))
+      // routeText 는 도시·방문지 나열 — 사전 도시는 도시 줄, 나머지는 방문지(2026-12-07: 전부 방문지로 읽던 것을 고침)
+      const baseItems = items.length ? items : routeTextToItems(d.routeText, opts?.productTitle).map((x) => ({ name: x.name ?? null, text: x.text ?? null }))
       const hasCityLine = items.some((x) => !String(x?.name ?? '').trim() && String(x?.text ?? '').trim())
       const placeItems = opts?.cityFromItineraryDay && idayCity && !hasCityLine ? [{ name: null, text: idayCity.split(/\s+-\s+/).map((x) => x.trim()).filter((x) => x && !isKoreaOrigin(x)).join(' - ') } as (typeof baseItems)[number], ...baseItems] : baseItems
       const names = items.map((x) => String(x?.name ?? '').trim()).filter(Boolean)

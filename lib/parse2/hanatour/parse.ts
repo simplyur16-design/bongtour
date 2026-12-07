@@ -13,6 +13,7 @@
  * - 상품코드 7~12번째 = 이 상품(행사)의 출발일 YYMMDD. 항공 구간은 그 출발일 것 하나만 저장된다.
  * 가격 추정·보정·다른 칸 대입 없음.
  */
+import { withGeo } from '@/lib/parse2/common/geo'
 import { hanjintourStatusCode } from '@/lib/parse2/hanjintour/parse'
 import { isProductAdultOnly2030 } from '@/lib/product-adult-only-2030'
 import {
@@ -146,14 +147,14 @@ function departuresToSpec(row: HanatourStoredRow, textRows: HanatourPriceTextRow
 
 export type HanatourParseExtra = { price: HanatourPriceCompare; codeDate: string | null; flightDateMatchesCode: boolean | null; local: boolean; adultOnly2030: boolean }
 
-export function parseHanatourStoredToSpec(row: HanatourStoredRow, todayIso: string): Parse2Product & { extra: HanatourParseExtra } {
+function parseHanatourStoredBase(row: HanatourStoredRow, todayIso: string): Parse2Product & { extra: HanatourParseExtra } {
   const ss = row.ss ?? {}
   const textRows = parseHanatourPriceRowsText(ss.priceTableRawText)
   const adultOnly = isProductAdultOnly2030({ title: row.title })
   const { deps: departures, cmp } = departuresToSpec(row, textRows, adultOnly)
   const future = departures.filter((d) => d.date >= todayIso && hasValue(d.adult))
   const sch = row.sch ?? []
-  const days = storedDaysToSpec(sch, row.idays, row.countryKey, { titleVsItems: true })
+  const days = storedDaysToSpec(sch, row.idays, row.countryKey, { titleVsItems: true, productTitle: row.title })
   const { dayCount, nightCount } = storedDayCount(row.duration, row.title, days.length)
   const local = isHanatourLocalTourCode(row.code)
   const codeDate = hanatourCodeDepartureDate(row.code)
@@ -198,4 +199,15 @@ export function parseHanatourStoredToSpec(row: HanatourStoredRow, todayIso: stri
     ...flightsPart,
     extra: { price: cmp, codeDate, flightDateMatchesCode, local, adultOnly2030: adultOnly },
   }
+}
+
+/** 공급사 칸 + 상품 단위 지역 출력(해외 여부·나라·목적지·listingKind·출발공항, lib/parse2/common/geo.ts) */
+export function parseHanatourStoredToSpec(row: HanatourStoredRow, todayIso: string): Parse2Product & { extra: HanatourParseExtra } {
+  const p = parseHanatourStoredBase(row, todayIso)
+  return withGeo(p, {
+    title: row.title,
+    airline: row.airline ?? null,
+    scheduleDays: (row.sch ?? []).map((d) => ({ day: d.day, title: d.title, routeText: d.routeText, description: d.description, hotelText: d.hotelText ?? null })),
+    departureAirports: [],
+  })
 }

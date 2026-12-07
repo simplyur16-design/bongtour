@@ -11,6 +11,7 @@
  * - 대상: 공통 국내 판정 + 유형(menu=fit → 에어텔, lib/register-facts/product-kind.ts:84).
  * 가격 추정·보정·다른 칸 대입 없음.
  */
+import { withGeo } from '@/lib/parse2/common/geo'
 import { parseYbtourDepartureYmdFromEvCd } from '@/lib/ybtour-api-departures'
 import { isKoreaOrigin, placeCountryOf } from '@/lib/parse2/common/places'
 import { PLACE_DICT_COUNTRIES } from '@/lib/parse2/common/place-dict'
@@ -135,12 +136,12 @@ export function ybtourPlaceItems(sch: StoredScheduleDay[] | null | undefined): S
 
 export type YbtourParseExtra = { codeDate: string | null; flightDateMatchesCode: boolean | null; depRows: number; pricedRows: number; itineraryDayRows: number }
 
-export function parseYbtourStoredToSpec(row: YbtourStoredRow, todayIso: string): Parse2Product & { extra: YbtourParseExtra } {
+function parseYbtourStoredBase(row: YbtourStoredRow, todayIso: string): Parse2Product & { extra: YbtourParseExtra } {
   const ss = row.ss ?? {}
   const departures = departuresToSpec(row)
   const future = departures.filter((d) => d.date >= todayIso && hasValue(d.adult))
   const sch = row.sch ?? []
-  const days = storedDaysToSpec(ybtourPlaceItems(sch) ?? [], row.idays, row.countryKey, { cityFromItineraryDay: true }).map((d) => {
+  const days = storedDaysToSpec(ybtourPlaceItems(sch) ?? [], row.idays, row.countryKey, { cityFromItineraryDay: true, productTitle: row.title }).map((d) => {
     // 도시를 못 정한 방문지의 나라: 상품 기본 나라(호주/뉴질랜드 묶음 등 여러 나라 상품에서 틀림) 대신, 그날 도시 줄이 모두 같은 나라(장소 사전)면 그 나라
     const dayCities = String((row.idays ?? []).find((x) => x.day === d.day)?.city ?? '').split(/\s+-\s+/u).map((x) => x.trim()).filter((x) => x && !isKoreaOrigin(x))
     const ctrs = [...new Set(dayCities.map((c) => placeCountryOf(c)).filter((c): c is string => !!c))]
@@ -199,4 +200,15 @@ export function parseYbtourStoredToSpec(row: YbtourStoredRow, todayIso: string):
       itineraryDayRows: (row.idays ?? []).length,
     },
   }
+}
+
+/** 공급사 칸 + 상품 단위 지역 출력(해외 여부·나라·목적지·listingKind·출발공항, lib/parse2/common/geo.ts) */
+export function parseYbtourStoredToSpec(row: YbtourStoredRow, todayIso: string): Parse2Product & { extra: YbtourParseExtra } {
+  const p = parseYbtourStoredBase(row, todayIso)
+  return withGeo(p, {
+    title: row.title,
+    airline: row.airline ?? null,
+    scheduleDays: (row.sch ?? []).map((d) => ({ day: d.day, title: d.title, routeText: d.routeText, description: d.description, hotelText: d.hotelText ?? null })),
+    departureAirports: [],
+  })
 }

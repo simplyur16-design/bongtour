@@ -11,6 +11,7 @@
  * - 항공: structuredSignals.flightStructured(관리자 final 우선), 원문 대조 토큰: routeRaw·flightRaw·일정 문장.
  * 가격 추정·보정·다른 칸 대입 없음.
  */
+import { withGeo } from '@/lib/parse2/common/geo'
 import { hanjintourStatusCode } from '@/lib/parse2/hanjintour/parse'
 import { PLACE_DICT_COUNTRIES } from '@/lib/parse2/common/place-dict'
 import { isKoreaOrigin, placeCountryLabel, placeCountryOf } from '@/lib/parse2/common/places'
@@ -202,13 +203,13 @@ export function modetourStayFallback(p: {
   return null
 }
 
-export function parseModetourStoredToSpec(row: ModetourStoredRow & { localDepartureTag?: unknown }, todayIso: string): Parse2Product & { extra: ModetourParseExtra } {
+function parseModetourStoredBase(row: ModetourStoredRow & { localDepartureTag?: unknown }, todayIso: string): Parse2Product & { extra: ModetourParseExtra } {
   const ss = row.ss ?? {}
   const departures = departuresToSpec(row)
   const future = departures.filter((d) => d.date >= todayIso && hasValue(d.adult))
   const sch = row.sch ?? []
   const maxDayNo = Math.max(0, ...sch.map((x) => x.day))
-  const days = storedDaysToSpec(modetourPlaceItems(sch) ?? [], row.idays, row.countryKey).map((d) => {
+  const days = storedDaysToSpec(modetourPlaceItems(sch) ?? [], row.idays, row.countryKey, { productTitle: row.title }).map((d) => {
     const orig = sch.find((x) => x.day === d.day)
     // 자유일: 일정 줄의 안내 문구('전일 자유일정', '자유시간')까지 본다 — 방문지 줄에서는 뺐지만 원문 사실이다
     const texts = (orig?.supplierOriginal?.items ?? []).map((i) => String(i?.text ?? '')).filter(Boolean)
@@ -277,4 +278,15 @@ export function parseModetourStoredToSpec(row: ModetourStoredRow & { localDepart
       ...(row.localDepartureTag !== undefined ? { localDepartureTag: row.localDepartureTag } : {}),
     },
   }
+}
+
+/** 공급사 칸 + 상품 단위 지역 출력(해외 여부·나라·목적지·listingKind·출발공항, lib/parse2/common/geo.ts) */
+export function parseModetourStoredToSpec(row: ModetourStoredRow & { localDepartureTag?: unknown }, todayIso: string): Parse2Product & { extra: ModetourParseExtra } {
+  const p = parseModetourStoredBase(row, todayIso)
+  return withGeo(p, {
+    title: row.title,
+    airline: row.airline ?? null,
+    scheduleDays: (row.sch ?? []).map((d) => ({ day: d.day, title: d.title, routeText: d.routeText, description: d.description, hotelText: d.hotelText ?? null })),
+    departureAirports: [],
+  })
 }

@@ -1,0 +1,49 @@
+/**
+ * parse2 상품 단위 지역 출력 — 저장 일정(Product.schedule·ItineraryDay)만으로 만드는 공통 진입점.
+ * 교원·롯데처럼 저장분 전용 parse2 함수가 아직 없는 공급사와, 공급사 확인표 검증(저장 원문 + 공급사 요청 0)에서 쓴다.
+ * 공급사 요청·DB 쓰기 없음. 나라·목적지·listingKind·출발공항 규칙은 lib/parse2/common/geo.ts 한 곳.
+ */
+import { deriveParse2Geo, type Parse2Geo } from '@/lib/parse2/common/geo'
+import { storedDaysToSpec, type StoredItineraryDay, type StoredScheduleDay } from '@/lib/parse2/common/stored'
+import { storedTarget } from '@/lib/parse2/common/stored'
+import type { Parse2Product } from '@/lib/parse2/common/spec'
+
+export type StoredGeoRow = {
+  code: string
+  title: string
+  airline?: string | null
+  countryKey?: string | null
+  travelScope?: string | null
+  originSource: string
+  originUrl?: string | null
+  sch: StoredScheduleDay[] | null
+  idays?: StoredItineraryDay[] | null
+  /** 출발일별 가는편 출발공항 문자열(저장 출발일 행) — 없으면 빈 배열 */
+  departureAirports?: Array<string | null | undefined>
+  /** 일정 JSON 에 도시 줄이 없고 ItineraryDay.city 만 있는 공급사(노랑풍선)는 true */
+  cityFromItineraryDay?: boolean
+}
+
+export function parseStoredGeoOnly(row: StoredGeoRow): { days: Parse2Product['days']; geo: Parse2Geo } {
+  const days = storedDaysToSpec(row.sch, row.idays, row.countryKey, { productTitle: row.title, cityFromItineraryDay: row.cityFromItineraryDay })
+  const target = storedTarget({
+    title: row.title,
+    countryKey: row.countryKey,
+    travelScope: row.travelScope,
+    originSource: row.originSource,
+    code: row.code,
+    originUrl: row.originUrl,
+    sch: row.sch,
+  })
+  const flights: Parse2Product['flights'] = {}
+  const geo = deriveParse2Geo({
+    title: row.title,
+    airline: row.airline ?? null,
+    target,
+    days,
+    flights,
+    scheduleDays: (row.sch ?? []).map((d) => ({ day: d.day, title: d.title, routeText: d.routeText, description: d.description, hotelText: d.hotelText ?? null })),
+    departureAirports: row.departureAirports ?? [],
+  })
+  return { days, geo }
+}

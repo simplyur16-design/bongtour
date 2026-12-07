@@ -12,6 +12,8 @@
  * - 일차 본문: 저장 Product.schedule 설명은 자가힐 합성문인 경우가 많아(register-pre-photo-self-heal.ts:1986) 원문 본문의 'N일차' 구간을 쓴다.
  * 가격 추정·보정 없음.
  */
+import { withGeo } from '@/lib/parse2/common/geo'
+import { findDictCityInName, placeCountryOf } from '@/lib/parse2/common/places'
 import { departureStatusCode, representativePrice } from '@/lib/parse2/common/departures'
 import { isHealComposed, rawDayCountHints } from '@/lib/parse2/common/validate'
 import {
@@ -184,11 +186,17 @@ function daysToSpec(row: VerygoodStoredRow, text: string): Parse2Day[] {
       const names = (so?.items ?? []).map((x) => (x?.name ?? '').trim()).filter(Boolean)
       const route = names.length ? [] : String(d.routeText ?? '').split(/\s+-\s+/).map((x) => x.trim()).filter(Boolean)
       const placeSrc: RawRef = names.length ? { ...S, path: `day${d.day} supplierOriginal.items` } : { ...S, path: `day${d.day} routeText` }
-      const places = [...names, ...route].map((n) => ({
-        country,
-        city: why<string>('AMBIGUOUS_IN_RAW', '원문 경로에 도시·관광지 구분 없음', placeSrc),
-        name: val(n, placeSrc),
-      }))
+      // 2026-12-07: 이름이 사전 도시이거나 사전 도시를 품은 이름이면 그 도시·나라를 붙인다(나라 칸은 상품 DB 나라가 아니라 사전 값). 못 찾은 이름은 기존대로 도시 사유.
+      const places = [...names, ...route].map((n0) => {
+        const n = n0.replace(/&gt;|&lt;|&amp;/g, ' ').replace(/^[>\s]+/, '').trim() || n0
+        const city = findDictCityInName(n)
+        const ck = city ? placeCountryOf(city) : null
+        return {
+          country: ck ? val(ck, { raw: 'dict:place-dict', path: city! }) : country,
+          city: city ? val(city, placeSrc) : why<string>('AMBIGUOUS_IN_RAW', '원문 경로에 도시·관광지 구분 없음', placeSrc),
+          name: val(n, placeSrc),
+        }
+      })
       const pageBody = bodies.get(d.day)
       const desc = (d.description ?? '').trim()
       const body: Got<string> = pageBody
@@ -221,7 +229,7 @@ function durationOf(s: string | null | undefined): { nights: number | null; days
   return m ? { nights: Number(m[1]), days: Number(m[2]) } : { nights: null, days: null }
 }
 
-export function parseVerygoodStoredToSpec(row: VerygoodStoredRow, todayIso: string): Parse2Product {
+function parseVerygoodStoredBase(row: VerygoodStoredRow, todayIso: string): Parse2Product {
   const text = verygoodPageText(row)
   const { pageDate, tiers } = verygoodPageVsStored(row)
   const departures = departuresToSpec(row, pageDate, tiers)
@@ -254,4 +262,15 @@ export function parseVerygoodStoredToSpec(row: VerygoodStoredRow, todayIso: stri
     days,
     ...flightsToSpec(text, airline),
   }
+}
+
+/** 공급사 칸 + 상품 단위 지역 출력(해외 여부·나라·목적지·listingKind·출발공항, lib/parse2/common/geo.ts) */
+export function parseVerygoodStoredToSpec(row: VerygoodStoredRow, todayIso: string): Parse2Product {
+  const p = parseVerygoodStoredBase(row, todayIso)
+  return withGeo(p, {
+    title: row.title,
+    airline: row.airline ?? null,
+    scheduleDays: (row.sch ?? []).map((d) => ({ day: d.day, title: d.title, routeText: d.routeText, description: d.description, hotelText: d.hotelText ?? null })),
+    departureAirports: [],
+  })
 }
