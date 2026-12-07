@@ -23,6 +23,7 @@ import {
 } from '@/lib/flight-parser-hanjintour'
 import { isHanjintourDomesticListing } from '@/lib/hanjintour-category'
 import { departureStatusCode } from '@/lib/parse2/common/departures'
+import { deriveDayStay, detectFreeDay } from '@/lib/parse2/common/free-day'
 import { isHealComposed, rawDayCountHints, rawFlightNoTokens } from '@/lib/parse2/common/validate'
 export { isHealComposed } from '@/lib/parse2/common/validate'
 import { parseHanjintourFlightsFromDayTexts, type TextFlights, type TextLeg } from '@/lib/parse2/hanjintour/flights-text'
@@ -60,6 +61,11 @@ function departureToSpec(d: HanjintourDeparture, src: RawRef, priceSrc: PriceSrc
     child: money(d.childPrice, 'child'),
     infant: money(d.infantPrice, 'infant'),
     eventCode: d.evtNo,
+    airline: d.airline
+      ? val(d.airline, src)
+      : priceSrc.child === 'raw'
+        ? why('NOT_IN_RAW', '행사 목록(event) 응답에 항공사(dpfcArlnNm) 없음', src)
+        : why('RAW_NOT_STORED', '행사 목록(event)은 누른 출발일만 조회(scripts/hanjintour-ingest-pending.ts:146-153)', src),
   }
 }
 
@@ -81,6 +87,7 @@ function legToSpec(leg: FlightLeg | null | undefined, airline: string | null | u
       arrAirport: g(leg.arrivalAirportCode ? `${leg.arrivalAirport ?? ''}(${leg.arrivalAirportCode})`.replace(/^\(/, '(') : leg.arrivalAirport),
       depAt: at(leg.departureDate, leg.departureTime),
       arrAt: at(leg.arrivalDate, leg.arrivalTime),
+      duration: g(leg.durationText),
     },
     src,
   )
@@ -131,6 +138,8 @@ export function dayToSpec(d: DayIn, src: RawRef): Parse2Day {
       : why('NOT_IN_RAW', undefined, src),
     hotel: hotel.length ? val(hotel.join(' / '), src) : why('NOT_IN_RAW', undefined, src),
     places,
+    free: detectFreeDay({ title: d.title, route: [...cities, ...spots].join(' - '), body, spots }),
+    stay: deriveDayStay(places),
     ...(places.length ? {} : { placesReason: d.cities == null && d.spots == null ? ('RAW_NOT_STORED' as const) : ('NOT_IN_RAW' as const) }),
   }
 }

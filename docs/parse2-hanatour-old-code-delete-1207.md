@@ -35,7 +35,23 @@
 ## 2. 규칙 대응 (옛 file:line → 새 위치) — 어디에도 안 감 0
 76개 최상위 선언 전부(옮김 59, 버림 17): `docs/parse2-hanatour-old-code-delete-1207.csv`.
 - 옮긴 규칙: 방문지 후보 제외(공항·국내 거점·호텔·안내카드·식당·카페·스파) R1 / 안 쓴 첫 장소 + 귀국일 soft-dup R2 / 중간일 kw2 R3 / 출발·귀국 kw2 없음 R4 / 방문지 없는 출발·귀국일 인접일 차용 R5 / 이동일 도시 R6 / 공유 장소 사전 우선.
-- 버린 규칙(17, 근거 모두 사장님 12/7 '이미지키워드는 일정에서 뽑아오는 것'): 제목·본문 건초더미(buildHanatourDayHaystack), LLM 키워드 수용·형식검사(tryAccept…LlmImageKeyword 등), 선택관광명 자유일 예시, 상품 목적지로 만든 키워드, 본문 추론.
+- 버린 규칙(근거 모두 사장님 12/7 '이미지키워드는 일정에서 뽑아오는 것'): 제목·본문 건초더미로 키워드 만들기(buildHanatourDayHaystack), LLM 키워드 수용(tryAccept…LlmImageKeyword), 상품 목적지로 만든 키워드, 본문 추론.
+
+### 12-07 2차(봉실장 12:43, CI live-gate 'day3 free-day example keyword')로 다시 옮긴 규칙
+첫 판에서 '버림'으로 적었던 자유관광일 예시 규칙이 새 파서에 없어 CI 가 막혔다 → 삭제 대신 새 파서로 옮김.
+| 옛 위치 | 규칙 | 새 위치 |
+|---|---|---|
+| hanatour-schedule-image-keyword.ts:166-174 isHanatourScheduleFreeLeisureDay | 자유관광일 판정(같은 정규식, 제목·설명은 판정에만) | lib/parse2/common/free-day-keyword.ts isFreeLeisureDayText |
+| :176-184 scoreHanatourOptionalTourNameForExampleKeyword | 선택관광 이름 점수 | free-day-keyword.ts scoreOptionalTourNameForExampleKeyword |
+| :186-213 pickHanatourFreeDayExampleImageKeyword · :699-711 countPriorHanatourFreeLeisureDays | 안 쓴 예시, 앞 자유일 수만큼 다음 후보 | free-day-keyword.ts pickFreeDayExampleImageKeyword + register-keywords.ts (freeIdx) |
+| :271-289 isHanatourLlmImageKeywordFormatOk | 예시 키워드 영문 형식 검사 | free-day-keyword.ts isLatinPlaceKeywordFormatOk |
+| :753-762 · :1768-1782 | 자유일이면 예시로 1순위, 2순위 없음 | register-keywords.ts applyItineraryPlaceKeywordsToRows |
+| :1104 collectHanatourRouteOrderedSegmentKeywords(일차 routeText 전체를 사전에) | 같은 날 도시를 붙여야 걸리는 장소(코타키나발루+아일랜드 투어 → Island Hopping) | register-keywords.ts mapPlaceWithDayCity (도시 없이도 걸리는 사전 기본값은 제외) |
+| :538-560 tryAcceptHanatourMappedPoiKeyword finalize | 영문 지명 정리 | register-keywords.ts toText → finalizeScheduleImageKeyword |
+| (정리 전 구간) | 정리로 잘린 구간('아일랜드 투어'→'아일랜드')은 정리 전 routeText 로 매핑 | register-keywords.ts rawSegment · register-schedule-image-keywords-apply.ts rawRouteTextByDay(전달만) |
+| (오독 방지) | 같은 날 기준 나라와 다른 '나라 이름' 구간(아일랜드=섬)을 나라로 읽지 않음 | lib/parse2/common/places.ts foreignToDay |
+freeze: hanatour-register-kk-live-gate 에 free-day-keyword.ts(pickFreeDayExampleImageKeyword·isFreeLeisureDayText·scoreOptionalTourNameForExampleKeyword)·register-keywords.ts(optionalTourNames) must-include 추가(완화 0).
+같은 입력(공급사 요청 없이 고정 입력)으로 옛 main 과 새 코드 결과: 1 Kota Kinabalu / 2 Island Hopping·Fireflies / 3 Sapi Island / 4 Signal Hill / 5 Kota Kinabalu — 차이 0. 샘플 5개 결과는 1차와 같음(변화 0).
 - freeze 가드(8개 id)는 manifest 를 새 파일로 옮겨 같은 강도로 유지(완화 0): hanatour-schedule-image-keyword-landmark, schedule-image-keyword-adjacent-poi, schedule-image-keyword-dual-slot, gemini-client-client-bundle, hanatour-register-schedule-image-keyword-apply, register-schedule-mongolia-image-keyword, schedule-poi-regex-ssot, hanatour-register-kk-live-gate. 옛 airtel 제목 기반 키워드 must-include(Bondi Beach·Federation Square)는 삭제 선언과 함께 mustNotInclude 로 반전.
 
 ## 3. 유지한 공유 코드 (다른 공급사가 아직 사용)

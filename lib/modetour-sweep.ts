@@ -18,6 +18,7 @@ import { isAirHotelProduct } from '@/lib/air-hotel-product-ssot'
 import { reconcileRuleAMarkersWithDbFutureDepartures } from '@/lib/future-priced-departure-guard'
 import {
   isModetourSd1AutoUnpublishEligible,
+  ModetourB2cApiError,
   MODETOUR_SD1_AUTO_UNPUBLISH_REASON,
 } from '@/lib/modetour-sd1-policy'
 import { collectModetourPriceInputsWithE2eFallback } from '@/lib/modetour-price-collect'
@@ -396,6 +397,27 @@ export async function sweepDueModetourProducts(
           continue
         }
 
+        // 달력·E2E 를 못 읽은 0건(2xx 아닌 본문 null, productNo 없음, E2E 예외 등)은 '출발 0건'이 아니다 —
+        // 삭제·비공개를 건너뛰고 productNo·사유만 남긴다(값·헤더·본문은 남기지 않음). 진짜 빈 목록·SD1 은 아래 기존 동작.
+        if (collected.collectFailure) {
+          console.warn('[modetour-sweep] collect-failed-keep', {
+            productId: product.id,
+            productNo: collected.collectFailure.productNo ?? collected.resolvedProductNo,
+            reason: collected.collectFailure.reason,
+            httpStatus: collected.collectFailure.httpStatus ?? null,
+          })
+          await prisma.product.update({
+            where: { id: product.id },
+            data: {
+              lastSalesPolicyCheckedAt: now,
+              rawMeta: clearModetourPriceRecheckFromRawMeta(product.rawMeta),
+              ...originPatch,
+            },
+          })
+          result.skipped += 1
+          continue
+        }
+
         if (isModetourSd1AutoUnpublishEligible(product)) {
           const prunedOnFail = await clearHorizonDepartures(prisma, product.id, fromYmd, toYmd)
           result.pruned += prunedOnFail
@@ -507,6 +529,9 @@ export async function sweepDueModetourProducts(
       const msg = err instanceof Error ? err.message : String(err)
       console.warn('[modetour-sweep] skip', {
         productId: product.id,
+        // 달력 비2xx(SD1 아닌 400·403·5xx 등)·예외는 여기로 와서 삭제 없이 건너뜀 — 상태 코드·productNo 를 따로 남긴다
+        httpStatus: err instanceof ModetourB2cApiError ? err.status : null,
+        productNo: parseModetourPackageProductNoFromUrl(product.originUrl),
         message: msg.slice(0, 400),
       })
       await prisma.product.update({

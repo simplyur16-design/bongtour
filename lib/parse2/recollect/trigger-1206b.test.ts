@@ -48,7 +48,6 @@ function harness(statusFor: (url: string) => number) {
     collectHanjinFlight: async () => {
       throw new Error('한진은 1206b 대상이 아님')
     },
-    writeHanjinFlight: async () => {},
     collectDepartures: async (t) => {
       try {
         await guard.fetch(`${HOST[t.supplier]}${t.code}`)
@@ -85,7 +84,7 @@ describe('재수집 2차(1206b): 한진 제외 21건, 막힌 공급사만 정지
     expect(h.sent.filter((u) => u.includes('hanatour'))).toHaveLength(1)
     const hana = r.rows.filter((x) => x.supplier === 'hanatour').map((x) => x.status)
     expect(hana).toEqual(['stopped', 'not_run', 'not_run'])
-    expect(r.rows.filter((x) => x.supplier !== 'hanatour').every((x) => x.status === 'written')).toBe(true)
+    expect(r.rows.filter((x) => x.supplier !== 'hanatour').every((x) => x.status === (x.supplier === 'hanjintour' ? 'raw_saved' : 'written'))).toBe(true)
     expect(r.stopsBySupplier?.hanatour?.reason).toBe('http_403')
     expect(Object.keys(r.stopsBySupplier ?? {})).toEqual(['hanatour'])
     expect(h.puts.has(RECOLLECT_1206B_REPORT_KEY)).toBe(true)

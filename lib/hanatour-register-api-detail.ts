@@ -32,6 +32,7 @@ import { composeRegisterScheduleRegionVibeDescription } from '@/lib/register-sch
 import { composeRegisterScheduleDayTitleFromRoute } from '@/lib/register-schedule-day-title'
 import { attachScheduleDaySupplierOriginalFromFactDays } from '@/lib/schedule-day-supplier-original'
 import { itineraryDayCityFromSupplierCities } from '@/lib/itinerary-day-city'
+import { seqAll, seqSkip, seqMap } from '@/lib/supplier-sequential'
 
 const HANATOUR_GW_BASE = process.env.HANATOUR_GW_BASE_URL ?? 'https://gw.hanatour.com'
 const HANATOUR_TRP_PRG_MID = 'CHPC0PKG0200M200'
@@ -1121,10 +1122,10 @@ export async function fetchHanatourRegisterDetailBundle(originUrl: string): Prom
 } | null> {
   const pkgCd = parseHanatourPkgCdFromUrl(originUrl)
   if (!pkgCd) return null
-  const [prodInfo, itnr, chcStsng] = await Promise.all([
-    fetchHanatourPkgProdInfo(pkgCd) as Promise<HanatourProdInfoExtended | null>,
-    fetchHanatourPkgProdItnr(pkgCd),
-    fetchHanatourPkgProdChcStsngInfo(pkgCd),
+  const [prodInfo, itnr, chcStsng] = await seqAll('hanatour', [
+    () => fetchHanatourPkgProdInfo(pkgCd) as Promise<HanatourProdInfoExtended | null>,
+    () => fetchHanatourPkgProdItnr(pkgCd),
+    () => fetchHanatourPkgProdChcStsngInfo(pkgCd),
   ])
   return { pkgCd, prodInfo, itnr, chcStsng }
 }

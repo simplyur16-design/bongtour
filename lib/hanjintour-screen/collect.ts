@@ -5,7 +5,7 @@
  * 읽은 원문(HTML·화면 글자·달력 글자·카드 글자·화면이 받은 공개 JSON)은 HanjintourScreenRaw 로 돌려주고 저장은 raw-store.ts 가 한다.
  * Puppeteer 대신 저장소에 이미 있는 Playwright(package.json playwright, nixpacks.toml:13 chromium 설치)를 쓴다. 스텔스 플러그인 없음.
  */
-import type { Browser, BrowserContext, Page, Response } from 'playwright'
+import type { Browser, BrowserContext, ConsoleMessage, ElementHandle, Locator, Page, Request, Response } from 'playwright'
 import {
   CALENDAR_CELL_CANDIDATE_SELECTOR,
   CALENDAR_MODAL_MARKER,
@@ -18,6 +18,8 @@ import {
   NAV_TIMEOUT_MS,
   NAV_WAIT_UNTIL,
   READY_WAIT_MS,
+  MOUNT_EXTRA_WAIT_MS,
+  isAppNotMounted,
   READY_SELECTORS,
   LIST_READY_RESPONSE_PATH,
   screenKindOfUrl,
@@ -119,6 +121,11 @@ export type ScreenCollectOptions = {
   contentTabs?: boolean
   /** 달력에서 실제로 누르는 출발일 수 상한(사장님 01:07 「출발일 최대 3개만」). 없으면 그 달 가격 칸 전부 */
   maxDateClicks?: number
+  /**
+   * 상품 하나의 상세가 안 열린 것(detail_not_rendered: 마감·노출 안 됨 등 — 차단 신호가 아님)이면, 그 상품의 정지 화면·사유를 남기고 세션은 계속 쓴다(다음 상품을 열 수 있음).
+   * 403·429·5xx·차단 페이지·빈 화면 등 나머지 정지는 이 옵션과 무관하게 세션 전체를 멈춘다.
+   */
+  continueAfterDetailNotRendered?: boolean
 }
 
 export type ScreenSessionDeps = {
@@ -146,6 +153,22 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
   let busy = false
   let net: HanjintourScreenNetworkRow[] = []
   const pending: Promise<void>[] = []
+  /** 브라우저가 스스로 겪은 실패(요청 실패·화면 오류·콘솔 오류) — 막힘 화면 저장 때 함께 남긴다(공급사 요청 아님, 최대 40줄) */
+  const diag: string[] = []
+  const noteDiag = (s: string) => {
+    if (diag.length < 40) diag.push(s.slice(0, 240))
+  }
+  /** 화면 하나를 여는 동안의 단계별 시각(goto 시작 기준 ms) — 막힘 저장 json 의 diag 에 남긴다(2026-12-07 04:33 content4: 메인에서 nav.gnb 못 찾고 멈췄으나 원인 시각 기록이 없었음). 새 대기 없음, 기록만. */
+  let navT0 = Date.now()
+  const tick = (label: string) => noteDiag(`t+${Date.now() - navT0}ms ${label}`)
+  const pathOf = (u: string) => {
+    try {
+      const x = new URL(u)
+      return `${x.hostname}${x.pathname}`
+    } catch {
+      return 'invalid-url'
+    }
+  }
 
   const markStop = (reason: ScreenStopReason, url: string) => {
     if (!stopped) stopped = { reason, url, at: now().toISOString() }
@@ -159,6 +182,13 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
     browser = await (deps.launch ?? defaultLaunch)()
     ctx = await browser.newContext({ userAgent: SCREEN_FIXED_USER_AGENT, viewport: { ...VIEWPORT }, locale: 'ko-KR' })
     page = await ctx.newPage()
+    page.on('domcontentloaded', () => tick('domcontentloaded'))
+    page.on('load', () => tick('load'))
+    page.on('requestfailed', (req: Request) => noteDiag(`requestfailed ${req.resourceType()} ${pathOf(req.url())} ${req.failure()?.errorText ?? ''}`))
+    page.on('pageerror', (e: Error) => noteDiag(`pageerror ${e.message}`))
+    page.on('console', (m: ConsoleMessage) => {
+      if (m.type() === 'error') noteDiag(`console.error ${m.text()}`)
+    })
     page.on('response', (r: Response) => {
       const url = r.url()
       if (!isHanjintravelHost(url)) return
@@ -209,7 +239,7 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
     }
     if (!deps.blockSink) return
     try {
-      const keys = await deps.blockSink({ gdsNo, reason: stopped.reason, url: stopped.url, finalUrl, at: stopped.at, html, png })
+      const keys = await deps.blockSink({ gdsNo, reason: stopped.reason, url: stopped.url, finalUrl, at: stopped.at, html, png, diag: [...diag] })
       stopped.artifacts = keys
     } catch (e) {
       log?.push(`block_capture_save_failed:${e instanceof Error ? e.name : 'error'}`)
@@ -285,6 +315,8 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
             .catch(() => false)
         : null
     const nav = await act(async () => {
+      navT0 = Date.now()
+      tick(`goto 시작 ${kind}`)
       try {
         return await p.goto(url, { waitUntil: NAV_WAIT_UNTIL, timeout: NAV_TIMEOUT_MS })
       } catch (e) {
@@ -294,16 +326,40 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
     })
     if (!nav) markStop('nav_error', url)
     throwIfStopped()
+    tick(`goto 끝 status=${nav?.status() ?? '-'}`)
     let ready = true
     if (kind === 'main' || kind === 'detail') {
       ready = await p
         .waitForSelector(READY_SELECTORS[kind], { state: 'attached', timeout: READY_WAIT_MS })
         .then(() => true)
         .catch(() => false)
+      tick(`${READY_SELECTORS[kind]} ${ready ? '나타남' : `${READY_WAIT_MS}ms 안에 안 나타남`}`)
     } else if (listReply) ready = await listReply
     // 응답 처리기가 403·차단을 먼저 잡았으면 그 사유가 남는다
     throwIfStopped()
+    // 요소가 안 나왔으면 새로고침·재요청 없이 같은 화면에서 요소만 한 번 더 기다린다(기존 MOUNT_EXTRA_WAIT_MS, 새 한도 아님).
+    //  - 뼈대만 오고 #__nuxt 가 비어 있는 화면(2026-12-07 03:25 content2 empty_screen)
+    //  - 앱은 그려졌는데 메뉴 요소가 아직 없는 화면(2026-12-07 04:33 content4: 정지 직후 캡처에는 nav.gnb 가 있었음 → 그려지는 중이었을 가능성)
+    // 상세 화면이 이미 다른 주소(메인)로 넘어갔으면 기다려도 소용없으니 바로 detail_not_rendered 판정으로 간다. 차단 페이지 글자가 보이면 기다리지 않는다.
+    if (!ready && (kind === 'main' || kind === 'detail')) {
+      const html = await p.content().catch(() => '')
+      const notMounted = isAppNotMounted(html)
+      const stillOnDetail = kind !== 'detail' || new URL(p.url()).pathname.startsWith('/dp/display/displayDetail')
+      if (stillOnDetail) {
+        const head = `${await p.title().catch(() => '')}\n${(await bodyText(p).catch(() => '')).slice(0, 4000)}`
+        if (!looksLikeBlockPage(head)) {
+          noteDiag(`${notMounted ? 'app_not_mounted' : 'app_mounted_selector_missing'}: ${READY_SELECTORS[kind]} 없음, 같은 화면에서 ${MOUNT_EXTRA_WAIT_MS}ms 더 기다림`)
+          ready = await p
+            .waitForSelector(READY_SELECTORS[kind], { state: 'attached', timeout: MOUNT_EXTRA_WAIT_MS })
+            .then(() => true)
+            .catch(() => false)
+          tick(`추가 대기 후 ${READY_SELECTORS[kind]} ${ready ? '나타남' : '안 나타남'}`)
+          throwIfStopped()
+        }
+      }
+    }
     if (!ready) {
+      tick('정지 판정')
       // 사유를 가린다: 차단·빈 화면이면 그 사유, 상세를 열었는데 다른 주소(메인 등)면 detail_not_rendered, 그 밖은 element_missing
       await checkScreen(p, url)
       if (kind === 'detail' && !new URL(p.url()).pathname.startsWith('/dp/display/displayDetail')) markStop('detail_not_rendered', url)
@@ -337,6 +393,13 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
       out.push({ rawText: raw, price: cardPriceFromText(raw) })
     }
     return out
+  }
+
+  /** 후보 요소 핸들과 그 글자를 같은 순간에 잡는다(순번이 아니라 요소 자체를 누르기 위해) */
+  async function snapshotCandidates(loc: Locator): Promise<{ handles: ElementHandle[]; texts: string[] }> {
+    const handles = await loc.elementHandles()
+    const texts = await Promise.all(handles.map((h) => h.evaluate((el) => el.textContent ?? '').catch(() => '')))
+    return { handles, texts }
   }
 
   async function walkMonth(
@@ -508,14 +571,13 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
       const snap: HanjintourScreenTabSnap = { label: tab.label, clicked: false, at: now().toISOString(), text: null, html: null }
       out.push(snap)
       try {
-        const els = p.locator(SCHEDULE_TAB_SELECTOR)
-        const texts = await els.evaluateAll((list) => list.map((el) => el.textContent ?? ''))
+        const { handles, texts } = await snapshotCandidates(p.locator(SCHEDULE_TAB_SELECTOR))
         const idx = findContentTabIndex(texts, tab.re)
         if (idx < 0) {
           failures.push(`content_tab_not_found: ${tab.label}`)
           continue
         }
-        const el = els.nth(idx)
+        const el = handles[idx]!
         await el.scrollIntoViewIfNeeded({ timeout: 10_000 }).catch(() => undefined)
         await act(() => el.click({ timeout: 10_000 }), LEGACY_WAITS_MS.scheduleAfterTab)
         snap.clicked = true
@@ -537,6 +599,7 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
     const url = hanjintourDetailUrl(opts.gdsNo, opts.evtNo, opts.dspCtgNo)
     assertHanjintravelUrl(url)
     net = []
+    diag.length = 0 // 진단은 상품마다 따로(막힘 저장 json 에 그 상품 화면 것만)
     const log: string[] = []
     const failures: string[] = []
     const raw: HanjintourScreenRaw = {
@@ -575,12 +638,12 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
       }
       await dismissBlockingDialogs(p, log)
       if (opts.months > 0) {
-        const clickers = p.locator(OPEN_MODAL_CLICKER_SELECTOR)
-        const texts = await clickers.evaluateAll((els) => els.map((el) => el.textContent ?? ''))
+        // 글자를 읽은 그 요소 자체(핸들)를 누른다: 화면이 늦게 바뀌어 순번이 밀려도 다른 요소(예: 슬라이더 이전 버튼)를 누르지 않는다(2026-12-07 서버 1건 실패 원인)
+        const { handles, texts } = await snapshotCandidates(p.locator(OPEN_MODAL_CLICKER_SELECTOR))
         const idx = texts.findIndex((t) => isOpenDepartureModalControl(t))
         if (idx < 0) failures.push(OPEN_MODAL_FAILURE)
         else {
-          await act(() => clickers.nth(idx).click({ timeout: 10_000 }), LEGACY_WAITS_MS.afterOpenModal[1])
+          await act(() => handles[idx]!.click({ timeout: 10_000 }), LEGACY_WAITS_MS.afterOpenModal[1])
           log.push('clicked 출발일 변경 (compact control only)')
           await p.waitForTimeout(LEGACY_WAITS_MS.afterOpenModal[0])
           // 달력 칸(data-date)이 제한 시간 안에 안 나오면 멈춘다(재시도 없음)
@@ -623,6 +686,10 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
       if (!raw.finalUrl && page) raw.finalUrl = page.url()
       await captureBlock(opts.gdsNo, log)
       raw.stop = stopped
+      if (opts.continueAfterDetailNotRendered && stopped?.reason === 'detail_not_rendered') {
+        stopped = null
+        blockCaptured = false
+      }
       busy = false
     }
     return raw

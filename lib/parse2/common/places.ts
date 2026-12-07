@@ -20,6 +20,7 @@ const CITY_COUNTRY = new Map<string, string>()
 for (const c of PLACE_DICT_CITIES) CITY_COUNTRY.set(nospace(c.label), c.countryKey)
 for (const [k, v] of Object.entries(PLACE_DICT_SUPPLEMENT)) CITY_COUNTRY.set(nospace(k), v)
 const ORIGINS = new Set(PLACE_DICT_KOREA_ORIGINS.map((x) => nospace(x.replace(/\s*출발$/, ''))))
+const COUNTRY_NAMES = new Set(Object.values(PLACE_DICT_COUNTRIES).map((x) => nospace(x)))
 const DICT_LABELS = [...CITY_COUNTRY.keys()].filter((k) => k.length >= 3 && !ORIGINS.has(k)).sort((a, b) => b.length - a.length)
 
 /** 방문지가 아닌 안내 카드 */
@@ -29,6 +30,18 @@ const SIGHT_KEYS = Object.keys(PLACE_DICT_SIGHTS).sort((a, b) => b.length - a.le
 export const placeCountryOf = (city: string): string | null => CITY_COUNTRY.get(nospace(city)) ?? null
 export const placeCountryLabel = (countryKey: string): string => PLACE_DICT_COUNTRIES[countryKey] ?? countryKey
 export const isKoreaOrigin = (city: string): boolean => ORIGINS.has(nospace(city.replace(/\s*출발$/, '')))
+/** 사전 도시의 정규화 키 → 사전 표기(공백·괄호 보존) */
+const CITY_LABEL = new Map<string, string>()
+for (const c of PLACE_DICT_CITIES) CITY_LABEL.set(nospace(c.label), c.label)
+for (const k of Object.keys(PLACE_DICT_SUPPLEMENT)) if (!CITY_LABEL.has(nospace(k))) CITY_LABEL.set(nospace(k), k)
+/** 이름 안에서 사전 도시를 찾는다: 이름(괄호 영문 제외)이 도시와 같으면 그 도시, 아니면 3자 이상 사전 도시 중 가장 긴 것이 이름 안에 들어 있을 때(한국 출발지 제외). 없으면 null. 반환은 사전 표기 */
+export const findDictCityInName = (name: string): string | null => {
+  const n = nospace(name)
+  if (!n) return null
+  if (!ORIGINS.has(n) && CITY_LABEL.has(n)) return CITY_LABEL.get(n)!
+  const lab = DICT_LABELS.find((l) => n.includes(l))
+  return lab ? (CITY_LABEL.get(lab) ?? null) : null
+}
 export const isPlaceNoticeCard = (name: string): boolean => NOTICE_RE.test(name)
 /** 'A(English / 日本語)' → 'A' */
 export const cleanPlaceName = (name: string): string => name.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim() || name.trim()
@@ -52,7 +65,7 @@ const isMoveItem = (x: PlaceItem): boolean => {
   return /^이동$/u.test(String(x.label ?? '').trim()) || /\s→\s/.test(name)
 }
 /** 도시 별칭(같은 도시의 다른 표기) */
-const ALIASES: Array<[string, string]> = [['비엔나', '빈'], ['베네치아', '베니스'], ['체스케부데요비체', '체스키부데요비치'], ['체스키크룸로프', '체스키크룸로프']]
+const ALIASES: Array<[string, string]> = [['비엔나', '빈'], ['베네치아', '베니스'], ['체스케부데요비체', '체스키부데요비치'], ['체스키크룸로프', '체스키크룸로프'], ['타이베이', '타이페이']]
 const aliasOf = (n: string): string[] => ALIASES.flatMap(([a, b]) => (n === nospace(a) ? [nospace(b)] : n === nospace(b) ? [nospace(a)] : []))
 /** 한 글자 도시(빈 등)는 조사가 붙은 경우에만 이름 안에서 찾는다 */
 const nameHasCity = (nameN: string, rawName: string, city: string): boolean => {
@@ -105,6 +118,17 @@ export function extractDayPlaces(inp: DayPlacesInput): DayPlacesResult {
     }
   }
 
+  // 이동 줄이 없는 날(일정 요약 구간만 저장)은 같은 날 구간 중 사전 도시를 그날 도시로 본다('아일랜드 투어'를 나라 아일랜드로 읽지 않게)
+  const routeCities0 = allCities.length ? [] : [...new Set(visitList.map((v) => cleanPlaceName(v.raw)).filter((x) => CITY_COUNTRY.has(nospace(x)) && !isKoreaOrigin(x)))]
+  // 그날 기준 나라와 다른 '나라 이름' 구간('코타키나발루 - 아일랜드'의 아일랜드=섬)은 도시로 보지 않는다
+  const foreignToDay = (x: string) => {
+    const pk = inp.countryKey && 'value' in inp.countryKey ? inp.countryKey.value : null
+    // 기준 나라: 상품 나라 → 없으면 그날 첫 사전 도시(일정 요약은 머무는 도시부터 적는다)
+    const anchor = pk ?? (routeCities0[0] && routeCities0[0] !== x ? placeCountryOf(routeCities0[0]) : null)
+    // 나라 이름 자체인 사전 항목('아일랜드'=ireland-mix)만 — 실제 도시(비엔나→부다페스트처럼 나라를 넘는 날)는 그대로 도시
+    return COUNTRY_NAMES.has(nospace(x)) && !!anchor && placeCountryOf(x) !== anchor
+  }
+  const routeCities = routeCities0.filter((x) => !foreignToDay(x))
   const places: Parse2Place[] = visitList.map((v) => {
     // 장소명: 짧은 이름은 그대로(괄호 영문 제거), 긴 문구형 이름('황실의 품격과 …, 빈의 두 궁전')은 그 문구·메모 안에 실제로 들어 있는 방문지 토큰으로
     let name = cleanPlaceName(v.raw)
@@ -124,8 +148,9 @@ export function extractDayPlaces(inp: DayPlacesInput): DayPlacesResult {
     if (!city) {
       const inName = [...dayCities].sort((a, b) => b.length - a.length).find((c) => nameHasCity(n, v.raw, c))
       if (inName) { city = inName; how = '이름 안의 도시' }
-      else if (CITY_COUNTRY.has(n) || CITY_COUNTRY.has(nospace(name))) { city = name; how = '이름이 도시' }
+      else if ((CITY_COUNTRY.has(n) || CITY_COUNTRY.has(nospace(name))) && !(allCities.length === 0 && foreignToDay(cleanPlaceName(v.raw)))) { city = name; how = '이름이 도시' }
       else if (dayCities.length === 1) { city = dayCities[0]!; how = '그날 도시 하나' }
+      else if (dayCities.length === 0 && routeCities.length === 1) { city = routeCities[0]!; how = '같은 날 일정의 도시(이동 줄 없음)' }
       else if (dayCities.length === 0 && inp.prevCity) { city = inp.prevCity; how = '이동 줄 없음 — 전날 도시 이어받음' }
       else {
         const sight = SIGHT_KEYS.find((k) => n.includes(k))

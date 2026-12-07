@@ -20,10 +20,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import random
 import re
 import sys
-from urllib.parse import quote
+from urllib.parse import quote, urljoin, urlparse
 
 from .menu_label import pick_kyowontour_mega_menu_label
 
@@ -47,6 +48,25 @@ SEED_RE = re.compile(r"[?&]tourCode=([A-Za-z0-9]+)", re.I)
 
 def _pause_s() -> float:
     return (PAUSE_MS_MIN + random.randint(0, PAUSE_MS_MAX - PAUSE_MS_MIN)) / 1000.0
+
+
+# 진단(2026-12-07): 단계별 경과 시간(ms)과 실패 오류 종류(클래스 이름)만 남긴다. 주소·값·헤더·쿠키·오류 메시지는 담지 않는다.
+from time import monotonic as _mono
+
+_T0 = _mono()
+_DIAG: list[dict] = []
+_DIAG_MAX = 80
+
+
+def _mark(stage: str, n: int | None = None, err: str | None = None) -> None:
+    if len(_DIAG) >= _DIAG_MAX:
+        return
+    row: dict = {"s": stage, "ms": int((_mono() - _T0) * 1000)}
+    if n is not None:
+        row["n"] = int(n)
+    if err:
+        row["err"] = re.sub(r"[^A-Za-z0-9_]", "", err)[:40]
+    _DIAG.append(row)
 
 
 def _short_word(raw: str) -> str:
@@ -237,9 +257,75 @@ async def _click_label(page, word: str) -> bool:
     return False
 
 
+_MENU_HREF_OK = re.compile(r"goods|menuCode|list|List|pkg", re.I)
+
+
+def _menu_list_url(href: str) -> str:
+    # 메뉴 <a href>를 목록 주소로 바꾼다. 기준은 lib/register-listing-discover-kyowontour.ts buildKyowontourListUrl 의 HOME(www.kyowontour.com).
+    # 사이트 메뉴가 준 주소만 쓴다(주소를 지어내지 않음). 다른 도메인·빈 값·javascript 는 빈 문자열.
+    h = (href or "").strip()
+    if not h or h == "#" or h.lower().startswith("javascript") or not _MENU_HREF_OK.search(h):
+        return ""
+    full = urljoin(HOME, h)
+    host = (urlparse(full).hostname or "").lower()
+    if host != urlparse(HOME).hostname:
+        return ""
+    return full
+
+
+async def _open_mega_menu_country_direct(page, lab: str) -> bool:
+    # 메뉴 글자의 href를 읽어 목록 주소를 바로 연다(클릭 이동은 본문이 빈 화면으로 오는 일이 있어 12/7 확인).
+    # 열리지 않거나 본문이 비면 False → 호출자가 기존 클릭 흐름으로 대체한다.
+    try:
+        raw = await page.evaluate(
+            """(lab) => {
+              const want = (lab || '').replace(/\\s+/g, '');
+              const as = [...document.querySelectorAll('a[href]')];
+              const ok = (a) => {
+                const t = (a.textContent || '').replace(/\\s+/g, ' ').trim();
+                const compact = t.replace(/\\s+/g, '');
+                if (t !== lab && compact !== want) return false;
+                if (compact.length > 22) return false;
+                const h = a.getAttribute('href') || '';
+                if (!h || h === '#' || h.toLowerCase().startsWith('javascript')) return false;
+                return /goods|menuCode|list|List|pkg/i.test(h);
+              };
+              const el = as.find(ok);
+              return el ? (el.getAttribute('href') || '') : '';
+            }""",
+            lab,
+        )
+    except Exception as e:
+        print(f"[listing-discover-kyowontour] menu-direct href-fail {e}", file=sys.stderr)
+        return False
+    url = _menu_list_url(str(raw or ""))
+    if not url:
+        print(f"[listing-discover-kyowontour] menu-direct no-url lab={lab}", file=sys.stderr)
+        return False
+    try:
+        await page.goto(url, wait_until="domcontentloaded", timeout=GOTO_TIMEOUT_MS)
+    except Exception as e:
+        print(f"[listing-discover-kyowontour] menu-direct goto-fail {type(e).__name__}", file=sys.stderr)
+        return False
+    await page.wait_for_timeout(SETTLE_MS)
+    try:
+        body_len = int(await page.evaluate("() => (document.body ? document.body.innerText.length : 0)") or 0)
+    except Exception:
+        body_len = 0
+    left_home = (page.url or "").rstrip("/") != HOME.rstrip("/")
+    print(
+        f"[listing-discover-kyowontour] menu-direct lab={lab} url={page.url} left_home={left_home} body={body_len}",
+        file=sys.stderr,
+    )
+    return left_home and body_len >= 200
+
+
 async def _click_mega_menu_country(page, lab: str) -> bool:
     # 메가메뉴 나라 글자의 <a href>를 눌러 목록으로 들어간다. 홈에 남으면 실패.
     # REGRESSION-FREEZE[register-listing-discover-kyowontour-menu-navigate]: 나라 클릭 후 홈이면 안 됨 — manifest
+    # 1순위: 메뉴 href 직접 열기. 실패하면 아래 기존 클릭 흐름(대체 경로)으로 간다.
+    if await _open_mega_menu_country_direct(page, lab):
+        return True
     href = ""
     try:
         dump = await page.evaluate(
@@ -625,8 +711,11 @@ async def _prefer_listing_no_shop_option_filters(page) -> None:
 
 
 async def _depart_picker_priority_indices(page, n: int) -> list[int]:
-    # 카드에 노옵션·노쇼핑 있는 출발일 선택을 먼저.
+    # 사장님 2026-12-07 11:45 "전부다야": 교원은 노옵션·노쇼핑 카드를 먼저 고르지 않고 목록 순서 그대로 본다(교원 한정).
+    # 아래 점수 정렬은 남겨 두되 KYOWON_PREFER_NO_SHOP_OPTION=1 일 때만 쓴다(기본 꺼짐).
     # REGRESSION-FREEZE[register-pre-photo-ingest-no-option-no-shopping]: 카드 우선 — manifest
+    if os.environ.get("KYOWON_PREFER_NO_SHOP_OPTION") != "1":
+        return list(range(n))
     try:
         raw = await page.evaluate(
             """(count) => {
@@ -688,7 +777,8 @@ async def _browse_country_listing_products(page) -> list[str]:
             await page.wait_for_selector("text=출발일선택", timeout=4000, state="visible")
         except Exception:
             pass
-    await _prefer_listing_no_shop_option_filters(page)
+    # 사장님 2026-12-07 11:45 "전부다야": 교원 목록은 '노쇼핑·노옵션' 필터를 누르지 않고 목록 상품 전부를 대상으로 한다
+    # (쇼핑·옵션 유무는 상품 칸으로만 기록). 필터 클릭 뒤 화면이 비는 일도 있었다(12/7 r5). 함수는 남겨 두고 호출만 뺀다(교원 한정).
     await _dump_listing_focus(page)
     n = await _count_depart_pickers(page)
     print(f"[listing-discover-kyowontour] listing-depart n={n}", file=sys.stderr)
@@ -945,7 +1035,13 @@ async def _browse_home_search(page, word: str, bag: list[str]) -> list[str]:
             return []
         page.on("response", on_resp)
         await _close_stale_detail_pages(page)
-        await page.goto(HOME, wait_until="domcontentloaded", timeout=GOTO_TIMEOUT_MS)
+        _mark("home_connect_begin")
+        try:
+            await page.goto(HOME, wait_until="domcontentloaded", timeout=GOTO_TIMEOUT_MS)
+        except Exception as ge:
+            _mark("home_connect_fail", err=type(ge).__name__)
+            raise
+        _mark("home_connect_ok")
         await page.wait_for_timeout(SETTLE_MS)
         await _dismiss_home_overlay(page)
         if not await _fill_home_search(page, word):
@@ -964,6 +1060,7 @@ async def _browse_home_search(page, word: str, bag: list[str]) -> list[str]:
         print(f"[listing-discover-kyowontour] home-search word={word} urls={len(hrefs)}", file=sys.stderr)
         return hrefs
     except Exception as e:
+        _mark("home_search_fail", err=type(e).__name__)
         print(f"[listing-discover-kyowontour] home search fail {e}", file=sys.stderr)
         return []
     finally:
@@ -973,7 +1070,66 @@ async def _browse_home_search(page, word: str, bag: list[str]) -> list[str]:
             pass
 
 
-async def _browse_overseas(page, word: str, bag: list[str], menu: str) -> list[str]:
+async def _browse_direct_list(page, word: str, bag: list[str], url: str) -> list[str]:
+    # 홈을 거치지 않고 슬롯의 directListUrl(사이트 메뉴가 준 목록 주소)을 바로 연다. directListUrl 이 없으면 쓰이지 않는다(기본 동작 유지).
+    # 열린 화면이 그려졌는지는 본문 글자 수가 아니라 '출발일 선택' 글자로 본다(_browse_country_listing_products 가 14초 기다림).
+    # 실패·0건이면 홈 경로로 되돌아가 다시 시도하지 않는다(같은 단계 재시도 금지).
+    tasks: list[asyncio.Task] = []
+
+    def on_resp(r):  # type: ignore[no-untyped-def]
+        tasks.append(asyncio.create_task(_capture(r, bag)))
+
+    try:
+        if page.is_closed():
+            return []
+        page.on("response", on_resp)
+        await _close_stale_detail_pages(page)
+        _mark("direct_list_begin")
+        try:
+            await page.goto(url, wait_until="domcontentloaded", timeout=GOTO_TIMEOUT_MS)
+        except Exception as ge:
+            _mark("direct_list_fail", err=type(ge).__name__)
+            return []
+        _mark("direct_list_ok")
+        await page.wait_for_timeout(SETTLE_MS)
+        await _dismiss_home_overlay(page)
+        await page.wait_for_timeout(SETTLE_MS + 1600)
+        try:
+            await page.mouse.wheel(0, 700)
+            await page.wait_for_timeout(800)
+        except Exception:
+            pass
+        if tasks:
+            await asyncio.wait(tasks, timeout=6)
+        try:
+            html = await page.content()
+            picks = int(await page.get_by_text("출발일 선택", exact=True).count())
+            print(
+                f"[listing-discover-kyowontour] direct-list word={word} url={page.url} html={len(html)} scripts={html.count('<script')} depart-pick={picks}",
+                file=sys.stderr,
+            )
+        except Exception:
+            pass
+        hrefs = await _browse_country_listing_products(page)
+        _mark("country_listing_done", n=len(hrefs))
+        print(f"[listing-discover-kyowontour] direct-list-product word={word} urls={len(hrefs)}", file=sys.stderr)
+        return hrefs
+    except Exception as e:
+        _mark("browse_fail", err=type(e).__name__)
+        print(f"[listing-discover-kyowontour] direct-list fail {e}", file=sys.stderr)
+        return []
+    finally:
+        try:
+            page.remove_listener("response", on_resp)
+        except Exception:
+            pass
+
+
+async def _browse_overseas(page, word: str, bag: list[str], menu: str, direct_url: str = "") -> list[str]:
+    # direct_url(슬롯 directListUrl)이 사이트 목록 주소일 때만 홈 생략. 비면 아래 기존 흐름 그대로.
+    _direct = _menu_list_url(direct_url) if direct_url else ""
+    if _direct:
+        return await _browse_direct_list(page, word, bag, _direct)
     # 지방출발·테마 홈검색 실패 시 메가메뉴(stem) — 빈 할당량으로 공급사 포기 금지
     if (word or "").strip() in HOME_SEARCH_WORDS:
         urls = await _browse_home_search(page, word, bag)
@@ -993,10 +1149,18 @@ async def _browse_overseas(page, word: str, bag: list[str], menu: str) -> list[s
             return []
         page.on("response", on_resp)
         await _close_stale_detail_pages(page)
-        await page.goto(HOME, wait_until="domcontentloaded", timeout=GOTO_TIMEOUT_MS)
+        _mark("home_connect_begin")
+        try:
+            await page.goto(HOME, wait_until="domcontentloaded", timeout=GOTO_TIMEOUT_MS)
+        except Exception as ge:
+            _mark("home_connect_fail", err=type(ge).__name__)
+            raise
+        _mark("home_connect_ok")
         await page.wait_for_timeout(SETTLE_MS)
         await _dismiss_home_overlay(page)
+        _mark("overlay_done")
         if not await _hover_overseas(page):
+            _mark("no_overseas_menu")
             print("[listing-discover-kyowontour] no 해외여행 menu", file=sys.stderr)
             return []
         if menu == "FIT":
@@ -1004,6 +1168,7 @@ async def _browse_overseas(page, word: str, bag: list[str], menu: str) -> list[s
             await page.wait_for_timeout(700)
             await _hover_overseas(page)
         labels = await _read_mega_menu_labels(page)
+        _mark("labels_read", n=len(labels))
         pick = pick_kyowontour_mega_menu_label(word, labels)
         print(
             f"[listing-discover-kyowontour] menu-label word={word} pick={pick or '-'} n={len(labels)}",
@@ -1025,6 +1190,7 @@ async def _browse_overseas(page, word: str, bag: list[str], menu: str) -> list[s
                     if clicked:
                         break
         if not clicked:
+            _mark("no_click")
             print(f"[listing-discover-kyowontour] no click {word}", file=sys.stderr)
             return []
         await _dismiss_home_overlay(page)
@@ -1037,9 +1203,11 @@ async def _browse_overseas(page, word: str, bag: list[str], menu: str) -> list[s
         if tasks:
             await asyncio.wait(tasks, timeout=6)
         hrefs = await _browse_country_listing_products(page)
+        _mark("country_listing_done", n=len(hrefs))
         print(f"[listing-discover-kyowontour] calendar-product word={word} urls={len(hrefs)}", file=sys.stderr)
         return hrefs
     except Exception as e:
+        _mark("browse_fail", err=type(e).__name__)
         print(f"[listing-discover-kyowontour] browse fail {e}", file=sys.stderr)
         return []
     finally:
@@ -1064,6 +1232,7 @@ async def discover_slots(slots: list[dict]) -> list[dict]:
     from playwright.async_api import async_playwright
 
     results: list[dict] = []
+    _mark("playwright_start")
     async with async_playwright() as p:
         launch_args = [
             "--disable-blink-features=AutomationControlled",
@@ -1080,6 +1249,7 @@ async def discover_slots(slots: list[dict]) -> list[dict]:
         )
         page = await ctx.new_page()
         page.set_default_timeout(GOTO_TIMEOUT_MS)
+        _mark("page_ready")
         seen_codes: set[str] = set()
         try:
             for slot in slots:
@@ -1092,10 +1262,12 @@ async def discover_slots(slots: list[dict]) -> list[dict]:
                 try:
                     page = await _ensure_page(ctx, page)
                     bag: list[str] = []
+                    _mark("start_wait_begin")
                     await asyncio.sleep(_pause_s())
+                    _mark("start_wait_end")
                     hrefs: list[str] = []
                     if word:
-                        hrefs = await _browse_overseas(page, word, bag, menu)
+                        hrefs = await _browse_overseas(page, word, bag, menu, str(slot.get("directListUrl") or "").strip())
                     hrefs = _without_seed_url(hrefs, seed_code)
                     fresh: list[str] = []
                     for u in hrefs:
@@ -1106,12 +1278,14 @@ async def discover_slots(slots: list[dict]) -> list[dict]:
                         if code:
                             seen_codes.add(code)
                     hrefs = fresh
+                    _mark("slot_end", n=len(hrefs))
                     results.append({"id": sid, "urls": hrefs[:24]})
                     print(
                         f"[listing-discover-kyowontour] slot={sid} menu={menu} word={word[:40]} urls={len(hrefs)} codes={[ _seed_code(u) for u in hrefs[:6] ]}",
                         file=sys.stderr,
                     )
                 except Exception as e:
+                    _mark("slot_fail", err=type(e).__name__)
                     print(f"[listing-discover-kyowontour] slot-fail {sid} {e}", file=sys.stderr)
                     results.append({"id": sid, "urls": []})
                     try:
@@ -1133,10 +1307,11 @@ def main() -> None:
         slots = []
     try:
         results = asyncio.run(discover_slots(slots))
-        print(json.dumps({"ok": True, "results": results}, ensure_ascii=False))
+        print(json.dumps({"ok": True, "results": results, "diag": _DIAG}, ensure_ascii=False))
     except Exception as e:
+        _mark("fatal", err=type(e).__name__)
         print(f"[listing-discover-kyowontour] fatal {e}", file=sys.stderr)
-        print(json.dumps({"ok": False, "results": [], "error": str(e)}))
+        print(json.dumps({"ok": False, "results": [], "error": str(e), "diag": _DIAG}))
         sys.exit(1)
 
 

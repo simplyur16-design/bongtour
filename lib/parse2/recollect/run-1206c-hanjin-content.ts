@@ -68,6 +68,21 @@ export function apisPresent(raw: HanjintourScreenRaw): HanjinContentRow['apis'] 
 
 export const HANJIN_CONTENT_MAX_CONSECUTIVE_ERRORS = 3
 
+/**
+ * 내용 수집 때 화면 세션에 넘기는 옵션 — 메인 → 목록 → 상세 사람 경로(분류 번호 dspCtgNo 는 그 흐름에서 한진 페이지가 준 목록 응답으로 확인한 값).
+ * content3(2026-12-07 03:55)는 dspCtgNo 없이 상세로 바로 들어갔다가, 한진 페이지가 chk-event isDsp=false 로 부르고 스스로 메인으로 돌려보내 상세가 안 열렸다.
+ * 달력·날짜 클릭 없음(months 0), 일정 탭 글자 읽기 없음, 내용 탭만 누름(contentTabs). 상세가 안 열린 상품은 그 상품만 기록하고 넘어간다.
+ */
+export function hanjinContentCollectOptions(
+  target: HanjinContentTarget,
+  dspCtgNo: string,
+): { gdsNo: string; evtNo: string; dspCtgNo: string; months: 0; schedule: false; contentTabs: true; continueAfterDetailNotRendered: true } {
+  return { gdsNo: target.code, evtNo: target.evtNo, dspCtgNo, months: 0, schedule: false, contentTabs: true, continueAfterDetailNotRendered: true }
+}
+
+/** 상품 하나만 못 연 것(차단 신호 아님) — 그 상품은 사유만 기록하고 다음 상품으로 간다. 나머지 정지(403·429·5xx·차단 페이지·빈 화면·연결 실패·요소 없음)는 전체 정지 */
+export const HANJIN_CONTENT_PRODUCT_LEVEL_STOPS: readonly string[] = ['detail_not_rendered']
+
 export async function runHanjinContent(
   ops: HanjinContentOps,
   targets: readonly HanjinContentTarget[],
@@ -133,7 +148,11 @@ export async function runHanjinContent(
         row.tabs = (got.raw.tabs ?? []).map((t) => ({ label: t.label, clicked: t.clicked, html: t.html != null }))
         row.failures = got.raw.failures.slice(0, 10)
       }
-      if (got.stop) {
+      if (got.stop && HANJIN_CONTENT_PRODUCT_LEVEL_STOPS.includes(got.stop.reason)) {
+        row.status = 'skipped'
+        row.blockKeys = got.stop.blockKeys
+        row.detail = `hanjintour_screen_${got.stop.reason} (상품 단위 — 다음 상품으로 계속)`
+      } else if (got.stop) {
         row.status = 'stopped'
         row.blockKeys = got.stop.blockKeys
         row.detail = `hanjintour_screen_${got.stop.reason}`

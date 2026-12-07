@@ -3,6 +3,8 @@
  * 모든 칸은 값(value) 또는 사유(reason) 둘 중 하나. 빈 문자열·null 단독 금지.
  * 값은 원문에서 읽은 것만(가격 추정·LLM 보정 없음). src 로 원문 위치를 남겨 원문 대조 검사에 쓴다.
  */
+import type { Parse2FreeDay, Parse2Stay } from '@/lib/parse2/common/free-day'
+
 export const PARSE2_REASON_CODES = [
   'NOT_IN_RAW', // 원문에 그 값이 없음(원문 확인됨)
   'RAW_HAS_VALUE_PARSED_EMPTY', // 원문에 있는데 파서가 못 읽음 → fail
@@ -42,6 +44,8 @@ export type Parse2Departure = {
   child: Got<number>
   infant: Got<number>
   eventCode?: string
+  /** 출발일별 항공사(옛 hanjintour-register.ts:138 carrierName). 행사 목록(event) 응답에 있을 때만 */
+  airline?: Got<string>
 }
 
 export type Parse2Place = { country: Got<string>; city: Got<string>; name: Got<string> }
@@ -60,6 +64,10 @@ export type Parse2Day = {
   imageKeyword2?: Got<string>
   /** 일정 설명(우리가 다시 쓴 글)이 원문 사실과 어긋나는 항목 — 비어야 한다 */
   bodyFacts?: { composed: boolean; contradictions: string[] }
+  /** 자유일정 여부(파서는 표시만, 추천일정 작성은 이후 단계) */
+  free?: Parse2FreeDay
+  /** 그날 머무는 도시·나라 */
+  stay?: Parse2Stay
 }
 
 export type Parse2Leg = {
@@ -69,6 +77,8 @@ export type Parse2Leg = {
   arrAirport: Got<string>
   depAt: Got<string> // 'YYYY-MM-DD HH:mm' 또는 'HH:mm'(날짜 원문 없음)
   arrAt: Got<string>
+  /** 비행 소요(예: '약 14시간 25분'). 공급사 원문에 소요 칸이 있을 때만(없으면 생략) */
+  duration?: Got<string>
 }
 
 export type Parse2Flights = { out: Got<Parse2Leg>; back: Got<Parse2Leg> }

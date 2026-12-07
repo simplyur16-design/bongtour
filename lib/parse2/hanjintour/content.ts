@@ -11,7 +11,9 @@
  *            optionalList/optionalSubList(선택관광) · shoppingList(쇼핑)
  *  need-item-and-caution: pspVisaCntn · splyCntn · noteCntn
  */
-import { extractHanjintourPlaces, type HanjinPlaceRow } from '@/lib/parse2/hanjintour/places'
+import { airportFrom, durationText, parseHanjintourDateTime } from '@/lib/flight-parser-hanjintour'
+import { countriesOfCity, extractHanjintourPlaces, type HanjinPlaceRow } from '@/lib/parse2/hanjintour/places'
+import { detectFreeDay, type Parse2FreeDay, type Parse2Stay } from '@/lib/parse2/common/free-day'
 import { hasValue, val, why, type Got, type RawRef } from '@/lib/parse2/common/spec'
 
 type Obj = Record<string, unknown>
@@ -40,9 +42,27 @@ export type HanjinDayContent = {
   breakfast: HanjinMealCell
   lunch: HanjinMealCell
   dinner: HanjinMealCell
+  /** 자유일정 표시(추천일정 작성은 파서 일이 아님) */
+  free?: Parse2FreeDay
+  /** 그날 머무는 도시·나라 */
+  stay?: Parse2Stay
 }
 
-export type HanjinLeg = { airline: string | null; flightNo: string | null; depAirport: string | null; arrAirport: string | null; depTime: string | null; arrTime: string | null }
+/** 항공 한 구간 — 옛 flightStructured 구간 칸(편명·항공사·출도착 공항 이름·코드·날짜·시각·소요) 전부. 공항 칸(depAirport/arrAirport)은 코드 */
+export type HanjinLeg = {
+  airline: string | null
+  flightNo: string | null
+  depAirport: string | null
+  arrAirport: string | null
+  depTime: string | null
+  arrTime: string | null
+  depAirportName: string | null
+  arrAirportName: string | null
+  /** 원문 날짜 칸이 있는 쪽만: 가는 편은 출발일(deptDt), 오는 편은 도착일(rthcDt) — 옛 구조와 같음 */
+  depDate: string | null
+  arrDate: string | null
+  durationText: string | null
+}
 
 export type HanjinContent = {
   /** 공급사명 — 이 파서가 읽는 공급사(원문 gdsNo 로 확인) */
@@ -173,6 +193,33 @@ function shoppingFrom(schedule: unknown, scheduleDetail: unknown): HanjinContent
   return why('RAW_HAS_VALUE_PARSED_EMPTY', `shoppingList/scheduleShoppingList ${n}건 — 항목 모양 미확인(원문 샘플 필요)`)
 }
 
+/** 일차마다 자유일정 표시와 그날 머무는 도시·나라(숙박 호텔 도시 우선, 없으면 그날 마지막 장소의 도시). 추천일정 작성은 하지 않는다 */
+function withFreeAndStay(days: HanjinDayContent[], rows: HanjinPlaceRow[]): HanjinDayContent[] {
+  // 상품 전체 행의 나라(국내 출발지 제외)가 하나뿐이면 사전에 없는 숙박 도시는 그 나라(단일 나라 상품). 둘 이상이면 비운다.
+  const productCountries = [...new Set(rows.filter((r) => r.countryBasis !== 'korea-origin').map((r) => r.country).filter((c): c is string => !!c))]
+  return days.map((d) => {
+    const mine = rows.filter((r) => r.day === d.day && r.city)
+    const lastRow = mine[mine.length - 1]
+    const hotelCity = hasValue(d.hotels) ? d.hotels.value.map((h) => h.city).filter((c): c is string => !!c).pop() ?? null : null
+    const city = hotelCity ?? lastRow?.city ?? null
+    // 숙박 도시가 그날 방문지 도시와 다르면 방문지 나라를 붙이지 않고 사전에서 그 도시의 나라를 본다(예: 자그레브 관광 뒤 보히니 숙박 → 슬로베니아). 사전이 한 나라로 정하지 못하면 비운다.
+    const sameCity = mine.filter((r) => r.city === city && r.country).pop()?.country ?? null
+    const dictOfCity = city ? countriesOfCity(city) : []
+    const country = hotelCity
+      ? sameCity ?? (dictOfCity.length === 1 ? dictOfCity[0]! : dictOfCity.length === 0 && productCountries.length === 1 ? productCountries[0]! : null)
+      : (sameCity ?? mine.filter((r) => r.country).pop()?.country ?? null)
+    const src = R('schedule', 'lodgList[].cityNm|tripList[].cityKorNm|nationKorNm')
+    return {
+      ...d,
+      free: detectFreeDay({ title: null, route: hasValue(d.spots) ? d.spots.value.join(' - ') : '', body: hasValue(d.body) ? d.body.value : '', spots: hasValue(d.spots) ? d.spots.value : [] }),
+      stay: {
+        city: city ? val(city, src) : why<string>('NOT_IN_RAW', '그날 숙박 호텔·방문지에 도시 없음', src),
+        country: country ? val(country, src) : why<string>('NOT_IN_RAW', '그날 도시의 나라를 원문·장소 사전에서 못 찾음', src),
+      },
+    }
+  })
+}
+
 export function extractHanjintourContent(raw: HanjinContentRaw): HanjinContent {
   const d = detailOf(raw.eventDetail)
   const included = listField(d, 'inclMtrCntn', 'detail.inclMtrCntn')
@@ -207,11 +254,17 @@ export function extractHanjintourContent(raw: HanjinContentRaw): HanjinContent {
     arrAirport: d ? str(d[`${p}DestArptCd`]) : null,
     depTime: d ? hm(d[`${p}DprtTofHr`], d[`${p}DprtTofMi`]) : null,
     arrTime: d ? hm(d[`${p}DestArvlHr`], d[`${p}DestArvlMi`]) : null,
+    depAirportName: d ? airportFrom(d[`${p}DprtArptCd`], d[`${p}DprtArptCtyNm`]).name : null,
+    arrAirportName: d ? airportFrom(d[`${p}DestArptCd`], d[`${p}DestArptCtyNm`]).name : null,
+    depDate: d && p === 'dpfc' ? parseHanjintourDateTime(d.deptDt).date : null,
+    arrDate: d && p === 'rthc' ? parseHanjintourDateTime(d.rthcDt).date : null,
+    durationText: d ? durationText(d[`${p}FlygRqurTm`], d[`${p}FlygRqurMi`]) : null,
   })
   const NODATA = <T,>(): Got<T> => why<T>('RAW_NOT_STORED', 'event-detail 원문 없음')
   const cate = d && str(d.catePath) ? str(d.catePath)!.split('>').map((x) => x.trim()).filter(Boolean) : []
   const countries = d && Array.isArray(d.displayCountries) ? (d.displayCountries as unknown[]).filter(isObj).map((x) => str(x.rgnKrnm)).filter((x): x is string => !!x && x !== '대한민국') : []
   const descLines = d ? [d.gdsItrd1Val, d.gdsItrd2Val, d.gdsItrd3Val, d.gdsCorePntKyftCntn].map(str).filter((x): x is string => !!x).flatMap((x) => x.split('\n').map((l) => l.trim()).filter(Boolean)) : []
+  const placeRows = extractHanjintourPlaces(raw.schedule, raw.eventDetail)
   const out1 = leg('dpfc')
   const in1 = leg('rthc')
   return {
@@ -232,8 +285,8 @@ export function extractHanjintourContent(raw: HanjinContentRaw): HanjinContent {
     shopping: shoppingFrom(raw.schedule, raw.scheduleDetail),
     hotelGrade: grade,
     mealSummary: mealSum,
-    days: daysFrom(raw.schedule),
-    places: extractHanjintourPlaces(raw.schedule, raw.eventDetail),
+    days: withFreeAndStay(daysFrom(raw.schedule), placeRows),
+    places: placeRows,
     notices: {
       additionalGuide: listField(d, 'addGudCntn', 'detail.addGudCntn'),
       coreNote: listField(d, 'gdsCorePntNoteCntn', 'detail.gdsCorePntNoteCntn'),

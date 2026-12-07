@@ -3,6 +3,7 @@ import fixture from '@/lib/parse2/hanjintour/__fixtures__/screen-raw-KW41B17-tri
 import { runHanjinContent, type HanjinContentOps, type HanjinContentTarget } from '@/lib/parse2/recollect/run-1206c-hanjin-content'
 import { RECOLLECT_1206C_HANJIN1, RECOLLECT_1206C_HANJIN_REST } from '@/lib/parse2/recollect/trigger-1206c-hanjin'
 import { RECOLLECT_1206C_HANJIN_CONTENT, tickRecollect1206cContent } from '@/lib/parse2/recollect/trigger-1206c-hanjin-content'
+import { RECOLLECT_1206C_HANJIN_CONTENT_RUN_STATE_KEY } from '@/lib/parse2/recollect/active-1206'
 import type { HanjintourScreenRaw } from '@/lib/hanjintour-screen/types'
 
 // 공급사 호출 0 — 가짜 DB·가짜 수집기·가짜 저장소만.
@@ -42,7 +43,7 @@ const rawFor = (code: string, over: Partial<HanjintourScreenRaw> = {}): Hanjinto
   ...over,
 })
 
-function makeOps(opts: { stopAt?: string; throwAt?: Set<string>; registered?: Set<string> } = {}) {
+function makeOps(opts: { stopAt?: string; stopReason?: string; throwAt?: Set<string>; registered?: Set<string> } = {}) {
   const puts = new Map<string, unknown>()
   const opened: string[] = []
   const ops: HanjinContentOps = {
@@ -51,8 +52,10 @@ function makeOps(opts: { stopAt?: string; throwAt?: Set<string>; registered?: Se
     collect: async (t) => {
       opened.push(t.code)
       if (opts.throwAt?.has(t.code)) throw new Error('boom')
-      if (t.code === opts.stopAt)
-        return { raw: rawFor(t.code, { stop: { reason: 'detail_not_rendered', url: 'u', at: 't' } }), stop: { reason: 'detail_not_rendered', url: 'u', blockKeys: ['hanjintour-screen-block/x.html'] } }
+      if (t.code === opts.stopAt) {
+        const reason = opts.stopReason ?? 'http_403'
+        return { raw: rawFor(t.code, { stop: { reason: reason as never, url: 'u', at: 't' } }), stop: { reason, url: 'u', blockKeys: ['hanjintour-screen-block/x.html'] } }
+      }
       return { raw: rawFor(t.code) }
     },
     putPrivateJson: async (k, v) => void puts.set(k, v),
@@ -64,9 +67,15 @@ describe('한진 내용 전용 수집 실행기 (공급사 요청·DB 상품 쓰
   const targets = RECOLLECT_1206C_HANJIN_CONTENT.targets as readonly HanjinContentTarget[]
   const three = targets.slice(0, 3)
   it('대상은 등록 대기 5개 샘플(지역·유형 겹치지 않음), 1건 시험 KW41B17 제외, 38건 전부 받지 않음', () => {
-    expect(targets.map((t) => t.code)).toEqual(['KW41285', 'KW41293', 'KW41B02', 'KW42678', 'KW42693'].sort((a, b) => RECOLLECT_1206C_HANJIN_REST.targets.findIndex((t) => t.code === a) - RECOLLECT_1206C_HANJIN_REST.targets.findIndex((t) => t.code === b)))
+    expect(targets.map((t) => t.code)).toEqual(['KW41285', 'KW41C10', 'KW41B02', 'KW42678', 'KW42693'].sort((a, b) => RECOLLECT_1206C_HANJIN_REST.targets.findIndex((t) => t.code === a) - RECOLLECT_1206C_HANJIN_REST.targets.findIndex((t) => t.code === b)))
     expect(targets.map((t) => t.code)).not.toContain('KW41B17')
     expect(targets.length).toBe(5)
+  })
+  it('일회용 키는 content5(content2 03:25 empty_screen·content3 03:55 detail_not_rendered 로 닫혀 못 씀), 대상 5개는 그대로, 정기 수집 미루기 표시 키도 같은 이름', () => {
+    expect(RECOLLECT_1206C_HANJIN_CONTENT.requestKey).toBe('parse2-recollect-1206c-hanjin-content5:request')
+    expect(RECOLLECT_1206C_HANJIN_CONTENT.runKey).toBe('parse2-recollect-1206c-hanjin-content5:run')
+    expect(RECOLLECT_1206C_HANJIN_CONTENT.runKey).toBe(RECOLLECT_1206C_HANJIN_CONTENT_RUN_STATE_KEY)
+    expect(targets.map((t) => t.code).sort()).toEqual(['KW41285', 'KW41B02', 'KW41C10', 'KW42678', 'KW42693'])
   })
   it('상품마다 원문을 바로 저장하고 사진 주소는 지운 채 저장, DB 상품 쓰기 0', async () => {
     const { ops, puts } = makeOps()
@@ -84,9 +93,27 @@ describe('한진 내용 전용 수집 실행기 (공급사 요청·DB 상품 쓰
     const rep = await runHanjinContent(ops, three, { runId: 'r', reportKey: 'r/report.json' })
     expect(opened).toEqual([three[0]!.code, three[1]!.code])
     expect(rep.rows.map((r) => r.status)).toEqual(['saved', 'stopped', 'not_run'])
-    expect(rep.stop?.reason).toBe('detail_not_rendered')
+    expect(rep.stop?.reason).toBe('http_403')
     expect(rep.rows[1]!.blockKeys.length).toBe(1)
     expect([...puts.keys()].filter((k) => k.startsWith('hanjintour/')).length).toBe(2)
+  })
+  it.each(['empty_screen', 'block_page', 'http_429', 'http_500'])('차단 신호 %s 는 전체 정지', async (reason) => {
+    const { ops, opened } = makeOps({ stopAt: three[0]!.code, stopReason: reason })
+    const rep = await runHanjinContent(ops, three, { runId: 'r', reportKey: 'r/report.json' })
+    expect(opened).toEqual([three[0]!.code])
+    expect(rep.rows.map((r) => r.status)).toEqual(['stopped', 'not_run', 'not_run'])
+    expect(rep.stop?.reason).toBe(reason)
+  })
+  it('상세가 안 열린 상품(detail_not_rendered·마감)은 그 상품만 사유 기록(skipped)하고 다음 상품으로 계속, 같은 상품 재시도 없음, 전체 정지 아님', async () => {
+    const { ops, opened, puts } = makeOps({ stopAt: three[0]!.code, stopReason: 'detail_not_rendered' })
+    const rep = await runHanjinContent(ops, three, { runId: 'r', reportKey: 'r/report.json' })
+    expect(opened).toEqual(three.map((t) => t.code))
+    expect(rep.rows.map((r) => r.status)).toEqual(['skipped', 'saved', 'saved'])
+    expect(rep.rows[0]!.detail).toContain('detail_not_rendered')
+    expect(rep.rows[0]!.blockKeys.length).toBe(1)
+    expect(rep.stop).toBeNull()
+    expect(rep.dbProductWrites).toBe(0)
+    expect([...puts.keys()].filter((k) => k.startsWith('hanjintour/')).length).toBe(3)
   })
   it('오류는 재시도 없이 다음 상품으로, 3연속이면 멈춘다', async () => {
     const { ops, opened } = makeOps({ throwAt: new Set(targets.slice(0, 4).map((t) => t.code)) })

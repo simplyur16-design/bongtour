@@ -26,6 +26,7 @@ import {
   type Parse2Product,
   type RawRef,
 } from '@/lib/parse2/common/spec'
+import { verygoodDaySections, verygoodFreeDay, verygoodStay } from '@/lib/parse2/verygoodtour/content'
 import { parseVerygoodFlightsFromText, verygoodDayHeads, type VgSummaryLeg } from '@/lib/parse2/verygoodtour/flights-text'
 import { parseVerygoodTierPricesFromText, type VerygoodTierPrices } from '@/lib/verygoodtour-tier-prices-text'
 
@@ -171,6 +172,8 @@ function dayBodies(text: string): Map<number, string> {
 
 function daysToSpec(row: VerygoodStoredRow, text: string): Parse2Day[] {
   const bodies = dayBodies(text)
+  const secs = new Map(verygoodDaySections(text).map((x) => [x.day, x]))
+  const lastDay = Math.max(0, ...secs.keys())
   const country = row.countryKey ? val(row.countryKey, { raw: 'db:Product.countryKey' }) : why<string>('NOT_IN_RAW')
   return (row.sch ?? [])
     .slice()
@@ -206,6 +209,8 @@ function daysToSpec(row: VerygoodStoredRow, text: string): Parse2Day[] {
         meals: b || l || dn ? val({ breakfast: b, lunch: l, dinner: dn }, S) : why('NOT_IN_RAW', undefined, S),
         hotel: hotel ? val(hotel, S) : why('NOT_IN_RAW', undefined, S),
         places,
+        // 자유일·머무는 도시는 저장 페이지 본문의 일차 구간에서(파서는 표시만, 추천일정 작성은 이후 단계)
+        ...(secs.get(d.day) ? { free: verygoodFreeDay(secs.get(d.day)!), stay: verygoodStay(secs.get(d.day)!, d.day === lastDay) } : {}),
         ...(places.length ? {} : { placesReason: so == null && !d.routeText ? ('RAW_NOT_STORED' as const) : ('NOT_IN_RAW' as const) }),
       }
     })

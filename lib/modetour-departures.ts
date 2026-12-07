@@ -27,6 +27,7 @@ import {
 } from '@/lib/meeting-terminal-rules'
 import { CALENDAR_PRICES_MIN_ADULT_PRICE_KRW } from '@/lib/calendar-prices-adult-floor'
 import { ModetourB2cApiError } from '@/lib/modetour-sd1-policy'
+import { seqAll, seqSkip, seqMap } from '@/lib/supplier-sequential'
 
 type ModetourDepartureRow = Record<string, unknown> & {
   pId?: number
@@ -421,22 +422,47 @@ async function fetchJson<T>(url: string, headers: HeadersInit): Promise<T> {
 }
 
 /**
- * group productNo(originUrl) + pId → GetProductDetailInfo 단건 fetch.
- * HTTP 실패 시 `ModetourB2cApiError` throw.
+ * 출발 1건(pId = 그 출발의 단체번호 groupNumber)의 GetProductDetailInfo 요청.
+ * 2026-12-07: 옛 코드는 productNo 를 상품 URL 의 단체번호로 고정하고 `&pId=` 만 붙였는데, 응답은 `&pId=` 를 따르지 않고 productNo 의 단체 상세만 돌려준다
+ * (AHP4017CDDP0SQ 출발 3개를 요청해도 3개 모두 원문 URL 단체 114774277 의 2026-12-01 상세가 왔다). 출발마다 productNo 를 그 출발의 pId 로 보낸다.
+ */
+export function buildModetourPidDetailRequest(pId: string): { url: string; headers: HeadersInit } | null {
+  const pid = String(pId ?? '').trim()
+  if (!/^\d+$/.test(pid) || pid === '0') return null
+  const base = MODETOUR_API_BASE.replace(/\/$/, '')
+  return {
+    url: `${base}/Package/GetProductDetailInfo?productNo=${encodeURIComponent(pid)}&companyNo=undefined&companyStaffNo=undefined`,
+    headers: toHeader(`https://www.modetour.com/package/${pid}`, pid),
+  }
+}
+
+/** 응답이 요청한 출발의 것인지 — 응답의 단체번호(groupNumber)가 있는데 pId 와 다르면 다른 출발의 상세다(그 값을 이 출발에 붙이지 않는다) */
+export function modetourPidDetailMatchesPid(detail: Record<string, unknown> | null | undefined, pId: string): boolean {
+  if (!detail) return false
+  const g = detail.groupNumber
+  if (g == null || String(g).trim() === '') return true
+  return String(g).trim() === String(pId).trim()
+}
+
+/**
+ * pId(출발) → GetProductDetailInfo 단건 fetch. productNo 는 그 출발의 pId.
+ * HTTP 실패 시 `ModetourB2cApiError` throw. 응답의 groupNumber 가 pId 와 다르면 null(다른 출발 값을 쓰지 않음).
+ * `originUrl` 은 호환용 — 더 이상 productNo 를 정하지 않는다.
  */
 export async function fetchModetourPidDetailInfo(
-  originUrl: string | null | undefined,
+  _originUrl: string | null | undefined,
   pId: string
 ): Promise<Record<string, unknown> | null> {
-  const productNo = parseProductNo(originUrl)
-  const pid = String(pId ?? '').trim()
-  if (!productNo || !pid) return null
-  const referer = originUrl?.trim() || `https://www.modetour.com/package/${productNo}`
-  const headers = toHeader(referer, productNo)
-  const detailUrlBase = `${MODETOUR_API_BASE.replace(/\/$/, '')}/Package/GetProductDetailInfo?productNo=${encodeURIComponent(productNo)}&companyNo=undefined&companyStaffNo=undefined`
-  const u = `${detailUrlBase}&pId=${encodeURIComponent(pid)}`
-  const r = await fetchJson<ModetourDetailInfoResponse>(u, headers)
-  return r.result ?? null
+  const detail = await fetchModetourPidDetailRaw(pId)
+  return modetourPidDetailMatchesPid(detail, pId) ? detail : null
+}
+
+/** pId 상세 응답 그대로(단체번호 일치 검사 없음) — 재수집 확인 러너가 불일치 사실을 보고서에 남기려고 쓴다. 요청 규칙은 같다(1회). */
+export async function fetchModetourPidDetailRaw(pId: string): Promise<Record<string, unknown> | null> {
+  const req = buildModetourPidDetailRequest(pId)
+  if (!req) return null
+  const r = await fetchJson<ModetourDetailInfoResponse>(req.url, req.headers)
+  return (r.result ?? null) as Record<string, unknown> | null
 }
 
 /**
@@ -474,18 +500,14 @@ export function modetourGroupDetailToDepartureInput(
   }
 }
 
-/** 동시에 너무 많은 요청을 보내지 않도록 청크 단위 병렬 프리패치 */
-const MODETOUR_PID_PREFETCH_CHUNK = 12
+/** 사장님 규칙 '동시 1개'(봉실장 05:13): 청크 병렬 프리패치를 없애고 pId 를 하나씩 받는다 */
 
 async function prefetchPidDetailsInChunks(
   pids: string[],
   fetchOne: (pid: string) => Promise<unknown>
 ): Promise<void> {
   const unique = [...new Set(pids.map((p) => String(p).trim()).filter(Boolean))]
-  for (let i = 0; i < unique.length; i += MODETOUR_PID_PREFETCH_CHUNK) {
-    const chunk = unique.slice(i, i + MODETOUR_PID_PREFETCH_CHUNK)
-    await Promise.all(chunk.map((pid) => fetchOne(pid)))
-  }
+  await seqMap('modetour', unique, (pid) => fetchOne(pid))
 }
 
 const BROWSER_UA =
@@ -1135,9 +1157,9 @@ export async function collectModetourDepartureInputs(
   const detailUrlBase = `${MODETOUR_API_BASE.replace(/\/$/, '')}/Package/GetProductDetailInfo?productNo=${encodeURIComponent(productNo)}&companyNo=undefined&companyStaffNo=undefined`
   const packageUrl = `${MODETOUR_API_BASE.replace(/\/$/, '')}/Package/GetPackageInfo?productNo=${encodeURIComponent(productNo)}`
 
-  const [detailHtml, json] = await Promise.all([
-    fetchDetailHtml(referer, productNo),
-    fetchJson<ModetourDepartureResponse>(apiUrl, headers),
+  const [detailHtml, json] = await seqAll('modetour', [
+    () => fetchDetailHtml(referer, productNo),
+    () => fetchJson<ModetourDepartureResponse>(apiUrl, headers),
   ])
   const pricePromotionFromDom = detailHtml ? extractPricePromotionFromHtml(detailHtml) : null
   const detailText = detailHtml ? stripTags(detailHtml) : ''
@@ -1148,9 +1170,9 @@ export async function collectModetourDepartureInputs(
 
   const rows = Array.isArray(json?.result) ? json.result : []
 
-  const [detailWrap, packageWrap] = await Promise.all([
-    fetchJson<ModetourDetailInfoResponse>(detailUrlBase, headers).catch(() => ({ result: null as ModetourDetailInfoResponse['result'] | null })),
-    fetchJson<ModetourPackageInfoResponse>(packageUrl, headers).catch(() => ({ result: null as ModetourPackageInfoResponse['result'] | null })),
+  const [detailWrap, packageWrap] = await seqAll('modetour', [
+    () => fetchJson<ModetourDetailInfoResponse>(detailUrlBase, headers).catch(() => ({ result: null as ModetourDetailInfoResponse['result'] | null })),
+    () => fetchJson<ModetourPackageInfoResponse>(packageUrl, headers).catch(() => ({ result: null as ModetourPackageInfoResponse['result'] | null })),
   ])
   let detail: ModetourDetailInfoResponse['result'] | null = detailWrap.result ?? null
   let packageInfo: ModetourPackageInfoResponse['result'] | null = packageWrap.result ?? null
@@ -1159,10 +1181,16 @@ export async function collectModetourDepartureInputs(
   async function getPidDetail(pid: string): Promise<ModetourDetailInfoResponse['result'] | null> {
     if (pidCache.has(pid)) return pidCache.get(pid) ?? null
     try {
-      const u = `${detailUrlBase}&pId=${encodeURIComponent(pid)}`
-      const r = await fetchJson<ModetourDetailInfoResponse>(u, headers)
-      pidCache.set(pid, r.result ?? null)
-      return r.result ?? null
+      // 출발마다 productNo = 그 출발의 pId (상품 단체번호 + &pId= 는 응답이 같은 단체 상세로 돌아온다)
+      const req = buildModetourPidDetailRequest(pid)
+      if (!req) {
+        pidCache.set(pid, null)
+        return null
+      }
+      const r = await fetchJson<ModetourDetailInfoResponse>(req.url, req.headers)
+      const got = modetourPidDetailMatchesPid(r.result as Record<string, unknown> | null, pid) ? (r.result ?? null) : null
+      pidCache.set(pid, got)
+      return got
     } catch {
       pidCache.set(pid, null)
       return null
@@ -1253,7 +1281,7 @@ export async function collectModetourDepartureInputs(
 
   const uniquePidCount = new Set(matchedRows.map((m) => m.pid).filter(Boolean)).size
   notes.push(
-    `[SCRAPER_PERF] pId_prefetch=chunked_parallel chunk_size=${MODETOUR_PID_PREFETCH_CHUNK} unique_pids=${uniquePidCount} matched_rows=${matchedRows.length}`
+    `[SCRAPER_PERF] pId_prefetch=sequential concurrency=1 unique_pids=${uniquePidCount} matched_rows=${matchedRows.length}`
   )
   await prefetchPidDetailsInChunks(matchedRows.map((m) => m.pid), (pid) => getPidDetail(pid))
 
@@ -1331,12 +1359,10 @@ export async function collectModetourDepartureInputs(
   let pidJoinAvailable = false
   if (samplePids.length >= 2) {
     try {
-      const depDates = await Promise.all(
-        samplePids.map(async (pid) => {
-          const d = await getPidDetail(pid)
-          return String(d?.departureDate ?? '')
-        })
-      )
+      const depDates = await seqMap('modetour', samplePids, async (pid) => {
+        const d = await getPidDetail(pid)
+        return String(d?.departureDate ?? '')
+      })
       pidJoinAvailable = new Set(depDates).size > 1
       if (!pidJoinAvailable) {
         notes.push('GetProductDetailInfo?pId=... 응답이 동일하여 pId별 상태/좌석/최소출발인원 join 불가')

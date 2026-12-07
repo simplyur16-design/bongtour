@@ -26,6 +26,8 @@ export type RegisterScheduleRouteSupplierFallbackOpts = {
   productTitle?: string | null
   optionalTourNames?: readonly string[]
   scheduleSectionByDay?: ReadonlyMap<number, string> | null
+  /** 정리 전 일차 routeText(하나: 정리로 잘린 구간의 지명 매핑용) */
+  rawRouteTextByDay?: ReadonlyMap<number, string | null> | null
 }
 
 /** 공급사 allocate 입력 — title/description null → undefined (supplier row 타입 호환) */
@@ -143,7 +145,7 @@ function applySupplierScheduleImageKeywordFallback(
   switch (supplier) {
     case 'hanatour':
       // 하나투어: 일정 원문 장소(supplierOriginal.items·routeText)에서만 — 상품명·제목·설명·LLM 키워드 미사용 (lib/parse2/common/keywords.ts)
-      return applyItineraryPlaceKeywordsToRows(supplierRows as unknown as Parameters<typeof applyItineraryPlaceKeywordsToRows>[0]) as unknown as RegisterScheduleRouteTextKeywordRow[]
+      return applyItineraryPlaceKeywordsToRows(supplierRows as unknown as Parameters<typeof applyItineraryPlaceKeywordsToRows>[0], { rawRouteTextByDay: opts.rawRouteTextByDay ?? null, optionalTourNames: opts.optionalTourNames ?? null, productDestination: dest }) as unknown as RegisterScheduleRouteTextKeywordRow[]
     case 'modetour':
       return applyModetourScheduleImageKeywordsToRows(supplierRows, { productDestination: dest }) as RegisterScheduleRouteTextKeywordRow[]
     case 'ybtour':

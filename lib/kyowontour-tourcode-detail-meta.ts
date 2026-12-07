@@ -265,18 +265,14 @@ export async function enrichKyowontourCalendarRowsWithTourCodeDetail(
   const cache = new Map<string, KyowontourTourCodeDetailMeta | null>()
   const uniqueCodes = [...new Set(rows.map((r) => r.tourCode.trim()).filter(Boolean))]
 
-  for (let start = 0; start < uniqueCodes.length; start += concurrency) {
-    const slice = uniqueCodes.slice(start, start + concurrency)
-    await Promise.all(
-      slice.map(async (tourCode) => {
-        if (cache.has(tourCode)) return
-        cache.set(
-          tourCode,
-          await fetchKyowontourTourCodeDetailMeta(tourCode, options.menuCode, options.refererUrl),
-        )
-      }),
-    )
-    if (start + concurrency < uniqueCodes.length && pauseMs > 0) {
+  // 사장님 규칙 '동시 1개'(봉실장 05:13): concurrency 는 읽기만 하고 하나씩 보낸다
+  void concurrency
+  for (let start = 0; start < uniqueCodes.length; start += 1) {
+    const tourCode = uniqueCodes[start]!
+    if (!cache.has(tourCode)) {
+      cache.set(tourCode, await fetchKyowontourTourCodeDetailMeta(tourCode, options.menuCode, options.refererUrl))
+    }
+    if (start + 1 < uniqueCodes.length && pauseMs > 0) {
       await sleepMs(pauseMs)
     }
   }

@@ -177,6 +177,16 @@ export const NAV_TIMEOUT_MS = 120_000 // 원본 e2e-scraper.ts:157 · schedule-l
  */
 export const NAV_WAIT_UNTIL = 'domcontentloaded' as const
 export const READY_WAIT_MS = 30_000
+/**
+ * 화면 뼈대만 오고 앱이 아직 안 그려진 경우(#__nuxt 가 비어 있음)에만 더 기다리는 한도(2026-12-07 03:25 content2 실행: 메인에서
+ * nav.gnb 를 READY_WAIT_MS 동안 기다린 뒤에도 #__nuxt 가 비어 있어 empty_screen 으로 멈춤). 새로고침·재요청 없이 같은 화면에서 요소만 기다린다.
+ * 차단 페이지 글자·403·429·5xx 판정과 즉시 멈춤은 이 기다림과 무관하게 그대로다.
+ */
+export const MOUNT_EXTRA_WAIT_MS = 30_000
+/** 서버가 준 뼈대 HTML 인지: <div id="__nuxt"> 안에 요소가 하나도 없고 주석(<!---->)뿐 */
+export function isAppNotMounted(html: string | null | undefined): boolean {
+  return /<div id="__nuxt"[^>]*>\s*(?:<!--[\s\S]*?-->\s*)*<\/div>/.test(String(html ?? ''))
+}
 /** 화면별로 기다리는 요소(저장 HTML 에서 확인: 메인 probe2/run2 html 'nav class="gnb"', 상세·달력 probe2/run1 pageHtml·modalHtml) */
 export const READY_SELECTORS = {
   main: 'nav.gnb',

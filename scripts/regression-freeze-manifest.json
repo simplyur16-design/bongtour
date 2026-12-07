@@ -7064,8 +7064,7 @@
           "mustInclude": [
             "REGRESSION-FREEZE[supplier-sweep-web-fallback]",
             "registerSupplierSweepCrons",
-            "startInstrumentationModetourSweepCron",
-            "startInstrumentationKyowontourSweepCron",
+            "startInstrumentationPriceWindowCron",
             "SUPPLIER-SCHEDULE-RETIRED[naeiltour]",
             "startInstrumentationHanjintourSweepCron",
             "7공급사"
@@ -15924,6 +15923,22 @@
             "REGRESSION-FREEZE[hanatour-register-kk-live-gate]",
             "assignDayKeywords",
             "isUsed"
+          ]
+        },
+        {
+          "file": "lib/parse2/common/free-day-keyword.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[hanatour-register-kk-live-gate]",
+            "pickFreeDayExampleImageKeyword",
+            "isFreeLeisureDayText",
+            "scoreOptionalTourNameForExampleKeyword"
+          ]
+        },
+        {
+          "file": "lib/parse2/common/register-keywords.ts",
+          "mustInclude": [
+            "pickFreeDayExampleImageKeyword",
+            "optionalTourNames"
           ]
         },
         {

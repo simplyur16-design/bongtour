@@ -1,0 +1,72 @@
+[
+ {
+  "date": "2027-03-04",
+  "proCode": "APP1982-270304TW35",
+  "adultPrice": 949000,
+  "statusRaw": "예약가능",
+  "tourDays": 5
+ },
+ {
+  "date": "2027-03-04",
+  "proCode": "APP1982-270304LJ35",
+  "adultPrice": 999000,
+  "statusRaw": "예약가능",
+  "tourDays": 5
+ },
+ {
+  "date": "2027-03-04",
+  "proCode": "APP1982-270304ZE35",
+  "adultPrice": 999000,
+  "statusRaw": "예약가능",
+  "tourDays": 5
+ },
+ {
+  "date": "2027-03-04",
+  "proCode": "APP1982-270304BX35",
+  "adultPrice": 1099000,
+  "statusRaw": "예약가능",
+  "tourDays": 5
+ },
+ {
+  "date": "2027-03-04",
+  "proCode": "APP1982-270304VJD5",
+  "adultPrice": 1199000,
+  "statusRaw": "예약가능",
+  "tourDays": 5
+ },
+ {
+  "date": "2027-03-04",
+  "proCode": "APP1982-270304KE",
+  "adultPrice": 1299000,
+  "statusRaw": "예약가능",
+  "tourDays": 5
+ },
+ {
+  "date": "2027-05-29",
+  "proCode": "APP1982-270529ZE35",
+  "adultPrice": 999000,
+  "statusRaw": "예약가능",
+  "tourDays": 5
+ },
+ {
+  "date": "2027-05-29",
+  "proCode": "APP1982-270529VJD5",
+  "adultPrice": 1099000,
+  "statusRaw": "예약가능",
+  "tourDays": 5
+ },
+ {
+  "date": "2027-05-29",
+  "proCode": "APP1982-270529BX35",
+  "adultPrice": 1149000,
+  "statusRaw": "예약가능",
+  "tourDays": 5
+ },
+ {
+  "date": "2027-05-29",
+  "proCode": "APP1982-270529TW35",
+  "adultPrice": 1299000,
+  "statusRaw": "예약가능",
+  "tourDays": 5
+ }
+]

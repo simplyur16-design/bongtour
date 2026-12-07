@@ -52,8 +52,8 @@ async function tickParse2Recollect1206Cron() {
       })
     }
     // 3차 한진 화면(1206c): 첫 1건 → (그 실행이 끝난 뒤) 나머지 38건. 각각 요청 행이 있을 때만, 평생 1번(trigger-1206c-hanjin.ts)
-    const { tickRecollect1206c, RECOLLECT_1206C_HANJIN1, RECOLLECT_1206C_HANJIN_REST } = await import('@/lib/parse2/recollect/trigger-1206c-hanjin')
-    for (const run of [RECOLLECT_1206C_HANJIN1, RECOLLECT_1206C_HANJIN_REST]) {
+    const { tickRecollect1206c, RECOLLECT_1206C_HANJIN1, RECOLLECT_1206C_HANJIN1B, RECOLLECT_1206C_HANJIN_REST } = await import('@/lib/parse2/recollect/trigger-1206c-hanjin')
+    for (const run of [RECOLLECT_1206C_HANJIN1, RECOLLECT_1206C_HANJIN1B, RECOLLECT_1206C_HANJIN_REST]) {
       const r3 = await tickRecollect1206c(run, prisma, (screen) => createLiveRecollectOps(prisma, { hanjinScreen: screen }))
       if (r3.ran) {
         console.log('[parse2-recollect-1206-cron] 1206c done', {
@@ -64,12 +64,59 @@ async function tickParse2Recollect1206Cron() {
         })
       }
     }
-    // 한진 내용 전용(요청 행 parse2-recollect-1206c-hanjin-content:request 가 있고 hanjin1 실행이 끝난 뒤에만, 평생 1번, DB 는 실행 행만)
+    // 한진 내용 전용(요청 행 parse2-recollect-1206c-hanjin-content5:request 가 있고 hanjin1 실행이 끝난 뒤에만, 평생 1번, DB 는 실행 행만)
     const { tickRecollect1206cContent } = await import('@/lib/parse2/recollect/trigger-1206c-hanjin-content')
     const { createLiveHanjinContentOps } = await import('@/lib/parse2/recollect/ops-live-1206c-content')
     const r4 = await tickRecollect1206cContent(prisma, () => createLiveHanjinContentOps(prisma))
     if (r4.ran) {
       console.log('[parse2-recollect-1206-cron] 1206c content done', { jobsRun: r4.report.jobsRun, stop: r4.report.stop?.reason ?? null, counts: r4.report.counts })
+    }
+    // 노랑풍선 내용 전용(요청 행 parse2-recollect-1207-ybtour-content:request 가 있을 때만, 평생 1번, DB 는 실행 행만)
+    const { tickRecollect1207YbtourContent } = await import('@/lib/parse2/recollect/trigger-1207-ybtour-content')
+    const { createLiveYbtourContentOps } = await import('@/lib/parse2/recollect/ops-live-1207-ybtour-content')
+    const r5 = await tickRecollect1207YbtourContent(prisma, (httpCalls) => createLiveYbtourContentOps(prisma, httpCalls))
+    if (r5.ran) {
+      console.log('[parse2-recollect-1206-cron] 1207 ybtour content done', { jobsRun: r5.report.jobsRun, httpCalls: r5.report.httpCalls, stop: r5.report.stop?.reason ?? null, counts: r5.report.counts })
+    }
+    // 모두투어 내용 전용(요청 행 parse2-recollect-1207-modetour-content3:request 가 있을 때만, 평생 1번, DB 는 실행 행만)
+    const { tickRecollect1207ModetourContent } = await import('@/lib/parse2/recollect/trigger-1207-modetour-content')
+    const { createLiveModetourContentOps } = await import('@/lib/parse2/recollect/ops-live-1207-modetour-content')
+    const r6 = await tickRecollect1207ModetourContent(prisma, (httpCalls) => createLiveModetourContentOps(prisma, httpCalls))
+    if (r6.ran) {
+      console.log('[parse2-recollect-1206-cron] 1207 modetour content done', { jobsRun: r6.report.jobsRun, httpCalls: r6.report.httpCalls, stop: r6.report.stop?.reason ?? null, counts: r6.report.counts })
+    }
+    // 모두투어 출발별 상세 요청 확인(요청 행 parse2-recollect-1207-modetour-pidcheck:request 가 있을 때만, 평생 1번, DB 는 실행 행만)
+    const { RECOLLECT_1207_MODETOUR_PIDCHECK } = await import('@/lib/parse2/recollect/trigger-1207-modetour-content')
+    const r6b = await tickRecollect1207ModetourContent(prisma, (httpCalls) => createLiveModetourContentOps(prisma, httpCalls), undefined, RECOLLECT_1207_MODETOUR_PIDCHECK)
+    if (r6b.ran) {
+      console.log('[parse2-recollect-1206-cron] 1207 modetour pidcheck done', { httpCalls: r6b.report.httpCalls, stop: r6b.report.stop?.reason ?? null, price: r6b.report.priceCheck?.status ?? null })
+    }
+    // 참좋은 가격 확인(요청 행 parse2-recollect-1207-verygoodtour-content2:request 가 있을 때만, 평생 1번, DB 는 실행 행만)
+    const { tickRecollect1207VerygoodPrice } = await import('@/lib/parse2/recollect/trigger-1207-verygoodtour-price')
+    const { createLiveVerygoodPriceOps } = await import('@/lib/parse2/recollect/ops-live-1207-verygoodtour-price')
+    const r7 = await tickRecollect1207VerygoodPrice(prisma, (httpCalls) => createLiveVerygoodPriceOps(prisma, httpCalls))
+    if (r7.ran) {
+      console.log('[parse2-recollect-1206-cron] 1207 verygoodtour price done', { state: r7.report.state, httpCalls: r7.report.httpCalls, stop: r7.report.stop?.reason ?? null })
+    }
+    // 교원이지 내용 전용(요청 행 parse2-recollect-1207-kyowontour-content2:request 가 있을 때만, 평생 1번, DB 는 실행 행만)
+    const { tickRecollect1207KyowontourContent } = await import('@/lib/parse2/recollect/trigger-1207-kyowontour-content')
+    const { createLiveKyowonContentOps } = await import('@/lib/parse2/recollect/ops-live-1207-kyowontour-content')
+    const r8 = await tickRecollect1207KyowontourContent(prisma, (httpCalls) => createLiveKyowonContentOps(prisma, httpCalls))
+    if (r8.ran) {
+      console.log('[parse2-recollect-1206-cron] 1207 kyowontour content done', { jobsRun: r8.report.jobsRun, httpCalls: r8.report.httpCalls, stop: r8.report.stop?.reason ?? null, counts: r8.report.counts })
+    }
+    // 롯데관광 내용 전용(요청 행 parse2-recollect-1207-lottetour-content:request 가 있을 때만, 평생 1번, DB 는 실행 행만)
+    const { tickRecollect1207LottetourContent } = await import('@/lib/parse2/recollect/trigger-1207-lottetour-content')
+    const { createLiveLotteContentOps } = await import('@/lib/parse2/recollect/ops-live-1207-lottetour-content')
+    const r9 = await tickRecollect1207LottetourContent(prisma, (httpCalls) => createLiveLotteContentOps(prisma, httpCalls))
+    if (r9.ran) {
+      console.log('[parse2-recollect-1206-cron] 1207 lottetour content done', { jobsRun: r9.report.jobsRun, httpCalls: r9.report.httpCalls, stop: r9.report.stop?.reason ?? null, counts: r9.report.counts })
+    }
+    // 교원이지 목록 HTTP 확인(요청 행 parse2-recollect-1207-kyowontour-listing-http:request 가 있을 때만, 평생 1번, HTML 1회, DB 는 실행 행만)
+    const { tickRecollect1207KyowontourListingHttp, createLiveKyowonListingHttpOps } = await import('@/lib/parse2/recollect/trigger-1207-kyowontour-listing-http')
+    const r10 = await tickRecollect1207KyowontourListingHttp(prisma, (httpCalls) => createLiveKyowonListingHttpOps(httpCalls))
+    if (r10.ran) {
+      console.log('[parse2-recollect-1206-cron] 1207 kyowontour listing-http done', { status: r10.report.status, httpCalls: r10.report.httpCalls, stop: r10.report.stop?.reason ?? null, candidates: r10.report.probe?.endpointCandidates.length ?? 0 })
     }
   } catch (e) {
     console.error('[parse2-recollect-1206-cron] error', e instanceof Error ? e.message : String(e))

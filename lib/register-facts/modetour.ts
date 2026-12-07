@@ -54,6 +54,7 @@ import {
   type ModetourFlightRouteItem,
   type ModetourScheduleItem,
 } from '@/lib/register-facts/modetour-register-fact-mappers'
+import { seqAll, seqSkip, seqMap } from '@/lib/supplier-sequential'
 
 export { modetourFlightRoutesToFactLegs, modetourScheduleItemsToFactDays }
 
@@ -324,19 +325,22 @@ export async function collectModetourRegisterFacts(
   const headers = modetourHeaders(referer, productNo)
   const base = MODETOUR_API_BASE.replace(/\/$/, '')
 
-  const [detailJson, scheduleJson, flightJson] = await Promise.all([
-    fetchModetourJson<{ result?: Record<string, unknown> }>(
-      `${base}/Package/GetProductDetailInfo?productNo=${encodeURIComponent(productNo)}&companyNo=undefined&companyStaffNo=undefined`,
-      headers,
-    ),
-    fetchModetourJson<{ result?: { scheduleItemList?: ModetourScheduleItem[] } }>(
-      `${base}/Package/GetScheduleList?productNo=${encodeURIComponent(productNo)}`,
-      headers,
-    ),
-    fetchModetourJson<{ result?: ModetourFlightRouteItem[] }>(
-      `${base}/Package/ItineraryDlgFlightRoute?productNo=${encodeURIComponent(productNo)}`,
-      headers,
-    ),
+  const [detailJson, scheduleJson, flightJson] = await seqAll('modetour', [
+    () =>
+      fetchModetourJson<{ result?: Record<string, unknown> }>(
+        `${base}/Package/GetProductDetailInfo?productNo=${encodeURIComponent(productNo)}&companyNo=undefined&companyStaffNo=undefined`,
+        headers,
+      ),
+    () =>
+      fetchModetourJson<{ result?: { scheduleItemList?: ModetourScheduleItem[] } }>(
+        `${base}/Package/GetScheduleList?productNo=${encodeURIComponent(productNo)}`,
+        headers,
+      ),
+    () =>
+      fetchModetourJson<{ result?: ModetourFlightRouteItem[] }>(
+        `${base}/Package/ItineraryDlgFlightRoute?productNo=${encodeURIComponent(productNo)}`,
+        headers,
+      ),
   ])
 
   const detail = detailJson?.result ?? {}
@@ -474,4 +478,47 @@ export async function collectModetourRegisterFacts(
       'price_collect=lite_only',
     ],
   }
+}
+
+/** 파서 원문 수집용(1회성 러너, lib/parse2/recollect/ops-live-1207-modetour-content.ts): 일정 API 응답을 가공 없이 돌려준다. */
+export async function fetchModetourScheduleListRaw(originUrl: string): Promise<unknown | null> {
+  const productNo = parseModetourPackageProductNoFromUrl(originUrl)
+  if (!productNo || productNo === '0') return null
+  const referer = originUrl.trim() || `https://www.modetour.com/package/${productNo}`
+  const base = MODETOUR_API_BASE.replace(/\/$/, '')
+  return fetchModetourJson<unknown>(`${base}/Package/GetScheduleList?productNo=${encodeURIComponent(productNo)}`, modetourHeaders(referer, productNo))
+}
+
+/** 파서 원문 수집용: 출발일 달력(GetOtherDepartureDates) 응답을 가공 없이 돌려준다(요청 1회). */
+/**
+ * 재수집 러너용(2026-12-07): 달력 1회 — 응답이 정상(2xx)이면 본문 그대로, 아니면 `{ _calendarNotOk: true, status }`(상태 코드만, 본문·헤더 없음).
+ * fetchModetourOtherDepartureDatesRaw 는 비정상 응답을 null 로 삼켜 원인을 알 수 없었다(content3·pidcheck 달력 null 두 번).
+ * 요청 주소·헤더·횟수는 fetchModetourOtherDepartureDatesRaw 와 같다(1회).
+ */
+export async function fetchModetourOtherDepartureDatesWithStatus(
+  originUrl: string,
+  fromYmd: string,
+  toYmd: string,
+): Promise<unknown | null> {
+  const productNo = parseModetourPackageProductNoFromUrl(originUrl)
+  if (!productNo || productNo === '0') return null
+  const referer = originUrl.trim() || `https://www.modetour.com/package/${productNo}`
+  const base = MODETOUR_API_BASE.replace(/\/$/, '')
+  const res = await fetch(
+    `${base}/Package/GetOtherDepartureDates?productNo=${encodeURIComponent(productNo)}&searchFrom=${encodeURIComponent(fromYmd)}&searchTo=${encodeURIComponent(toYmd)}`,
+    { method: 'GET', headers: modetourHeaders(referer, productNo) },
+  )
+  if (!res.ok) return { _calendarNotOk: true, status: res.status, productNo }
+  return (await res.json()) as unknown
+}
+
+export async function fetchModetourOtherDepartureDatesRaw(originUrl: string, fromYmd: string, toYmd: string): Promise<unknown | null> {
+  const productNo = parseModetourPackageProductNoFromUrl(originUrl)
+  if (!productNo || productNo === '0') return null
+  const referer = originUrl.trim() || `https://www.modetour.com/package/${productNo}`
+  const base = MODETOUR_API_BASE.replace(/\/$/, '')
+  return fetchModetourJson<unknown>(
+    `${base}/Package/GetOtherDepartureDates?productNo=${encodeURIComponent(productNo)}&searchFrom=${encodeURIComponent(fromYmd)}&searchTo=${encodeURIComponent(toYmd)}`,
+    modetourHeaders(referer, productNo),
+  )
 }

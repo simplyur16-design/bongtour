@@ -10,6 +10,7 @@
  * npx tsx scripts/verify-register-naeiltour-mezz32084-live-gate.ts
  */
 import { parseNaeiltourRegisterFromApi } from '@/lib/naeiltour-register-api-parse'
+import './seq-gap-noop-for-live-gate'
 import { fetchNaeiltourRegisterDetailBundleResult } from '@/lib/naeiltour-register-api-detail'
 import {
   assertNaeiltourMezz32084RegisterParsed,

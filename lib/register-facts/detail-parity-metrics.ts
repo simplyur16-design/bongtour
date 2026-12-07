@@ -48,6 +48,7 @@ import {
 import { collectYbtourByGoodsApiDepartureInputsForUrl, parseYbtourEvCdFromUrl } from '@/lib/ybtour-api-departures'
 import { fetchKyowontourRegisterDetailParityMetrics } from '@/lib/register-facts/detail-parity-metrics-kyowontour'
 import { fetchVerygoodRegisterDetailParityMetrics } from '@/lib/register-facts/detail-parity-metrics-verygoodtour'
+import { seqAll, seqSkip, seqMap } from '@/lib/supplier-sequential'
 
 export type RegisterFactDetailParityMetrics = {
   detailScheduleDays: number
@@ -133,16 +134,18 @@ async function fetchModetourDetailParityMetrics(originUrl: string): Promise<Regi
   const headers = modetourHeaders(referer, productNo)
   const base = MODETOUR_API_BASE.replace(/\/$/, '')
 
-  const [detailBundle, scheduleJson, flightJson] = await Promise.all([
-    fetchModetourRegisterDetailBundle(originUrl),
-    fetchModetourJson<{ result?: { scheduleItemList?: Parameters<typeof modetourScheduleItemsToFactDays>[0] } }>(
-      `${base}/Package/GetScheduleList?productNo=${encodeURIComponent(productNo)}`,
-      headers,
-    ),
-    fetchModetourJson<{ result?: Parameters<typeof modetourFlightRoutesToFactLegs>[0] }>(
-      `${base}/Package/ItineraryDlgFlightRoute?productNo=${encodeURIComponent(productNo)}`,
-      headers,
-    ),
+  const [detailBundle, scheduleJson, flightJson] = await seqAll('modetour', [
+    () => fetchModetourRegisterDetailBundle(originUrl),
+    () =>
+      fetchModetourJson<{ result?: { scheduleItemList?: Parameters<typeof modetourScheduleItemsToFactDays>[0] } }>(
+        `${base}/Package/GetScheduleList?productNo=${encodeURIComponent(productNo)}`,
+        headers,
+      ),
+    () =>
+      fetchModetourJson<{ result?: Parameters<typeof modetourFlightRoutesToFactLegs>[0] }>(
+        `${base}/Package/ItineraryDlgFlightRoute?productNo=${encodeURIComponent(productNo)}`,
+        headers,
+      ),
   ])
 
   const detailPriceRows = await countModetourRegisterFactPriceRows(

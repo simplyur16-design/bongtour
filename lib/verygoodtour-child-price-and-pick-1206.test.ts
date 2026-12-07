@@ -51,6 +51,37 @@ describe('참좋은 달력: 시드 상품 자신이 마감이거나 기간을 �
   })
 })
 
+describe('참좋은 달력: 시드 항공 코드 행이 없는 날짜는 다른 항공 최저가로 채우지 않는다 (APP1982 7C35, 2026-12-07)', () => {
+  it('저장 원문(APP1982 달력, 2027-03-04·2027-05-29): 7C35 행이 없으면 두 날짜 모두 비운다', () => {
+    const rows = (JSON.parse(fs.readFileSync(path.join(process.cwd(), 'lib/__fixtures__/verygoodtour-APP1982-calendar-1207.json'), 'utf8')) as Array<{ date: string; proCode: string; adultPrice: number; statusRaw: string; tourDays: number }>).map(
+      (x): VerygoodCalendarProductJsonRow => ({ date: x.date, returnDate: null, proCode: x.proCode, tourNights: null, tourDays: x.tourDays, travelPeriodText: null, adultPrice: x.adultPrice, statusRaw: x.statusRaw, productName: null, carrierText: null, minPax: null }),
+    )
+    expect(rows.some((x) => /7C35$/.test(x.proCode ?? ''))).toBe(false)
+    const r = pickVerygoodCalendarJsonRowsForTripDuration(rows, { nights: 3, days: 5 }, 'APP1982-2612037C35')
+    expect(r.inputs).toHaveLength(0)
+    expect(r.droppedNoOwnCode).toBe(2)
+  })
+  it('같은 날 자기 접미(7C35) 행이 있으면 그 행 가격, 다른 항공이 더 싸도 쓰지 않는다', () => {
+    const r = pickVerygoodCalendarJsonRowsForTripDuration(
+      [row('APP1982-2611257C35', 1099000), row('APP1982-261125TW35', 949000), row('APP1982-261125ZE35', 999000)],
+      { nights: 3, days: 5 },
+      'APP1982-2611257C35',
+    )
+    expect(r.inputs.map((x) => x.adultPrice)).toEqual([1099000])
+    expect(r.droppedNoOwnCode).toBe(0)
+  })
+  it('날짜마다 따로 판단: 7C35 가 있는 날은 채우고 없는 날만 비운다', () => {
+    const d2 = { ...row('APP1982-261126TW35', 900000), date: '2026-11-26' }
+    const r = pickVerygoodCalendarJsonRowsForTripDuration([row('APP1982-2611257C35', 1099000), d2], { nights: 3, days: 5 }, 'APP1982-2611257C35')
+    expect(r.inputs.map((x) => x.departureDate)).toEqual(['2026-11-25'])
+    expect(r.droppedNoOwnCode).toBe(1)
+  })
+  it('시드 접미를 모르면(시드 코드 없음) 기존처럼 날짜 전체 최저가', () => {
+    const r = pickVerygoodCalendarJsonRowsForTripDuration([row('AAA1-261125TW35', 949000), row('AAA1-261125ZE35', 999000)], { nights: 3, days: 5 }, null)
+    expect(r.inputs.map((x) => x.adultPrice)).toEqual([949000])
+  })
+})
+
 describe('참좋은 출발 저장: 아동가가 원문에 없으면 성인가로 채우지 않는다', () => {
   it('upsert 에 성인가 대입이 없다', () => {
     const src = fs.readFileSync(path.join(process.cwd(), 'lib/upsert-product-departures-verygoodtour.ts'), 'utf8')

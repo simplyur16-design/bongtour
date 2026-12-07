@@ -18,7 +18,8 @@ export const RECOLLECT_HTTP_HARD_CAP = 80
 export const RECOLLECT_FIXED_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'
 
-const SUPPLIER_HOST_RE = /(^|\.)(hanjintravel\.com|hanatour\.com|modetour\.com|ybtour\.co\.kr|verygoodtour\.com)$/i
+const SUPPLIER_HOST_RE =
+  /(^|\.)(hanjintravel\.com|hanatour\.com|modetour\.com|ybtour\.co\.kr|verygoodtour\.com|lottetour\.com|kyowontour\.com)$/i
 
 /** 공급사 코드(targets 의 supplier) ↔ 호스트 */
 const SUPPLIER_BY_DOMAIN: Record<string, string> = {
@@ -27,6 +28,9 @@ const SUPPLIER_BY_DOMAIN: Record<string, string> = {
   'modetour.com': 'modetour',
   'ybtour.co.kr': 'ybtour',
   'verygoodtour.com': 'verygoodtour',
+  // 02시 정기 가격 창(lib/price-window-0200.ts)이 롯데·교원 sweep 도 같은 가드로 보내기 위해 추가(재수집 대상 공급사는 그대로)
+  'lottetour.com': 'lottetour',
+  'kyowontour.com': 'kyowontour',
 }
 
 /** 공급사 요청이면 공급사 코드, 아니면 null */
@@ -49,8 +53,67 @@ export function isRecollectSupplierHost(url: string): boolean {
 
 export type RecollectStopReason = 'http_403' | 'http_429' | 'http_5xx' | 'empty_body' | 'network_error' | 'http_cap'
 
+/**
+ * 연결 실패(network_error) 원인 기록 — 봉실장 04:29: 오류 code·name·요청 단계(DNS·연결·TLS·응답 대기)만 남긴다.
+ * message 원문·헤더·값·키·URL 은 남기지 않는다(오류 메시지에 주소·토큰이 섞일 수 있어 아예 버린다).
+ */
+export type RecollectStopStage = 'dns' | 'connect' | 'tls' | 'response_wait' | 'unknown'
+export type RecollectStopDetail = { name?: string; code?: string; stage: RecollectStopStage; cause?: { name?: string; code?: string } }
+
+const SAFE_CODE_RE = /^[A-Za-z0-9_]{2,40}$/
+const SAFE_NAME_RE = /^[A-Za-z0-9_]{1,40}$/
+
+/** 오류 code 로 요청 단계를 가른다(코드가 없거나 모르는 값이면 unknown — 지어내지 않는다) */
+export function recollectStageOfCode(code: string | undefined): RecollectStopStage {
+  if (!code) return 'unknown'
+  if (/^(ENOTFOUND|EAI_AGAIN|EAI_FAIL|EAI_NODATA|EAI_NONAME)$/.test(code)) return 'dns'
+  if (/^(ECONNREFUSED|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|EADDRNOTAVAIL|UND_ERR_CONNECT_TIMEOUT)$/.test(code)) return 'connect'
+  if (/^(ERR_TLS_|ERR_SSL_|CERT_|UNABLE_TO_|DEPTH_ZERO|SELF_SIGNED|HOSTNAME_MISMATCH|ERR_OSSL)/.test(code) || /^EPROTO$/.test(code)) return 'tls'
+  if (/^(ECONNRESET|EPIPE|UND_ERR_HEADERS_TIMEOUT|UND_ERR_BODY_TIMEOUT|UND_ERR_SOCKET|UND_ERR_ABORTED|ERR_STREAM_PREMATURE_CLOSE)$/.test(code)) return 'response_wait'
+  return 'unknown'
+}
+
+function describeOne(e: unknown): { name?: string; code?: string } {
+  if (!e || typeof e !== 'object') return {}
+  const o = e as { name?: unknown; code?: unknown }
+  const out: { name?: string; code?: string } = {}
+  if (typeof o.name === 'string' && SAFE_NAME_RE.test(o.name)) out.name = o.name
+  if (typeof o.code === 'string' && SAFE_CODE_RE.test(o.code)) out.code = o.code
+  return out
+}
+
+/** fetch 가 던진 오류에서 name·code·단계만 뽑는다(Node fetch 는 `TypeError: fetch failed` 의 cause 에 실제 코드가 있다) */
+export function describeRecollectFetchError(e: unknown): RecollectStopDetail {
+  const top = describeOne(e)
+  const c = e && typeof e === 'object' ? (e as { cause?: unknown }).cause : undefined
+  const cause = c != null ? describeOne(c) : undefined
+  const stage = recollectStageOfCode(cause?.code ?? top.code)
+  return { ...top, stage, ...(cause && Object.keys(cause).length > 0 ? { cause } : {}) }
+}
+
+/**
+ * 멈춘 요청 기록(봉실장 05:13 「실패 로그 저장」): 첫 실패 요청의 순번·엔드포인트 경로(쿼리 값 없음)·시각.
+ * 헤더·키·쿠키·쿼리 값·응답 본문은 남기지 않는다.
+ */
+export type RecollectStopInfo = { seq: number; path: string; at: string }
+
+/** 주소에서 호스트+경로만 남기고 쿼리·해시는 버린다 */
+export function recollectEndpointPath(url: string): string {
+  try {
+    const u = new URL(url)
+    return `${u.hostname}${u.pathname}`.slice(0, 200)
+  } catch {
+    return ''
+  }
+}
+
 export class RecollectHardStopError extends Error {
-  constructor(readonly reason: RecollectStopReason, readonly url: string) {
+  constructor(
+    readonly reason: RecollectStopReason,
+    readonly url: string,
+    readonly detail?: RecollectStopDetail,
+    readonly info?: RecollectStopInfo,
+  ) {
     super(`recollect_hard_stop reason=${reason}`)
     this.name = 'RecollectHardStopError'
   }
@@ -64,7 +127,7 @@ export type RecollectCapturedResponse = {
   body: string
 }
 
-export type RecollectHttpLogRow = { url: string; status: number | null; at: string; stop?: RecollectStopReason }
+export type RecollectHttpLogRow = { url: string; status: number | null; at: string; stop?: RecollectStopReason; detail?: RecollectStopDetail }
 
 export type RecollectGuardDeps = {
   fetchImpl: typeof fetch
@@ -104,8 +167,9 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
   let calls = 0
   let held = 0
   let lastEndMs = 0
-  let stopped: { reason: RecollectStopReason; url: string } | null = null
-  const stoppedBySupplier = new Map<string, { reason: RecollectStopReason; url: string }>()
+  type StopRec = { reason: RecollectStopReason; url: string; detail?: RecollectStopDetail; info?: RecollectStopInfo }
+  let stopped: StopRec | null = null
+  const stoppedBySupplier = new Map<string, StopRec>()
   const sentAtBySupplier = new Map<string, number[]>()
   const perSupplier = deps.stopScope === 'supplier'
   const log: RecollectHttpLogRow[] = []
@@ -113,12 +177,14 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
 
   const stopOf = (url: string) => (perSupplier ? stoppedBySupplier.get(recollectSupplierOfUrl(url) ?? '') ?? null : stopped)
 
-  const stop = (reason: RecollectStopReason, url: string): never => {
-    if (!stopped) stopped = { reason, url }
+  const stop = (reason: RecollectStopReason, url: string, detail?: RecollectStopDetail, firstInfo?: RecollectStopInfo): never => {
+    // 첫 실패 요청의 순번·경로·시각을 기억한다(멈춘 뒤 들어온 요청은 첫 기록을 그대로 돌려준다)
+    const info: RecollectStopInfo = firstInfo ?? { seq: calls, path: recollectEndpointPath(url), at: now().toISOString() }
+    if (!stopped) stopped = { reason, url, ...(detail ? { detail } : {}), info }
     const sup = recollectSupplierOfUrl(url) ?? ''
-    if (!stoppedBySupplier.has(sup)) stoppedBySupplier.set(sup, { reason, url })
-    log.push({ url, status: null, at: now().toISOString(), stop: reason })
-    throw new RecollectHardStopError(reason, url)
+    if (!stoppedBySupplier.has(sup)) stoppedBySupplier.set(sup, { reason, url, ...(detail ? { detail } : {}), info })
+    log.push({ url, status: null, at: now().toISOString(), stop: reason, ...(detail ? { detail } : {}) })
+    throw new RecollectHardStopError(reason, url, detail, info)
   }
 
   const waitHourly = async (sup: string) => {
@@ -138,7 +204,7 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
     const url = requestUrl(input)
     const sup = recollectSupplierOfUrl(url) ?? ''
     const already = stopOf(url)
-    if (already) return stop(already.reason, url)
+    if (already) return stop(already.reason, url, already.detail, already.info)
     if (calls >= cap) return stop('http_cap', url)
     await waitHourly(sup)
     if (lastEndMs > 0) {
@@ -154,9 +220,9 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
     let res: Response
     try {
       res = await deps.fetchImpl(input, { ...init, headers })
-    } catch {
+    } catch (e) {
       lastEndMs = now().getTime()
-      return stop('network_error', url)
+      return stop('network_error', url, describeRecollectFetchError(e))
     } finally {
       lastEndMs = now().getTime()
     }

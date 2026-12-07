@@ -18,7 +18,7 @@
  * REGRESSION-FREEZE[gemini-client-client-bundle]: 이 파일은 gemini-client·fs 를 import 하지 않는다 — manifest
  */
 
-export type KwPlace = { name: string; city?: string | null; countryLabel?: string | null; /** 이름이 도시 사전의 도시(청도·하노이 등)이면 방문지가 아니라 도시 */ isCity?: boolean }
+export type KwPlace = { name: string; city?: string | null; countryLabel?: string | null; /** 이름이 도시 사전의 도시(청도·하노이 등)이면 방문지가 아니라 도시 */ isCity?: boolean; /** 같은 날 정리 전 일정 구간('아일랜드' ← '아일랜드 투어') — 지명 사전 매핑에만 쓴다 */ rawSegment?: string | null }
 export type KwDayInput = { day: number; places: KwPlace[] }
 export type KwDayOutput = { day: number; imageKeyword: string | null; imageKeyword2: string | null; source1?: KwPlace; source2?: KwPlace }
 
@@ -34,8 +34,8 @@ export const isAirportOrHubPlace = (name: string): boolean => {
 }
 
 /** 장소 → 키워드 글자. toText 로 영문 변환기(일정 지명 사전)를 끼울 수 있고, 없으면 '장소명 도시 나라'. */
-export function placeKeywordText(p: KwPlace, toText?: (name: string) => string): string {
-  const mapped = toText ? toText(p.name).trim() : ''
+export function placeKeywordText(p: KwPlace, toText?: (name: string, city?: string | null) => string): string {
+  const mapped = toText ? (toText(p.name, p.city ?? null).trim() || (p.rawSegment && p.rawSegment !== p.name ? toText(p.rawSegment, p.city ?? null).trim() : '')) : ''
   if (mapped) return mapped
   const city = p.city && norm(p.city) !== norm(p.name) ? p.city : null
   return [p.name, city, p.countryLabel].filter(Boolean).join(' ')
@@ -55,9 +55,9 @@ const NON_LANDMARK_KO_RE = /식당|카페|레스토랑|맛집|디저트|라멘|�
 
 export type KwOpts = {
   /** 일정 지명 사전(영문) — 없으면 '장소명 도시 나라' */
-  toText?: (name: string) => string
+  toText?: (name: string, city?: string | null) => string
   /** 일정 지명 사전에 있는 명소인가 — 있으면 우선 */
-  isKnown?: (name: string) => boolean
+  isKnown?: (name: string, city?: string | null) => boolean
   /** 일정 요약에 끼는 안내·숙박·이동 문구(방문지 아님) */
   isNoise?: (name: string) => boolean
   /** 식당·카페·스파·쇼핑 등 랜드마크가 아닌 이름 (옛 freeze hanatour-schedule-image-keyword-landmark) */
@@ -66,7 +66,7 @@ export type KwOpts = {
 
 export function assignDayKeywords(days: KwDayInput[], opts: KwOpts = {}): KwDayOutput[] {
   const toText = opts.toText
-  const rank = (p: KwPlace) => (ACTIVITY_RE.test(p.name) ? 0 : opts.isKnown?.(p.name) ? 2 : 1)
+  const rank = (p: KwPlace) => (ACTIVITY_RE.test(p.name) ? 0 : opts.isKnown?.(p.name, p.city ?? null) || (p.rawSegment && opts.isKnown?.(p.rawSegment, p.city ?? null)) ? 2 : 1)
   const sorted = [...days].sort((a, b) => a.day - b.day)
   const maxDay = sorted.length ? sorted[sorted.length - 1]!.day : 0
   const slotOf = (day: number): 'departure' | 'middle' | 'return' =>

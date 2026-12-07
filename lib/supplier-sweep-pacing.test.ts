@@ -89,4 +89,17 @@ describe('createSupplierSweepPacer', () => {
     await expect(p.onError(new Error('captcha'))).resolves.toBeUndefined()
     expect(p.isPaused()).toBe(true)
   })
+
+  it('guard hard-stop error pauses the supplier at once (threshold 2 is not waited for)', async () => {
+    const alert = vi.fn(async () => undefined)
+    const p = createSupplierSweepPacer('hanatour', { minDelayMs: 0, maxDelayMs: 0, refusalThreshold: 2, alert })
+    await p.beforeProduct()
+    const err = new Error('recollect_hard_stop reason=http_403')
+    err.name = 'RecollectHardStopError'
+    await p.onError(err)
+    expect(p.isPaused()).toBe(true)
+    expect(await p.beforeProduct()).toBe(false)
+    expect(alert).toHaveBeenCalledTimes(1)
+    clearSupplierSweepPause('hanatour')
+  })
 })

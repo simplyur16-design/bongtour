@@ -559,6 +559,27 @@ function lottetourSpotNamesFromPlanInfo(block: string): string[] {
   return out
 }
 
+/** '상세보기' 같은 버튼 글자는 호텔 이름이 아니다(관광지 상세 팝업 링크도 txt_link 클래스를 쓴다). */
+const LOTTETOUR_LINK_NOT_HOTEL_RE = /^\s*(?:상세\s*보기|더\s*보기|자세히\s*보기|보기)\s*$/
+
+/**
+ * 일차 블록에서 호텔 이름 원문 고르기(2026-12-07 롯데 원문 확인):
+ *  ① `[숙박정보]</span> 호텔명` (확정 호텔 카드) → ② 숙박 칸 근처 txt_link 중 버튼 글자가 아닌 첫 값 → ③ 블록 안 txt_link 중 버튼 글자가 아닌 첫 값.
+ * 예전에는 첫 txt_link 를 그대로 써서 관광지 '상세보기' 버튼 글자가 호텔로 저장됐다. 호텔이 미정이라 호텔 링크가 없으면 null.
+ */
+function pickLottetourScheduleHotelRaw(block: string): string | null {
+  const card = block.match(/\[숙박정보\]\s*<\/span>\s*([^<]+?)\s*</i)?.[1]
+  if (card && !LOTTETOUR_LINK_NOT_HOTEL_RE.test(card)) return card
+  const nearHotel = block.match(/(?:숙박|호텔)[\s\S]{0,480}/i)?.[0] ?? ''
+  for (const scope of [nearHotel, block]) {
+    for (const m of scope.matchAll(/class="txt_link"[^>]*>([^<]+)</gi)) {
+      const t = m[1] ?? ''
+      if (!LOTTETOUR_LINK_NOT_HOTEL_RE.test(t)) return t
+    }
+  }
+  return null
+}
+
 export function parseLottetourScheduleDaysFromScheduleAjax(html: string | null): RegisterScheduleDay[] {
   if (!html?.trim()) return []
   const blocks = lottetourScheduleDayBlocks(html)
@@ -573,10 +594,7 @@ export function parseLottetourScheduleDaysFromScheduleAjax(html: string | null):
     const routePlaces = extractLottetourSchedulePlacesFromCityLabels([...uniqueCities, ...planPlaces])
     const routeText = joinLottetourScheduleRouteText(routePlaces)
     // REGRESSION-FREEZE[lottetour-singapore-register-quality]: 숙박 txt_link — 써차지·포함 잡음 제외 — manifest
-    const hotelRaw =
-      block.match(/(?:숙박|호텔)[\s\S]{0,480}?class="txt_link"[^>]*>([^<]+)</i)?.[1] ??
-      block.match(/class="txt_link"[^>]*>([^<]+)</i)?.[1] ??
-      null
+    const hotelRaw = pickLottetourScheduleHotelRaw(block)
     const hotelCandidate = hotelRaw ? stripLottetourScheduleHtml(hotelRaw).slice(0, 200) : null
     const hotelText =
       hotelCandidate &&
@@ -810,6 +828,22 @@ async function resolveLottetourEvtListSeedRow(
     if (parsed.rows[0]?.evtCd) return parsed.rows[0]!
   }
   return null
+}
+
+/**
+ * 재수집 러너용(2026-12-07): 월별 evtListAjax 1회, 재시도 없음. 정상이면 본문, 아니면 상태 코드만(본문 없음).
+ * 막힘 신호(403·429·5xx)는 러너의 가드가 fetch 단계에서 먼저 던진다.
+ */
+export async function fetchLottetourEvtListMonthHtmlOnce(args: {
+  depDt: string
+  godId: string
+  menuNos: [string, string, string, string]
+  referer: string
+}): Promise<{ status: number; html: string | null }> {
+  const url = buildEvtListAjaxUrl({ depDt: args.depDt, godId: args.godId, menuNos: args.menuNos })
+  const res = await fetch(url, { method: 'GET', headers: lottetourRegisterHeaders(args.referer), signal: AbortSignal.timeout(25_000) })
+  if (!res.ok) return { status: res.status, html: null }
+  return { status: res.status, html: await res.text() }
 }
 
 export async function fetchLottetourRegisterDetailBundle(

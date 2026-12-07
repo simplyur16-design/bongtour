@@ -5,6 +5,7 @@
  * npx tsx scripts/verify-modetour-travel-scope-price-live-gate.ts
  */
 import './load-env-for-scripts'
+import './seq-gap-noop-for-live-gate'
 
 import assert from 'node:assert/strict'
 import { resolveRegisterTravelScopeFromRequest } from '@/lib/register-admin-travel-category'
