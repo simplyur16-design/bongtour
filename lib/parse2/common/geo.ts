@@ -208,6 +208,16 @@ function deriveDeparture(inp: Parse2GeoInput): Got<Parse2DepartureAirport> {
     const airport = fields.departureAirportLabel ?? fields.localDepartureTag[0]!
     return val({ airport, localDepartureTag: [...fields.localDepartureTag], basis: '항공 구간·제목·일정 본문의 출발 표기' }, S)
   }
+  // 가는편 출발공항(저장된 항공 구간)이 한국 공항이면 그 공항 — 기존 규칙은 인천을 '태그 없음(메인)'으로 두므로 라벨이 비어 여기서 읽는다
+  const outDeps = Object.values(inp.flights).map((f) => (hasValue(f.out) && hasValue(f.out.value.depAirport) ? f.out.value.depAirport.value : '')).filter(Boolean)
+  for (const dep of [...outDeps, ...(inp.departureAirports ?? []).map((x) => String(x ?? ''))]) {
+    const hit = ORIGIN_AIRPORT.find(([re]) => re.test(dep.trim()))
+    if (hit) {
+      const airport = hit[1]
+      const tag = (['busan', 'daegu', 'cheongju', 'jeju'] as string[]).includes(airport) ? [airport] : []
+      return val({ airport, localDepartureTag: tag, basis: `가는편 출발공항 '${dep.trim()}'` }, { raw: 'db:rawMeta.flightStructured', path: '가는편 출발공항' })
+    }
+  }
   // 일차1 도시 줄의 한국 출발지(인천·김포·부산 …) — 일정 원문 근거
   const day1 = inp.days.find((d) => d.day === 1)
   const sd1 = sched.find((d) => Number(d.day) === 1)
@@ -216,6 +226,8 @@ function deriveDeparture(inp: Parse2GeoInput): Got<Parse2DepartureAirport> {
     ...(day1?.places.map((p) => (hasValue(p.city) ? p.city.value : '')) ?? []),
     firstTok(sd1?.routeText),
     firstTok(sd1?.title),
+    // 1일차 첫 방문지가 '인천 국제공항 2터미널 피켓 앞 가이드'처럼 한국 공항 집결 표기인 경우
+    ...(day1?.places.map((p) => (hasValue(p.name) ? (p.name.value.match(/^(인천|김포|부산|김해|대구|청주|제주)\s*국제?\s*공항/)?.[1] ?? '') : '')) ?? []),
   ].find((c) => c && isKoreaOrigin(c))
   if (origin) {
     const hit = ORIGIN_AIRPORT.find(([re]) => re.test(origin))

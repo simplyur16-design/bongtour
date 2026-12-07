@@ -105,4 +105,15 @@ describe('parseStoredGeoOnly — 나라·목적지·출발공항 규칙', () => 
     const none = parseStoredGeoOnly({ ...base, sch: [day(1, '후쿠오카'), day(2, '후쿠오카'), day(3, '후쿠오카'), day(4, '후쿠오카')] })
     expect(none.geo.departureAirport).toMatchObject({ reason: 'NOT_IN_RAW' })
   })
+  it('출발공항: 저장 항공 구조의 가는편 출발공항이 인천이면 incheon(기존 규칙은 인천을 태그 없음으로 둬 라벨이 비는 것을 보완), 부산이면 busan 태그', () => {
+    const sch = [day(1, '후쿠오카'), day(2, '후쿠오카'), day(3, '후쿠오카'), day(4, '후쿠오카')]
+    const inc = parseStoredGeoOnly({ ...base, sch, ss: { flightStructured: { outbound: { departureAirport: '인천국제공항 출발' } } } })
+    expect(inc.geo.departureAirport).toMatchObject({ value: { airport: 'incheon', localDepartureTag: [] } })
+    const bs = parseStoredGeoOnly({ ...base, sch, ss: { flightStructured: { outbound: { departureAirport: '김해 국제공항' } } } })
+    expect(bs.geo.departureAirport).toMatchObject({ value: { airport: 'busan', localDepartureTag: ['busan'] } })
+  })
+  it('출발공항: 1일차 첫 방문지가 한국 공항 집결 표기면 그 공항', () => {
+    const x = parseStoredGeoOnly({ ...base, sch: [day(1, '인천 국제공항 2터미널 피켓 앞 가이드'), day(2, '교토'), day(3, '교토'), day(4, '오사카')] })
+    expect(x.geo.departureAirport).toMatchObject({ value: { airport: 'incheon' } })
+  })
 })

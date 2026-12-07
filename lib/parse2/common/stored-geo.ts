@@ -22,6 +22,8 @@ export type StoredGeoRow = {
   departureAirports?: Array<string | null | undefined>
   /** 일정 JSON 에 도시 줄이 없고 ItineraryDay.city 만 있는 공급사(노랑풍선)는 true */
   cityFromItineraryDay?: boolean
+  /** 저장 항공 구조(rawMeta.structuredSignals) — 가는편 출발공항만 읽는다 */
+  ss?: { flightStructured?: { outbound?: { departureAirport?: string | null } | null } | null; flightManualCorrection?: { outbound?: { final?: { departureAirport?: string | null } | null; auto?: { departureAirport?: string | null } | null } | null } | null } | null
 }
 
 export function parseStoredGeoOnly(row: StoredGeoRow): { days: Parse2Product['days']; geo: Parse2Geo } {
@@ -43,7 +45,10 @@ export function parseStoredGeoOnly(row: StoredGeoRow): { days: Parse2Product['da
     days,
     flights,
     scheduleDays: (row.sch ?? []).map((d) => ({ day: d.day, title: d.title, routeText: d.routeText, description: d.description, hotelText: d.hotelText ?? null })),
-    departureAirports: row.departureAirports ?? [],
+    departureAirports: [
+      ...(row.departureAirports ?? []),
+      row.ss?.flightManualCorrection?.outbound?.final?.departureAirport ?? row.ss?.flightManualCorrection?.outbound?.auto?.departureAirport ?? row.ss?.flightStructured?.outbound?.departureAirport ?? null,
+    ],
   })
   return { days, geo }
 }
