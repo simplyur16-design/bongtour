@@ -31,7 +31,11 @@ import { withSupplierDailySweepDueSlack } from '@/lib/supplier-daily-sweep-due'
 export const PRICE_WINDOW_CRON = '0 2 * * *'
 export const PRICE_WINDOW_TIMEZONE = 'Asia/Seoul'
 
-/** 순서: 하나 → 모두 → 참좋은 → 노랑 → 롯데 → 교원 (한진은 가격 sweep 이 아니라 10:30 신규 수집 — 이 창 밖) */
+/**
+ * 순서: 하나 → 모두 → 참좋은 → 노랑 → 롯데 → 교원 → 한진(마지막).
+ * 한진(봉실장 12/7 10:25 ①)은 화면 방식(lib/hanjintour-price-sweep.ts) — fetch 가 아니라 브라우저라 이 창의 fetch 가드 대신 화면 가드
+ * (lib/hanjintour-screen/guard.ts: 동시 1·4~7초·시간당 300 동작·즉시 멈춤)를 받는다. 앞 공급사가 다 끝난 뒤 혼자 돈다.
+ */
 export const PRICE_WINDOW_SUPPLIER_ORDER = [
   'hanatour',
   'modetour',
@@ -39,6 +43,7 @@ export const PRICE_WINDOW_SUPPLIER_ORDER = [
   'ybtour',
   'lottetour',
   'kyowontour',
+  'hanjintour',
 ] as const
 export type PriceWindowSupplier = (typeof PRICE_WINDOW_SUPPLIER_ORDER)[number]
 
@@ -50,6 +55,8 @@ export const PRICE_WINDOW_GAP_BY_SUPPLIER: Record<PriceWindowSupplier, { minMs: 
   verygoodtour: { minMs: 5_000, maxMs: 8_000 },
   lottetour: { minMs: 5_000, maxMs: 8_000 },
   kyowontour: { minMs: 5_000, maxMs: 8_000 },
+  /** 한진 승인 4~7초 — 실제 간격은 화면 가드 SCREEN_GAP_MIN/MAX_MS(같은 값)가 지킨다 */
+  hanjintour: { minMs: 4_000, maxMs: 7_000 },
 }
 
 /** 승인 시간당 상한(하나 400, 나머지 300) — 닿으면 정지가 아니라 대기 */
@@ -60,6 +67,8 @@ export const PRICE_WINDOW_HOURLY_CAP_BY_SUPPLIER: Record<PriceWindowSupplier, nu
   ybtour: 300,
   lottetour: 300,
   kyowontour: 300,
+  /** 화면 동작 시간당 300(SCREEN_ACTIONS_PER_HOUR) */
+  hanjintour: 300,
 }
 
 /** 공급사당 한 창에서 다루는 상품 수(기존 sweep 기본값 그대로) */
@@ -79,7 +88,8 @@ export type PriceWindowSweeps = Record<PriceWindowSupplier, PriceWindowSweepFn>
 export type PriceWindowSupplierReport = {
   supplier: PriceWindowSupplier
   status: 'done' | 'stopped' | 'error' | 'skipped'
-  stopReason: RecollectStopReason | null
+  /** fetch 가드 멈춤 사유, 한진은 화면 가드 멈춤 사유(http_403·block_page·nav_error 등) */
+  stopReason: RecollectStopReason | string | null
   httpCalls: number
   result: unknown
   error: string | null
@@ -94,13 +104,14 @@ type StateClient = Pick<PrismaClient, 'scraperSupplierState'>
 let running = false
 
 async function liveSweeps(): Promise<PriceWindowSweeps> {
-  const [m, h, v, y, l, k] = await Promise.all([
+  const [m, h, v, y, l, k, hj] = await Promise.all([
     import('@/lib/modetour-sweep'),
     import('@/lib/hanatour-sweep'),
     import('@/lib/verygoodtour-sweep'),
     import('@/lib/ybtour-sweep'),
     import('@/lib/lottetour-sweep'),
     import('@/lib/kyowontour-sweep'),
+    import('@/lib/hanjintour-price-sweep'),
   ])
   return {
     hanatour: (p, o) => h.sweepDueHanatourProducts(p, o),
@@ -109,6 +120,12 @@ async function liveSweeps(): Promise<PriceWindowSweeps> {
     ybtour: (p, o) => y.sweepDueYbtourProducts(p, o),
     lottetour: (p, o) => l.sweepDueLottetourProducts(p, o),
     kyowontour: (p, o) => k.sweepDueKyowontourProducts(p, o),
+    hanjintour: async (p, o) => {
+      const { getSharedScreenPacer } = await import('@/lib/hanjintour-screen/guard')
+      const pacer = getSharedScreenPacer()
+      const start = pacer.actionCount()
+      return hj.sweepDueHanjintourProducts(p, o, { screenActions: () => pacer.actionCount() - start })
+    },
   }
 }
 
@@ -191,15 +208,18 @@ export async function runPriceWindow(
               error = e instanceof Error ? e.message.slice(0, 300) : String(e).slice(0, 300)
             }
             const stop = guard.stoppedFor(supplier)
+            // 화면 방식(한진)은 fetch 가드 밖이라 sweep 결과의 멈춤 사유를 본다
+            const screenStop = (result as { stoppedReason?: unknown } | null)?.stoppedReason
+            const screenStopReason = typeof screenStop === 'string' && screenStop ? screenStop : null
             suppliers.push({
               supplier,
-              status: stop ? 'stopped' : error ? 'error' : 'done',
-              stopReason: stop?.reason ?? null,
+              status: stop || screenStopReason ? 'stopped' : error ? 'error' : 'done',
+              stopReason: stop?.reason ?? screenStopReason,
               httpCalls: guard.callCount() - before,
               result,
               error,
             })
-            console.log('[price-window-0200]', supplier, stop ? `stopped:${stop.reason}` : error ? 'error' : 'done')
+            console.log('[price-window-0200]', supplier, stop ? `stopped:${stop.reason}` : screenStopReason ? `stopped:${screenStopReason}` : error ? 'error' : 'done')
           }
         }),
       )
