@@ -33025,6 +33025,38 @@
       ]
     },
     {
+      "id": "hanjin-fit-hook-1207",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "한진 등록 경로도 에어텔이면 다른 6곳과 같은 추천일정 생성 훅을 건다(새로 만든 상품만). 대량 적재라 호출은 줄 세움: 동시 1·5초 이상·상품당 1회·429/결제/한도 오류 시 이후 전부 중단",
+      "checks": [
+        {
+          "file": "lib/fit-itinerary-register-hook.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[hanjin-fit-hook-1207]",
+            "FIT_HOOK_MIN_GAP_MS = 5000",
+            "fitHookStopped"
+          ]
+        },
+        {
+          "file": "lib/hanjintour-register.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[hanjin-fit-hook-1207]",
+            "fireFitItineraryGenerationAfterRegisterSerial("
+          ]
+        },
+        {
+          "file": "lib/fit-itinerary-register-hook.serial.test.ts",
+          "mustInclude": [
+            "429",
+            "gapMs: 1"
+          ]
+        }
+      ]
+    },
+    {
       "id": "free-day-recommend-format-1207",
       "tier": [
         "prebuild",

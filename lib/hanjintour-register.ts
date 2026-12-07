@@ -24,6 +24,7 @@ import { ensureBrandIdForKey } from '@/lib/ensure-product-brand'
 import { computeDepartureSlotKeyFromDate } from '@/lib/departure-slot-key'
 import { recomputeProductDepartureCacheSafe } from '@/lib/product-departure-cache'
 import { registerGeoTagSyncOpts, resolveMegaMenuGeoForRegister } from '@/lib/register-resolve-mega-menu-geo'
+import { fireFitItineraryGenerationAfterRegisterSerial } from '@/lib/fit-itinerary-register-hook'
 import { buildRegisterParse2Geo, departureFieldsFromParse2, listingWriteFieldsKeepExisting, registerListingMetaFromParse2 } from '@/lib/register-parse2-geo'
 import { syncProductGeoTagsForRegister } from '@/lib/sync-product-geo-tags'
 import { detectDomesticKoreaProductWriteData } from '@/lib/register-ingest-reject-domestic-korea'
@@ -392,6 +393,15 @@ export async function applyHanjintourPendingPlan(
 
   // REGRESSION-FREEZE[departure-cache-from-rows]: 출발 row 쓰기 직후 캐시 재계산 — manifest
   await recomputeProductDepartureCacheSafe(prisma, product.id, 'hanjintour-register')
+
+  // REGRESSION-FREEZE[hanjin-fit-hook-1207]: 에어텔이면 다른 6곳과 같은 추천일정 생성 훅(새로 만든 상품만, 줄 세움) — manifest
+  if (!existing) {
+    fireFitItineraryGenerationAfterRegisterSerial(
+      product.id,
+      parse2.listingMeta.writeFields.productType ?? null,
+      parse2.listingMeta.writeFields.listingKind ?? null,
+    )
+  }
 
   return { ok: true, productId: product.id, registrationStatus: HANJINTOUR_PENDING_STATUS }
 }
