@@ -33121,7 +33121,8 @@
             "BONGTOUR_FREE_DAY_VOICE_BLOCK",
             "BONGTOUR_FREE_DAY_BANNED_WORDS.join(",
             "stripTimePriceForRecommendInput(",
-            "buildDayTextCorrectionPrompt("
+            "buildDayTextCorrectionPrompt(",
+            "isWrittenRecommendText(r.description)"
           ]
         },
         {
