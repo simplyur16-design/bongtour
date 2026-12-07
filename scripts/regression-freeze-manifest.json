@@ -32993,6 +32993,44 @@
       ]
     },
     {
+      "id": "new-countries-1207",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "나라 목록 추가(사장님 2026-12-07 22:17 승인: 타히티=프랑스령 폴리네시아·피지·에스토니아·라트비아·리투아니아·몰타·루마니아·불가리아·그린란드) — 장소 사전·트리 그룹 키·에어텔 제목 지명. 쿠크 제도는 승인 밖이라 넣지 않는다",
+      "checks": [
+        {
+          "file": "lib/parse2/common/place-dict.ts",
+          "mustInclude": [
+            "\"french-polynesia\": \"프랑스령 폴리네시아\"",
+            "\"fiji\": \"피지\"",
+            "\"malta\": \"몰타\"",
+            "\"romania\": \"루마니아\"",
+            "\"bulgaria\": \"불가리아\"",
+            "\"greenland\": \"그린란드\""
+          ],
+          "mustNotInclude": [
+            "cook-islands"
+          ]
+        },
+        {
+          "file": "lib/sync-product-country-tags.ts",
+          "mustInclude": [
+            "countryKey === 'french-polynesia'",
+            "countryKey === 'greenland'"
+          ]
+        },
+        {
+          "file": "lib/parse2/common/geo.ts",
+          "mustInclude": [
+            "AMBIGUOUS_CITY_CONFIRM",
+            "findDictLabelInName(inp.title"
+          ]
+        }
+      ]
+    },
+    {
       "id": "admin-register-kind-itinerary",
       "tier": [
         "prebuild",

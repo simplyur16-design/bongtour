@@ -18,7 +18,7 @@ import {
   resolveRegisterProductDepartureAirportFields,
   scheduleRowsToInferHaystack,
 } from '@/lib/register-product-departure-airport-save'
-import { isKoreaOrigin } from '@/lib/parse2/common/places'
+import { findDictLabelInName, isKoreaOrigin, placeCountryOf } from '@/lib/parse2/common/places'
 import { deriveDepartureFromRawCells, type RawCell } from '@/lib/parse2/common/departure-raw'
 import { PLACE_DICT_COUNTRIES } from '@/lib/parse2/common/place-dict'
 import { hasValue, val, why, type Got, type Parse2Flights, type Parse2Product, type RawRef } from '@/lib/parse2/common/spec'
@@ -62,6 +62,15 @@ export function toCountryKey(v: string | null | undefined): string | null {
 
 /** 같은 이름의 도시가 여러 나라에 있어(시드니=호주·캐나다 노바스코샤, 산티아고=칠레·스페인…) 그 이름 하나만으로는 나라를 정할 수 없는 도시 */
 const AMBIGUOUS_CITY_NAMES = new Set(['시드니', '산티아고', '포틀랜드', '빅토리아', '케임브리지', '알렉산드리아'])
+
+/**
+ * 동명 도시 이름이 그 나라 것이라고 같은 상품 원문(일차 제목·본문·장소 이름)이 직접 알려 주는 표지.
+ * 있으면 '동명 도시 이름뿐'으로 보지 않는다(2026-12-07 KWOCE0016 시드니+피지: 시드니 일차에 블루마운틴·본다이비치가 있는데 호주가 빠졌다).
+ */
+const AMBIGUOUS_CITY_CONFIRM: Record<string, RegExp> = {
+  시드니: /호주|australia|블루\s*마운틴|본다이|루나\s*파크|오페라\s*하우스|하버\s*브리지|달링\s*하버|시드니\s*동물원|더들리\s*페이지/i,
+  산티아고: /칠레|chile|발파라이소|산타\s*루시아|비냐\s*델\s*마르/i,
+}
 
 /** 다른 나라로 가는 길에 갈아타는 허브 도시 — 이 도시 이름뿐인 나라는 다른 나라가 잡힌 상품에서 세지 않는다 */
 const HUB_CITY_NAMES = new Set(['두바이', 'Dubai', '도하', '아부다비', '이스탄불'])
@@ -117,6 +126,10 @@ function deriveCountries(days: Parse2Product['days']): { list: Parse2GeoCountry[
   const notCounted: Parse2Geo['notCounted'] = []
   let order = 0
   const transitOnly: Array<{ day: number; key: string; raw: string; label: string }> = []
+  const evidenceText = days
+    .map((d) => [hasValue(d.title) ? d.title.value : '', hasValue(d.body) ? d.body.value : '', ...d.places.map((q) => (hasValue(q.name) ? q.name.value : ''))].join(' '))
+    .join('\n')
+  const confirmedAmbiguous = (n: string) => !!AMBIGUOUS_CITY_CONFIRM[n]?.test(evidenceText)
   for (const d of days) {
     const dTitle = hasValue(d.title) ? d.title.value : ''
     const dBody = hasValue(d.body) ? d.body.value : ''
@@ -174,7 +187,8 @@ function deriveCountries(days: Parse2Product['days']): { list: Parse2GeoCountry[
         d.places.every((q) => !hasValue(q.city) || q.city.value === city || isKoreaOrigin(q.city.value))
       )
         e.nonHub = true
-      if (AMBIGUOUS_CITY_NAMES.has(city) || AMBIGUOUS_CITY_NAMES.has(name)) e.weak.push({ day: d.day, value: city || name })
+      const ambiguousName = AMBIGUOUS_CITY_NAMES.has(city) ? city : AMBIGUOUS_CITY_NAMES.has(name) ? name : ''
+      if (ambiguousName && !confirmedAmbiguous(ambiguousName)) e.weak.push({ day: d.day, value: city || name })
       else e.solid = true
       byKey.set(key, e)
     }
@@ -330,8 +344,23 @@ function deriveCities(days: Parse2Product['days'], counted: ReadonlySet<string>)
 
 export function deriveParse2Geo(inp: Parse2GeoInput): Parse2Geo {
   const { list, notCounted } = deriveCountries(inp.days)
-  const S: RawRef = { raw: 'db:Product.schedule', path: 'days[].places[].country' }
   const domestic = !hasValue(inp.target) && inp.target.reason === 'NOT_TARGET_DOMESTIC'
+  // 에어텔(항공+호텔 자유여행)은 일정 일차에 방문지가 없어 지명이 상품 제목에만 있다 — 그 경우만 제목에서 사전 도시(이시가키·니가타 등)를 읽는다.
+  // 일정에서 나라를 읽은 상품·패키지 상품에는 적용하지 않는다(제목 키워드 판정을 다시 열지 않음).
+  let titleCity: { name: string; countryKey: string } | null = null
+  if (!domestic && !list.length) {
+    const sdAir = (inp.scheduleDays ?? []).filter(Boolean)
+    const isAirHotel = sdAir.length > 0 && travelScopeAndListingKindFromAdminRegister(applyItineraryKindToTravelScope('overseas', sdAir)).listingKind === 'air_hotel_free'
+    if (isAirHotel) {
+      const hit = findDictLabelInName(inp.title ?? '')
+      const ck = hit ? placeCountryOf(hit) : null
+      if (hit && ck && PLACE_DICT_COUNTRIES[ck] && !AMBIGUOUS_CITY_NAMES.has(hit)) {
+        titleCity = { name: hit, countryKey: ck }
+        list.push({ key: ck, label: PLACE_DICT_COUNTRIES[ck]!, days: [] })
+      }
+    }
+  }
+  const S: RawRef = titleCity ? { raw: 'db:Product.title', path: `title '${titleCity.name}'(에어텔: 일정에 방문지 없음)` } : { raw: 'db:Product.schedule', path: 'days[].places[].country' }
   let overseas: Got<boolean>
   if (domestic) overseas = val(false, { raw: 'rule:isDomestic' })
   else if (list.length) overseas = val(true, S)
@@ -343,7 +372,9 @@ export function deriveParse2Geo(inp: Parse2GeoInput): Parse2Geo {
       : why('NOT_IN_RAW', '일정 원문에서 읽은 나라 없음', S)
   const destination: Got<string> = list.length ? val(list.map((c) => c.label).join(' · '), S) : why(domestic ? 'NOT_TARGET_DOMESTIC' : 'NOT_IN_RAW', undefined, S)
   const primaryDestination: Got<string> = list.length ? val(list[0]!.label, S) : why(domestic ? 'NOT_TARGET_DOMESTIC' : 'NOT_IN_RAW', undefined, S)
-  const cities = deriveCities(inp.days, new Set(list.map((c) => c.key)))
+  const cities: Got<Parse2GeoCity[]> = titleCity
+    ? val([{ name: titleCity.name, countryKey: titleCity.countryKey, days: [] }], S)
+    : deriveCities(inp.days, new Set(list.map((c) => c.key)))
   let listingKind: Got<'travel' | 'air_hotel_free'>
   const sd = (inp.scheduleDays ?? []).filter(Boolean)
   if (domestic) listingKind = why('NOT_TARGET_DOMESTIC', '국내 목적지')
