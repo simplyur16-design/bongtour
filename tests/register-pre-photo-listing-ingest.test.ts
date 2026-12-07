@@ -143,9 +143,11 @@ describe('register-pre-photo-listing-ingest', () => {
     assert.equal(yb.some((s) => s.lane === 'package'), true)
     assert.equal(yb.some((s) => s.lane === 'air_hotel_free'), true)
     // SUPPLIER-SCHEDULE-RETIRED[naeiltour]: 사장님 2026-12-06 21:05·21:23 — 야간 신규 수집 슬롯은 내일투어를 뺀 6사
-    assert.equal(new Set(slots.map((s) => s.supplier)).size, 6)
+    // SUPPLIER-SCHEDULE-RETIRED[kyowontour]: 사장님 2026-12-07 10:33 「교원삭제」 — 교원투어도 빠져 5사
+    assert.equal(new Set(slots.map((s) => s.supplier)).size, 5)
     assert.equal(slots.some((s) => s.supplier === 'naeiltour'), false)
-    assert.equal(slots.find((s) => s.supplier === 'kyowontour')?.originUrl, ingestSupplierBrowseHome('kyowontour'))
+    assert.equal(slots.some((s) => s.supplier === 'kyowontour'), false)
+    assert.equal(ingestSupplierBrowseHome('kyowontour'), 'https://www.kyowontour.com/')
     assert.equal(travelScopeForIngestLane('package'), 'overseas')
     assert.equal(travelScopeForIngestLane('air_hotel_free'), 'air_hotel_free')
   })

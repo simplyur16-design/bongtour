@@ -31,14 +31,16 @@ import { withSupplierDailySweepDueSlack } from '@/lib/supplier-daily-sweep-due'
 export const PRICE_WINDOW_CRON = '0 2 * * *'
 export const PRICE_WINDOW_TIMEZONE = 'Asia/Seoul'
 
-/** 순서: 하나 → 모두 → 참좋은 → 노랑 → 롯데 → 교원 (한진은 가격 sweep 이 아니라 10:30 신규 수집 — 이 창 밖) */
+/**
+ * 순서: 하나 → 모두 → 참좋은 → 노랑 → 롯데 (한진은 가격 sweep 이 아니라 10:30 신규 수집 — 이 창 밖)
+ * SUPPLIER-SCHEDULE-RETIRED[kyowontour]: 사장님 2026-12-07 10:33 「교원삭제」 — 교원투어는 공급사에서 뺀다(내일투어와 같은 처리). 이 창에서 제외(코드 삭제는 별도 결정).
+ */
 export const PRICE_WINDOW_SUPPLIER_ORDER = [
   'hanatour',
   'modetour',
   'verygoodtour',
   'ybtour',
   'lottetour',
-  'kyowontour',
 ] as const
 export type PriceWindowSupplier = (typeof PRICE_WINDOW_SUPPLIER_ORDER)[number]
 
@@ -49,7 +51,6 @@ export const PRICE_WINDOW_GAP_BY_SUPPLIER: Record<PriceWindowSupplier, { minMs: 
   modetour: { minMs: 5_000, maxMs: 8_000 },
   verygoodtour: { minMs: 5_000, maxMs: 8_000 },
   lottetour: { minMs: 5_000, maxMs: 8_000 },
-  kyowontour: { minMs: 5_000, maxMs: 8_000 },
 }
 
 /** 승인 시간당 상한(하나 400, 나머지 300) — 닿으면 정지가 아니라 대기 */
@@ -59,7 +60,6 @@ export const PRICE_WINDOW_HOURLY_CAP_BY_SUPPLIER: Record<PriceWindowSupplier, nu
   verygoodtour: 300,
   ybtour: 300,
   lottetour: 300,
-  kyowontour: 300,
 }
 
 /** 공급사당 한 창에서 다루는 상품 수(기존 sweep 기본값 그대로) */
@@ -94,13 +94,12 @@ type StateClient = Pick<PrismaClient, 'scraperSupplierState'>
 let running = false
 
 async function liveSweeps(): Promise<PriceWindowSweeps> {
-  const [m, h, v, y, l, k] = await Promise.all([
+  const [m, h, v, y, l] = await Promise.all([
     import('@/lib/modetour-sweep'),
     import('@/lib/hanatour-sweep'),
     import('@/lib/verygoodtour-sweep'),
     import('@/lib/ybtour-sweep'),
     import('@/lib/lottetour-sweep'),
-    import('@/lib/kyowontour-sweep'),
   ])
   return {
     hanatour: (p, o) => h.sweepDueHanatourProducts(p, o),
@@ -108,7 +107,6 @@ async function liveSweeps(): Promise<PriceWindowSweeps> {
     verygoodtour: (p, o) => v.sweepDueVerygoodtourProducts(p, o),
     ybtour: (p, o) => y.sweepDueYbtourProducts(p, o),
     lottetour: (p, o) => l.sweepDueLottetourProducts(p, o),
-    kyowontour: (p, o) => k.sweepDueKyowontourProducts(p, o),
   }
 }
 

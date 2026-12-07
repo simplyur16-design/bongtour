@@ -26,8 +26,9 @@ describe('내일투어 수집 일정 제외', () => {
     expect(REGISTER_PRE_PHOTO_INGEST_SUPPLIERS).toContain('naeiltour')
     expect(isRegisterPrePhotoIngestRetiredSupplier('naeiltour')).toBe(true)
     expect(REGISTER_PRE_PHOTO_INGEST_ACTIVE_SUPPLIERS).not.toContain('naeiltour')
+    // 교원투어도 같은 처리로 빠졌다(supplier-schedule-retired-kyowontour.test.ts) — 나머지 5사만 남는다
     expect([...REGISTER_PRE_PHOTO_INGEST_ACTIVE_SUPPLIERS]).toEqual(
-      CANONICAL_OVERSEAS_SUPPLIER_KEYS.filter((s) => s !== 'naeiltour'),
+      CANONICAL_OVERSEAS_SUPPLIER_KEYS.filter((s) => s !== 'naeiltour' && s !== 'kyowontour'),
     )
   })
 

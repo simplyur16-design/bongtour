@@ -1,12 +1,13 @@
 /**
  * kyowontour 일1회 sweep — KST 08:30 `sweepDueKyowontourProducts` 직접 호출.
  *
- * 비활성화: `DISABLE_INSTRUMENTATION_KYOWONTOUR_SWEEP_CRON=1`
+ * SUPPLIER-SCHEDULE-RETIRED[kyowontour]: 사장님 2026-12-07 10:33 「교원삭제」 — 교원투어는 공급사에서 뺀다. env 플래그와 무관하게 이 함수는
+ * 아무 cron 도 등록하지 않는다(코드 삭제는 별도 결정). 아래 등록 코드는 되살릴 때 참고용으로만 남긴다.
  */
+export const KYOWONTOUR_SWEEP_CRON_RETIRED = true
+
 export function startInstrumentationKyowontourSweepCron(): void {
-  if (process.env.DISABLE_INSTRUMENTATION_KYOWONTOUR_SWEEP_CRON === '1') {
-    return
-  }
+  if (KYOWONTOUR_SWEEP_CRON_RETIRED) return
 
   void import('node-cron')
     .then((m) => {
@@ -26,6 +27,7 @@ export function startInstrumentationKyowontourSweepCron(): void {
 }
 
 async function tickKyowontourSweepCron() {
+  if (KYOWONTOUR_SWEEP_CRON_RETIRED) return
   try {
     if (!(process.env.DATABASE_URL ?? '').trim()) {
       console.warn('[kyowontour-sweep-cron] skip: DATABASE_URL')

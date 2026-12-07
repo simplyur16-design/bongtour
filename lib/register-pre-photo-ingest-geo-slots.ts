@@ -249,9 +249,10 @@ export type RegisterPrePhotoIngestSupplier = CanonicalOverseasSupplierKey
 
 /**
  * SUPPLIER-SCHEDULE-RETIRED[naeiltour]: 야간 신규 수집에서 뺀 공급사(사장님 2026-12-06 21:05·21:23).
+ * SUPPLIER-SCHEDULE-RETIRED[kyowontour]: 같은 처리(사장님 2026-12-07 10:33 「교원삭제」) — 목록 찾기(Playwright)·상세 등록 호출이 야간 수집에서 빠진다.
  * canonical 목록·기존 상품 조회에는 남기고, 새로 고르는 순번·슬롯에서만 뺀다.
  */
-export const REGISTER_PRE_PHOTO_INGEST_RETIRED_SUPPLIERS: readonly RegisterPrePhotoIngestSupplier[] = ['naeiltour']
+export const REGISTER_PRE_PHOTO_INGEST_RETIRED_SUPPLIERS: readonly RegisterPrePhotoIngestSupplier[] = ['naeiltour', 'kyowontour']
 
 export function isRegisterPrePhotoIngestRetiredSupplier(s: string): boolean {
   return (REGISTER_PRE_PHOTO_INGEST_RETIRED_SUPPLIERS as readonly string[]).includes(s)

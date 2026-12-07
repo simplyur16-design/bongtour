@@ -1,6 +1,5 @@
 import { getBongtourCronSecret, isAuthorizedCronRequest } from '@/lib/cron-auth'
 import { sweepDueHanatourProducts } from '@/lib/hanatour-sweep'
-import { sweepDueKyowontourProducts } from '@/lib/kyowontour-sweep'
 import { sweepDueLottetourProducts } from '@/lib/lottetour-sweep'
 import { sweepDueModetourProducts } from '@/lib/modetour-sweep'
 import { sweepDueVerygoodtourProducts } from '@/lib/verygoodtour-sweep'
@@ -17,8 +16,8 @@ const SUPPLIERS = [
   'ybtour',
   'lottetour',
   'verygoodtour',
-  'kyowontour',
 ] as const
+// SUPPLIER-SCHEDULE-RETIRED[kyowontour]: 사장님 2026-12-07 10:33 「교원삭제」 — 가격 sweep 대상에서 제외(코드 삭제는 별도 결정).
 // SUPPLIER-SCHEDULE-RETIRED[naeiltour]: 사장님 2026-12-06 21:05·21:23 — 가격 sweep 대상에서 제외(코드 삭제는 정리 PR).
 
 type SupplierKey = (typeof SUPPLIERS)[number]
@@ -28,9 +27,9 @@ function isSupplierKey(v: string): v is SupplierKey {
 }
 
 /**
- * 6공급사 due 가격 sweep — worker cron과 동일 함수. 운영 즉시 재수집용.
+ * 5공급사 due 가격 sweep — worker cron과 동일 함수. 운영 즉시 재수집용.
  * Header: x-bongtour-cron-secret
- * Query: supplier=modetour|… (생략 시 6사 순차), limit=
+ * Query: supplier=modetour|… (생략 시 5사 순차), limit=
  */
 export async function POST(req: Request) {
   if (!getBongtourCronSecret()) {
@@ -65,9 +64,7 @@ export async function POST(req: Request) {
               ? await sweepDueYbtourProducts(prisma, { limit })
               : s === 'lottetour'
                 ? await sweepDueLottetourProducts(prisma, { limit })
-                : s === 'verygoodtour'
-                  ? await sweepDueVerygoodtourProducts(prisma, { limit })
-                  : await sweepDueKyowontourProducts(prisma, { limit })
+                : await sweepDueVerygoodtourProducts(prisma, { limit })
       console.log(`[cron/supplier-daily-sweeps] ${s}`, result)
       out[s] = result
     }

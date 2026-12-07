@@ -67,9 +67,18 @@ describe('02시 정기 가격 창', () => {
     expect(PRICE_WINDOW_GAP_BY_SUPPLIER.modetour).toEqual({ minMs: 5000, maxMs: 8000 })
     expect(PRICE_WINDOW_GAP_BY_SUPPLIER.verygoodtour).toEqual({ minMs: 5000, maxMs: 8000 })
     expect(PRICE_WINDOW_HOURLY_CAP_BY_SUPPLIER.hanatour).toBe(400)
-    for (const s of ['modetour', 'verygoodtour', 'ybtour', 'lottetour', 'kyowontour'] as const) {
+    for (const s of ['modetour', 'verygoodtour', 'ybtour', 'lottetour'] as const) {
       expect(PRICE_WINDOW_HOURLY_CAP_BY_SUPPLIER[s]).toBe(300)
     }
+  })
+
+  it('교원투어는 02시 창에서 빠진다(사장님 2026-12-07 10:33 「교원삭제」, SUPPLIER-SCHEDULE-RETIRED[kyowontour]) — 순서·간격·상한·실행 연결 어디에도 없다', () => {
+    expect([...PRICE_WINDOW_SUPPLIER_ORDER]).toEqual(['hanatour', 'modetour', 'verygoodtour', 'ybtour', 'lottetour'])
+    expect(PRICE_WINDOW_SUPPLIER_ORDER as readonly string[]).not.toContain('kyowontour')
+    expect(Object.keys(PRICE_WINDOW_GAP_BY_SUPPLIER)).not.toContain('kyowontour')
+    expect(Object.keys(PRICE_WINDOW_HOURLY_CAP_BY_SUPPLIER)).not.toContain('kyowontour')
+    const src = readFileSync('lib/price-window-0200.ts', 'utf8')
+    expect(src).not.toMatch(/kyowontour-sweep|sweepDueKyowontourProducts|kyowontour:/)
   })
 
   it('롯데·교원 호스트도 가드가 공급사로 인식한다', () => {
@@ -103,11 +112,11 @@ describe('02시 정기 가격 창', () => {
     expect(log).toEqual(PRICE_WINDOW_SUPPLIER_ORDER.flatMap((s) => [`start:${s}`, `end:${s}`]))
     expect(maxInFlight).toBe(1)
     expect(sent.every((x) => x.ua === RECOLLECT_FIXED_USER_AGENT)).toBe(true)
-    // 모든 공급사 요청 12개, 각 공급사 두 번째 요청 앞에 승인 간격(random=0 이면 최솟값)
-    expect(sent).toHaveLength(12)
+    // 모든 공급사(5곳, 교원 제외) 요청 10개, 각 공급사 두 번째 요청 앞에 승인 간격(random=0 이면 최솟값)
+    expect(sent).toHaveLength(10)
     expect(sleeps.filter((x) => x === 4000).length).toBeGreaterThan(0)
     expect(sleeps.filter((x) => x === 5000).length).toBeGreaterThan(0)
-    if (r.ran) expect(r.suppliers.map((s) => s.status)).toEqual(Array(6).fill('done'))
+    if (r.ran) expect(r.suppliers.map((s) => s.status)).toEqual(Array(5).fill('done'))
   })
 
   it('403 한 번이면 그 공급사는 즉시 멈추고(재시도·추가 요청 0) 다음 공급사는 계속, 전역 fetch 는 원복', async () => {
@@ -132,7 +141,7 @@ describe('02시 정기 가격 창', () => {
     const r = await runPriceWindow(prisma, { sweeps, fetchImpl, sleep: async () => {}, random: () => 0 })
     expect(sent.filter((u) => u.includes('modetour'))).toHaveLength(1)
     expect(sent.filter((u) => u.includes('verygoodtour'))).toHaveLength(2)
-    expect(log).toContain('end:kyowontour')
+    expect(log).toContain('end:lottetour')
     expect(r.ran && r.suppliers.find((s) => s.supplier === 'modetour')?.status).toBe('stopped')
     expect(r.ran && r.suppliers.find((s) => s.supplier === 'modetour')?.stopReason).toBe('http_403')
     expect(r.ran && r.suppliers.find((s) => s.supplier === 'ybtour')?.status).toBe('done')

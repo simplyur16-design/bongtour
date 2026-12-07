@@ -13,6 +13,7 @@ export function isWebSupplierSweepCronDisabled(): boolean {
  * (modetour·hanatour·ybtour·lottetour·verygoodtour·kyowontour 7공급사 일 1회 sweep 의 시각 이동 — 사장님 2026-12-07 00:15).
  * 예전 공급사별 cron(04:00·05:00·06:00·07:00·08:00·08:30)은 더 등록하지 않는다. 각 instrumentation-*-sweep-cron.ts 의
  * start 함수는 남아 있지만 여기서 부르지 않는다(02시 창과 같은 공급사를 중복으로 부르지 않기 위해).
+ * SUPPLIER-SCHEDULE-RETIRED[kyowontour]: 사장님 2026-12-07 10:33 「교원삭제」 — 교원투어는 공급사에서 뺀다(내일투어와 같은 처리). 08:30 교원 sweep cron(start 함수는 코드에서 아무것도 등록하지 않게 막음)·02시 창 모두에서 제외(코드 삭제는 별도 결정).
  * SUPPLIER-SCHEDULE-RETIRED[naeiltour]: 사장님 2026-12-06 21:05 「내일투어는 버린다」·21:23 「내일투어 공개 60개 내려」 — 수집 일정에서 제외(코드 삭제는 정리 PR).
  */
 export async function registerSupplierSweepCrons(): Promise<void> {

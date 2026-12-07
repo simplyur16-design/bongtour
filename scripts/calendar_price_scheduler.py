@@ -110,6 +110,9 @@ def _calendar_module_for_site(site: str) -> str:
     return _CALENDAR_MODULE_BY_SITE.get(raw) or _CALENDAR_MODULE_BY_SITE["hanatour"]
 
 
+# SUPPLIER-SCHEDULE-RETIRED[kyowontour]: 사장님 2026-12-07 10:33 「교원삭제」 — 교원투어는 공급사에서 뺀다. 배치가 이 사이트 상품을 만나면 공급사 호출 없이 건너뛴다(env 플래그 무관).
+_SCHEDULE_RETIRED_SITES = frozenset({"kyowontour"})
+
 # REGRESSION-FREEZE[calendar-batch-api-first]: 3h batch — Node API→E2E, Python E2E 직접 금지
 _HORIZON_BATCH_NODE_SITES = frozenset(
     {"modetour", "hanatour", "ybtour", "verygoodtour", "lottetour", "kyowontour"}
@@ -689,6 +692,13 @@ def run_batch() -> Dict[str, Any]:
         if _supplier_block_applies(site) and site in skipped_sites:
             skip_c += 1
             logger.info("Skip (supplier blocked): %s id=%s", site, product.get("id"))
+            last_completed_index = abs_index
+            processed_count += 1
+            continue
+
+        if site in _SCHEDULE_RETIRED_SITES:
+            skip_c += 1
+            logger.info("Skip (supplier schedule retired): %s id=%s", site, product.get("id"))
             last_completed_index = abs_index
             processed_count += 1
             continue

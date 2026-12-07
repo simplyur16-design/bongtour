@@ -9535,7 +9535,7 @@
           "file": "lib/instrumentation-kyowontour-sweep-cron.ts",
           "mustInclude": [
             "sweepDueKyowontourProducts",
-            "DISABLE_INSTRUMENTATION_KYOWONTOUR_SWEEP_CRON"
+            "SUPPLIER-SCHEDULE-RETIRED[kyowontour]"
           ]
         }
       ],
