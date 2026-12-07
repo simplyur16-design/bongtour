@@ -102,15 +102,32 @@ function dayNo(r: DayTextScheduleRow, i: number): number {
   return Number.isFinite(n) && n > 0 ? n : i + 1
 }
 
+/**
+ * 추천일정으로 이미 쓴 날의 분류 유지(사장님 2026-12-08 04:18 「분류 유지」) — 추천일정을 쓰고 나면 본문에서 '자유일정' 글자가 사라져
+ * 다음 실행이 그날을 일정요약(2~3문장)으로 잘못 보고 4문장 추천일정을 실패로 세어 다시 쓰려 했다.
+ * 4문장이면서 추천일정 기준(checkDayRecommendText)을 모두 통과하는 글은 일정요약 기준(2~3문장)으로는 만들어질 수 없으므로 추천일정으로 본다.
+ * 검사 기준은 그대로(이 글은 추천일정 검사를 이미 통과한 글이라 대상이 되지 않는다).
+ */
+export function isWrittenRecommendText(raw: string | null | undefined): boolean {
+  const t = String(raw ?? '').trim()
+  if (!t) return false
+  return sentences(t).length === 4 && checkDayRecommendText(t).length === 0
+}
+
 /** 대상 일차 고르기 — 빈 칸·기준 미달만. 국내 상품은 대상 없음 */
-export function planDayTextTargets(p: DayTextProduct): DayTextTarget[] {
+export function planDayTextTargets(p: DayTextProduct, opts: { forceDay?: (day: number) => boolean } = {}): DayTextTarget[] {
   if (String(p.travelScope ?? '').toLowerCase() === 'domestic') return []
   const out: DayTextTarget[] = []
   p.schedule.forEach((r, i) => {
-    const free = p.isFreeTravel || detectFreeDay({ title: String(r.title ?? ''), route: String(r.routeText ?? ''), body: String(r.description ?? '') }).isFree
+    const free =
+      p.isFreeTravel ||
+      detectFreeDay({ title: String(r.title ?? ''), route: String(r.routeText ?? ''), body: String(r.description ?? '') }).isFree ||
+      isWrittenRecommendText(r.description)
     const kind: DayTextKind = free ? 'recommend' : 'summary'
     const reasons = kind === 'recommend' ? checkDayRecommendText(r.description) : checkDaySummaryText(r.description)
+    // forceDay: 앞 실행에서 실패로 남은 날만 다시 할 때(검사 오판으로 못 쓴 날 — 지금 글이 공급사 원문 그대로라도 다시 만든다)
     if (reasons.length) out.push({ day: dayNo(r, i), kind, reasons })
+    else if (opts.forceDay?.(dayNo(r, i))) out.push({ day: dayNo(r, i), kind, reasons: ['retry_failed_day'] })
   })
   return out
 }
@@ -300,10 +317,10 @@ function evaluate(targets: DayTextTarget[], got: Map<number, string>): DayTextRe
 export async function generateRegisterDayTexts(
   p: DayTextProduct,
   generate: DayTextGenerate,
-  opts: { skipDay?: (day: number) => boolean; correct?: boolean } = {},
+  opts: { skipDay?: (day: number) => boolean; forceDay?: (day: number) => boolean; correct?: boolean } = {},
 ): Promise<DayTextGenerateOutcome> {
   if (String(p.travelScope ?? '').toLowerCase() === 'domestic') return { status: 'skipped_domestic', targets: [] }
-  const targets = planDayTextTargets(p).filter((t) => !opts.skipDay?.(t.day))
+  const targets = planDayTextTargets(p, { forceDay: opts.forceDay }).filter((t) => !opts.skipDay?.(t.day))
   if (!targets.length) return { status: 'nothing_to_do', targets: [] }
   let raw: string
   try {

@@ -36,7 +36,7 @@ export async function runRegisterDayTextsForProduct(
   db: Db,
   productId: string,
   generate: DayTextGenerate,
-  opts: { dryRun?: boolean; skipDay?: (day: number) => boolean } = {},
+  opts: { dryRun?: boolean; skipDay?: (day: number) => boolean; forceDay?: (day: number) => boolean } = {},
 ): Promise<DayTextRunResult> {
   const p = await db.product.findUnique({
     where: { id: productId },
@@ -78,7 +78,7 @@ export async function runRegisterDayTextsForProduct(
     const t = planDayTextTargets(input)
     return { ...base, status: 'dry_run', surface, targetDays: t.length, before: t.map((x) => ({ day: x.day, text: String(rows.find((r, i) => (Number(r.day) || i + 1) === x.day)?.description ?? '') })) }
   }
-  const out = await generateRegisterDayTexts(input, generate, { skipDay: opts.skipDay })
+  const out = await generateRegisterDayTexts(input, generate, { skipDay: opts.skipDay, forceDay: opts.forceDay })
   if (out.status !== 'generated') return { ...base, status: out.status, surface, targetDays: out.targets.length, reason: 'reason' in out ? out.reason : undefined }
   const before = out.targets.map((x) => ({ day: x.day, text: String(rows.find((r, i) => (Number(r.day) || i + 1) === x.day)?.description ?? '') }))
   const failedDays = out.results.filter((r) => !r.ok).map((r) => r.day)
@@ -139,6 +139,8 @@ export async function fillRegisterDayTexts(
     skipProduct?: (productId: string) => boolean
     /** 같은 날이 여러 번 실패해 더는 부르지 않기로 한 일차 */
     skipDay?: (productId: string, day: number) => boolean
+    /** 실패로 남은 날만 다시 할 때 그 날은 지금 글이 기준을 통과해도 대상으로 */
+    forceDay?: (productId: string, day: number) => boolean
     /** 상품 하나 끝날 때마다(진행 상태 저장용) */
     onResult?: (productId: string, r: DayTextRunResult) => Promise<unknown>
   },
@@ -178,7 +180,7 @@ export async function fillRegisterDayTexts(
         const fitDays = m ? await db.fitItineraryDay.findMany({ where: { masterId: m.id }, select: { id: true, dayNumber: true, summary: true } }) : []
         await opts.backup(id, { ...p, fitDays })
       }
-      const r = await runRegisterDayTextsForProduct(db, id, generate, { dryRun: opts.dryRun, skipDay: opts.skipDay ? (d) => opts.skipDay!(id, d) : undefined })
+      const r = await runRegisterDayTextsForProduct(db, id, generate, { dryRun: opts.dryRun, skipDay: opts.skipDay ? (d) => opts.skipDay!(id, d) : undefined, forceDay: opts.forceDay ? (d) => opts.forceDay!(id, d) : undefined })
       results.push(r)
       if (r.status === 'stopped') stopped = r.reason ?? 'stopped'
       if (r.stopReason) stopped = r.stopReason

@@ -15,6 +15,8 @@ export type DayTextFillState = {
   visited: string[]
   attempts: Record<string, number>
   failing: Record<string, DayTextFailing>
+  /** 실패한 날만 다시 하는 요청이면 그 날 목록(productId:day). 없으면 전체 대상 */
+  retryOnly?: string[]
 }
 
 export const dayKey = (productId: string, day: number) => `${productId}:${day}`
@@ -26,7 +28,16 @@ export function loadDayTextFillState(raw: unknown, requestAt: string): DayTextFi
     visited: r.requestAt === requestAt && Array.isArray(r.visited) ? r.visited.filter((x) => typeof x === 'string') : [],
     attempts: r.attempts && typeof r.attempts === 'object' ? { ...r.attempts } : {},
     failing: r.failing && typeof r.failing === 'object' ? { ...r.failing } : {},
+    retryOnly: r.requestAt === requestAt && Array.isArray(r.retryOnly) ? r.retryOnly.filter((x) => typeof x === 'string') : undefined,
   }
+}
+
+/** 앞 요청(다른 requestAt)이 대상 상품을 모두 처리했는가 — 그렇다면 새 요청은 실패한 날만 다시 한다 */
+export function prevRequestCompleted(raw: unknown, requestAt: string, allIds: readonly string[]): boolean {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<DayTextFillState>
+  if (!r.requestAt || r.requestAt === requestAt || !Array.isArray(r.visited)) return false
+  const v = new Set(r.visited)
+  return allIds.every((id) => v.has(id))
 }
 
 export function shouldSkipDayTextDay(st: DayTextFillState, productId: string, day: number): boolean {

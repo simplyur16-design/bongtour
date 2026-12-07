@@ -138,6 +138,28 @@ describe('추천일정 형식 검사 — 가봐야 할 곳·먹어볼 것 3~4문
     for (const t of ['오후 세 시에 도톤보리로 가 보세요. 구경하세요. 먹어요.', '입장료가 드는 성에 가 보세요. 구경하세요. 먹어요.', '쿠시카츠는 천 엔 안쪽이에요. 가 보세요. 걸어요.', '$ 환전부터 해 두세요. 가 보세요. 걸어요.', '열두 시쯤 점심을 드세요. 가 보세요. 걸어요.'])
       expect(checkBongtourFreeDayFormat('summary', t).map((i) => i.kind), t).toContain('time_or_price')
   })
+  it('장소 이름 예외(사장님 12/8 04:18): 한시장·폴리네시안·시먼은 시각이 아니고, 실제 시각은 계속 걸린다', async () => {
+    const { checkBongtourFreeDayFormat } = await import('@/lib/bongtour-free-day-postcheck')
+    const kinds = (t: string) => checkBongtourFreeDayFormat('description', t).map((i) => i.kind)
+    // 12/8 03:40 실행에서 오판된 실제 글(4일 중 3개 낱말)
+    for (const t of [
+      '저라면 활기찬 분위기가 느껴지는 한시장에서 선물을 고르며 시작해요. 근처 카페에서 코코넛 커피를 마셔 보세요. 쌀국수로 배를 채우시면 좋아요.',
+      '저라면 다낭 한 시장 골목부터 걸어요. 근처 노점에서 반미를 드셔 보세요. 해 질 무렵 해변을 걸으면 좋아요.',
+      '저라면 노스쇼어 바다부터 봅니다. 나중에는 폴리네시안 문화센터에 들러 보세요. 갈릭 슈림프도 맛보면 좋아요.',
+      '저라면 붉은 벽돌 건물이 고즈넉한 시먼 홍루에서 아침을 시작해요. 근처 식당에서 우육면을 맛보세요. 펑리수도 챙기면 좋아요.',
+    ])
+      expect(kinds(t), t).not.toContain('time_or_price')
+    // 실제 시각은 그대로 걸린다(장소 이름과 같은 글에 있어도)
+    for (const t of [
+      '두 시에 성으로 가 보세요. 구경하세요. 먹어요.',
+      '오후 세 시 무렵 강변을 걸어요. 구경하세요. 먹어요.',
+      '한 시에 점심을 드세요. 가 보세요. 걸어요.',
+      '네 시쯤 야경을 보세요. 가 보세요. 걸어요.',
+      '한시장 구경 뒤 두 시에 카페로 가요. 가 보세요. 걸어요.',
+      '폴리네시안 문화센터는 세 시 공연이 좋아요. 가 보세요. 걸어요.',
+    ])
+      expect(kinds(t), t).toContain('time_or_price')
+  })
   it('목록 기호(글머리·번호·장소 나열)가 있으면 걸린다', async () => {
     const { checkBongtourFreeDayFormat } = await import('@/lib/bongtour-free-day-postcheck')
     expect(checkBongtourFreeDayFormat('summary', '- 도톤보리\n- 신사이바시\n- 쿠시카츠').map((i) => i.kind)).toContain('list_marker')

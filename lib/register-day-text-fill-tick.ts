@@ -13,6 +13,8 @@ import { fillRegisterDayTexts, geminiDayTextGenerate, type DayTextFillReport } f
 import {
   DAY_TEXT_FILL_STATE_KEY,
   applyDayTextResult,
+  dayKey,
+  prevRequestCompleted,
   loadDayTextFillState,
   shouldSkipDayTextDay,
   summarizeDayTextFailing,
@@ -51,19 +53,24 @@ export async function tickDayTextFill1207(prisma: PrismaClient): Promise<{ ran: 
   // 진행 상태(NCloud 한 파일): 재시작하면 처리한 상품은 건너뛰고, 같은 날 반복 실패는 상한에서 멈춘다
   const { readStorageObject } = await import('@/lib/object-storage')
   const requestAt = req.lastStartedAt.toISOString()
-  const st = loadDayTextFillState(
-    await readStorageObject(DAY_TEXT_FILL_STATE_KEY).then((b) => JSON.parse(b.toString('utf8'))).catch(() => null),
-    requestAt,
-  )
+  const prevRaw: unknown = await readStorageObject(DAY_TEXT_FILL_STATE_KEY).then((b) => JSON.parse(b.toString('utf8'))).catch(() => null)
+  const st = loadDayTextFillState(prevRaw, requestAt)
+  // 실패한 날만 다시(사장님 2026-12-08 04:18 「남은 4일 다시 만들어」): 앞 요청이 대상 상품을 모두 처리했으면 새 요청은 그때 실패로 남은 날만 대상.
+  // 다른 날(이미 저장된 정상 글)은 대상에서 빠져 덮어쓰지 않는다. 재시작해도 같은 목록을 쓴다(상태 파일에 저장).
+  const allIds = targets as string[]
+  if (!st.retryOnly && prevRequestCompleted(prevRaw, requestAt, allIds)) st.retryOnly = Object.keys(st.failing)
+  const retryKeys = st.retryOnly ? new Set(st.retryOnly) : null
+  const retryProducts = retryKeys ? new Set([...retryKeys].map((k) => k.split(':')[0])) : null
   const visited = new Set(st.visited)
   const saveState = () =>
     uploadStorageObjectPrivate({ objectKey: DAY_TEXT_FILL_STATE_KEY, body: Buffer.from(JSON.stringify(st), 'utf8'), contentType: 'application/json; charset=utf-8' })
-  const withSummary = (r: DayTextFillReport, finished: boolean) => ({ ...r, finished, resumedSkippedProducts: visited.size, ...summarizeDayTextFailing(st) })
+  const withSummary = (r: DayTextFillReport, finished: boolean) => ({ ...r, finished, resumedSkippedProducts: visited.size, retryOnlyDays: st.retryOnly?.length ?? null, ...summarizeDayTextFailing(st) })
   try {
     const report = await fillRegisterDayTexts(prisma, targets as string[], geminiDayTextGenerate, {
       concurrency: 3,
-      skipProduct: (id) => visited.has(id),
-      skipDay: (id, day) => shouldSkipDayTextDay(st, id, day),
+      skipProduct: (id) => visited.has(id) || (retryProducts !== null && !retryProducts.has(id)),
+      skipDay: (id, day) => shouldSkipDayTextDay(st, id, day) || (retryKeys !== null && !retryKeys.has(dayKey(id, day))),
+      forceDay: retryKeys ? (id, day) => retryKeys.has(dayKey(id, day)) : undefined,
       onResult: async (id, r) => {
         applyDayTextResult(st, id, r)
         if (r.status === 'generated' || r.status === 'nothing_to_do' || r.status === 'skipped_domestic') visited.add(id)

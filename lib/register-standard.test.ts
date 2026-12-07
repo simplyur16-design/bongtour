@@ -351,6 +351,38 @@ describe('일차 글 — 샘플(12/7 이전 등록 상품)과 같은 모습, 어
     expect(st.summarizeDayTextFailing(s2).stillFailingDays).toBe(0)
   })
 
+  it('분류 유지(사장님 12/8 04:18): 추천일정으로 쓴 4문장 글은 본문에 「자유일정」이 없어도 다시 대상이 되지 않는다', async () => {
+    const { isWrittenRecommendText } = await import('@/lib/register-day-text-gemini')
+    const rec = '저라면 구름이 걸린 테이블 마운틴에 올라 도시를 내려다보며 아침을 엽니다. 펭귄들이 모인 볼더스 해변을 산책하며 바다 풍경을 눈에 담아 보세요. 근처 해산물 식당에서 새우와 생선구이를 맛보시면 좋아요. 해 질 무렵 항구 쪽을 천천히 걸으면 하루가 편하게 마무리돼요.'
+    expect(isWrittenRecommendText(rec)).toBe(true)
+    const p: DayTextProduct = { ...pkg(), schedule: [{ day: 1, title: '케이프타운', routeText: '케이프타운', description: rec }] }
+    expect(planDayTextTargets(p)).toEqual([])
+    // 기준은 그대로: 4문장이어도 추천일정 검사에 걸리는 글(숫자)은 추천으로 보지 않는다 → 일정요약 대상(문장 수)
+    const bad = rec.replace('새우', '새우 2마리')
+    expect(isWrittenRecommendText(bad)).toBe(false)
+    expect(planDayTextTargets({ ...p, schedule: [{ day: 1, title: '케이프타운', routeText: '케이프타운', description: bad }] }).map((t) => t.kind)).toEqual(['summary'])
+    // 3문장 일정요약은 그대로 일정요약 기준 통과(대상 아님), 5문장 원문은 대상
+    expect(isWrittenRecommendText('공항에 도착해요. 호텔로 이동해요. 쉬어요.')).toBe(false)
+  })
+
+  it('실패한 날만 다시: 앞 요청이 대상 상품을 모두 처리했을 때만, 그때 남은 실패 날 목록으로', async () => {
+    const st = await import('@/lib/register-day-text-fill-state')
+    const prev = { requestAt: 'r1', visited: ['a', 'b'], attempts: { 'a:2': 1 }, failing: { 'a:2': { kind: 'recommend', issues: ['time_or_price'] } } }
+    expect(st.prevRequestCompleted(prev, 'r2', ['a', 'b'])).toBe(true)
+    expect(st.prevRequestCompleted(prev, 'r1', ['a', 'b'])).toBe(false)
+    expect(st.prevRequestCompleted({ ...prev, visited: ['a'] }, 'r2', ['a', 'b'])).toBe(false)
+    const s2 = st.loadDayTextFillState(prev, 'r2')
+    expect(s2.visited).toEqual([])
+    expect(st.shouldSkipDayTextDay(s2, 'a', 2)).toBe(false)
+    s2.retryOnly = Object.keys(s2.failing)
+    // 재시작해도 같은 요청이면 목록 유지
+    expect(st.loadDayTextFillState(JSON.parse(JSON.stringify(s2)), 'r2').retryOnly).toEqual(['a:2'])
+    expect(st.loadDayTextFillState(JSON.parse(JSON.stringify(s2)), 'r3').retryOnly).toBeUndefined()
+    // forceDay: 실패로 남은 날은 지금 글이 기준을 통과해도 대상(그 날만), 다른 날은 그대로
+    const p = pkg()
+    expect(planDayTextTargets(p, { forceDay: (d) => d === 2 }).map((t) => [t.day, t.reasons[0]])).toEqual([[1, expect.any(String)], [2, 'retry_failed_day'], [3, expect.any(String)]])
+  })
+
   it('등록 훅: 동시 최대 3, 멈춤 뒤에는 새 상품을 부르지 않는다', async () => {
     __resetRegisterDayTextForTest()
     let running = 0
