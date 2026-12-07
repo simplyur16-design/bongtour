@@ -812,6 +812,22 @@ async function resolveLottetourEvtListSeedRow(
   return null
 }
 
+/**
+ * 재수집 러너용(2026-12-07): 월별 evtListAjax 1회, 재시도 없음. 정상이면 본문, 아니면 상태 코드만(본문 없음).
+ * 막힘 신호(403·429·5xx)는 러너의 가드가 fetch 단계에서 먼저 던진다.
+ */
+export async function fetchLottetourEvtListMonthHtmlOnce(args: {
+  depDt: string
+  godId: string
+  menuNos: [string, string, string, string]
+  referer: string
+}): Promise<{ status: number; html: string | null }> {
+  const url = buildEvtListAjaxUrl({ depDt: args.depDt, godId: args.godId, menuNos: args.menuNos })
+  const res = await fetch(url, { method: 'GET', headers: lottetourRegisterHeaders(args.referer), signal: AbortSignal.timeout(25_000) })
+  if (!res.ok) return { status: res.status, html: null }
+  return { status: res.status, html: await res.text() }
+}
+
 export async function fetchLottetourRegisterDetailBundle(
   originUrl: string,
 ): Promise<LottetourRegisterDetailBundle | null> {
