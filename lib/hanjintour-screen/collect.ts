@@ -54,6 +54,8 @@ import {
   scheduleBlockScore,
   scheduleTabScore,
   ymFromText,
+  DIAG_LINES_PER_SCREEN,
+  SCREEN_NET_ROWS_PER_SCREEN,
 } from '@/lib/hanjintour-screen/rules'
 import { enrichHanjintourDepartureCardFromRaw } from '@/lib/hanjintour-screen/legacy/hanjintour-enrich-card-from-raw'
 import {
@@ -75,6 +77,7 @@ import type {
   HanjintourScreenRaw,
   HanjintourScreenTabSnap,
   HanjintourScreenBlockCapture,
+  HanjintourScreenNetSummaryRow,
 } from '@/lib/hanjintour-screen/types'
 
 /**
@@ -154,9 +157,22 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
   let net: HanjintourScreenNetworkRow[] = []
   const pending: Promise<void>[] = []
   /** 브라우저가 스스로 겪은 실패(요청 실패·화면 오류·콘솔 오류) — 막힘 화면 저장 때 함께 남긴다(공급사 요청 아님, 최대 40줄) */
+  // REGRESSION-FREEZE[hanjin-list-wait-diag-1208]: 사장님 2026-12-08 01:56 「한진은 대기 코드 고치고 기록 보강한 뒤 새벽 2시 정기 수집에서 다시 해」 —
+  // 진단 기록은 화면마다 새로 시작한다(00:39 정지 때 앞 화면들 기록이 쌓여 40줄에서 잘려 마지막 목록의 대기·정지 시각이 빠졌음).
+  // 화면당 줄 수를 넘으면 버린 줄 수를 마지막에 적어 조용히 잘리지 않게 한다 — manifest
   const diag: string[] = []
+  let diagDropped = 0
   const noteDiag = (s: string) => {
-    if (diag.length < 40) diag.push(s.slice(0, 240))
+    if (diag.length < DIAG_LINES_PER_SCREEN) diag.push(s.slice(0, 240))
+    else diagDropped += 1
+  }
+  const diagForSave = (): string[] => (diagDropped > 0 ? [...diag, `(이 화면 진단 ${diagDropped}줄 더 있음 — 줄 수 상한)`] : [...diag])
+  /** 지금 화면에서 받은 한진 응답 전부(주소는 호스트+경로만, 상태·시각) — 멈춘 화면 저장용. 쿠키·헤더·쿼리·본문 저장 안 함 */
+  let screenNet: HanjintourScreenNetSummaryRow[] = []
+  const resetScreenRecord = () => {
+    diag.length = 0
+    diagDropped = 0
+    screenNet = []
   }
   /** 화면 하나를 여는 동안의 단계별 시각(goto 시작 기준 ms) — 막힘 저장 json 의 diag 에 남긴다(2026-12-07 04:33 content4: 메인에서 nav.gnb 못 찾고 멈췄으나 원인 시각 기록이 없었음). 새 대기 없음, 기록만. */
   let navT0 = Date.now()
@@ -193,6 +209,8 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
       const url = r.url()
       if (!isHanjintravelHost(url)) return
       const req = r.request()
+      if (screenNet.length < SCREEN_NET_ROWS_PER_SCREEN)
+        screenNet.push({ at: now().toISOString(), method: req.method(), status: r.status(), path: pathOf(url), type: req.resourceType() })
       const reason = stopReasonForResponse(url, r.status(), req.resourceType())
       if (reason) markStop(reason, url.split('?')[0]!)
       let u: URL
@@ -239,7 +257,7 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
     }
     if (!deps.blockSink) return
     try {
-      const keys = await deps.blockSink({ gdsNo, reason: stopped.reason, url: stopped.url, finalUrl, at: stopped.at, html, png, diag: [...diag] })
+      const keys = await deps.blockSink({ gdsNo, reason: stopped.reason, url: stopped.url, finalUrl, at: stopped.at, html, png, diag: diagForSave(), network: [...screenNet] })
       stopped.artifacts = keys
     } catch (e) {
       log?.push(`block_capture_save_failed:${e instanceof Error ? e.name : 'error'}`)
@@ -305,17 +323,23 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
    */
   async function gotoReady(p: Page, url: string) {
     const kind = screenKindOfUrl(url)
-    const listReply =
-      kind === 'list'
-        ? p
-            .waitForResponse((r) => isHanjintravelHost(r.url()) && new URL(r.url()).pathname === LIST_READY_RESPONSE_PATH && r.request().method() === 'POST', {
-              timeout: READY_WAIT_MS,
-            })
-            .then(() => true)
-            .catch(() => false)
-        : null
+    resetScreenRecord()
+    const isListReply = (r: Response) =>
+      isHanjintravelHost(r.url()) && new URL(r.url()).pathname === LIST_READY_RESPONSE_PATH && r.request().method() === 'POST'
+    // REGRESSION-FREEZE[hanjin-list-wait-diag-1208]: 목록 응답 30초 대기는 사람 간격(act 의 pacer)을 다 기다린 뒤, 이동 바로 직전에 시작한다.
+    // (00:39 정지: 대기를 간격 전에 걸어 실제 대기가 23~26초로 줄었음) 대기 시간 30초·재시도 없음·간격 규칙은 그대로 — manifest
+    let listReply = null as Promise<boolean> | null
+    const gapT0 = Date.now()
     const nav = await act(async () => {
       navT0 = Date.now()
+      noteDiag(`사람 간격 ${navT0 - gapT0}ms 기다림 끝 (${new Date(navT0).toISOString()})`)
+      if (kind === 'list') {
+        listReply = p
+          .waitForResponse(isListReply, { timeout: READY_WAIT_MS })
+          .then(() => true)
+          .catch(() => false)
+        tick(`목록 응답 ${LIST_READY_RESPONSE_PATH} 대기 시작(${READY_WAIT_MS}ms)`)
+      }
       tick(`goto 시작 ${kind}`)
       try {
         return await p.goto(url, { waitUntil: NAV_WAIT_UNTIL, timeout: NAV_TIMEOUT_MS })
@@ -334,13 +358,37 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
         .then(() => true)
         .catch(() => false)
       tick(`${READY_SELECTORS[kind]} ${ready ? '나타남' : `${READY_WAIT_MS}ms 안에 안 나타남`}`)
-    } else if (listReply) ready = await listReply
+    } else if (listReply) {
+      ready = await listReply
+      tick(`목록 응답 ${ready ? '받음' : `${READY_WAIT_MS}ms 안에 못 받음`}`)
+    }
     // 응답 처리기가 403·차단을 먼저 잡았으면 그 사유가 남는다
     throwIfStopped()
     // 요소가 안 나왔으면 새로고침·재요청 없이 같은 화면에서 요소만 한 번 더 기다린다(기존 MOUNT_EXTRA_WAIT_MS, 새 한도 아님).
     //  - 뼈대만 오고 #__nuxt 가 비어 있는 화면(2026-12-07 03:25 content2 empty_screen)
     //  - 앱은 그려졌는데 메뉴 요소가 아직 없는 화면(2026-12-07 04:33 content4: 정지 직후 캡처에는 nav.gnb 가 있었음 → 그려지는 중이었을 가능성)
     // 상세 화면이 이미 다른 주소(메인)로 넘어갔으면 기다려도 소용없으니 바로 detail_not_rendered 판정으로 간다. 차단 페이지 글자가 보이면 기다리지 않는다.
+    // REGRESSION-FREEZE[hanjin-list-wait-diag-1208]: 목록도 상세·메인과 같이 같은 화면에서 한 번 더 확인한다 —
+    // 이미 받은 목록 응답이 기록에 있으면 그것으로 확인, 없으면 차단 글자가 아닐 때만 같은 화면에서 기존 추가 대기(MOUNT_EXTRA_WAIT_MS) 1번(새로고침·재요청 없음) — manifest
+    if (!ready && kind === 'list') {
+      const seen = net.some((r) => r.path === LIST_READY_RESPONSE_PATH && r.method === 'POST' && r.status === 200)
+      if (seen) {
+        ready = true
+        tick('목록 응답이 이미 기록에 있음 — 확인')
+      } else {
+        const head = `${await p.title().catch(() => '')}\n${(await bodyText(p).catch(() => '')).slice(0, 4000)}`
+        if (!looksLikeBlockPage(head)) {
+          noteDiag(`list_reply_missing: ${LIST_READY_RESPONSE_PATH} 응답 없음, 같은 화면에서 ${MOUNT_EXTRA_WAIT_MS}ms 더 기다림`)
+          ready = await p
+            .waitForResponse(isListReply, { timeout: MOUNT_EXTRA_WAIT_MS })
+            .then(() => true)
+            .catch(() => false)
+          if (!ready) ready = net.some((r) => r.path === LIST_READY_RESPONSE_PATH && r.method === 'POST' && r.status === 200)
+          tick(`추가 대기 후 목록 응답 ${ready ? '받음' : '못 받음'}`)
+          throwIfStopped()
+        }
+      }
+    }
     if (!ready && (kind === 'main' || kind === 'detail')) {
       const html = await p.content().catch(() => '')
       const notMounted = isAppNotMounted(html)
@@ -599,7 +647,7 @@ export function createHanjintourScreenSession(deps: ScreenSessionDeps = {}) {
     const url = hanjintourDetailUrl(opts.gdsNo, opts.evtNo, opts.dspCtgNo)
     assertHanjintravelUrl(url)
     net = []
-    diag.length = 0 // 진단은 상품마다 따로(막힘 저장 json 에 그 상품 화면 것만)
+    resetScreenRecord() // 진단은 상품마다 따로(막힘 저장 json 에 그 상품 화면 것만)
     const log: string[] = []
     const failures: string[] = []
     const raw: HanjintourScreenRaw = {
