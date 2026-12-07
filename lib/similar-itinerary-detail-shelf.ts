@@ -171,6 +171,23 @@ const shelfSelect = {
   },
 } as const
 
+/** 후보 거르기용 가벼운 칸(장소·공급사·종류·코드·제목·일수) — detail-speed-similar-shelf-1208 */
+const shelfLightSelect = {
+  id: true,
+  slug: true,
+  originCode: true,
+  title: true,
+  duration: true,
+  tripNights: true,
+  tripDays: true,
+  primaryDestination: true,
+  destination: true,
+  listingKind: true,
+  productType: true,
+  originSource: true,
+  itineraryDays: { select: { day: true }, orderBy: { day: 'asc' as const }, take: 10 },
+} as const
+
 type ShelfRow = {
   id: string
   slug: string | null
@@ -543,7 +560,9 @@ export async function loadSimilarItineraryDetailShelf(input: {
 
   const placeTerms = comparePlaceDbSearchTerms(place)
   if (placeTerms.length === 0) return null
-  const products = (await prisma.product.findMany({
+  // REGRESSION-FREEZE[detail-speed-similar-shelf-1208]: 사장님 2026-12-08 00:19 「페이지 반응속도로도 3초대 이상으로 느리다」 —
+  // 후보 400개는 거르는 데 쓰는 가벼운 칸만 먼저 읽고(rawMeta·출발 160·가격 등 무거운 칸 제외), 고른 상품만 무거운 칸을 다시 읽는다. 결과는 같다 — manifest
+  const lightRows = (await prisma.product.findMany({
     where: {
       registrationStatus: 'registered',
       travelScope: 'overseas',
@@ -557,20 +576,14 @@ export async function loadSimilarItineraryDetailShelf(input: {
       departures: { some: { departureDate: { gte: departureSince } } },
     },
     take: 400,
-    select: {
-      ...shelfSelect,
-      departures: {
-        ...shelfSelect.departures,
-        where: { departureDate: { gte: departureSince } },
-      },
-    },
-  })) as ShelfRow[]
+    select: shelfLightSelect,
+  })) as unknown as ShelfRow[]
 
   const anchorLen = lengthInput(anchor)
   const anchorSupplier = normalizeSupplierOrigin(anchor.originSource)
   const anchorCode = productCodeStem(anchor.originCode)
   const anchorTitleKey = similarGroupTitleKey(anchor.title)
-  const related = products.filter((p) => {
+  const related = lightRows.filter((p) => {
     const peerPlace = resolveComparePlaceCluster({
       primaryDestination: p.primaryDestination,
       destination: p.destination,
@@ -589,7 +602,23 @@ export async function loadSimilarItineraryDetailShelf(input: {
     row,
     relation: similarTripLengthRelation(anchorLen, lengthInput(row)),
   }))
-  const picked = selectSimilarDetailPeers(withRelation.filter((x) => x.relation !== 'far'))
+  const pickedLight = selectSimilarDetailPeers(withRelation.filter((x) => x.relation !== 'far'))
+  if (pickedLight.items.length === 0) return null
+  const heavyRows = (await prisma.product.findMany({
+    where: { id: { in: pickedLight.items.map((x) => x.row.id) } },
+    select: {
+      ...shelfSelect,
+      departures: {
+        ...shelfSelect.departures,
+        where: { departureDate: { gte: departureSince } },
+      },
+    },
+  })) as ShelfRow[]
+  const heavyById = new Map(heavyRows.map((r) => [r.id, r]))
+  const picked = {
+    ...pickedLight,
+    items: pickedLight.items.filter((x) => heavyById.has(x.row.id)).map((x) => ({ ...x, row: heavyById.get(x.row.id)! })),
+  }
   if (picked.items.length === 0) return null
 
   const weekRows = new Map(

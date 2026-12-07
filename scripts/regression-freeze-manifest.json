@@ -38058,6 +38058,63 @@
           ]
         }
       ]
+    },
+    {
+      "id": "detail-speed-images-1208",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "상품 상세 속도: Ncloud 원본 불변, 보여 주는 크기만 /_next/image srcset(q90, 허용 폭), 히어로는 지금+다음 1장만·첫 장 priority, 일차 사진 로딩 자리 배경색",
+      "checks": [
+        {
+          "file": "lib/responsive-image-srcset.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[detail-speed-images-1208]",
+            "NCLOUD_DETAIL_SRCSET_QUALITY = 90"
+          ]
+        },
+        {
+          "file": "app/components/detail/ProductHeroCarousel.tsx",
+          "mustInclude": [
+            "REGRESSION-FREEZE[detail-speed-images-1208]",
+            "!mounted.has(i) ? null :",
+            "priority={i === 0}"
+          ]
+        },
+        {
+          "file": "app/components/SafeImage.tsx",
+          "mustInclude": [
+            "responsiveNcloud",
+            "ncloudOptimizedSrcSet("
+          ]
+        },
+        {
+          "file": "components/itinerary/ScheduleDayItineraryBlocks.tsx",
+          "mustInclude": [
+            "detail-speed-images-1208",
+            "responsiveNcloud"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "detail-speed-similar-shelf-1208",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "비슷한 일정 비교: 후보 400개는 가벼운 칸만 먼저, 무거운 칸(rawMeta·출발·가격)은 고른 상품만 다시 읽음(결과 동일)",
+      "checks": [
+        {
+          "file": "lib/similar-itinerary-detail-shelf.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[detail-speed-similar-shelf-1208]",
+            "select: shelfLightSelect",
+            "where: { id: { in: pickedLight.items.map((x) => x.row.id) } }"
+          ]
+        }
+      ]
     }
   ],
   "vitestSuites": [

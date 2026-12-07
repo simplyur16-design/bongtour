@@ -137,10 +137,24 @@ export default function ProductHeroCarousel({
   ])
 
   const [index, setIndex] = useState(0)
+  // REGRESSION-FREEZE[detail-speed-images-1208]: 사장님 2026-12-08 00:19 「한번에 사진불러오니 … 느리다」 — 지금 슬라이드와 다음 1장만 붙이고, 나머지는 차례가 올 때 붙인다(한 번 붙인 건 유지) — manifest
+  const [mounted, setMounted] = useState<ReadonlySet<number>>(() => new Set([0, 1]))
 
   useEffect(() => {
     setIndex(0)
+    setMounted(new Set([0, 1]))
   }, [slides.length])
+
+  useEffect(() => {
+    setMounted((prev) => {
+      const nextIdx = slides.length ? (index + 1) % slides.length : 0
+      if (prev.has(index) && prev.has(nextIdx)) return prev
+      const n = new Set(prev)
+      n.add(index)
+      n.add(nextIdx)
+      return n
+    })
+  }, [index, slides.length])
 
   useEffect(() => {
     warnLegacyGeminiUploadPath(heroUrl, 'ProductHeroCarousel.heroUrl')
@@ -178,7 +192,7 @@ export default function ProductHeroCarousel({
       className={`relative overflow-hidden ${fillParent ? 'bg-bt-title' : 'rounded-2xl border border-bt-border-strong bg-bt-title shadow-lg'} ${className}`}
     >
       <div className={fillParent ? 'relative h-full min-h-[280px] w-full' : 'relative aspect-[16/10] w-full'}>
-        {slides.map((s, i) => (
+        {slides.map((s, i) => !mounted.has(i) ? null : (
           <SafeImage
             key={s.src + i}
             src={s.src}
@@ -191,6 +205,7 @@ export default function ProductHeroCarousel({
             sizes="(max-width: 1024px) 100vw, min(896px, 100vw)"
             loading={i === 0 ? 'eager' : 'lazy'}
             priority={i === 0}
+            responsiveNcloud
           />
         ))}
         <PublicImageBottomOverlay
