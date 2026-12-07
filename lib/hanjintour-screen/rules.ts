@@ -183,6 +183,12 @@ export const READY_WAIT_MS = 30_000
  * 차단 페이지 글자·403·429·5xx 판정과 즉시 멈춤은 이 기다림과 무관하게 그대로다.
  */
 export const MOUNT_EXTRA_WAIT_MS = 30_000
+/**
+ * REGRESSION-FREEZE[hanjin-list-wait-diag-1208]: 멈춘 화면 기록 상한 — 화면마다 새로 센다(대기·요청과 무관한 기록 줄 수일 뿐).
+ * 넘으면 버린 줄 수를 남긴다. 네트워크 기록은 주소(호스트+경로)·상태·시각·종류만 — manifest
+ */
+export const DIAG_LINES_PER_SCREEN = 200
+export const SCREEN_NET_ROWS_PER_SCREEN = 400
 /** 서버가 준 뼈대 HTML 인지: <div id="__nuxt"> 안에 요소가 하나도 없고 주석(<!---->)뿐 */
 export function isAppNotMounted(html: string | null | undefined): boolean {
   return /<div id="__nuxt"[^>]*>\s*(?:<!--[\s\S]*?-->\s*)*<\/div>/.test(String(html ?? ''))
