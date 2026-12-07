@@ -23,7 +23,7 @@ import json
 import random
 import re
 import sys
-from urllib.parse import quote
+from urllib.parse import quote, urljoin, urlparse
 
 from .menu_label import pick_kyowontour_mega_menu_label
 
@@ -256,9 +256,75 @@ async def _click_label(page, word: str) -> bool:
     return False
 
 
+_MENU_HREF_OK = re.compile(r"goods|menuCode|list|List|pkg", re.I)
+
+
+def _menu_list_url(href: str) -> str:
+    # 메뉴 <a href>를 목록 주소로 바꾼다. 기준은 lib/register-listing-discover-kyowontour.ts buildKyowontourListUrl 의 HOME(www.kyowontour.com).
+    # 사이트 메뉴가 준 주소만 쓴다(주소를 지어내지 않음). 다른 도메인·빈 값·javascript 는 빈 문자열.
+    h = (href or "").strip()
+    if not h or h == "#" or h.lower().startswith("javascript") or not _MENU_HREF_OK.search(h):
+        return ""
+    full = urljoin(HOME, h)
+    host = (urlparse(full).hostname or "").lower()
+    if host != urlparse(HOME).hostname:
+        return ""
+    return full
+
+
+async def _open_mega_menu_country_direct(page, lab: str) -> bool:
+    # 메뉴 글자의 href를 읽어 목록 주소를 바로 연다(클릭 이동은 본문이 빈 화면으로 오는 일이 있어 12/7 확인).
+    # 열리지 않거나 본문이 비면 False → 호출자가 기존 클릭 흐름으로 대체한다.
+    try:
+        raw = await page.evaluate(
+            """(lab) => {
+              const want = (lab || '').replace(/\\s+/g, '');
+              const as = [...document.querySelectorAll('a[href]')];
+              const ok = (a) => {
+                const t = (a.textContent || '').replace(/\\s+/g, ' ').trim();
+                const compact = t.replace(/\\s+/g, '');
+                if (t !== lab && compact !== want) return false;
+                if (compact.length > 22) return false;
+                const h = a.getAttribute('href') || '';
+                if (!h || h === '#' || h.toLowerCase().startsWith('javascript')) return false;
+                return /goods|menuCode|list|List|pkg/i.test(h);
+              };
+              const el = as.find(ok);
+              return el ? (el.getAttribute('href') || '') : '';
+            }""",
+            lab,
+        )
+    except Exception as e:
+        print(f"[listing-discover-kyowontour] menu-direct href-fail {e}", file=sys.stderr)
+        return False
+    url = _menu_list_url(str(raw or ""))
+    if not url:
+        print(f"[listing-discover-kyowontour] menu-direct no-url lab={lab}", file=sys.stderr)
+        return False
+    try:
+        await page.goto(url, wait_until="domcontentloaded", timeout=GOTO_TIMEOUT_MS)
+    except Exception as e:
+        print(f"[listing-discover-kyowontour] menu-direct goto-fail {type(e).__name__}", file=sys.stderr)
+        return False
+    await page.wait_for_timeout(SETTLE_MS)
+    try:
+        body_len = int(await page.evaluate("() => (document.body ? document.body.innerText.length : 0)") or 0)
+    except Exception:
+        body_len = 0
+    left_home = (page.url or "").rstrip("/") != HOME.rstrip("/")
+    print(
+        f"[listing-discover-kyowontour] menu-direct lab={lab} url={page.url} left_home={left_home} body={body_len}",
+        file=sys.stderr,
+    )
+    return left_home and body_len >= 200
+
+
 async def _click_mega_menu_country(page, lab: str) -> bool:
     # 메가메뉴 나라 글자의 <a href>를 눌러 목록으로 들어간다. 홈에 남으면 실패.
     # REGRESSION-FREEZE[register-listing-discover-kyowontour-menu-navigate]: 나라 클릭 후 홈이면 안 됨 — manifest
+    # 1순위: 메뉴 href 직접 열기. 실패하면 아래 기존 클릭 흐름(대체 경로)으로 간다.
+    if await _open_mega_menu_country_direct(page, lab):
+        return True
     href = ""
     try:
         dump = await page.evaluate(
