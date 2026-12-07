@@ -20,16 +20,16 @@ const BUCKET_TO_MEGA_TAB: Partial<Record<OverseasDisplayBucketId, string>> = {
 
 /**
  * browse·허브 카탈로그 — 메가메뉴 대분류 탭 id (트리 매칭 보정 포함).
- * 스포츠 테마 태그가 있으면 `sports_theme`만 반환해 지리 탭과 분리한다.
+ * 스포츠 테마 상품도 지리(대륙) 탭 id를 그대로 받는다 — 대륙·나라·도시 목록과 테마여행 탭 양쪽에 나온다
+ * (사장님 2026-12-07 20:48 "테마를 왜 빼니?"). 테마여행 탭은 `sportsThemeTags`로 거르므로 탭 id에 의존하지 않는다.
+ * `sportsThemeTags` 인자는 호출부 호환용으로만 남긴다(결과에 영향 없음).
  */
 export function resolveBrowseMegaRegionTabIdForBrowse(
   product: OverseasProductMatchInput,
   match: MatchProductToOverseasNodeResult | null,
   overseasBucket: OverseasDisplayBucketId,
-  sportsThemeTags: readonly string[] | null | undefined,
+  _sportsThemeTags?: readonly string[] | null | undefined,
 ): string | null {
-  if (sportsThemeTags && sportsThemeTags.length > 0) return 'sports_theme'
-
   const haystack = buildOverseasProductMatchHaystack(product)
   if (RE_GUAM_SAIPAN_TRAVEL.test(haystack) && match?.countryKey !== 'hawaii') {
     return 'oceania'

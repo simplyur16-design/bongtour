@@ -25,10 +25,10 @@ export function itemBelongsToMegaRegionTab(item: ResultItem, regionTab: string):
   const tab = regionTab.trim()
   if (!tab || !isMegaRegionCityGroupTabId(tab)) return false
 
-  if ((item.sportsThemeTags?.length ?? 0) > 0) return false
-
+  // 테마 상품도 지리 탭에 포함한다(2026-12-07 사장님 "테마를 왜 빼니?"). 테마여행 탭은 sportsThemeTags로 따로 거른다.
+  // 옛 캐시 카드(탭 id가 'sports_theme')는 지리 탭 정보가 없으므로 overseasBucket 으로 판단한다.
   const itemTab = (item.browseMegaRegionTabId ?? '').trim()
-  if (itemTab) return itemTab === tab
+  if (itemTab && itemTab !== 'sports_theme') return itemTab === tab
 
   const bucket = item.overseasBucket
   if (!bucket) return false
