@@ -4,7 +4,7 @@
  * REGRESSION-FREEZE[fit-gemini-recommended-itinerary-1101]: 일차 수·빈 일차·금지어 검사 — manifest
  */
 import type { FitItineraryGeminiResponse } from '@/lib/fit-itinerary-gemini-parse'
-import { checkBongtourFreeDayText } from '@/lib/bongtour-free-day-postcheck'
+import { checkBongtourFreeDayFormat, checkBongtourFreeDayText } from '@/lib/bongtour-free-day-postcheck'
 import { buildFitDayRouteText } from '@/lib/fit-itinerary-pick-day-image-keyword'
 import { isBrokenRegisterFitScheduleDescription } from '@/lib/register-pre-photo-guards'
 
@@ -58,6 +58,8 @@ export function validateFitItineraryGeminiDays(
     for (const iss of checkBongtourFreeDayText('summary', probe, { hotelKnown: opts.hotelKnown === true })) {
       if (iss.kind === 'banned_word' || iss.kind === 'number') issues.push(`day${i}_${iss.kind}`)
     }
+    // 사장님 2026-12-07 22:30: 3~4문장·시각/가격 없음·목록 기호 없음 — 걸리면 저장하지 않는다(다시 부르지 않음)
+    for (const iss of checkBongtourFreeDayFormat('summary', summary)) issues.push(`day${i}_${iss.kind}`)
   }
   return { ok: issues.length === 0, issues }
 }

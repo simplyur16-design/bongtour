@@ -44,10 +44,6 @@ const FIT_ITINERARY_MAX_OUTPUT_TOKENS = Math.max(
   4096,
   Number(process.env.FIT_ITINERARY_MAX_OUTPUT_TOKENS) || 16384,
 )
-const FIT_ITINERARY_MAX_OUTPUT_TOKENS_RETRY = Math.max(
-  FIT_ITINERARY_MAX_OUTPUT_TOKENS,
-  Number(process.env.FIT_ITINERARY_MAX_OUTPUT_TOKENS_RETRY) || 32768,
-)
 
 const countryCodeMap: Record<string, string> = {
   taiwan: 'TW',
@@ -154,7 +150,7 @@ ${PLACE_NAME_SPELLING_PROMPT_RULE}
     {
       "dayNumber": 1,
       "title": "그날 대표 장소가 들어간 짧은 제목",
-      "summary": "3~4문장, 동선 순서, 장소마다 이유 한두 마디, 숫자·단정어 없음",
+      "summary": "3~4문장: 그날 머무는 도시에서 가봐야 할 곳 2~3곳(동선 순서, 이유 한두 마디)과 먹어볼 것 한 가지. 시간표·목록·가격·숫자·단정어 없음",
       "dayCityKey": "${p.cityKey}",
       "activities": [
         { "order": 1, "category": "attraction", "title": "...", "description": "한 문장, 숫자 없음", "location": "한글명 (English name)", "startTime": null, "durationMinutes": null, "estimatedCostKrw": null, "estimatedCostNote": null, "transportMode": "지하철", "transportDuration": null }
@@ -323,7 +319,7 @@ export async function generateFitItineraryGeminiResponse(
   logLabel: string,
 ): Promise<GeminiGenerateResult> {
   const model = fitItineraryModelName()
-  let geminiResult = await generateGeminiText({
+  const geminiResult = await generateGeminiText({
     model,
     prompt,
     temperature: 0.7,
@@ -333,25 +329,9 @@ export async function generateFitItineraryGeminiResponse(
     parseFitItineraryGeminiJson(geminiResult.text, logLabel)
     return geminiResult
   } catch (firstError) {
-    const shouldRetry =
-      geminiResult.finishReason === 'MAX_TOKENS' ||
-      (geminiResult.text.length > 0 && !geminiResult.text.trimEnd().endsWith('}'))
-    if (!shouldRetry) {
-      logGeminiRawFailure(logLabel, geminiResult, firstError)
-      throw firstError
-    }
+    // 재호출 없음(상품당 1회) — 잘린 JSON 도 저장하지 않고 호출부가 사유를 남긴다
     logGeminiRawFailure(logLabel, geminiResult, firstError)
-    console.warn(
-      `[fit-itinerary-generate] retry label=${logLabel} reason=${geminiResult.finishReason ?? 'truncated_json'} tokens=${FIT_ITINERARY_MAX_OUTPUT_TOKENS_RETRY}`,
-    )
-    geminiResult = await generateGeminiText({
-      model,
-      prompt,
-      temperature: 0.7,
-      maxOutputTokens: FIT_ITINERARY_MAX_OUTPUT_TOKENS_RETRY,
-    })
-    parseFitItineraryGeminiJson(geminiResult.text, logLabel)
-    return geminiResult
+    throw firstError
   }
 }
 
@@ -523,7 +503,8 @@ function errMsg(e: unknown): string {
   return (e instanceof Error ? e.message : String(e ?? '')).replace(/key=[^&\s]+/gi, 'key=[redacted]').slice(0, 240)
 }
 
-const FIT_ITINERARY_GENERATE_ATTEMPTS = 2
+/** 상품당 Gemini 1회 — 재호출 없음(사장님 2026-12-07 22:2x: 형식·검사에 걸리면 저장하지 않고 빈 칸, 다음 정기 백필이 판단) */
+const FIT_ITINERARY_GENERATE_ATTEMPTS = 1
 
 export async function generateFitItineraryForProduct(
   productId: string,

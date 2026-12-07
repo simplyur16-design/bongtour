@@ -384,7 +384,7 @@ Duration:
 
 Write recommendedRoute as Korean place names in visit order joined by " - ". Keep ONE area (zone) per day — do not mix two districts that need a train ride between them.
 Write title as "추천일정 반나절 · 장소1·장소2" or "추천일정 1day · 장소1·장소2" — keep the leading "추천일정 반나절/1day" exactly (code uses it), then the day's 1-2 main places joined by "·" with no spaces around that middle dot.
-Write summary in Korean, 3-4 sentences in visit order, as a Bongtour travel manager recommending directly to a customer ("저라면 …", "~해 보세요", "~하시면 편해요"). One short reason per place.
+Write summary in Korean, 3-4 sentences: the places worth visiting in that stay city (visit order) AND one thing worth eating there (generic dish/snack/market food, no invented shop names), as a Bongtour travel manager recommending directly to a customer ("저라면 …", "~해 보세요", "~하시면 편해요"). One short reason per place.
 Summary/route/places rules:
 - No numbers at all (no prices, fees, times, durations, distances, counts). Never invent prices.
 - Banned words: 최저가, 무조건, 최고, 유명, 제일, 가장, 빠질 수 없는, 피로가 싹, 인기 있는, 꼭 가야.
@@ -409,7 +409,7 @@ Free-leisure days to fill:
 ${lines.join('\n')}
 
 Return JSON only:
-{"schedule":[{"day":6,"stayCity":"Abu Dhabi","duration":"1day","title":"추천일정 1day · 페라리 월드·씨월드","recommendedRoute":"야스아일랜드 - 페라리 월드 - 씨월드","summary":"저라면 아침에 야스아일랜드로 넘어가 하루를 시작합니다. 페라리 월드에서는 실내라 더위 걱정 없이 놀이기구를 즐기시면 돼요. 오후에는 씨월드로 옮겨 바다 동물 전시를 천천히 구경해 보세요. 두 곳이 같은 섬 안이라 동선이 단순해서 편해요.","imageKeyword":"Ferrari World","imageKeyword2":"SeaWorld Abu Dhabi"}]}`
+{"schedule":[{"day":6,"stayCity":"Abu Dhabi","duration":"1day","title":"추천일정 1day · 페라리 월드·씨월드","recommendedRoute":"야스아일랜드 - 페라리 월드 - 씨월드","summary":"저라면 아침에 야스아일랜드로 넘어가 하루를 시작합니다. 페라리 월드에서는 실내라 더위 걱정 없이 놀이기구를 즐기시면 돼요. 점심은 섬 안 푸드코트에서 현지식으로 가볍게 드셔 보세요. 씨월드까지 이어 가도 같은 섬 안이라 동선이 단순해서 편해요.","imageKeyword":"Ferrari World","imageKeyword2":"SeaWorld Abu Dhabi"}]}`
 }
 
 export type GeminiFreeLeisureDayFill = {

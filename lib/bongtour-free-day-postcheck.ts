@@ -20,6 +20,9 @@ const FREE_DAY_LODGE_RE = /숙소|호텔/u
 const FREE_DAY_NEAR_RE = /가까운|가깝|근처|바로\s*옆|바로\s*앞|코앞|걸어서\s*금방/u
 
 export type BongtourFreeDayPostcheckIssue =
+  | { kind: 'sentence_count'; field: string; match: string }
+  | { kind: 'list_marker'; field: string; match: string }
+  | { kind: 'time_or_price'; field: string; match: string }
   | { kind: 'number'; field: string; match: string }
   | { kind: 'banned_word'; field: string; match: string }
   | { kind: 'lodging_near_unknown_hotel'; field: string; match: string }
@@ -30,6 +33,30 @@ export type BongtourFreeDayPostcheckInput = {
   summary?: string | null
   /** 호텔 주소·위치를 알 때만 true. 패키지 자유일정은 주소가 없으므로 기본 false */
   hotelKnown?: boolean
+}
+
+/** 목록 기호: 줄 머리의 글머리·번호, 또는 ' · ' ' - ' ' / ' 로 장소를 늘어놓은 모양 */
+const FREE_DAY_LIST_MARKER_RE = /(?:^|\n)\s*(?:[-•·*▶▷■□◆◇●○]|\d{1,2}[.)]|[①-⑩])\s|\S\s[·•]\s\S[^.!?。]*\s[·•]\s\S|\S\s-\s\S[^.!?。]*\s-\s\S/u
+/** 시각 표현(우리말 수 + 시/분 포함 — 아라비아 숫자는 number 검사가 따로 잡는다) */
+const FREE_DAY_TIME_RE = /(?:오전|오후|새벽|저녁|밤)\s*(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두)\s*시|(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두)\s*시(?!간)|시\s*반|[0-9０-９]\s*(?:시|분|:)|[0-9０-９]{1,2}:[0-9０-９]{2}/u
+/** 가격·통화 표현 */
+const FREE_DAY_PRICE_RE = /입장료|요금|가격|할인|무료|유료|최저가|[€$₩￦¥£]|(?:[0-9０-９]|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|스물|서른|십|이십|삼십|백|천|만)\s*(?:원|엔|달러|유로|바트|페소|위안|루피)/u
+
+/**
+ * 추천일정 형식 검사(사장님 2026-12-07 22:30: 자유일정은 추천일정, 가봐야 할 곳·먹어볼 것을 3~4문장).
+ * 문장 수 3~4개, 시각·가격·통화 표현 없음, 목록 기호 없음. 검사만 한다(고치지 않고, 걸리면 호출부가 저장하지 않으며 다시 부르지 않는다).
+ */
+export function checkBongtourFreeDayFormat(field: string, raw: string | null | undefined): BongtourFreeDayPostcheckIssue[] {
+  const text = String(raw ?? '').trim()
+  if (!text) return []
+  const issues: BongtourFreeDayPostcheckIssue[] = []
+  const n = splitSentences(text).length
+  if (n < 3 || n > 4) issues.push({ kind: 'sentence_count', field, match: `${n}문장` })
+  const lm = FREE_DAY_LIST_MARKER_RE.exec(text)
+  if (lm) issues.push({ kind: 'list_marker', field, match: lm[0].trim().slice(0, 30) })
+  const tm = FREE_DAY_TIME_RE.exec(text) ?? FREE_DAY_PRICE_RE.exec(text)
+  if (tm) issues.push({ kind: 'time_or_price', field, match: tm[0].slice(0, 20) })
+  return issues
 }
 
 function splitSentences(t: string): string[] {
@@ -90,6 +117,7 @@ export function postcheckBongtourFreeDayItinerary(input: BongtourFreeDayPostchec
     ...checkBongtourFreeDayText('title', input.title, { hotelKnown, isTitle: true }),
     ...checkBongtourFreeDayText('recommendedRoute', input.recommendedRoute, { hotelKnown }),
     ...checkBongtourFreeDayText('summary', input.summary, { hotelKnown }),
+    ...checkBongtourFreeDayFormat('summary', input.summary),
   ]
   return { ok: issues.length === 0, issues }
 }
