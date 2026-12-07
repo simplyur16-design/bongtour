@@ -25,7 +25,7 @@ import { computeDepartureSlotKeyFromDate } from '@/lib/departure-slot-key'
 import { recomputeProductDepartureCacheSafe } from '@/lib/product-departure-cache'
 import { registerGeoTagSyncOpts, resolveMegaMenuGeoForRegister } from '@/lib/register-resolve-mega-menu-geo'
 import { fireFitItineraryGenerationAfterRegisterSerial } from '@/lib/fit-itinerary-register-hook'
-import { buildRegisterParse2Geo, departureFieldsFromParse2, listingWriteFieldsKeepExisting, registerListingMetaFromParse2 } from '@/lib/register-parse2-geo'
+import { buildRegisterParse2Geo, departureFieldsFromParse2, fireRegisterDayTextsAfterRegister, listingWriteFieldsKeepExisting, registerListingMetaFromParse2 } from '@/lib/register-parse2-geo'
 import { syncProductGeoTagsForRegister } from '@/lib/sync-product-geo-tags'
 import { detectDomesticKoreaProductWriteData } from '@/lib/register-ingest-reject-domestic-korea'
 import {
@@ -401,6 +401,8 @@ export async function applyHanjintourPendingPlan(
       parse2.listingMeta.writeFields.productType ?? null,
       parse2.listingMeta.writeFields.listingKind ?? null,
     )
+    // REGISTER day text: 일정 요약·추천일정도 다른 6곳과 같은 공통 경로(register-parse2-geo)
+    void fireRegisterDayTextsAfterRegister(product.id)
   }
 
   return { ok: true, productId: product.id, registrationStatus: HANJINTOUR_PENDING_STATUS }

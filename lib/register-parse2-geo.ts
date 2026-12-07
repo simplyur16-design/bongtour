@@ -385,3 +385,61 @@ export async function applyParse2GeoTags(db: Db, productId: string, plan: Parse2
   if (newCity.length) res.cityInserted = (await db.productCityTag.createMany({ data: newCity.map((t, i) => ({ productId, ...t, isPrimary: hasPrimaryCity ? false : t.isPrimary, sortOrder: hasPrimaryCity ? haveCity.length + i : t.sortOrder })) })).count
   return res
 }
+
+// ---------------------------------------------------------------- 일차 글(일정 요약·추천일정) — 공통 등록 경로
+/**
+ * 등록 저장 직후 일차 글 생성(어느 공급사든 이 함수 하나). 사장님 2026-12-07 23:27 「제미나이로 샘플들처럼되게 만드는 코드」.
+ * 실제 규칙은 lib/register-day-text-gemini.ts(샘플 고정·대상 규칙·검사), 쓰기는 lib/register-day-text-persist.ts.
+ * Gemini 는 공급사가 아니라 간격 없음 · 동시 최대 3 · 상품당 1회 · 429/결제·한도 오류 나면 이후 전부 멈춤 · 키 없으면 아무것도 안 함.
+ * REGRESSION-FREEZE[register-day-text-gemini-1207]: 공통 등록 경로 훅 — manifest
+ */
+export const REGISTER_DAY_TEXT_MAX_CONCURRENCY = 3
+let dayTextRunning = 0
+const dayTextQueue: Array<() => void> = []
+let dayTextStopped: string | null = null
+
+export function registerDayTextStopped(): string | null {
+  return dayTextStopped
+}
+
+export function __resetRegisterDayTextForTest(): void {
+  dayTextRunning = 0
+  dayTextQueue.length = 0
+  dayTextStopped = null
+}
+
+export function fireRegisterDayTextsAfterRegister(
+  productId: string,
+  deps?: { run?: (productId: string) => Promise<{ status: string; reason?: string }> },
+): Promise<void> {
+  const id = String(productId ?? '').trim()
+  if (!id || dayTextStopped) return Promise.resolve()
+  if (!deps?.run && !(process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY ?? '').trim()) return Promise.resolve()
+  const run =
+    deps?.run ??
+    (async (pid: string) => {
+      const [{ prisma }, persist] = await Promise.all([import('@/lib/prisma'), import('@/lib/register-day-text-persist')])
+      return persist.runRegisterDayTextsForProduct(prisma, pid, persist.geminiDayTextGenerate)
+    })
+  return new Promise<void>((resolve) => {
+    const start = () => {
+      if (dayTextStopped) {
+        resolve()
+        return
+      }
+      dayTextRunning++
+      run(id)
+        .then((r) => {
+          if (r.status === 'stopped') dayTextStopped = r.reason ?? 'stopped'
+        })
+        .catch((err) => console.error('[register-day-text] failed', id, err))
+        .finally(() => {
+          dayTextRunning--
+          dayTextQueue.shift()?.()
+          resolve()
+        })
+    }
+    if (dayTextRunning < REGISTER_DAY_TEXT_MAX_CONCURRENCY) start()
+    else dayTextQueue.push(start)
+  })
+}

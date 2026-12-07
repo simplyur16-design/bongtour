@@ -149,3 +149,114 @@ describe('일차 표시 기준 — 등록 경로 출력이 같은 배치로 나�
     expect(checkDayDisplayStandard('package', days, null)).toEqual({ ok: true, issues: [] })
   })
 })
+
+// ---- 일차 글(일정 요약·추천일정) — 사장님 23:27 「제미나이로 샘플들처럼되게」: 샘플 고정·대상 규칙·모의 Gemini 응답으로 모습 확인
+import fewshotDayText from '@/lib/__fixtures__/register-day-text-fewshot-1207.json'
+import {
+  applyDayTextsToSchedule,
+  buildDayTextPrompt,
+  checkDayRecommendText,
+  checkDaySummaryText,
+  generateRegisterDayTexts,
+  planDayTextTargets,
+  type DayTextProduct,
+} from '@/lib/register-day-text-gemini'
+import { __resetRegisterDayTextForTest, fireRegisterDayTextsAfterRegister, registerDayTextStopped } from '@/lib/register-parse2-geo'
+
+describe('일차 글 — 샘플(12/7 이전 등록 상품)과 같은 모습, 어느 공급사든 같은 함수', () => {
+  const pkg = (): DayTextProduct => ({
+    title: '방콕 파타야 5일',
+    travelScope: 'overseas',
+    isFreeTravel: false,
+    countryLabel: '태국',
+    cityLabel: '방콕',
+    schedule: [
+      { day: 1, title: '인천 · 방콕', routeText: '인천 - 방콕', description: '인천에서 출발해 방콕에서 도착합니다. 방콕에서 첫날 일정을 이어갑니다. 첫날 리듬을 맞추며 일정을 이어갑니다.', hotelText: 'A호텔', supplierOriginal: { items: [{ title: '인천 출발', description: '방콕 수완나품 공항 도착 후 호텔 이동' }] } },
+      { day: 2, title: '왓아룬 · 딸랏너이', routeText: '방콕 - 왓아룬 - 딸랏너이', description: '아침에 왓아룬을 둘러봐요. 딸랏너이 골목에서 카페를 들르고 저녁은 현지식으로 드시면 됩니다.' },
+      { day: 3, title: '방콕 전일 자유일정', routeText: '방콕 - 자유일정', description: '숙박: A호텔 식사: 조식 호텔식' },
+    ],
+  })
+
+  it('샘플 파일은 12/7 이전 등록 상품(출처 productId)이고 샘플 글 자체가 기준을 통과한다', () => {
+    const all = [...fewshotDayText.summary, ...fewshotDayText.recommend]
+    expect(all.length).toBeGreaterThanOrEqual(3)
+    for (const s of all) {
+      expect(s.productId).toMatch(/^c[a-z0-9]{20,}$/)
+      expect(new Date(s.createdAt).getTime()).toBeLessThan(new Date('2026-12-07T00:00:00+09:00').getTime())
+    }
+    for (const s of fewshotDayText.summary) expect(checkDaySummaryText(s.text)).toEqual([])
+    for (const s of fewshotDayText.recommend) expect(checkDayRecommendText(s.text)).toEqual([])
+  })
+
+  it('대상: 일반 일차는 일정 요약(기준 미달만), 자유일정 일차만 추천일정, 국내는 0', () => {
+    expect(planDayTextTargets(pkg()).map((t) => [t.day, t.kind])).toEqual([
+      [1, 'summary'],
+      [3, 'recommend'],
+    ])
+    expect(planDayTextTargets({ ...pkg(), travelScope: 'domestic' })).toEqual([])
+    // 자유여행(에어텔)은 모든 일차가 추천일정
+    expect(planDayTextTargets({ ...pkg(), isFreeTravel: true }).every((t) => t.kind === 'recommend')).toBe(true)
+  })
+
+  it('프롬프트에 고정 샘플이 들어가고 가격은 없다; 모의 응답 → 기준 통과 글만 description 에, 기본일정 칸은 그대로', async () => {
+    const p = pkg()
+    const prompt = buildDayTextPrompt(p, planDayTextTargets(p))
+    for (const s of [...fewshotDayText.summary, ...fewshotDayText.recommend]) expect(prompt).toContain(s.text)
+    let calls = 0
+    const mock = async () => {
+      calls++
+      return JSON.stringify({
+        days: [
+          { day: 1, text: '인천에서 출발해 방콕 수완나품 공항에 도착해요. 호텔로 이동해 체크인한 뒤 편안하게 쉬시면 됩니다.' },
+          { day: 3, text: '저라면 아침에 왕궁 주변을 천천히 걸으며 하루를 시작합니다. 점심에는 차이나타운 야오와랏 거리에서 쌀국수와 망고 찹쌀밥을 먹어 보세요. 오후에는 아이콘시암에서 강변 풍경을 즐기는 것이 좋아요. 해가 지면 강가 야시장에서 꼬치구이를 맛보며 마무리하시면 좋습니다.' },
+        ],
+      })
+    }
+    const out = await generateRegisterDayTexts(p, mock)
+    expect(calls).toBe(1)
+    expect(out.status).toBe('generated')
+    if (out.status !== 'generated') return
+    expect(out.results.every((r) => r.ok)).toBe(true)
+    const { schedule, changedDays } = applyDayTextsToSchedule(p.schedule, out.results)
+    expect(changedDays).toEqual([1, 3])
+    expect(schedule[1]).toEqual(p.schedule[1])
+    expect(schedule[0].title).toBe(p.schedule[0].title)
+    expect(schedule[0].supplierOriginal).toEqual(p.schedule[0].supplierOriginal)
+    expect(schedule[0].hotelText).toBe('A호텔')
+  })
+
+  it('가격이 들어간 응답·형식 미달은 저장하지 않고, 429 는 멈춤(재시도 0)', async () => {
+    const p = pkg()
+    const bad = await generateRegisterDayTexts(p, async () =>
+      JSON.stringify({ days: [{ day: 1, text: '공항에 도착해요. 입장료 20,000원을 내고 호텔에 갑니다.' }, { day: 3, text: '자유롭게 쉬세요.' }] }),
+    )
+    expect(bad.status === 'generated' && bad.results.every((r) => !r.ok)).toBe(true)
+    let n = 0
+    const stop = await generateRegisterDayTexts(p, async () => {
+      n++
+      throw new Error('[429 Too Many Requests] Resource has been exhausted')
+    })
+    expect(stop.status).toBe('stopped')
+    expect(n).toBe(1)
+  })
+
+  it('등록 훅: 동시 최대 3, 멈춤 뒤에는 새 상품을 부르지 않는다', async () => {
+    __resetRegisterDayTextForTest()
+    let running = 0
+    let peak = 0
+    const run = async (id: string) => {
+      running++
+      peak = Math.max(peak, running)
+      await new Promise((r) => setTimeout(r, 5))
+      running--
+      return id === 'p3' ? { status: 'stopped', reason: '429' } : { status: 'generated' }
+    }
+    await Promise.all(['p1', 'p2', 'p3', 'p4', 'p5'].map((id) => fireRegisterDayTextsAfterRegister(id, { run })))
+    expect(peak).toBeLessThanOrEqual(3)
+    expect(registerDayTextStopped()).toBe('429')
+    let called = false
+    await fireRegisterDayTextsAfterRegister('p6', { run: async () => ((called = true), { status: 'generated' }) })
+    expect(called).toBe(false)
+    __resetRegisterDayTextForTest()
+  })
+})
