@@ -38227,6 +38227,74 @@
           ]
         }
       ]
+    },
+    {
+      "id": "detail-speed-stream-1208",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "사장님 2026-12-08 01:56 「속도는 세 가지 다 하고」 — 공개 상세는 비슷한 일정 묶음을 기다리지 않고 본문을 먼저 보내고 화면이 따로 받는다(상품별 10분 캐시, 같은 계산 함수). 단계별 시간은 환경변수 없이 숫자 표본만 비공개 저장소에 남긴다.",
+      "checks": [
+        {
+          "file": "app/products/[idOrSlug]/product-detail-view.tsx",
+          "mustInclude": [
+            "REGRESSION-FREEZE[detail-speed-stream-1208]",
+            "if (travelProduct.registrationStatus !== 'registered') {",
+            "recordDetailStageSample("
+          ]
+        },
+        {
+          "file": "app/components/detail/SimilarItineraryDetailShelf.tsx",
+          "mustInclude": [
+            "REGRESSION-FREEZE[detail-speed-stream-1208]",
+            "if (shelf === undefined && productId != null && String(productId)) {",
+            "/similar-shelf`"
+          ]
+        },
+        {
+          "file": "app/api/products/[id]/similar-shelf/route.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[detail-speed-stream-1208]",
+            "jsonWithLeakGuard(",
+            "loadSimilarItineraryDetailShelfCached(id)"
+          ]
+        },
+        {
+          "file": "lib/similar-itinerary-detail-shelf-cached.ts",
+          "mustInclude": [
+            "export const SIMILAR_SHELF_CACHE_SECONDS = 600",
+            "registrationStatus: 'registered'",
+            "return loadSimilarItineraryDetailShelf({"
+          ]
+        },
+        {
+          "file": "lib/product-detail-stage-timing.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[detail-speed-stream-1208]",
+            "uploadStorageObjectPrivate(",
+            "export const DETAIL_STAGE_TIMING_MAX_PER_WINDOW = 300"
+          ],
+          "mustNotInclude": [
+            "process.env",
+            "cookie",
+            "authorization"
+          ]
+        },
+        {
+          "file": "app/products/[idOrSlug]/product-detail-page-content.tsx",
+          "mustInclude": [
+            "REGRESSION-FREEZE[detail-speed-stream-1208]",
+            "kind: 'page',"
+          ]
+        },
+        {
+          "file": "components/itinerary/ItineraryViewPackageMain.tsx",
+          "mustInclude": [
+            "productId={product.id} />"
+          ]
+        }
+      ]
     }
   ],
   "vitestSuites": [
@@ -38942,6 +39010,17 @@
       "files": [
         "lib/hanjintour-screen/list-wait-diag-1208.test.ts",
         "lib/hanjintour-screen/collect.test.ts"
+      ]
+    },
+    {
+      "id": "detail-speed-stream-1208-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "상세 단계별 시간 표본(숫자만·상한·비공개 저장·저장소 없으면 쓰지 않음), 비슷한 일정 상품별 600초 캐시·등록 상품만",
+      "files": [
+        "lib/detail-speed-stream-1208.test.ts",
+        "lib/similar-itinerary-detail-shelf.test.ts"
       ]
     }
   ]

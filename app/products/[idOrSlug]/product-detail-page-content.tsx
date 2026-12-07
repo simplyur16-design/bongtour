@@ -1,3 +1,4 @@
+import { recordDetailStageSample } from '@/lib/product-detail-stage-timing'
 import { headers } from 'next/headers'
 import { connection } from 'next/server'
 import { notFound, permanentRedirect } from 'next/navigation'
@@ -57,6 +58,8 @@ async function productDetailPageInner(idOrSlug: string) {
   if (perfPage) resetProductDetailPerf()
   const t0 = perfPage ? Date.now() : 0
 
+  // REGRESSION-FREEZE[detail-speed-stream-1208]: 단계별 시간은 환경변수 없이 항상 표본으로 남긴다(숫자·상품 id만) — manifest
+  const stageT0 = Date.now()
   const tResolved = perfPage ? Date.now() : 0
   const { resolved, allowAdminDraft } = await resolveProductPageAccess(idOrSlug)
   const resolveMs = perfPage ? Date.now() - tResolved : 0
@@ -80,14 +83,17 @@ async function productDetailPageInner(idOrSlug: string) {
   }
 
   const productId = resolved.productId
+  const stageResolveMs = Date.now() - stageT0
   // 항공사 필터 데이터(예약가능 회차 id → 항공사) — 상세 행 로드와 병렬. 실패·데이터 없음 → null(필터 UI 없음)
   const airlineFilterDataPromise = allowAdminDraft
     ? Promise.resolve(null)
     : fetchAirlineFilterDataForProduct(productId).catch(() => null)
 
+  const stageProductT0 = Date.now()
   const tProduct = perfPage ? Date.now() : 0
   const { row: travelProduct, selectKind } = await loadProductDetailRowCached(productId, allowAdminDraft)
   const productMs = perfPage ? Date.now() - tProduct : 0
+  const stageProductMs = Date.now() - stageProductT0
 
   if (perfPage) {
     patchProductDetailPerf({ selectKind })
@@ -101,11 +107,13 @@ async function productDetailPageInner(idOrSlug: string) {
   const productType = resolved.productType ?? travelProduct.productType
   const isFitItinerary = isAirHotelFitItineraryProduct({ productType, listingKind })
   // slim DTO hit여도 에어텔은 fitMaster 필요 — payload miss 시 getOrBuild가 full row로 재빌드
+  const stageFitT0 = Date.now()
   const fitMaster =
     selectKind === 'slim' && !isFitItinerary
       ? null
       : await loadFitItineraryMasterForProduct(productId, productType, listingKind)
 
+  const stageFitMs = Date.now() - stageFitT0
   const userAgent = (await headers()).get('user-agent')
   const isMobile = isMobileUserAgent(userAgent)
 
@@ -113,6 +121,21 @@ async function productDetailPageInner(idOrSlug: string) {
   const airlineFilterData = isAirHotelProduct({ listingKind, productType: travelProduct.productType })
     ? null
     : await airlineFilterDataPromise
+  const stageAirlineWaitMs = Date.now() - stageFitT0 - stageFitMs
+  if (!allowAdminDraft) {
+    recordDetailStageSample({
+      kind: 'page',
+      key: productId,
+      ms: {
+        resolve: stageResolveMs,
+        product: stageProductMs,
+        fit: stageFitMs,
+        airlineWait: stageAirlineWaitMs,
+        beforeView: Date.now() - stageT0,
+      },
+      note: String(selectKind),
+    })
+  }
 
   const tView = perfPage ? Date.now() : 0
   const view = (
