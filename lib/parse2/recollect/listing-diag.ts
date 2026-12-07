@@ -9,7 +9,7 @@ export type ListingDiag = {
   /** 파이썬 시작(요청 보낸 때) ISO */
   startedAt: string
   exitCode: number | null
-  /** 마지막 stderr 한 줄(걸러진 것). 없으면 null */
+  /** 오류 표현이 있는 가장 최근 stderr 줄(없으면 마지막 줄), 걸러진 것. 없으면 null */
   stderrTail: string | null
   stages: ListingDiagStage[]
 }
@@ -18,7 +18,15 @@ const STAGE_RE = /^[a-z][a-z0-9_]{0,39}$/
 const ERR_RE = /^[A-Za-z0-9_]{1,40}$/
 const MAX_STAGES = 80
 
-/** stderr 마지막 비어 있지 않은 줄 → 주소(쿼리 포함)·쿠키/헤더형 값·긴 토큰을 지우고 200자로 자른다 */
+const ERROR_LINE_RE = /\b(?:error|exception|traceback|timeout|timed out|fail(?:ed|ure)?|no click|net::|denied|refused)\b/i
+/** 오류 줄을 고를 때 되짚어 보는 마지막 줄 수 */
+const ERROR_LOOKBACK_LINES = 60
+
+/**
+ * stderr 에서 남길 한 줄 고르기 → 주소(쿼리 포함)·쿠키/헤더형 값·긴 토큰을 지우고 200자로 자른다.
+ * 마지막 줄이 '슬롯 요약' 같은 정상 로그이면 원인이 안 보이므로, 뒤에서부터 오류·실패 표현이 있는 줄을 먼저 고르고
+ * 없을 때만 마지막 비어 있지 않은 줄을 쓴다.
+ */
 export function sanitizeStderrTail(stderr: string | null | undefined): string | null {
   const lines = String(stderr ?? '')
     .split(/\r?\n/)
@@ -26,11 +34,20 @@ export function sanitizeStderrTail(stderr: string | null | undefined): string | 
     .filter(Boolean)
   const last = lines[lines.length - 1]
   if (!last) return null
-  let t = last
+  const recent = lines.slice(-ERROR_LOOKBACK_LINES)
+  let pick = last
+  for (let i = recent.length - 1; i >= 0; i -= 1) {
+    if (ERROR_LINE_RE.test(recent[i]!)) {
+      pick = recent[i]!
+      break
+    }
+  }
+  let t = pick
   t = t.replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>)]*/gi, '<url>')
   t = t.replace(/\b(?:cookie|set-cookie|authorization|x-[a-z-]+|token|key|secret|password|session[a-z_]*)\b\s*[:=]\s*[^\s,;]+/gi, '$1=<hidden>')
   t = t.replace(/[?&][A-Za-z0-9_.-]+=[^\s&"']*/g, '?<q>')
-  t = t.replace(/[A-Za-z0-9+/_=-]{24,}/g, '<token>')
+  // 숫자가 하나라도 든 24자 이상 덩어리만 토큰으로 본다(로그 머리말 [listing-discover-kyowontour] 같은 글자뿐인 이름은 남긴다)
+  t = t.replace(/[A-Za-z0-9+/_=-]{24,}/g, (m) => (/\d/.test(m) ? '<token>' : m))
   t = t.replace(/\s+/g, ' ').trim()
   return t.slice(0, 200)
 }

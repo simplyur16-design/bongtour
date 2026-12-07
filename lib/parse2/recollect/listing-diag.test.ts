@@ -18,6 +18,21 @@ describe('목록 진단 값 정리', () => {
     expect(t).not.toMatch(/https?:|kyowontour\.com|tourCode|sid=|JSESSIONID|abcdef0123|zzz/i)
     expect(t.length).toBeLessThanOrEqual(200)
   })
+  it('마지막 줄이 정상 요약이어도 그 앞의 오류 줄을 고르고, 로그 머리말은 지우지 않으며 토큰만 지운다', () => {
+    const err = [
+      '[listing-discover-kyowontour] slot=a urls=0',
+      '[listing-discover-kyowontour] browse fail Page.goto: Timeout 48000ms exceeded. token=abcdef0123456789abcdef0123456789',
+      '[listing-discover-kyowontour] slot-end a urls=0',
+      '',
+    ].join('\n')
+    const t = sanitizeStderrTail(err)!
+    expect(t).toContain('[listing-discover-kyowontour] browse fail Page.goto: Timeout 48000ms exceeded')
+    expect(t).not.toMatch(/abcdef0123|slot-end/)
+    // 오류 줄이 없으면 마지막 줄
+    expect(sanitizeStderrTail('[x] a\n[x] slot-end b urls=2\n')).toBe('[x] slot-end b urls=2')
+    // 숫자 든 긴 덩어리는 토큰
+    expect(sanitizeStderrTail('[x] fail a1b2c3d4e5f6a1b2c3d4e5f6a1b2')).toBe('[x] fail <token>')
+  })
   it('stderr 가 비면 null, 마지막 한 줄만 쓴다', () => {
     expect(sanitizeStderrTail('')).toBeNull()
     expect(sanitizeStderrTail('a\nb\n\n')).toBe('b')
