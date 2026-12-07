@@ -145,7 +145,7 @@ function applySupplierScheduleImageKeywordFallback(
   switch (supplier) {
     case 'hanatour':
       // 하나투어: 일정 원문 장소(supplierOriginal.items·routeText)에서만 — 상품명·제목·설명·LLM 키워드 미사용 (lib/parse2/common/keywords.ts)
-      return applyItineraryPlaceKeywordsToRows(supplierRows as unknown as Parameters<typeof applyItineraryPlaceKeywordsToRows>[0], { rawRouteTextByDay: opts.rawRouteTextByDay ?? null, optionalTourNames: opts.optionalTourNames ?? null, productDestination: dest }) as unknown as RegisterScheduleRouteTextKeywordRow[]
+      return applyItineraryPlaceKeywordsToRows(supplierRows as unknown as Parameters<typeof applyItineraryPlaceKeywordsToRows>[0], { rawRouteTextByDay: opts.rawRouteTextByDay ?? null }) as unknown as RegisterScheduleRouteTextKeywordRow[]
     case 'modetour':
       return applyModetourScheduleImageKeywordsToRows(supplierRows, { productDestination: dest }) as RegisterScheduleRouteTextKeywordRow[]
     case 'ybtour':

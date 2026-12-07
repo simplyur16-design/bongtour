@@ -15929,16 +15929,21 @@
           "file": "lib/parse2/common/free-day-keyword.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[hanatour-register-kk-live-gate]",
-            "pickFreeDayExampleImageKeyword",
-            "isFreeLeisureDayText",
-            "scoreOptionalTourNameForExampleKeyword"
+            "isFreeLeisureDayText"
+          ],
+          "mustNotInclude": [
+            "optionalTourNames",
+            "pickFreeDayExampleImageKeyword"
           ]
         },
         {
           "file": "lib/parse2/common/register-keywords.ts",
           "mustInclude": [
-            "pickFreeDayExampleImageKeyword",
-            "optionalTourNames"
+            "assignDayKeywords"
+          ],
+          "mustNotInclude": [
+            "optionalTourNames",
+            "pickFreeDayExampleImageKeyword"
           ]
         },
         {

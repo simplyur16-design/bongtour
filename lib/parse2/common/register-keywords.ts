@@ -10,7 +10,6 @@
 import { val, why, type RawRef } from './spec'
 import { extractDayPlaces, placeCountryLabel, placeCountryOf, type PlaceItem } from './places'
 import { assignDayKeywords } from './keywords'
-import { freeDayKeywordNormKey, isFreeLeisureDayText, pickFreeDayExampleImageKeyword } from './free-day-keyword'
 import { englishFromScheduleKoreanSegment } from '@/lib/register-schedule-llm-image-keyword-fallback'
 import { findAllMappedKoreanPoisInText, mapKoreanPoiSegment } from '@/lib/pexels-keyword'
 import { finalizeScheduleImageKeyword, isBareCityOrCountryKeyword } from '@/lib/pexels-place-name-keyword'
@@ -61,9 +60,6 @@ export const itineraryKeywordOpts = {
 export function applyItineraryPlaceKeywordsToRows<T extends PlaceKeywordRow>(
   rows: T[],
   opts: { countryKey?: string | null; /** 정리(sanitize) 전 같은 날 routeText — 정리로 잘린 구간('아일랜드 투어'→'아일랜드')의 지명 매핑에만 쓴다 */ rawRouteTextByDay?: ReadonlyMap<number, string | null> | null
-    /** 자유관광일 예시 키워드 재료 — 상품 원문 선택관광 이름(옛 하나 자유일 규칙, free-day-keyword.ts) */
-    optionalTourNames?: readonly string[] | null
-    productDestination?: string | null
   } = {},
 ): T[] {
   if (!rows.length) return rows
@@ -88,23 +84,7 @@ export function applyItineraryPlaceKeywordsToRows<T extends PlaceKeywordRow>(
     }
   })
   const kws = new Map(assignDayKeywords(inputs, itineraryKeywordOpts).map((k) => [k.day, k]))
-  // 자유관광일: 선택관광 이름에서 예시 1개(옛 lib/hanatour-schedule-image-keyword.ts:753-762·:1768-1782 와 같은 자리·같은 규칙)
-  const names = (opts.optionalTourNames ?? []).filter(Boolean)
-  if (names.length) {
-    const used = new Set<string>()
-    let freeIdx = 0
-    for (const r of sorted) {
-      const k = kws.get(r.day)
-      const hay = [r.title, r.description, r.routeText].filter(Boolean).join('\n')
-      if (k && isFreeLeisureDayText(hay)) {
-        const example = pickFreeDayExampleImageKeyword({ optionalTourNames: names, freeDayIndex: freeIdx, usedKeys: used, productDestination: opts.productDestination ?? null })
-        freeIdx++
-        if (example) kws.set(r.day, { ...k, imageKeyword: example, imageKeyword2: null })
-      }
-      const cur = kws.get(r.day)
-      for (const x of [cur?.imageKeyword, cur?.imageKeyword2]) if (x) used.add(freeDayKeywordNormKey(x))
-    }
-  }
+  // 자유관광일도 같은 규칙: 그날 일정 원문 장소, 없으면 그날 도시·나라(keywords.ts R6). 선택관광 이름은 쓰지 않는다(사장님 12/7 00:57).
   return rows.map((r) => {
     const k = kws.get(r.day)
     return { ...r, imageKeyword: k?.imageKeyword ?? '', imageKeyword2: k?.imageKeyword2 ?? null }
