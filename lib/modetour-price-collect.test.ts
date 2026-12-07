@@ -332,4 +332,75 @@ describe('collectModetourPriceInputsWithE2eFallback', () => {
 
     expect(scrapeLiveCalendar).not.toHaveBeenCalled()
   })
+
+  // 02:00 방어(2026-12-07): 달력을 못 읽은 0건과 진짜 빈 목록을 구분한다. 공급사 요청 0(가짜 fetch).
+  describe('calendar failure vs real empty', () => {
+    const URL = 'https://www.modetour.com/package/12345'
+    const e2eEmpty = () => scrapeLiveCalendar.mockResolvedValueOnce({ rows: [], stderr: '' })
+
+    it('2xx + result: [] (진짜 빈 목록) + E2E 도 0건 → collectFailure 없음(기존 삭제 판단 유지)', async () => {
+      vi.mocked(global.fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ result: [] }) } as Response)
+      e2eEmpty()
+      const out = await collectModetourPriceInputsWithE2eFallback(URL, FROM_YMD, TO_YMD)
+      expect(out.inputs).toHaveLength(0)
+      expect(out.collectFailure).toBeUndefined()
+      expect(out.e2eAttempted).toBe(true)
+    })
+    it('2xx 인데 본문 null → result_not_array(productNo·200 기록), 0건이어도 실패로 표시', async () => {
+      vi.mocked(global.fetch).mockResolvedValueOnce({ ok: true, json: async () => null } as Response)
+      e2eEmpty()
+      const out = await collectModetourPriceInputsWithE2eFallback(URL, FROM_YMD, TO_YMD)
+      expect(out.inputs).toHaveLength(0)
+      expect(out.collectFailure).toEqual({ reason: 'result_not_array', productNo: '12345', httpStatus: 200 })
+    })
+    it('2xx 인데 result 가 배열이 아님 → result_not_array', async () => {
+      vi.mocked(global.fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ isOK: false }) } as Response)
+      e2eEmpty()
+      const out = await collectModetourPriceInputsWithE2eFallback(URL, FROM_YMD, TO_YMD)
+      expect(out.collectFailure?.reason).toBe('result_not_array')
+    })
+    it('달력은 null 이어도 E2E 가 가격을 가져오면 정상 결과(실패 표시 없음)', async () => {
+      vi.mocked(global.fetch).mockResolvedValueOnce({ ok: true, json: async () => null } as Response)
+      scrapeLiveCalendar.mockResolvedValueOnce({ rows: [{ date: ymdFromToday(20), adultPrice: 990000 }], stderr: '' })
+      const out = await collectModetourPriceInputsWithE2eFallback(URL, FROM_YMD, TO_YMD)
+      expect(out.inputs).toHaveLength(1)
+      expect(out.collectFailure).toBeUndefined()
+    })
+    it('비2xx(503) 는 던진다 — 0건으로 바뀌지 않는다', async () => {
+      vi.mocked(global.fetch).mockResolvedValueOnce({ ok: false, status: 503, text: async () => 'x' } as Response)
+      await expect(collectModetourPriceInputsWithE2eFallback(URL, FROM_YMD, TO_YMD)).rejects.toMatchObject({ status: 503 })
+      expect(scrapeLiveCalendar).not.toHaveBeenCalled()
+    })
+    it('SD1 이 아닌 400 도 던진다', async () => {
+      vi.mocked(global.fetch).mockResolvedValueOnce({ ok: false, status: 400, text: async () => JSON.stringify({ errorMessages: [{ errorCode: 'X9' }] }) } as Response)
+      await expect(collectModetourPriceInputsWithE2eFallback(URL, FROM_YMD, TO_YMD)).rejects.toBeInstanceOf(ModetourB2cApiError)
+    })
+    it('요청 예외(연결 실패)는 던진다', async () => {
+      vi.mocked(global.fetch).mockRejectedValueOnce(new TypeError('fetch failed'))
+      await expect(collectModetourPriceInputsWithE2eFallback(URL, FROM_YMD, TO_YMD)).rejects.toBeInstanceOf(TypeError)
+    })
+    it('SD1 + E2E 정상 0건 → 실패 표시 없음(단종 판단 기존대로)', async () => {
+      vi.mocked(global.fetch).mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        text: async () => JSON.stringify({ errorMessages: [{ errorCode: '상품이 존재하지 않습니다. [SD1]' }], isOK: false }),
+      } as Response)
+      e2eEmpty()
+      const out = await collectModetourPriceInputsWithE2eFallback(URL, FROM_YMD, TO_YMD)
+      expect(out.apiFailedSd1).toBe(true)
+      expect(out.collectFailure).toBeUndefined()
+    })
+    it('빈 달력 + E2E 예외 → e2e_error 로 표시', async () => {
+      vi.mocked(global.fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ result: [] }) } as Response)
+      scrapeLiveCalendar.mockRejectedValueOnce(new Error('playwright crashed'))
+      const out = await collectModetourPriceInputsWithE2eFallback(URL, FROM_YMD, TO_YMD)
+      expect(out.collectFailure).toEqual({ reason: 'e2e_error', productNo: '12345' })
+    })
+    it('주소 없음 → no_url 로 표시(요청 0)', async () => {
+      const out = await collectModetourPriceInputsWithE2eFallback(null, FROM_YMD, TO_YMD)
+      expect(out.inputs).toHaveLength(0)
+      expect(out.collectFailure?.reason).toBe('no_url')
+      expect(global.fetch).not.toHaveBeenCalled()
+    })
+  })
 })

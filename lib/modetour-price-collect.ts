@@ -70,7 +70,23 @@ function sourceDatesFromInputs(inputs: DepartureInput[], fromYmd: string, toYmd:
 /** Python stderr: 출발일 모달 오픈 실패 — 0건이어도 단종으로 보지 않음. */
 export const MODETOUR_E2E_MODAL_OPEN_FAILED_MARKER = 'phase=modetour-open failed'
 
+/**
+ * 달력·확인이 '못 한 것'(실패)과 '진짜 0건'을 가르는 표시. sweep 이 실패일 때 출발 삭제·비공개를 건너뛴다.
+ * - no_product_no: 주소에서 productNo 를 못 읽음(요청 못 함)
+ * - result_not_array: 2xx 인데 본문이 null 이거나 result 가 배열이 아님(진짜 빈 목록 `result: []` 은 해당 없음)
+ * - no_url: E2E 로 확인할 주소가 하나도 없음
+ * - e2e_error: E2E 가 예외로 끝나 확인하지 못함
+ * 비2xx·예외는 fetchModetourJson 이 던져 sweep 의 catch 로 가므로 여기에 오지 않는다(SD1 400 은 기존대로 '단종' 판정).
+ */
+export type ModetourCollectFailure = {
+  reason: 'no_product_no' | 'result_not_array' | 'no_url' | 'e2e_error'
+  productNo: string | null
+  httpStatus?: number
+}
+
 export type ModetourPriceCollectResult = {
+  /** 못 확인한 경우에만 있음(없으면 0건은 확인된 0건) */
+  collectFailure?: ModetourCollectFailure
   inputs: DepartureInput[]
   sourceDates: string[]
   source: ModetourPriceCollectSource | null
@@ -143,9 +159,11 @@ export async function collectModetourApiDepartureInputs(
   originUrl: string | null | undefined,
   fromYmd: string,
   toYmd: string,
-): Promise<{ inputs: DepartureInput[]; sourceDates: string[] }> {
+): Promise<{ inputs: DepartureInput[]; sourceDates: string[]; calendarFailure?: ModetourCollectFailure }> {
   const productNo = parseModetourPackageProductNoFromUrl(originUrl)
-  if (!productNo || productNo === '0') return { inputs: [], sourceDates: [] }
+  if (!productNo || productNo === '0') {
+    return { inputs: [], sourceDates: [], calendarFailure: { reason: 'no_product_no', productNo: null } }
+  }
 
   const lo = fromYmd <= toYmd ? fromYmd : toYmd
   const hi = fromYmd <= toYmd ? toYmd : fromYmd
@@ -154,6 +172,10 @@ export async function collectModetourApiDepartureInputs(
   const apiUrl = `${MODETOUR_API_BASE.replace(/\/$/, '')}/Package/GetOtherDepartureDates?productNo=${encodeURIComponent(productNo)}&searchFrom=${lo}&searchTo=${hi}`
 
   const json = await fetchModetourJson<ModetourDepartureResponse>(apiUrl, headers)
+  // 2xx 인데 본문이 null/배열 아님이면 '빈 목록'이 아니라 읽지 못한 것 — 호출부에 알린다(진짜 빈 목록은 result: [])
+  const calendarFailure: ModetourCollectFailure | undefined = Array.isArray(json?.result)
+    ? undefined
+    : { reason: 'result_not_array', productNo, httpStatus: 200 }
   const rows = Array.isArray(json?.result) ? json.result : []
 
   const sourceDates: string[] = []
@@ -176,7 +198,7 @@ export async function collectModetourApiDepartureInputs(
       localPriceText: pid ? `modetour:pId=${pid}`.slice(0, 200) : null,
     })
   }
-  return { inputs, sourceDates }
+  return { inputs, sourceDates, ...(calendarFailure ? { calendarFailure } : {}) }
 }
 
 function modetourE2eStderrIndicatesModalOpenFailed(stderr: string): boolean {
@@ -301,9 +323,11 @@ export async function collectModetourPriceInputsWithE2eFallback(
   }
 
   let onlyPastCalendar = false
+  let calendarFailure: ModetourCollectFailure | undefined
   if (!options?.singleDeparture) {
     try {
       const api = await collectModetourApiDepartureInputs(apiOriginUrl, fromYmd, toYmd)
+      calendarFailure = api.calendarFailure
       const priced = pricedInputsInWindow(api.inputs, fromYmd, toYmd)
       if (priced.length > 0) {
         return {
@@ -438,6 +462,14 @@ export async function collectModetourPriceInputsWithE2eFallback(
     }
   }
 
+  // 확인하지 못한 0건이면 표시(단종 판정·삭제 금지). 달력이 못 읽혔고 E2E 도 못 채웠거나, E2E 가 예외·주소 없음이면 실패.
+  const collectFailure: ModetourCollectFailure | undefined =
+    e2eUrls.length === 0
+      ? { reason: 'no_url', productNo: resolveMeta.resolvedProductNo ?? null }
+      : lastE2eError
+        ? { reason: 'e2e_error', productNo: resolveMeta.resolvedProductNo ?? null }
+        : calendarFailure
+
   return {
     inputs: [],
     sourceDates: [],
@@ -446,6 +478,7 @@ export async function collectModetourPriceInputsWithE2eFallback(
     e2eAttempted: true,
     e2eModalOpenFailed,
     e2eError: lastE2eError,
+    ...(collectFailure ? { collectFailure } : {}),
     ...resolveMeta,
   }
 }
