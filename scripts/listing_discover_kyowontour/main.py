@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import random
 import re
 import sys
@@ -710,8 +711,11 @@ async def _prefer_listing_no_shop_option_filters(page) -> None:
 
 
 async def _depart_picker_priority_indices(page, n: int) -> list[int]:
-    # 카드에 노옵션·노쇼핑 있는 출발일 선택을 먼저.
+    # 사장님 2026-12-07 11:45 "전부다야": 교원은 노옵션·노쇼핑 카드를 먼저 고르지 않고 목록 순서 그대로 본다(교원 한정).
+    # 아래 점수 정렬은 남겨 두되 KYOWON_PREFER_NO_SHOP_OPTION=1 일 때만 쓴다(기본 꺼짐).
     # REGRESSION-FREEZE[register-pre-photo-ingest-no-option-no-shopping]: 카드 우선 — manifest
+    if os.environ.get("KYOWON_PREFER_NO_SHOP_OPTION") != "1":
+        return list(range(n))
     try:
         raw = await page.evaluate(
             """(count) => {
@@ -773,7 +777,8 @@ async def _browse_country_listing_products(page) -> list[str]:
             await page.wait_for_selector("text=출발일선택", timeout=4000, state="visible")
         except Exception:
             pass
-    await _prefer_listing_no_shop_option_filters(page)
+    # 사장님 2026-12-07 11:45 "전부다야": 교원 목록은 '노쇼핑·노옵션' 필터를 누르지 않고 목록 상품 전부를 대상으로 한다
+    # (쇼핑·옵션 유무는 상품 칸으로만 기록). 필터 클릭 뒤 화면이 비는 일도 있었다(12/7 r5). 함수는 남겨 두고 호출만 뺀다(교원 한정).
     await _dump_listing_focus(page)
     n = await _count_depart_pickers(page)
     print(f"[listing-discover-kyowontour] listing-depart n={n}", file=sys.stderr)
@@ -1065,7 +1070,66 @@ async def _browse_home_search(page, word: str, bag: list[str]) -> list[str]:
             pass
 
 
-async def _browse_overseas(page, word: str, bag: list[str], menu: str) -> list[str]:
+async def _browse_direct_list(page, word: str, bag: list[str], url: str) -> list[str]:
+    # 홈을 거치지 않고 슬롯의 directListUrl(사이트 메뉴가 준 목록 주소)을 바로 연다. directListUrl 이 없으면 쓰이지 않는다(기본 동작 유지).
+    # 열린 화면이 그려졌는지는 본문 글자 수가 아니라 '출발일 선택' 글자로 본다(_browse_country_listing_products 가 14초 기다림).
+    # 실패·0건이면 홈 경로로 되돌아가 다시 시도하지 않는다(같은 단계 재시도 금지).
+    tasks: list[asyncio.Task] = []
+
+    def on_resp(r):  # type: ignore[no-untyped-def]
+        tasks.append(asyncio.create_task(_capture(r, bag)))
+
+    try:
+        if page.is_closed():
+            return []
+        page.on("response", on_resp)
+        await _close_stale_detail_pages(page)
+        _mark("direct_list_begin")
+        try:
+            await page.goto(url, wait_until="domcontentloaded", timeout=GOTO_TIMEOUT_MS)
+        except Exception as ge:
+            _mark("direct_list_fail", err=type(ge).__name__)
+            return []
+        _mark("direct_list_ok")
+        await page.wait_for_timeout(SETTLE_MS)
+        await _dismiss_home_overlay(page)
+        await page.wait_for_timeout(SETTLE_MS + 1600)
+        try:
+            await page.mouse.wheel(0, 700)
+            await page.wait_for_timeout(800)
+        except Exception:
+            pass
+        if tasks:
+            await asyncio.wait(tasks, timeout=6)
+        try:
+            html = await page.content()
+            picks = int(await page.get_by_text("출발일 선택", exact=True).count())
+            print(
+                f"[listing-discover-kyowontour] direct-list word={word} url={page.url} html={len(html)} scripts={html.count('<script')} depart-pick={picks}",
+                file=sys.stderr,
+            )
+        except Exception:
+            pass
+        hrefs = await _browse_country_listing_products(page)
+        _mark("country_listing_done", n=len(hrefs))
+        print(f"[listing-discover-kyowontour] direct-list-product word={word} urls={len(hrefs)}", file=sys.stderr)
+        return hrefs
+    except Exception as e:
+        _mark("browse_fail", err=type(e).__name__)
+        print(f"[listing-discover-kyowontour] direct-list fail {e}", file=sys.stderr)
+        return []
+    finally:
+        try:
+            page.remove_listener("response", on_resp)
+        except Exception:
+            pass
+
+
+async def _browse_overseas(page, word: str, bag: list[str], menu: str, direct_url: str = "") -> list[str]:
+    # direct_url(슬롯 directListUrl)이 사이트 목록 주소일 때만 홈 생략. 비면 아래 기존 흐름 그대로.
+    _direct = _menu_list_url(direct_url) if direct_url else ""
+    if _direct:
+        return await _browse_direct_list(page, word, bag, _direct)
     # 지방출발·테마 홈검색 실패 시 메가메뉴(stem) — 빈 할당량으로 공급사 포기 금지
     if (word or "").strip() in HOME_SEARCH_WORDS:
         urls = await _browse_home_search(page, word, bag)
@@ -1203,7 +1267,7 @@ async def discover_slots(slots: list[dict]) -> list[dict]:
                     _mark("start_wait_end")
                     hrefs: list[str] = []
                     if word:
-                        hrefs = await _browse_overseas(page, word, bag, menu)
+                        hrefs = await _browse_overseas(page, word, bag, menu, str(slot.get("directListUrl") or "").strip())
                     hrefs = _without_seed_url(hrefs, seed_code)
                     fresh: list[str] = []
                     for u in hrefs:

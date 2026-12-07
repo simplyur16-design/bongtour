@@ -532,6 +532,7 @@ describe('register-pre-photo-listing-ingest', () => {
     assert.match(kw, /_click_expanded_card_detail_schedule/)
     assert.match(kw, /_close_stale_detail_pages/)
     assert.equal(kw.includes('list(range(start, n)) + list(range(0, start))'), false)
+    // 교원 목록은 사장님 2026-12-07 11:45 "전부다야"로 필터 클릭을 호출하지 않는다(함수·표식은 유지, tests/kyowontour-direct-list.test.ts)
     assert.match(kw, /_prefer_listing_no_shop_option_filters/)
     assert.match(kw, /노쇼핑/)
     assert.equal(kw.includes('results.append({"id": sid, "urls": _urls(ids)})'), false)
