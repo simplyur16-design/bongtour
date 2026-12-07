@@ -5,6 +5,7 @@
  *   npx tsx scripts/heal-mega-menu-empty-geo-products.ts --dry-run
  *   npx tsx scripts/heal-mega-menu-empty-geo-products.ts --apply
  */
+import { blockOldGeoWrite } from '@/lib/old-geo-write-block'
 import './load-env-for-scripts'
 
 import { prisma } from '@/lib/prisma'
@@ -49,6 +50,7 @@ async function ensureCityTags(productId: string, cityKeys: string[]): Promise<vo
 }
 
 async function main() {
+  blockOldGeoWrite('scripts/heal-mega-menu-empty-geo-products.ts')
   const rows = await prisma.product.findMany({
     where: { registrationStatus: 'registered' },
     select: {

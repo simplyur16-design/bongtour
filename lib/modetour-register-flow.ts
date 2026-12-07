@@ -1,6 +1,10 @@
+import {
+  buildRegisterParse2Geo,
+  departureFieldsFromParse2,
+  registerListingMetaFromParse2,
+} from '@/lib/register-parse2-geo'
 import { applyTitleRestoreLockToProductUpdate } from '@/lib/product-title-restore-lock'
 import { coercePrefetchedRegisterFactBundle } from '@/lib/register-facts/resolve-prefetched-bundle'
-import { applyItineraryKindToTravelScope } from '@/lib/register-kind-from-itinerary'
 import { NextResponse } from 'next/server'
 import { registerDomesticKoreaSaveGateResponse } from '@/lib/register-domestic-korea-save-gate'
 import {
@@ -34,7 +38,6 @@ import {
 import {
   buildRegisterFlightInferHaystack,
   parseRegisterFactFlightsFromAdminBody,
-  resolveRegisterProductDepartureAirportFields,
   buildRegisterExplicitDepartureSignals,
   scheduleRowsToInferHaystack,
 } from '@/lib/register-product-departure-airport-save'
@@ -1801,9 +1804,6 @@ export async function runModetourRegisterFlow(request: Request, flowOptions: Mod
       heroReturnDateSource: heroAuditForMeta.returnSource,
     })
     // REGRESSION-FREEZE[admin-register-kind-itinerary]: 저장 kind = 원문 일자별 일정 유무만 (코드 글자·가이드·가이드비 미사용) — manifest
-    const registerListingMeta = travelScopeAndListingKindFromAdminRegister(
-      applyItineraryKindToTravelScope(travelScope, schedule),
-    )
     const titlePair = productTitlePairForRegisterConfirm(
       body,
       {
@@ -1854,6 +1854,32 @@ export async function runModetourRegisterFlow(request: Request, flowOptions: Mod
     const registerPublicImageHeroSeoLineSingle = registerPublicImageHeroSeoKeywords?.length
       ? null
       : buildRegisterPublicImageHeroSeoLineCandidate(registerHeroSeoInput)
+    // REGRESSION-FREEZE[register-parse2-geo-single-path]: 해외 여부·나라·목적지·listingKind·출발공항은 새 파서(parse2) 출력 하나만 쓴다 — manifest
+    const parse2Geo = buildRegisterParse2Geo({
+      originSource: effectiveOriginSource,
+      originCode: parsed.originCode ?? null,
+      title: titlePair.prismaTitle,
+      airline: parsed.airline ?? null,
+      duration: parsed.duration ?? null,
+      originUrl,
+      schedule: scheduleJson,
+      departureResolverArgs: {
+        manualLocalDepartureTags: parseLocalDepartureTagArrayFromAdminBody(body),
+        inferHaystack: buildRegisterFlightInferHaystack({
+          airline: parsed.airline,
+          includedText: parsedWithFinalNotice.includedText ?? parsedWithFinalNotice.includedRaw,
+          scheduleText: scheduleRowsToInferHaystack(parsedWithFinalNotice.schedule),
+        }),
+        factFlights: parseRegisterFactFlightsFromAdminBody(body),
+        // REGRESSION-FREEZE[local-departure-new-product-path]: 원 제목·rawTitle 명시 신호 — tag만, Product.title 미기록 — manifest
+        explicitSignals: buildRegisterExplicitDepartureSignals({
+          originalTitle: titlePair.prismaOriginalTitle,
+          rawTitle: parsed.supplierListingTitleRaw ?? null,
+          originSource: effectiveOriginSource,
+        }),
+      },
+    })
+    const registerListingMeta = registerListingMetaFromParse2(parse2Geo)
     const scheduleHaystack = buildRegisterGeoHaystackFromSchedule(schedule)
     const cityVisitHaystack = buildRegisterCityVisitHaystackFromSchedule(schedule)
     const geoInput = {
@@ -1864,8 +1890,8 @@ export async function runModetourRegisterFlow(request: Request, flowOptions: Mod
       primaryDestination: parsed.primaryDestination?.trim() || parsed.destination?.trim() || null,
       bodyText: scheduleHaystack,
     }
-    const { geo, masterRegistrationOk, needsOperatorReview } =
-      await resolveMegaMenuGeoForRegister(prisma, geoInput)
+    const { geo, masterRegistrationOk, needsOperatorReview, parse2Plan, productGeoWrite } =
+      await resolveMegaMenuGeoForRegister(prisma, geoInput, parse2Geo)
     const registrationStatusForSave = resolveRegistrationStatusForRegisterConfirm({
       masterRegistrationOk,
       needsOperatorReview,
@@ -1875,30 +1901,14 @@ export async function runModetourRegisterFlow(request: Request, flowOptions: Mod
     })
     const highlightRaw =
       extractHighlightFromModetour(text) ?? parsed.highlightPointsRaw ?? null
-    const departureAirportFields = resolveRegisterProductDepartureAirportFields({
-      manualLocalDepartureTags: parseLocalDepartureTagArrayFromAdminBody(body),
-      inferHaystack: buildRegisterFlightInferHaystack({
-        airline: parsed.airline,
-        includedText: parsedWithFinalNotice.includedText ?? parsedWithFinalNotice.includedRaw,
-        scheduleText: scheduleRowsToInferHaystack(parsedWithFinalNotice.schedule),
-      }),
-      factFlights: parseRegisterFactFlightsFromAdminBody(body),
-      // REGRESSION-FREEZE[local-departure-new-product-path]: 원 제목·rawTitle 명시 신호 — tag만, Product.title 미기록 — manifest
-      explicitSignals: buildRegisterExplicitDepartureSignals({
-        originalTitle: titlePair.prismaOriginalTitle,
-        rawTitle: parsed.supplierListingTitleRaw ?? null,
-        originSource: effectiveOriginSource,
-      }),
-    })
+    // REGRESSION-FREEZE[register-parse2-geo-single-path]: 출발공항 칸은 새 파서 출력(parse2Geo)만 쓴다 — manifest
+    const departureAirportFields = departureFieldsFromParse2(parse2Geo)
     const productData = {
       originSource: effectiveOriginSource,
       originUrl,
       title: titlePair.prismaTitle,
       originalTitle: titlePair.prismaOriginalTitle,
       rawTitle: parsed.supplierListingTitleRaw ?? null,
-      destination: parsed.destination,
-      destinationRaw: parsed.destinationRaw?.trim() || parsed.destination?.trim() || null,
-      primaryDestination: parsed.primaryDestination?.trim() || parsed.destination?.trim() || null,
       supplierGroupId: parsed.supplierGroupId?.trim() || null,
       priceFrom: representativePrice,
       priceCurrency: parsed.priceCurrency?.trim() || null,
@@ -1966,10 +1976,9 @@ export async function runModetourRegisterFlow(request: Request, flowOptions: Mod
         : registerPublicImageHeroSeoLineSingle
           ? registerPublicImageHeroSeoLineSingle.slice(0, 128)
           : null,
-      ...registerListingMeta,
-      ...geo,
-      localDepartureTag: departureAirportFields.localDepartureTag,
-      departureAirportLabel: departureAirportFields.departureAirportLabel,
+      ...registerListingMeta.writeFields,
+      ...productGeoWrite,
+      ...departureAirportFields,
       sportsThemeTag: parseSportsThemeTagArrayFromAdminBody(body),
       singleDepartureOnly: parseSingleDepartureOnlyFromAdminBody(body),
     }
@@ -2017,7 +2026,7 @@ export async function runModetourRegisterFlow(request: Request, flowOptions: Mod
       prisma,
       productId,
       geo,
-      registerGeoTagSyncOpts(geoInput, scheduleHaystack, cityVisitHaystack),
+      registerGeoTagSyncOpts(geoInput, scheduleHaystack, cityVisitHaystack, parse2Plan),
     )
 
     const sortedPrices = [...(parsed.prices ?? [])].sort(

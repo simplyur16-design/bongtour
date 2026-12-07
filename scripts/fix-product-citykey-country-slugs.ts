@@ -4,6 +4,7 @@
  *   npx tsx scripts/fix-product-citykey-country-slugs.ts           # dry-run
  *   npx tsx scripts/fix-product-citykey-country-slugs.ts --apply     # DB 반영
  */
+import { blockOldGeoWrite } from '@/lib/old-geo-write-block'
 import './load-env-for-scripts'
 
 import {
@@ -12,6 +13,7 @@ import {
 } from '@/lib/product-citykey-country-slug-fix'
 
 async function main() {
+  blockOldGeoWrite('scripts/fix-product-citykey-country-slugs.ts')
   const apply = process.argv.includes('--apply')
   const candidates = await listProductCityKeyCountrySlugFixCandidates()
 

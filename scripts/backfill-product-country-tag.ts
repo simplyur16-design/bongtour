@@ -2,6 +2,7 @@
  * registered 상품 ProductCountryTag·ProductCityTag 백필 (태그 없는 상품 → syncProductGeoTags).
  * 실행: npx tsx scripts/backfill-product-country-tag.ts
  */
+import { blockOldGeoWrite } from '@/lib/old-geo-write-block'
 import { config as loadEnv } from 'dotenv'
 import path from 'path'
 loadEnv({ path: path.resolve(process.cwd(), '.env.local') })
@@ -126,6 +127,7 @@ async function backfillMissingTags(): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  blockOldGeoWrite('scripts/backfill-product-country-tag.ts')
   await backfillMissingTags()
 }
 

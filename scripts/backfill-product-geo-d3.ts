@@ -8,6 +8,7 @@
  *
  * 국내(`travelScope === 'domestic'`) 상품은 스킵(해외 browse·메가메뉴 SSOT 대상 아님).
  */
+import { blockOldGeoWrite } from '@/lib/old-geo-write-block'
 import './load-env-for-scripts'
 
 import { normalizeProductGeoForPrisma } from '@/lib/normalize-product-geo'
@@ -98,6 +99,7 @@ type Patch = {
 }
 
 async function main() {
+  blockOldGeoWrite('scripts/backfill-product-geo-d3.ts')
   const apply = process.argv.includes('--apply')
   const applyAOnly = process.argv.includes('--apply-a-only')
 

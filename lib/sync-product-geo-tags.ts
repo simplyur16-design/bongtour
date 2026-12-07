@@ -4,26 +4,31 @@
  */
 import type { Prisma } from '@prisma/client'
 import type { ProductLocationKeyPrismaFields } from '@/lib/product-location-key-match'
-import {
-  syncProductCityTags,
-  resolveRegisterDisplayCountryKey,
-  type SyncProductCityTagsOpts,
-} from '@/lib/sync-product-city-tags'
-import {
-  syncProductCountryTags,
-  syncSupplementalCountryTagsFromCityKeys,
-  type SyncProductCountryTagsOpts,
-} from '@/lib/sync-product-country-tags'
+import type { SyncProductCityTagsOpts } from '@/lib/sync-product-city-tags'
+import type { SyncProductCountryTagsOpts } from '@/lib/sync-product-country-tags'
 import {
   buildRegisterMegaMenuGeoSummary,
   megaMenuSummaryNeedsOperatorReview,
   type RegisterMegaMenuGeoSummary,
 } from '@/lib/register-mega-menu-geo-summary'
+import type { MultiCountryAutoPlan } from '@/lib/normalize-product-geo-master'
+import {
+  applyParse2GeoTags,
+  multiPlanFromParse2Plan,
+  type Parse2GeoPlan,
+  type TagWriteMode,
+} from '@/lib/register-parse2-geo'
 
-export type SyncProductGeoTagsOpts = SyncProductCountryTagsOpts & SyncProductCityTagsOpts
+export type SyncProductGeoTagsOpts = SyncProductCountryTagsOpts &
+  SyncProductCityTagsOpts & {
+    /** 새 파서(parse2) 출력으로 만든 태그 계획 — 이것만 태그를 쓴다. 없으면 태그를 쓰지 않는다 */
+    parse2Plan?: Parse2GeoPlan | null
+    /** 'replace'(등록 확인 기본) | 'insert-only'(빈 칸 채우기 — 지우지 않음) */
+    tagMode?: TagWriteMode
+  }
 
 export type SyncProductGeoTagsResult = {
-  country: Awaited<ReturnType<typeof syncProductCountryTags>>
+  country: { plan: MultiCountryAutoPlan; tagCount: number }
   cityTagCount: number
   cityKeys: string[]
   cityKey: string | null
@@ -32,46 +37,26 @@ export type SyncProductGeoTagsResult = {
   megaMenuSummary: RegisterMegaMenuGeoSummary
 }
 
-/** ProductCountryTag + ProductCityTag — 메가메뉴 browse Prisma where와 정합 */
+/**
+ * ProductCountryTag + ProductCityTag — 새 파서(parse2) 계획만 쓴다.
+ * REGRESSION-FREEZE[register-parse2-geo-single-path]: 옛 태그 쓰기(syncProductCountryTags·syncProductCityTags·보조 나라 태그)는 여기서 호출하지 않는다 — manifest
+ */
 export async function syncProductGeoTags(
   db: Prisma.TransactionClient | Prisma.DefaultPrismaClient,
   productId: string,
   geo: ProductLocationKeyPrismaFields,
   opts: SyncProductGeoTagsOpts,
 ): Promise<SyncProductGeoTagsResult> {
-  const country = await syncProductCountryTags(db, productId, geo, opts)
-  const countryTagRows = await db.productCountryTag.findMany({
-    where: { productId },
-    select: { countryKey: true },
-    orderBy: { sortOrder: 'asc' },
-  })
-  const allowedCountryKeys = countryTagRows.map((t) => t.countryKey)
-  const { tagCount: cityTagCount, cityKeys, cityKey } = await syncProductCityTags(db, productId, geo, {
-    ...opts,
-    allowedCountryKeys,
-  })
-  const supplementalCountryTagCount = await syncSupplementalCountryTagsFromCityKeys(
-    db,
-    productId,
-    cityKeys,
-  )
-  const countryTagKeys =
-    country.plan.kind === 'multi' && country.plan.countryKeys.length >= 2
-      ? country.plan.countryKeys
-      : geo.countryKey?.trim()
-        ? [geo.countryKey.trim()]
-        : []
-  const displayCountryKey = await resolveRegisterDisplayCountryKey(
-    db,
-    geo,
-    cityKeys,
-    countryTagKeys,
-  )
+  const plan = opts.parse2Plan ?? null
+  const written = plan ? await applyParse2GeoTags(db, productId, plan, opts.tagMode ?? 'replace') : null
+  const countryTagKeys = plan ? plan.countryTags.map((t) => t.countryKey) : []
+  const cityKeys = plan ? plan.cityTags.map((t) => t.cityKey) : []
+  const cityKey = plan ? (plan.cityTags.find((t) => t.isPrimary)?.cityKey ?? null) : null
   const megaMenuSummary = buildRegisterMegaMenuGeoSummary({
     geo,
     cityKeys,
     countryTagKeys,
-    countryKeyOverride: displayCountryKey,
+    countryKeyOverride: geo.countryKey,
     tagOpts: {
       title: opts.title,
       primaryDestination: opts.primaryDestination,
@@ -87,7 +72,14 @@ export async function syncProductGeoTags(
       warnings: megaMenuSummary.warnings,
     })
   }
-  return { country, cityTagCount, cityKeys, cityKey, supplementalCountryTagCount, megaMenuSummary }
+  return {
+    country: { plan: plan ? multiPlanFromParse2Plan(plan) : { kind: 'none' }, tagCount: written?.countryInserted ?? 0 },
+    cityTagCount: written?.cityInserted ?? 0,
+    cityKeys,
+    cityKey,
+    supplementalCountryTagCount: 0,
+    megaMenuSummary,
+  }
 }
 
 /**

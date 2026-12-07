@@ -3,12 +3,14 @@
  * 교원·롯데처럼 저장분 전용 parse2 함수가 아직 없는 공급사와, 공급사 확인표 검증(저장 원문 + 공급사 요청 0)에서 쓴다.
  * 공급사 요청·DB 쓰기 없음. 나라·목적지·listingKind·출발공항 규칙은 lib/parse2/common/geo.ts 한 곳.
  */
-import { deriveParse2Geo, type Parse2Geo } from '@/lib/parse2/common/geo'
+import { deriveParse2Geo, type Parse2Geo, type Parse2GeoInput } from '@/lib/parse2/common/geo'
 import { storedDaysToSpec, type StoredItineraryDay, type StoredScheduleDay } from '@/lib/parse2/common/stored'
 import { storedTarget } from '@/lib/parse2/common/stored'
 import type { Parse2Product } from '@/lib/parse2/common/spec'
 
 export type StoredGeoRow = {
+  /** 등록 확인 때의 출발공항 판정 인자(수동 태그·항공 facts·명시 신호) — 없으면 제목·일정만 */
+  departureResolverArgs?: Parse2GeoInput['departureResolverArgs']
   code: string
   title: string
   airline?: string | null
@@ -44,6 +46,7 @@ export function parseStoredGeoOnly(row: StoredGeoRow): { days: Parse2Product['da
     target,
     days,
     flights,
+    departureResolverArgs: row.departureResolverArgs ?? null,
     scheduleDays: (row.sch ?? []).map((d) => ({ day: d.day, title: d.title, routeText: d.routeText, description: d.description, hotelText: d.hotelText ?? null })),
     departureAirports: [
       ...(row.departureAirports ?? []),

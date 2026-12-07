@@ -13086,7 +13086,7 @@
           "file": "lib/register-pending-pre-photo-self-heal.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[register-pending-quality-keyword-desc-departure]",
-            "resolveRegisterProductDepartureAirportFields",
+            "departureFieldsFromParse2(",
             "departureChanged"
           ]
         },
@@ -17989,9 +17989,8 @@
         {
           "file": "lib/register-pre-photo-country-schedule-self-heal.ts",
           "mustInclude": [
-            "REGRESSION-FREEZE[register-pending-deep-geo-kw]",
-            "제목·dest 증거가 있는 hint 우선",
-            "k === 'vietnam'"
+            "REGRESSION-FREEZE[register-parse2-geo-single-path]",
+            "buildRegisterParse2Geo({"
           ]
         },
         {
@@ -18062,8 +18061,8 @@
         {
           "file": "lib/register-pre-photo-country-schedule-self-heal.ts",
           "mustInclude": [
-            "REGRESSION-FREEZE[register-geo-region-clusters]",
-            "regionClusterHealNudge"
+            "REGRESSION-FREEZE[register-parse2-geo-single-path]",
+            "buildRegisterParse2Geo({"
           ]
         },
         {
@@ -25083,9 +25082,8 @@
         {
           "file": "lib/register-pre-photo-country-schedule-self-heal.ts",
           "mustInclude": [
-            "REGRESSION-FREEZE[register-pre-photo-heal-blocked-geo-dest]",
-            "mismatch dest",
-            "turkey/greece/china hint 강제"
+            "REGRESSION-FREEZE[register-parse2-geo-single-path]",
+            "buildRegisterParse2Geo({"
           ]
         },
         {
@@ -30648,7 +30646,7 @@
         {
           "file": "lib/hanatour-register-flow.ts",
           "mustInclude": [
-            "registerGeoTagSyncOpts(geoInput, scheduleHaystack, cityVisitHaystack)"
+            "registerGeoTagSyncOpts(geoInput, scheduleHaystack, cityVisitHaystack, parse2Plan)"
           ]
         }
       ],
@@ -31360,8 +31358,8 @@
           "mustInclude": [
             "REGRESSION-FREEZE[ingest-domestic-skip-category-1122]",
             "reason: 'domestic'",
-            "productType: plan.category.kind",
-            "localDepartureTag: plan.category.localDepartureTag"
+            "...parse2.listingMeta.writeFields",
+            "...parse2.departureFields"
           ]
         },
         {
@@ -32724,6 +32722,244 @@
       ]
     },
     {
+      "id": "register-parse2-geo-single-path",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "해외 여부·나라·목적지·listingKind·출발공항 쓰기는 새 파서(parse2) 출력 경로 하나뿐 — 7곳 등록·한진 등록대기·자가힐링·태그 동기화. 옛 제목·본문 추측·메가메뉴 토큰 쓰기는 호출 차단(파일 삭제는 별도 PR). 새 파서가 비면 기존 값을 덮지 않음 — 사장님 2026-12-07 21:07",
+      "checks": [
+        {
+          "file": "lib/register-parse2-geo.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[register-parse2-geo-single-path]",
+            "export function buildRegisterParse2Geo",
+            "export function planParse2Geo",
+            "export async function applyParse2GeoTags",
+            "export function omitEmptyGeo"
+          ]
+        },
+        {
+          "file": "lib/register-resolve-mega-menu-geo.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[register-parse2-geo-single-path]"
+          ],
+          "mustNotInclude": [
+            "normalizeProductGeoForPrisma(",
+            "detectMultiCountryAutoPlan("
+          ]
+        },
+        {
+          "file": "lib/sync-product-geo-tags.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[register-parse2-geo-single-path]",
+            "applyParse2GeoTags("
+          ],
+          "mustNotInclude": [
+            "syncProductCountryTags(",
+            "syncProductCityTags("
+          ]
+        },
+        {
+          "file": "lib/hanjintour-register.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[register-parse2-geo-single-path]",
+            "buildRegisterParse2Geo({"
+          ],
+          "mustNotInclude": [
+            "resolveHanjintourTitleGeo",
+            "plan.category.travelScope",
+            "plan.category.localDepartureTag"
+          ]
+        },
+        {
+          "file": "lib/register-pending-pre-photo-self-heal.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[register-parse2-geo-single-path]",
+            "departureFieldsFromParse2("
+          ],
+          "mustNotInclude": [
+            "resolveRegisterProductDepartureAirportFields("
+          ]
+        },
+        {
+          "file": "lib/old-geo-write-block.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[register-parse2-geo-single-path]",
+            "export function blockOldGeoWrite"
+          ]
+        },
+        {
+          "file": "lib/hanatour-register-flow.ts",
+          "mustInclude": [
+            "buildRegisterParse2Geo({",
+            "registerListingMetaFromParse2(parse2Geo)",
+            "departureFieldsFromParse2(parse2Geo)",
+            "resolveMegaMenuGeoForRegister(prisma, geoInput, parse2Geo)",
+            "...productGeoWrite,"
+          ],
+          "mustNotInclude": [
+            "normalizeProductGeoForPrisma(",
+            "detectMultiCountryAutoPlan(",
+            "resolveRegisterProductDepartureAirportFields("
+          ]
+        },
+        {
+          "file": "lib/modetour-register-flow.ts",
+          "mustInclude": [
+            "buildRegisterParse2Geo({",
+            "registerListingMetaFromParse2(parse2Geo)",
+            "departureFieldsFromParse2(parse2Geo)",
+            "resolveMegaMenuGeoForRegister(prisma, geoInput, parse2Geo)",
+            "...productGeoWrite,"
+          ],
+          "mustNotInclude": [
+            "normalizeProductGeoForPrisma(",
+            "detectMultiCountryAutoPlan(",
+            "resolveRegisterProductDepartureAirportFields("
+          ]
+        },
+        {
+          "file": "lib/ybtour-register-flow.ts",
+          "mustInclude": [
+            "buildRegisterParse2Geo({",
+            "registerListingMetaFromParse2(parse2Geo)",
+            "departureFieldsFromParse2(parse2Geo)",
+            "resolveMegaMenuGeoForRegister(prisma, geoInput, parse2Geo)",
+            "...productGeoWrite,"
+          ],
+          "mustNotInclude": [
+            "normalizeProductGeoForPrisma(",
+            "detectMultiCountryAutoPlan(",
+            "resolveRegisterProductDepartureAirportFields("
+          ]
+        },
+        {
+          "file": "lib/verygoodtour-register-flow.ts",
+          "mustInclude": [
+            "buildRegisterParse2Geo({",
+            "registerListingMetaFromParse2(parse2Geo)",
+            "departureFieldsFromParse2(parse2Geo)",
+            "resolveMegaMenuGeoForRegister(prisma, geoInput, parse2Geo)",
+            "...productGeoWrite,"
+          ],
+          "mustNotInclude": [
+            "normalizeProductGeoForPrisma(",
+            "detectMultiCountryAutoPlan(",
+            "resolveRegisterProductDepartureAirportFields("
+          ]
+        },
+        {
+          "file": "lib/kyowontour-register-flow.ts",
+          "mustInclude": [
+            "buildRegisterParse2Geo({",
+            "registerListingMetaFromParse2(parse2Geo)",
+            "departureFieldsFromParse2(parse2Geo)",
+            "resolveMegaMenuGeoForRegister(prisma, geoInput, parse2Geo)",
+            "...productGeoWrite,"
+          ],
+          "mustNotInclude": [
+            "normalizeProductGeoForPrisma(",
+            "detectMultiCountryAutoPlan(",
+            "resolveRegisterProductDepartureAirportFields("
+          ]
+        },
+        {
+          "file": "lib/lottetour-register-flow.ts",
+          "mustInclude": [
+            "buildRegisterParse2Geo({",
+            "registerListingMetaFromParse2(parse2Geo)",
+            "departureFieldsFromParse2(parse2Geo)",
+            "resolveMegaMenuGeoForRegister(prisma, geoInput, parse2Geo)",
+            "...productGeoWrite,"
+          ],
+          "mustNotInclude": [
+            "normalizeProductGeoForPrisma(",
+            "detectMultiCountryAutoPlan(",
+            "resolveRegisterProductDepartureAirportFields("
+          ]
+        },
+        {
+          "file": "lib/naeiltour-register-flow.ts",
+          "mustInclude": [
+            "buildRegisterParse2Geo({",
+            "registerListingMetaFromParse2(parse2Geo)",
+            "departureFieldsFromParse2(parse2Geo)",
+            "resolveMegaMenuGeoForRegister(prisma, geoInput, parse2Geo)",
+            "...productGeoWrite,"
+          ],
+          "mustNotInclude": [
+            "normalizeProductGeoForPrisma(",
+            "detectMultiCountryAutoPlan(",
+            "resolveRegisterProductDepartureAirportFields("
+          ]
+        },
+        {
+          "file": "scripts/resync-all-mega-menu-geo.ts",
+          "mustInclude": [
+            "blockOldGeoWrite("
+          ]
+        },
+        {
+          "file": "scripts/backfill-product-geo-d3.ts",
+          "mustInclude": [
+            "blockOldGeoWrite("
+          ]
+        },
+        {
+          "file": "scripts/fix-recent-overseas-mega-menu-geo.ts",
+          "mustInclude": [
+            "blockOldGeoWrite("
+          ]
+        },
+        {
+          "file": "scripts/backfill-product-country-tag.ts",
+          "mustInclude": [
+            "blockOldGeoWrite("
+          ]
+        },
+        {
+          "file": "scripts/backfill-product-city-tag.ts",
+          "mustInclude": [
+            "blockOldGeoWrite("
+          ]
+        },
+        {
+          "file": "scripts/heal-mega-menu-empty-geo-products.ts",
+          "mustInclude": [
+            "blockOldGeoWrite("
+          ]
+        },
+        {
+          "file": "scripts/ops-fix-fit-hn-yb-products.ts",
+          "mustInclude": [
+            "blockOldGeoWrite("
+          ]
+        },
+        {
+          "file": "scripts/fix-product-citykey-country-slugs.ts",
+          "mustInclude": [
+            "blockOldGeoWrite("
+          ]
+        },
+        {
+          "file": "scripts/backfill-product-departure-airport-label.ts",
+          "mustInclude": [
+            "blockOldGeoWrite("
+          ]
+        },
+        {
+          "file": "scripts/apply-mega-menu-geo-corrections.ts",
+          "mustInclude": [
+            "blockOldGeoWrite("
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/register-parse2-geo.test.ts"
+      ]
+    },
+    {
       "id": "admin-register-kind-itinerary",
       "tier": [
         "prebuild",
@@ -32741,10 +32977,16 @@
           ]
         },
         {
+          "file": "lib/parse2/common/geo.ts",
+          "mustInclude": [
+            "applyItineraryKindToTravelScope('overseas', sd)"
+          ]
+        },
+        {
           "file": "lib/hanatour-register-flow.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[admin-register-kind-itinerary]",
-            "applyItineraryKindToTravelScope(travelScope, schedule)"
+            "registerListingMetaFromParse2(parse2Geo)"
           ],
           "mustNotInclude": [
             "applySupplierCodeKindToTravelScope"
@@ -32754,7 +32996,7 @@
           "file": "lib/kyowontour-register-flow.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[admin-register-kind-itinerary]",
-            "applyItineraryKindToTravelScope(travelScope, schedule)"
+            "registerListingMetaFromParse2(parse2Geo)"
           ],
           "mustNotInclude": [
             "applySupplierCodeKindToTravelScope"
@@ -32764,7 +33006,7 @@
           "file": "lib/modetour-register-flow.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[admin-register-kind-itinerary]",
-            "applyItineraryKindToTravelScope(travelScope, schedule)"
+            "registerListingMetaFromParse2(parse2Geo)"
           ],
           "mustNotInclude": [
             "applySupplierCodeKindToTravelScope"
@@ -32774,7 +33016,7 @@
           "file": "lib/lottetour-register-flow.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[admin-register-kind-itinerary]",
-            "applyItineraryKindToTravelScope(travelScope, schedule)"
+            "registerListingMetaFromParse2(parse2Geo)"
           ],
           "mustNotInclude": [
             "applySupplierCodeKindToTravelScope"
@@ -32784,7 +33026,7 @@
           "file": "lib/verygoodtour-register-flow.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[admin-register-kind-itinerary]",
-            "applyItineraryKindToTravelScope(travelScope, schedule)"
+            "registerListingMetaFromParse2(parse2Geo)"
           ],
           "mustNotInclude": [
             "applySupplierCodeKindToTravelScope"
@@ -32794,7 +33036,7 @@
           "file": "lib/naeiltour-register-flow.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[admin-register-kind-itinerary]",
-            "applyItineraryKindToTravelScope(travelScope, schedule)"
+            "registerListingMetaFromParse2(parse2Geo)"
           ],
           "mustNotInclude": [
             "applySupplierCodeKindToTravelScope"
@@ -32804,7 +33046,7 @@
           "file": "lib/ybtour-register-flow.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[admin-register-kind-itinerary]",
-            "applyItineraryKindToTravelScope(travelScope, schedule)"
+            "registerListingMetaFromParse2(parse2Geo)"
           ],
           "mustNotInclude": [
             "applySupplierCodeKindToTravelScope"

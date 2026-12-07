@@ -49,7 +49,7 @@ export function treeGroupKeyForMasterCountry(countryKey: string): string | null 
 }
 
 /** 마스터 countryKey → 트리 groupKey (중남미는 트리 countryKey가 latin-caribbean 클러스터) */
-function groupKeyForMasterCountryTag(countryKey: string): string | null {
+export function groupKeyForMasterCountryTag(countryKey: string): string | null {
   const fromTree = findGroupKeyForCountryKey(countryKey)
   if (fromTree) return fromTree
   // REGRESSION-FREEZE[mega-menu-product-alignment]: SA master countries → americas group — manifest
@@ -87,7 +87,7 @@ function groupKeyForMasterCountryTag(countryKey: string): string | null {
   return null
 }
 
-function buildMultiCountryTagRows(
+export function buildMultiCountryTagRows(
   productId: string,
   geo: ProductLocationKeyPrismaFields,
   countryKeys: string[],

@@ -4,6 +4,7 @@
  *   npx tsx scripts/ops-fix-fit-hn-yb-products.ts           # dry-run
  *   npx tsx scripts/ops-fix-fit-hn-yb-products.ts --apply
  */
+import { blockOldGeoWrite } from '@/lib/old-geo-write-block'
 import './load-env-for-scripts'
 import { PrismaClient } from '@prisma/client'
 import { deriveTreeGeoFromMasterPrimary } from '@/lib/geo-audit-tree-from-master'
@@ -167,6 +168,7 @@ async function fixHn0010Images() {
 }
 
 async function main() {
+  blockOldGeoWrite('scripts/ops-fix-fit-hn-yb-products.ts')
   console.log(APPLY ? '=== APPLY ===' : '=== DRY-RUN ===')
   await fixYb0005Geo()
   await fixHn0010Images()

@@ -1,12 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const resolveMock = vi.fn()
 const syncMock = vi.fn()
 
-vi.mock('@/lib/register-resolve-mega-menu-geo', async (orig) => {
-  const actual = await orig<typeof import('@/lib/register-resolve-mega-menu-geo')>()
-  return { ...actual, resolveMegaMenuGeoForRegister: (...a: unknown[]) => resolveMock(...a) }
-})
 vi.mock('@/lib/sync-product-geo-tags', async (orig) => {
   const actual = await orig<typeof import('@/lib/sync-product-geo-tags')>()
   return { ...actual, syncProductGeoTagsForRegister: (...a: unknown[]) => syncMock(...a) }
@@ -17,15 +12,23 @@ import {
   applyHanjintourPendingPlan,
   hanjintourTitleHasPlaceName,
   planHanjintourPendingEnqueue,
-  resolveHanjintourTitleGeo,
 } from '@/lib/hanjintour-register'
 import type { HanjintourScheduleDay } from '@/lib/hanjintour-parse'
 
 const day: HanjintourScheduleDay = {
   day: 1,
-  cities: ['빈', '부다페스트'],
+  cities: ['인천', '빈'],
   spots: ['쇤브룬 궁전'],
-  descriptions: ['비엔나 경유 후 부다페스트 이동'],
+  descriptions: ['빈 시내 관광'],
+  hotels: ['호텔'],
+  meals: { breakfast: '호텔식', lunch: null, dinner: null },
+}
+
+const day2: HanjintourScheduleDay = {
+  day: 2,
+  cities: ['빈', '부다페스트'],
+  spots: ['국회의사당'],
+  descriptions: ['부다페스트 시내 관광'],
   hotels: ['호텔'],
   meals: { breakfast: '호텔식', lunch: null, dinner: null },
 }
@@ -37,21 +40,17 @@ function planFor(title: string) {
     categoryPaths: [['유럽', '몰타']],
     existingRows: [],
     todayIso: '2026-11-15',
-    days: [day],
+    days: [day, day2],
     departures: [{ evtNo: 'OP1', date: '2027-03-21', rawDate: '20270321', status: '예약가능', adultPrice: 1990000 }],
   })
 }
 
-const MALTA = { countryKey: 'malta', nodeKey: 'malta', groupKey: 'europe-me-africa', country: '몰타', city: '발레타' }
-const NONE_PLAN = { kind: 'none' as const }
-
-function fakePrisma(existing: { id: string; registrationStatus: string } | null, cities: string[] = []) {
+function fakePrismaBase(existing: { id: string; registrationStatus: string } | null) {
   const writes: Array<Record<string, unknown>> = []
   return {
     writes,
     prisma: {
       brand: { upsert: async () => ({ id: 'brand-hanjin', brandKey: 'hanjintour', displayName: '한진관광' }) },
-      city: { findMany: async () => cities.map((koreanLabel) => ({ koreanLabel })) },
       product: {
         findUnique: async () => existing,
         update: async ({ data }: { data: Record<string, unknown> }) => {
@@ -77,97 +76,77 @@ describe('hanjintourTitleHasPlaceName', () => {
   })
 })
 
-describe('한진 등록대기 — 제목에 나라·도시명이 있을 때만 태그 (일정 문자열 판정 제외)', () => {
+const MASTER_COUNTRIES = [
+  { countryKey: 'austria', continentKey: 'europe', koreanLabel: '오스트리아' },
+  { countryKey: 'hungary', continentKey: 'europe', koreanLabel: '헝가리' },
+  { countryKey: 'malta', continentKey: 'europe', koreanLabel: '몰타' },
+]
+const MASTER_CITIES = [
+  { cityKey: 'at', countryKey: 'austria', koreanLabel: '오스트리아' },
+  { cityKey: 'vienna', countryKey: 'austria', koreanLabel: '빈' },
+  { cityKey: 'hu', countryKey: 'hungary', koreanLabel: '헝가리' },
+  { cityKey: 'budapest', countryKey: 'hungary', koreanLabel: '부다페스트' },
+]
+
+function fakePrisma(existing: { id: string; registrationStatus: string } | null) {
+  const f = fakePrismaBase(existing)
+  return {
+    writes: f.writes,
+    prisma: {
+      ...f.prisma,
+      country: { findMany: async () => MASTER_COUNTRIES },
+      city: { findMany: async () => MASTER_CITIES },
+    },
+  }
+}
+
+describe('한진 등록대기 — 지역 칸은 새 파서(저장할 일정 원문에서 읽은 장소)만 쓴다', () => {
   beforeEach(() => {
-    resolveMock.mockReset()
     syncMock.mockReset()
   })
 
-  it('판정은 제목만 쓴다(일정 bodyText 없음). 판정용 제목에서 「#비즈니스」는 지운다', async () => {
-    resolveMock.mockResolvedValue({ geo: MALTA, multiPlan: NONE_PLAN })
-    const { prisma } = fakePrisma(null)
-    const r = await resolveHanjintourTitleGeo(prisma as never, '몰타 일주 4일 #비즈니스석')
-    expect(r.reason).toBeNull()
-    const input = resolveMock.mock.calls[0]![1]
-    expect(input.bodyText).toBeNull()
-    expect(input.title).not.toContain('비즈니스')
-    expect(r.syncOpts).toMatchObject({ scheduleHaystack: null, cityVisitHaystack: null })
-  })
-
-  it('판정 나라·도시명이 제목에 없으면 태그 없음 + 사유 (루마니아/불가리아 → austria 같은 경우)', async () => {
-    resolveMock.mockResolvedValue({
-      geo: { countryKey: 'austria', nodeKey: 'at', groupKey: 'europe-me-africa', country: '오스트리아', city: '빈' },
-      multiPlan: NONE_PLAN,
-    })
-    const { prisma } = fakePrisma(null, ['빈', '잘츠부르크'])
-    const r = await resolveHanjintourTitleGeo(prisma as never, '루마니아/불가리아 9일 # 동유럽 중세여행')
-    expect(r).toEqual({ geo: null, syncOpts: null, reason: 'title_lacks_country_or_city' })
-  })
-
-  it('나라를 못 찾으면 태그 없음 + no_country, 판정 오류는 resolve_failed', async () => {
-    resolveMock.mockResolvedValueOnce({ geo: { countryKey: null }, multiPlan: NONE_PLAN })
-    const { prisma } = fakePrisma(null)
-    expect((await resolveHanjintourTitleGeo(prisma as never, '피지 8일')).reason).toBe('no_country')
-    resolveMock.mockRejectedValueOnce(new Error('boom'))
-    expect((await resolveHanjintourTitleGeo(prisma as never, '피지 8일')).reason).toBe('resolve_failed')
-    expect((await resolveHanjintourTitleGeo(prisma as never, '  ')).reason).toBe('empty_title')
-  })
-
-  it('나라명 없이 그 나라 도시명만 제목에 있어도 태그(「파리 7일」)', async () => {
-    resolveMock.mockResolvedValue({
-      geo: { countryKey: 'france', nodeKey: 'fr', groupKey: 'europe-me-africa', country: '프랑스', city: null },
-      multiPlan: NONE_PLAN,
-    })
-    const { prisma } = fakePrisma(null, ['파리', '니스'])
-    const r = await resolveHanjintourTitleGeo(prisma as never, '파리 7일 #라이트팩')
-    expect(r.reason).toBeNull()
-    expect(r.geo?.countryKey).toBe('france')
-  })
-
-  it('권역 대표여도 판정 나라가 전부 제목 국가명이면 태그(코카서스 3국)', async () => {
-    resolveMock.mockResolvedValue({
-      geo: { countryKey: 'caucasus', nodeKey: null, groupKey: 'europe-me-africa', country: 'caucasus', city: null },
-      multiPlan: {
-        kind: 'multi',
-        confidence: 'high',
-        countryKeys: ['georgia', 'armenia', 'azerbaijan'],
-        declaredN: 3,
-        titleCountryKeys: ['azerbaijan', 'armenia', 'georgia'],
-      },
-    })
-    const { prisma } = fakePrisma(null)
-    const r = await resolveHanjintourTitleGeo(prisma as never, '조지아/아르메니아/아제르바이잔 3국 10일')
-    expect(r.reason).toBeNull()
-  })
-
-  it('신규 pending: 제목 근거가 있으면 geo 저장·태그 동기화. 상태·가격·제목은 계획 그대로', async () => {
-    resolveMock.mockResolvedValue({ geo: MALTA, multiPlan: NONE_PLAN })
+  it('신규 pending: 일정에서 읽은 나라·도시·해외 여부·listingKind 를 쓰고, 태그 계획(parse2Plan)으로 동기화한다. 상태·가격·제목은 계획 그대로', async () => {
     syncMock.mockResolvedValue({})
     const { prisma, writes } = fakePrisma(null)
     const res = await applyHanjintourPendingPlan(prisma as never, planFor('몰타 일주 4일'))
     expect(res).toEqual({ ok: true, productId: 'new-id', registrationStatus: 'pending' })
-    expect(writes[0]).toMatchObject({ registrationStatus: 'pending', priceFrom: 1990000, title: '몰타 일주 4일', countryKey: 'malta' })
+    expect(writes[0]).toMatchObject({
+      registrationStatus: 'pending',
+      priceFrom: 1990000,
+      title: '몰타 일주 4일',
+      countryKey: 'austria',
+      travelScope: 'overseas',
+      listingKind: 'travel',
+      productType: 'travel',
+    })
     expect(syncMock).toHaveBeenCalledTimes(1)
     expect(syncMock.mock.calls[0]![1]).toBe('new-id')
-    expect(syncMock.mock.calls[0]![3]).toMatchObject({ scheduleHaystack: null, cityVisitHaystack: null })
+    const opts = syncMock.mock.calls[0]![3]
+    expect(opts.parse2Plan.countryTags.map((t: { countryKey: string }) => t.countryKey)[0]).toBe('austria')
+    expect(opts.parse2Plan.cityTags.map((t: { cityKey: string }) => t.cityKey)).toEqual(expect.arrayContaining(['vienna']))
   })
 
-  it('제목 근거가 없으면 geo 없이 pending 적재, 태그 동기화 안 함, 사유 로그', async () => {
-    resolveMock.mockResolvedValue({
-      geo: { countryKey: 'austria', nodeKey: 'at', groupKey: 'europe-me-africa', country: '오스트리아', city: '빈' },
-      multiPlan: NONE_PLAN,
-    })
+  it('제목에 나라명이 있어도 일정에서 못 읽으면 지역 칸을 쓰지 않는다(옛 제목 판정 경로 차단), 태그 동기화 안 함, 사유 로그', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined)
-    const { prisma, writes } = fakePrisma(null, ['빈'])
-    const res = await applyHanjintourPendingPlan(prisma as never, planFor('루마니아/불가리아 9일'))
+    const { prisma, writes } = fakePrisma(null)
+    const plan = planHanjintourPendingEnqueue({
+      gdsNo: 'KWWEU0049',
+      title: '몰타 일주 4일',
+      categoryPaths: [['유럽', '몰타']],
+      existingRows: [],
+      todayIso: '2026-11-15',
+      days: [{ day: 1, cities: [], spots: [], descriptions: ['자유 시간'], hotels: [], meals: { breakfast: null, lunch: null, dinner: null } }],
+      departures: [{ evtNo: 'OP1', date: '2027-03-21', rawDate: '20270321', status: '예약가능', adultPrice: 1990000 }],
+    })
+    const res = await applyHanjintourPendingPlan(prisma as never, plan)
     expect(res).toMatchObject({ ok: true, registrationStatus: 'pending' })
     expect(writes[0]).not.toHaveProperty('countryKey')
-    expect(writes[0]).toMatchObject({ title: '루마니아/불가리아 9일', priceFrom: 1990000 })
+    expect(writes[0]).not.toHaveProperty('cityKey')
+    expect(writes[0]).not.toHaveProperty('destination')
+    expect(writes[0]).not.toHaveProperty('travelScope')
+    expect(writes[0]).toMatchObject({ title: '몰타 일주 4일', priceFrom: 1990000 })
     expect(syncMock).not.toHaveBeenCalled()
-    expect(info).toHaveBeenCalledWith(
-      '[hanjintour-register] geo tag skipped',
-      expect.objectContaining({ reason: 'title_lacks_country_or_city' }),
-    )
+    expect(info).toHaveBeenCalledWith('[hanjintour-register] geo tag skipped', expect.objectContaining({ originCode: 'KWWEU0049' }))
     info.mockRestore()
   })
 
@@ -176,16 +155,23 @@ describe('한진 등록대기 — 제목에 나라·도시명이 있을 때만 �
     const res = await applyHanjintourPendingPlan(prisma as never, planFor('몰타 일주 4일'))
     expect(res).toEqual({ ok: false, reason: 'already_public' })
     expect(writes).toHaveLength(0)
-    expect(resolveMock).not.toHaveBeenCalled()
     expect(syncMock).not.toHaveBeenCalled()
   })
 
   it('태그 동기화가 실패해도 pending 적재는 그대로 진행', async () => {
-    resolveMock.mockResolvedValue({ geo: MALTA, multiPlan: NONE_PLAN })
     syncMock.mockRejectedValue(new Error('sync boom'))
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const { prisma } = fakePrisma(null)
     await expect(applyHanjintourPendingPlan(prisma as never, planFor('몰타 일주 4일'))).resolves.toMatchObject({ ok: true })
     warn.mockRestore()
+  })
+
+  it('나라 마스터 조회가 실패해도 적재는 진행하고 지역 칸은 비운다', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined)
+    const f = fakePrismaBase(null)
+    const prisma = { ...f.prisma, country: { findMany: async () => { throw new Error('db down') } }, city: { findMany: async () => [] } }
+    await expect(applyHanjintourPendingPlan(prisma as never, planFor('몰타 일주 4일'))).resolves.toMatchObject({ ok: true })
+    expect(f.writes[0]).not.toHaveProperty('countryKey')
+    info.mockRestore()
   })
 })
