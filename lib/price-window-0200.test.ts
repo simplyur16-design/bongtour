@@ -41,6 +41,12 @@ function fakePrisma(initialRow: { lastStartedAt: Date | null; lastFinishedAt: Da
 function sweepsCalling(log: string[], opts?: { onCall?: (s: string) => Promise<void> }): PriceWindowSweeps {
   const mk = (s: string) => async () => {
     log.push(`start:${s}`)
+    if (s === 'hanjintour') {
+      // 한진은 화면 방식(브라우저) — 이 창의 fetch 를 쓰지 않는다(가짜 화면 세션 시험은 hanjintour-price-sweep.test.ts)
+      if (opts?.onCall) await opts.onCall(s)
+      log.push(`end:${s}`)
+      return { supplier: 'hanjintour', stoppedReason: null }
+    }
     await globalThis.fetch(URL_BY_SUPPLIER[s]!)
     await globalThis.fetch(URL_BY_SUPPLIER[s]! + '?2')
     if (opts?.onCall) await opts.onCall(s)
@@ -70,6 +76,25 @@ describe('02시 정기 가격 창', () => {
     for (const s of ['modetour', 'verygoodtour', 'ybtour', 'lottetour', 'kyowontour'] as const) {
       expect(PRICE_WINDOW_HOURLY_CAP_BY_SUPPLIER[s]).toBe(300)
     }
+  })
+
+  it('한진은 마지막 차례(앞 공급사가 다 끝난 뒤 혼자), 간격 4~7초·시간당 300 은 화면 가드 값과 같다', async () => {
+    const g = await import('@/lib/hanjintour-screen/guard')
+    expect(PRICE_WINDOW_SUPPLIER_ORDER[PRICE_WINDOW_SUPPLIER_ORDER.length - 1]).toBe('hanjintour')
+    expect(PRICE_WINDOW_GAP_BY_SUPPLIER.hanjintour).toEqual({ minMs: g.SCREEN_GAP_MIN_MS, maxMs: g.SCREEN_GAP_MAX_MS })
+    expect(PRICE_WINDOW_GAP_BY_SUPPLIER.hanjintour).toEqual({ minMs: 4000, maxMs: 7000 })
+    expect(PRICE_WINDOW_HOURLY_CAP_BY_SUPPLIER.hanjintour).toBe(g.SCREEN_ACTIONS_PER_HOUR)
+    expect(readFileSync('lib/price-window-0200.ts', 'utf8')).toContain("import('@/lib/hanjintour-price-sweep')")
+  })
+
+  it('한진 화면 멈춤(sweep 결과 stoppedReason)은 stopped 로 보고하고 앞 공급사 결과는 그대로', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const sweeps = sweepsCalling([])
+    sweeps.hanjintour = async () => ({ supplier: 'hanjintour', stoppedReason: 'http_429' })
+    const { prisma } = fakePrisma()
+    const r = await runPriceWindow(prisma, { sweeps, fetchImpl: async () => new Response('{"ok":1}'), sleep: async () => {}, random: () => 0 })
+    expect(r.ran && r.suppliers.find((s) => s.supplier === 'hanjintour')).toMatchObject({ status: 'stopped', stopReason: 'http_429' })
+    expect(r.ran && r.suppliers.filter((s) => s.status === 'done')).toHaveLength(6)
   })
 
   it('롯데·교원 호스트도 가드가 공급사로 인식한다', () => {
@@ -107,7 +132,7 @@ describe('02시 정기 가격 창', () => {
     expect(sent).toHaveLength(12)
     expect(sleeps.filter((x) => x === 4000).length).toBeGreaterThan(0)
     expect(sleeps.filter((x) => x === 5000).length).toBeGreaterThan(0)
-    if (r.ran) expect(r.suppliers.map((s) => s.status)).toEqual(Array(6).fill('done'))
+    if (r.ran) expect(r.suppliers.map((s) => s.status)).toEqual(Array(7).fill('done'))
   })
 
   it('403 한 번이면 그 공급사는 즉시 멈추고(재시도·추가 요청 0) 다음 공급사는 계속, 전역 fetch 는 원복', async () => {

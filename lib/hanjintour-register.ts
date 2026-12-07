@@ -238,6 +238,39 @@ function departureDate(iso: string): Date {
   return new Date(`${iso}T00:00:00.000Z`)
 }
 
+/** 02:00 정기 가격 창(lib/hanjintour-price-sweep.ts)이 쓰는 출발일별 성인가·상태 행(달력 원문 그대로) */
+export type HanjintourDeparturePriceStatusRow = { evtNo: string; date: string; adultPrice: number; statusRaw: string | null }
+
+/**
+ * 공개 상품의 출발일별 성인가·상태만 쓴다(02:00 정기 가격 창 전용). 아래 등록 경로와 같은 출발 키(computeDepartureSlotKeyFromDate(날짜, null, evtNo))로 upsert.
+ * 상품 칸·아동/유아가·항공사는 건드리지 않고, 출발 행을 지우지 않는다.
+ */
+export async function upsertHanjintourDeparturePriceStatus(
+  prisma: Pick<PrismaClient, 'productDeparture'>,
+  productId: string,
+  rows: readonly HanjintourDeparturePriceStatusRow[],
+): Promise<number> {
+  let n = 0
+  for (const row of rows) {
+    const departureDateValue = departureDate(row.date)
+    const departureSlotKey = computeDepartureSlotKeyFromDate(departureDateValue, null, row.evtNo)
+    await prisma.productDeparture.upsert({
+      where: { productId_departureSlotKey: { productId, departureSlotKey } },
+      create: {
+        productId,
+        departureDate: departureDateValue,
+        departureSlotKey,
+        adultPrice: row.adultPrice,
+        statusRaw: row.statusRaw,
+        supplierDepartureCodeCandidate: row.evtNo,
+      },
+      update: { adultPrice: row.adultPrice, statusRaw: row.statusRaw, supplierDepartureCodeCandidate: row.evtNo },
+    })
+    n += 1
+  }
+  return n
+}
+
 /**
  * pending 계획만 쓴다. 이미 공개된 행은 가격·상태 모두 건드리지 않는다.
  */
