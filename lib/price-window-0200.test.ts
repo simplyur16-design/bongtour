@@ -5,6 +5,7 @@ import {
   PRICE_WINDOW_DUE_SLACK_MS,
   PRICE_WINDOW_GAP_BY_SUPPLIER,
   PRICE_WINDOW_HOURLY_CAP_BY_SUPPLIER,
+  PRICE_WINDOW_LIMIT_BY_SUPPLIER,
   PRICE_WINDOW_SUPPLIER_ORDER,
   PRICE_WINDOW_WAIT_MAX_MS,
   runPriceWindow,
@@ -68,13 +69,10 @@ describe('02시 정기 가격 창', () => {
   })
 
   it('승인 간격·시간당 상한 표', () => {
-    expect(PRICE_WINDOW_GAP_BY_SUPPLIER.hanatour).toEqual({ minMs: 4000, maxMs: 7000 })
-    expect(PRICE_WINDOW_GAP_BY_SUPPLIER.ybtour).toEqual({ minMs: 4000, maxMs: 7000 })
-    expect(PRICE_WINDOW_GAP_BY_SUPPLIER.modetour).toEqual({ minMs: 5000, maxMs: 8000 })
-    expect(PRICE_WINDOW_GAP_BY_SUPPLIER.verygoodtour).toEqual({ minMs: 5000, maxMs: 8000 })
-    expect(PRICE_WINDOW_HOURLY_CAP_BY_SUPPLIER.hanatour).toBe(400)
-    for (const s of ['modetour', 'verygoodtour', 'ybtour', 'lottetour', 'kyowontour'] as const) {
-      expect(PRICE_WINDOW_HOURLY_CAP_BY_SUPPLIER[s]).toBe(300)
+    // 12/7 19:24 '사람하듯 천천히': 모든 fetch 공급사 요청 사이 8~20초, 시간당 180 (예전 4~8초·300~400 보다 느림)
+    for (const s of ['hanatour', 'ybtour', 'modetour', 'verygoodtour', 'lottetour', 'kyowontour'] as const) {
+      expect(PRICE_WINDOW_GAP_BY_SUPPLIER[s]).toEqual({ minMs: 8000, maxMs: 20000 })
+      expect(PRICE_WINDOW_HOURLY_CAP_BY_SUPPLIER[s]).toBe(180)
     }
   })
 
@@ -130,9 +128,20 @@ describe('02시 정기 가격 창', () => {
     expect(sent.every((x) => x.ua === RECOLLECT_FIXED_USER_AGENT)).toBe(true)
     // 모든 공급사 요청 12개, 각 공급사 두 번째 요청 앞에 승인 간격(random=0 이면 최솟값)
     expect(sent).toHaveLength(12)
-    expect(sleeps.filter((x) => x === 4000).length).toBeGreaterThan(0)
-    expect(sleeps.filter((x) => x === 5000).length).toBeGreaterThan(0)
+    expect(sleeps.filter((x) => x === 8000).length).toBeGreaterThan(0)
+    expect(sleeps.every((x) => x >= 8000)).toBe(true)
     if (r.ran) expect(r.suppliers.map((s) => s.status)).toEqual(Array(7).fill('done'))
+  })
+
+  it('공급사별 하루 상품 수 상한이 sweep 에 limit 로 전달된다(200 → 공급사별)', async () => {
+    const limits: Record<string, number> = {}
+    const sweeps = Object.fromEntries(
+      PRICE_WINDOW_SUPPLIER_ORDER.map((s) => [s, async (_p: unknown, o: { limit: number }) => ((limits[s] = o.limit), { processed: 0 })]),
+    ) as unknown as PriceWindowSweeps
+    const { prisma } = fakePrisma()
+    await runPriceWindow(prisma, { sweeps, fetchImpl: async () => new Response('{"ok":1}'), sleep: async () => {}, random: () => 0 })
+    expect(limits).toEqual({ ...PRICE_WINDOW_LIMIT_BY_SUPPLIER })
+    expect(Object.values(limits).every((n) => n <= 40)).toBe(true)
   })
 
   it('403 한 번이면 그 공급사는 즉시 멈추고(재시도·추가 요청 0) 다음 공급사는 계속, 전역 fetch 는 원복', async () => {

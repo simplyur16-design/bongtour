@@ -22,6 +22,7 @@ import {
   collectLottetourPriceInputsWithE2eFallback,
   resolveLottetourCollectContext,
 } from '@/lib/lottetour-price-collect'
+import { assertPriceWindowCollectOk } from '@/lib/price-window-humanlike'
 import {
   addDaysUtcYmd,
   computePriceFromFromDepartureInputs,
@@ -279,6 +280,8 @@ export async function sweepDueLottetourProducts(
         { logLabel: `sweep:${product.id}`, expectedTripDuration: resolveSupplierProductTripDuration(product) },
       )
 
+      // 02시 창: 막힘·E2E 차단이 있었으면 결과를 쓰기 전에 이 상품을 건너뜀(부분 결과로 삭제·판매종료 판정 금지)
+      assertPriceWindowCollectOk('lottetour')
       if (collected.source === 'e2e') {
         result.e2eCollected += 1
       }

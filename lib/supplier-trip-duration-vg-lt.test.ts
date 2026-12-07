@@ -119,6 +119,20 @@ describe('verygoodtour — APP9074 2026-11 실제 달력', () => {
     expect(noDur.warnings.some((w) => w.includes('기간 섞임 경고'))).toBe(true)
   })
 
+  it('onlyMonths 를 주면 그 달의 달력만 요청한다(02시 창: 상품당 꼭 필요한 달만)', async () => {
+    const calls = stubVerygoodFetch()
+    const r = await collectVerygoodHxrOnlyForDateRange(VG_0104_URL, '2026-10-15', '2027-01-15', {
+      expectedTripDuration: { nights: 4, days: 6 },
+      onlyMonths: ['2026-11'],
+    })
+    expect(calls.filter((u) => u.includes('ProductCalendarSearch'))).toHaveLength(1)
+    expect(calls.filter((u) => u.includes('ProductCalendarSearch'))[0]).toContain('Month=11')
+    expect(r.inputs).toHaveLength(5)
+    const all = stubVerygoodFetch()
+    await collectVerygoodHxrOnlyForDateRange(VG_0104_URL, '2026-10-15', '2027-01-15', { expectedTripDuration: { nights: 4, days: 6 } })
+    expect(all.filter((u) => u.includes('ProductCalendarSearch'))).toHaveLength(4)
+  })
+
   it('같은 기간 출발 0건이면 E2E(기간 구분 못 함) 생략, 판매종료로 보지 않음', async () => {
     const calls = stubVerygoodFetch()
     const r = await collectVerygoodtourPriceInputsWithE2eFallback(VG_0100_URL, '2026-11-01', '2026-11-30', {

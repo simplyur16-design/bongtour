@@ -22,6 +22,7 @@ import {
   MODETOUR_SD1_AUTO_UNPUBLISH_REASON,
 } from '@/lib/modetour-sd1-policy'
 import { collectModetourPriceInputsWithE2eFallback } from '@/lib/modetour-price-collect'
+import { assertPriceWindowCollectOk } from '@/lib/price-window-humanlike'
 import {
   computeModetourNextPriceRecheckYmd,
   isModetourPriceRecheckDue,
@@ -344,6 +345,8 @@ export async function sweepDueModetourProducts(
         { airHotel: isAirHotelProduct(product), singleDeparture: product.singleDepartureOnly === true, originCode: product.originCode },
       )
 
+      // 02시 창: 막힘·E2E 차단이 있었으면 결과를 쓰기 전에 이 상품을 건너뜀(부분 결과로 삭제·판매종료 판정 금지)
+      assertPriceWindowCollectOk('modetour')
       const refreshOriginUrl = modetourOriginUrlNeedsRefresh(
         product.originUrl,
         collected.resolvedDetailUrl,

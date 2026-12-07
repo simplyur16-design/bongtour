@@ -204,4 +204,15 @@ describe('멈춘 요청 기록(info) — 순번·경로(쿼리 값 없음)·시�
     expect(err2.detail).toEqual(err1.detail)
     expect(n).toBe(2)
   })
+
+  it('공급사별 실제 요청 수를 센다(하루 요청 예산 확인용)', async () => {
+    const { f } = fakeFetch([200])
+    const g = createRecollectGuard({ fetchImpl: f, sleep: async () => {}, random: () => 0, stopScope: 'supplier' })
+    await g.fetch(H)
+    await g.fetch(H + '?2')
+    await g.fetch('https://gw.hanatour.com/x')
+    expect(g.callCountFor('hanjintour')).toBe(2)
+    expect(g.callCountFor('hanatour')).toBe(1)
+    expect(g.callCountFor('modetour')).toBe(0)
+  })
 })

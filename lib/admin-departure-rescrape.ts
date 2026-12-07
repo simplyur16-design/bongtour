@@ -45,6 +45,7 @@ import {
   collectNaeiltourProgramProcessDeparturesForUrl,
 } from '@/lib/naeiltour-departures'
 import { parseNaeiltourGoodCdFromUrl, NAEILTOUR_BASE } from '@/lib/naeiltour-http'
+import { assertPriceWindowBrowserE2eAllowed } from '@/lib/price-window-humanlike'
 import { addDaysUtcYmd, kstTodayYmd, RULE_A_WINDOW_DAYS } from '@/lib/product-sales-policy'
 
 const execFileAsync = promisify(execFile)
@@ -339,6 +340,8 @@ export async function scrapeLiveCalendar(
   let stdout = ''
   let stderr = ''
   try {
+    // 02시 가격 창 안에서는 브라우저(E2E) 폴백을 쓰지 않는다(가드 밖 다중 화면 요청 방지)
+    assertPriceWindowBrowserE2eAllowed()
     const r = await execFileAsync(py, argv, {
       cwd,
       // ybtour / 참좋은 Playwright 달력 E2E는 상품·월 루프에 따라 2~3분 이상 걸릴 수 있음.

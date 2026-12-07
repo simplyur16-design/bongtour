@@ -8,8 +8,10 @@
  * 하는 일: 기존 일 1회 sweep(sweepDue*Products — 가격·출발일 DB 반영 로직은 그대로)을 한 창에서 하나씩 부른다.
  * 공급사 요청에는 승인된 가드(lib/parse2/recollect/guard.ts)를 씌운다.
  *  - 동시 1, 고정 UA 1종, 위장·IP 변경 없음
- *  - 간격: 하나·노랑 4~7초, 모두·참좋은(·롯데·교원) 5~8초
- *  - 시간당 상한: 하나 400, 나머지 300 — 닿으면 멈추지 않고 기다린다
+ *  - 간격(12/7 19:24 '사람하듯 천천히'): 요청 사이 8~20초 무작위, 상품 사이 20~45초 더(lib/price-window-humanlike.ts). 줄이는 옵션 없음
+ *  - 공급사별 하루 상품 수·요청 예산 상한(HUMANLIKE_DAILY_*) — 닿으면 남은 상품은 다음 날(due 는 오래된 순)
+ *  - 시간당 상한 180 — 닿으면 멈추지 않고 기다린다
+ *  - 창 안 브라우저(E2E) 폴백 없음, 월·상세 요청은 상품당 꼭 필요한 것만(하나·참좋은은 아는 출발이 있는 달+다음 달)
  *  - 403·429·5xx·빈 응답·연결 실패 한 번이면 그 공급사는 즉시 멈춤(재시도 없음), 다음 공급사는 계속(stopScope 'supplier')
  *  - 창이 도는 동안 다른 정기 작업(판매정책 5분·야간 신규수집·힐·한진 10:30)은 active-1206 표시로 건너뛰고,
  *    이미 돌던 작업의 공급사 요청은 창이 끝날 때까지 붙잡아 같은 공급사에 동시에 두 요청이 나가지 않는다.
@@ -27,6 +29,12 @@ import {
 } from '@/lib/parse2/recollect/active-1206'
 import { createRecollectGuard, type RecollectStopReason } from '@/lib/parse2/recollect/guard'
 import { withSupplierDailySweepDueSlack } from '@/lib/supplier-daily-sweep-due'
+import {
+  HUMANLIKE_DAILY_PRODUCT_CAP,
+  HUMANLIKE_HOURLY_CAP,
+  HUMANLIKE_REQUEST_GAP_MS,
+  runInPriceWindowHumanlike,
+} from '@/lib/price-window-humanlike'
 
 export const PRICE_WINDOW_CRON = '0 2 * * *'
 export const PRICE_WINDOW_TIMEZONE = 'Asia/Seoul'
@@ -47,32 +55,35 @@ export const PRICE_WINDOW_SUPPLIER_ORDER = [
 ] as const
 export type PriceWindowSupplier = (typeof PRICE_WINDOW_SUPPLIER_ORDER)[number]
 
-/** 승인 간격(하나·노랑 4~7초, 모두·참좋은 5~8초). 롯데·교원은 별도 승인값이 없어 화면 읽기 공급사 값(5~8초)을 쓴다. */
+/**
+ * 사람처럼 천천히: 모든 fetch 공급사 요청 사이 8~20초(무작위). 한진은 화면 방식이라 이 값을 쓰지 않고
+ * 화면 가드 SCREEN_GAP_MIN/MAX_MS(4~7초)를 그대로 따른다(한진 화면 가드 변경은 별도 결정).
+ */
 export const PRICE_WINDOW_GAP_BY_SUPPLIER: Record<PriceWindowSupplier, { minMs: number; maxMs: number }> = {
-  hanatour: { minMs: 4_000, maxMs: 7_000 },
-  ybtour: { minMs: 4_000, maxMs: 7_000 },
-  modetour: { minMs: 5_000, maxMs: 8_000 },
-  verygoodtour: { minMs: 5_000, maxMs: 8_000 },
-  lottetour: { minMs: 5_000, maxMs: 8_000 },
-  kyowontour: { minMs: 5_000, maxMs: 8_000 },
+  hanatour: { ...HUMANLIKE_REQUEST_GAP_MS },
+  ybtour: { ...HUMANLIKE_REQUEST_GAP_MS },
+  modetour: { ...HUMANLIKE_REQUEST_GAP_MS },
+  verygoodtour: { ...HUMANLIKE_REQUEST_GAP_MS },
+  lottetour: { ...HUMANLIKE_REQUEST_GAP_MS },
+  kyowontour: { ...HUMANLIKE_REQUEST_GAP_MS },
   /** 한진 승인 4~7초 — 실제 간격은 화면 가드 SCREEN_GAP_MIN/MAX_MS(같은 값)가 지킨다 */
   hanjintour: { minMs: 4_000, maxMs: 7_000 },
 }
 
-/** 승인 시간당 상한(하나 400, 나머지 300) — 닿으면 정지가 아니라 대기 */
+/** 시간당 상한(fetch 공급사 180) — 닿으면 정지가 아니라 대기 */
 export const PRICE_WINDOW_HOURLY_CAP_BY_SUPPLIER: Record<PriceWindowSupplier, number> = {
-  hanatour: 400,
-  modetour: 300,
-  verygoodtour: 300,
-  ybtour: 300,
-  lottetour: 300,
-  kyowontour: 300,
+  hanatour: HUMANLIKE_HOURLY_CAP,
+  modetour: HUMANLIKE_HOURLY_CAP,
+  verygoodtour: HUMANLIKE_HOURLY_CAP,
+  ybtour: HUMANLIKE_HOURLY_CAP,
+  lottetour: HUMANLIKE_HOURLY_CAP,
+  kyowontour: HUMANLIKE_HOURLY_CAP,
   /** 화면 동작 시간당 300(SCREEN_ACTIONS_PER_HOUR) */
   hanjintour: 300,
 }
 
-/** 공급사당 한 창에서 다루는 상품 수(기존 sweep 기본값 그대로) */
-export const PRICE_WINDOW_LIMIT_PER_SUPPLIER = 200
+/** 공급사당 한 창(하루)에서 다루는 상품 수 — 예전 200 에서 공급사별 상한으로(남은 상품은 다음 날 due, 오래된 순) */
+export const PRICE_WINDOW_LIMIT_BY_SUPPLIER: Record<PriceWindowSupplier, number> = { ...HUMANLIKE_DAILY_PRODUCT_CAP }
 /** 다른 정기 작업이 끝나기를 기다리는 최대 시간(active-1206 의 3시간 기준과 같음)과 확인 간격 */
 export const PRICE_WINDOW_WAIT_MAX_MS = 3 * 60 * 60 * 1000
 export const PRICE_WINDOW_WAIT_STEP_MS = 5 * 60 * 1000
@@ -191,6 +202,7 @@ export async function runPriceWindow(
     const suppliers: PriceWindowSupplierReport[] = []
     try {
       await runAsRecollect1206Owner(() =>
+        runInPriceWindowHumanlike(guard, () =>
         withSupplierDailySweepDueSlack(PRICE_WINDOW_DUE_SLACK_MS, async () => {
           for (const supplier of PRICE_WINDOW_SUPPLIER_ORDER) {
             const before = guard.callCount()
@@ -203,7 +215,7 @@ export async function runPriceWindow(
             let result: unknown = null
             let error: string | null = null
             try {
-              result = await sweeps[supplier](prisma, { limit: deps.limit ?? PRICE_WINDOW_LIMIT_PER_SUPPLIER })
+              result = await sweeps[supplier](prisma, { limit: deps.limit ?? PRICE_WINDOW_LIMIT_BY_SUPPLIER[supplier] })
             } catch (e) {
               error = e instanceof Error ? e.message.slice(0, 300) : String(e).slice(0, 300)
             }
@@ -222,6 +234,7 @@ export async function runPriceWindow(
             console.log('[price-window-0200]', supplier, stop ? `stopped:${stop.reason}` : screenStopReason ? `stopped:${screenStopReason}` : error ? 'error' : 'done')
           }
         }),
+        ),
       )
     } finally {
       if (swap) globalThis.fetch = prevGlobal

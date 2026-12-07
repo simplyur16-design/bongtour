@@ -21,6 +21,7 @@ import {
   resolvePythonResolution,
 } from '@/lib/resolve-python-executable'
 import { seqAll, seqSkip, seqMap } from '@/lib/supplier-sequential'
+import { assertPriceWindowBrowserE2eAllowed } from '@/lib/price-window-humanlike'
 
 /**
  * 월별 subprocess `execFile` timeout(ms).
@@ -645,6 +646,8 @@ async function hanatourPythonCliSingleInvocation(params: {
   })
 
   try {
+    // 02시 가격 창 안에서는 브라우저(E2E) 폴백을 쓰지 않는다(가드 밖 다중 화면 요청 방지)
+    assertPriceWindowBrowserE2eAllowed()
     console.log(
       `[hanatour] phase=python-cli-start argv=${JSON.stringify(argv)} cwd=${cwd} timeoutMs=${timeoutMs}${targetMonthYm ? ` targetMonth=${targetMonthYm}` : ''}`
     )
