@@ -33117,7 +33117,10 @@
             "register-day-text-fewshot-1207.json",
             "detectFreeDay(",
             "checkBongtourFreeDayFormat(",
-            "DAY_TEXT_STOP_RE"
+            "DAY_TEXT_STOP_RE",
+            "BONGTOUR_FREE_DAY_VOICE_BLOCK",
+            "BONGTOUR_FREE_DAY_BANNED_WORDS.join(",
+            "stripTimePriceForRecommendInput("
           ]
         },
         {

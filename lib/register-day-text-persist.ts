@@ -21,6 +21,8 @@ export type DayTextRunResult = {
   targetDays: number
   written: number[]
   failedDays: number[]
+  /** 형식 검사에 걸려 저장하지 않은 일차의 이유 코드와 Gemini 응답 글(기록용 — 예전엔 실패한 일차 번호만 남아 이유를 알 수 없었다) */
+  failures?: Array<{ day: number; kind: string; issues: string[]; text: string }>
   reason?: string
   /** 쓰기 전 값(백업용): 대상 일차의 원래 글 */
   before: Array<{ day: number; text: string }>
@@ -78,6 +80,7 @@ export async function runRegisterDayTextsForProduct(
   if (out.status !== 'generated') return { ...base, status: out.status, surface, targetDays: out.targets.length, reason: 'reason' in out ? out.reason : undefined }
   const before = out.targets.map((x) => ({ day: x.day, text: String(rows.find((r, i) => (Number(r.day) || i + 1) === x.day)?.description ?? '') }))
   const failedDays = out.results.filter((r) => !r.ok).map((r) => r.day)
+  const failures = out.results.filter((r) => !r.ok).map((r) => ({ day: r.day, kind: r.kind, issues: r.issues, text: r.text.slice(0, 1500) }))
   if (surface === 'fit') {
     const written: number[] = []
     for (const r of out.results.filter((x) => x.ok)) {
@@ -86,11 +89,11 @@ export async function runRegisterDayTextsForProduct(
       await db.fitItineraryDay.update({ where: { id: d.id }, data: { summary: r.text } })
       written.push(r.day)
     }
-    return { ...base, status: 'generated', surface, targetDays: out.targets.length, written, failedDays, before }
+    return { ...base, status: 'generated', surface, targetDays: out.targets.length, written, failedDays, failures, before }
   }
   const { schedule: next, changedDays } = applyDayTextsToSchedule(schedule, out.results)
   if (changedDays.length) await db.product.update({ where: { id: productId }, data: { schedule: JSON.stringify(next) } })
-  return { ...base, status: 'generated', surface, targetDays: out.targets.length, written: changedDays, failedDays, before }
+  return { ...base, status: 'generated', surface, targetDays: out.targets.length, written: changedDays, failedDays, failures, before }
 }
 
 /** 실제 Gemini 호출 하나(키는 환경변수 — gemini-client). 응답 문자열만 돌려준다 */
@@ -109,6 +112,8 @@ export type DayTextFillReport = {
   failedDays: number
   stopped: string | null
   byStatus: Record<string, number>
+  /** 이유 코드별 실패 일수(검사 하나에 여러 이유가 걸리면 각각 센다) */
+  failedByIssue: Record<string, number>
   rows: Array<Omit<DayTextRunResult, 'before'>>
 }
 
@@ -142,6 +147,10 @@ export async function fillRegisterDayTexts(
     failedDays: results.reduce((a, r) => a + r.failedDays.length, 0),
     stopped,
     byStatus: results.reduce<Record<string, number>>((a, r) => ((a[r.status] = (a[r.status] ?? 0) + 1), a), {}),
+    failedByIssue: results.reduce<Record<string, number>>((a, r) => {
+      for (const f of r.failures ?? []) for (const i of f.issues.length ? f.issues : ['empty']) a[`${f.kind}:${i.replace(/:.*/, '')}`] = (a[`${f.kind}:${i.replace(/:.*/, '')}`] ?? 0) + 1
+      return a
+    }, {}),
     rows: results.map(({ before: _b, ...r }) => r),
   })
   const worker = async () => {

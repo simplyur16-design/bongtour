@@ -158,9 +158,12 @@ import {
   checkDayRecommendText,
   checkDaySummaryText,
   generateRegisterDayTexts,
+  parseDays,
   planDayTextTargets,
+  stripTimePriceForRecommendInput,
   type DayTextProduct,
 } from '@/lib/register-day-text-gemini'
+import { BONGTOUR_FREE_DAY_BANNED_WORDS } from '@/lib/bongtour-free-day-voice-block'
 import { __resetRegisterDayTextForTest, fireRegisterDayTextsAfterRegister, registerDayTextStopped } from '@/lib/register-parse2-geo'
 
 describe('일차 글 — 샘플(12/7 이전 등록 상품)과 같은 모습, 어느 공급사든 같은 함수', () => {
@@ -238,6 +241,55 @@ describe('일차 글 — 샘플(12/7 이전 등록 상품)과 같은 모습, 어
     })
     expect(stop.status).toBe('stopped')
     expect(n).toBe(1)
+  })
+
+  it('프롬프트가 사후 검사와 같은 조건을 적는다 — 숫자 0, 금지어 전부, 숙소 근처 금지(예전엔 빠져 있어 Gemini 가 어겨 실패)', () => {
+    const p = pkg()
+    const prompt = buildDayTextPrompt(p, planDayTextTargets(p))
+    expect(prompt).toContain('아라비아 숫자(0~9)를 한 글자도 쓰지 않습니다')
+    for (const w of BONGTOUR_FREE_DAY_BANNED_WORDS) expect(prompt).toContain(w)
+    expect(prompt).toContain('숙소 근처')
+    expect(prompt).toContain('"숙박:"')
+  })
+
+  it('추천일정 입력에는 원문 설명·항목(시각·금액·숙박: 표식)을 넣지 않고, 일정요약 입력은 그대로 둔다', () => {
+    const p = pkg()
+    p.schedule[2] = { ...p.schedule[2], title: '노르트케테 케이블카 (15:00~17:00) 1인 4만원', description: '숙박: A호텔 식사: 조식 15:00 케이블카 3,000원', supplierOriginal: { items: [{ title: '케이블카', description: '입장료 20,000원' }] } }
+    const prompt = buildDayTextPrompt(p, planDayTextTargets(p))
+    expect(prompt).not.toContain('15:00')
+    expect(prompt).not.toContain('3,000원')
+    expect(prompt).not.toContain('20,000원')
+    expect(prompt).toContain('방콕 수완나품 공항 도착 후 호텔 이동')
+    expect(stripTimePriceForRecommendInput('케이블카 (15:00~17:00) 21층 전망대 4만원')).toBe('케이블카 21층 전망대')
+  })
+
+  it('응답 읽기: 코드펜스·"1일차"·배열·단일 객체도 같은 일차 글로 읽는다(글은 바꾸지 않음)', () => {
+    const t = '저라면 골목을 걸어요.'
+    expect(parseDays('```json\n{"days":[{"day":"1일차","text":"' + t + '"}]}\n```').get(1)).toBe(t)
+    expect(parseDays('[{"day":2,"text":"' + t + '"}]').get(2)).toBe(t)
+    expect(parseDays('{"day":3,"text":"' + t + '"}').get(3)).toBe(t)
+    expect(parseDays('설명 {"days":[{"day":4,"text":" ' + t + ' "}]} 끝').get(4)).toBe(t)
+    expect(parseDays('not json').size).toBe(0)
+  })
+
+  it('실패한 일차는 이유 코드와 응답 글을 기록한다(저장은 0)', async () => {
+    const { runRegisterDayTextsForProduct } = await import('@/lib/register-day-text-persist')
+    const sched = [{ day: 1, title: '방콕 자유일정', routeText: '방콕 - 자유일정', description: '' }]
+    const updates: unknown[] = []
+    const db = {
+      product: {
+        findUnique: async () => ({ id: 'x', title: 't', travelScope: 'overseas', listingKind: 'travel', productType: 'travel', country: '태국', primaryDestination: '방콕', destination: '방콕', schedule: JSON.stringify(sched) }),
+        update: async (a: unknown) => updates.push(a),
+      },
+      fitItineraryMaster: { findUnique: async () => null },
+      fitItineraryDay: { findMany: async () => [], update: async () => undefined },
+    } as never
+    const r = await runRegisterDayTextsForProduct(db, 'x', async () => JSON.stringify({ days: [{ day: 1, text: '방콕에서 가장 유명한 곳을 3곳 가요.' }] }))
+    expect(r.written).toEqual([])
+    expect(updates).toEqual([])
+    expect(r.failedDays).toEqual([1])
+    expect(r.failures?.[0].issues).toEqual(expect.arrayContaining(['sentence_count', 'number', 'banned_word']))
+    expect(r.failures?.[0].text).toContain('가장 유명한')
   })
 
   it('등록 훅: 동시 최대 3, 멈춤 뒤에는 새 상품을 부르지 않는다', async () => {

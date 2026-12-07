@@ -11,6 +11,7 @@
  */
 import fewshot from '@/lib/__fixtures__/register-day-text-fewshot-1207.json'
 import { checkBongtourFreeDayFormat, checkBongtourFreeDayText } from '@/lib/bongtour-free-day-postcheck'
+import { BONGTOUR_FREE_DAY_BANNED_WORDS, BONGTOUR_FREE_DAY_VOICE_BLOCK } from '@/lib/bongtour-free-day-voice-block'
 import { detectFreeDay } from '@/lib/parse2/common/free-day'
 
 export type DayTextKind = 'summary' | 'recommend'
@@ -117,20 +118,52 @@ type Shot = { title: string; routeText: string; text: string }
 const SUMMARY_SHOTS = (fewshot as { summary: Shot[] }).summary
 const RECOMMEND_SHOTS = (fewshot as { recommend: Shot[] }).recommend
 
+/**
+ * 추천일정 입력에서 시각·금액 표현만 덜어낸다(제목·동선은 장소 이름 그대로). 입력에 시각·금액이 있으면 Gemini 가 글에 그대로 옮겨 검사에 걸리던 원인.
+ * 장소 이름 속 숫자(예: '21층 전망대')는 그대로 두고, 글에서는 숫자 없이 풀어 쓰라고 프롬프트에 적는다.
+ */
+export function stripTimePriceForRecommendInput(t: string): string {
+  return t
+    .replace(/\(?\s*\d{1,2}\s*[:：]\s*\d{2}\s*(?:~|-|–)?\s*(?:\d{1,2}\s*[:：]\s*\d{2})?\s*\)?/gu, ' ')
+    .replace(/\d[\d,]*\s*(?:만\s*)?(?:원|달러|유로|엔|위안|바트|동)/gu, ' ')
+    .replace(/[€$₩￦¥£]\s*\d[\d,]*/gu, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}
+
+/** 일정요약 규칙 — 사후 검사(checkDaySummaryText)와 같은 조건을 프롬프트에도 그대로 적는다 */
+const SUMMARY_RULES_BLOCK = `[일정요약 규칙 — 저장 전 검사와 같은 조건]
+- 2~3문장, 문장마다 마침표(. ! ?)로 끝냅니다.
+- 원문 표식·항목명을 그대로 옮기지 않습니다: "숙박:", "식사:", "조식:", "중식:", "석식:", "_@@_", ★ ☆ ■ ● ▶ ◆ ※ 💚.
+- 기계 문장을 쓰지 않습니다: "리듬을 맞추며", "주변을 이어서 둘러봅니다", "이어서 방문합니다", "을 둘러봅니다. ○○을 이어서".
+- 가격·금액·통화기호·입장료·요금·최저가를 쓰지 않습니다.`
+
 /** 프롬프트 — 샘플(few-shot)은 고정 파일에서만. 가격·금액은 입력에도 넣지 않는다 */
 export function buildDayTextPrompt(p: DayTextProduct, targets: DayTextTarget[]): string {
   const rows = new Map(p.schedule.map((r, i) => [dayNo(r, i), r]))
   const shot = (s: Shot) => `- 제목: ${s.title}\n  동선: ${s.routeText}\n  글: ${s.text}`
   const lines = targets.map((t) => {
     const r = rows.get(t.day) ?? {}
+    const title = String(r.title ?? '')
+    const route = String(r.routeText ?? '')
+    if (t.kind === 'recommend') {
+      // 추천일정은 그날 도시 기준 — 제목·동선(장소 이름)만 준다. 원문 항목·설명(시각·금액·'숙박:' 표식이 섞임)은 넣지 않는다
+      return [
+        `[${t.day}일차] 종류=추천일정`,
+        `  제목: ${stripTimePriceForRecommendInput(title).slice(0, 120)}`,
+        `  동선: ${stripTimePriceForRecommendInput(route).slice(0, 300)}`,
+      ].join('\n')
+    }
     const orig = originalItemsText(r)
     return [
-      `[${t.day}일차] 종류=${t.kind === 'summary' ? '일정요약' : '추천일정'}`,
-      `  제목: ${String(r.title ?? '').slice(0, 120)}`,
-      `  동선: ${String(r.routeText ?? '').slice(0, 300)}`,
+      `[${t.day}일차] 종류=일정요약`,
+      `  제목: ${title.slice(0, 120)}`,
+      `  동선: ${route.slice(0, 300)}`,
       orig ? `  원문 항목: ${orig}` : `  원문 설명: ${String(r.description ?? '').slice(0, 600)}`,
     ].join('\n')
   })
+  const hasRecommend = targets.some((t) => t.kind === 'recommend')
+  const hasSummary = targets.some((t) => t.kind === 'summary')
   return `당신은 봉투어 상품 상세의 일차 글을 씁니다. 아래 샘플과 같은 말투·길이·모습으로만 씁니다.
 
 [일정요약 샘플 — 2~3문장, 그날 원문에 있는 장소·이동·식사 사실만, 없는 장소를 지어내지 않음]
@@ -139,32 +172,61 @@ ${SUMMARY_SHOTS.map(shot).join('\n')}
 [추천일정 샘플 — 3~4문장, 그날 머무는 도시 기준 가봐야 할 곳과 먹어볼 것, 시간표·목록·가격 금지]
 ${RECOMMEND_SHOTS.map(shot).join('\n')}
 
-규칙:
-- 일정요약은 2~3문장, 추천일정은 3~4문장. 문장은 마침표로 끝냅니다.
-- 가격·금액·통화·입장료·요금·시각·목록 기호를 쓰지 않습니다.
+공통 규칙:
+- 일정요약은 2~3문장, 추천일정은 3~4문장. 문장은 마침표로 끝냅니다. 줄바꿈 없이 이어진 문장으로만 씁니다.
 - 일정요약은 원문 항목에 있는 사실만 씁니다. 추천일정에는 그 도시의 대표 명소와 현지 음식을 넣습니다.
 - 제목·동선·호텔·식사 칸은 쓰지 않습니다(글 한 칸만).
-
+- 아래 조건에 하나라도 걸리면 그 일차 글은 저장되지 않습니다. 쓰기 전에 한 번 더 확인합니다.
+${hasSummary ? `\n${SUMMARY_RULES_BLOCK}\n` : ''}${hasRecommend ? `\n[추천일정 규칙 — 저장 전 검사와 같은 조건]\n- 3~4문장, 아라비아 숫자(0~9)를 한 글자도 쓰지 않습니다. 입력에 숫자가 있어도 숫자 없이 풀어 말합니다(예: "층", "분", "박", "일권"도 쓰지 않음).\n- 시각·시간·가격·요금·입장료·할인·무료·유료·통화기호를 쓰지 않습니다.\n- 금지어(그대로 들어가도 실패): ${BONGTOUR_FREE_DAY_BANNED_WORDS.join(', ')}.\n- "숙소 근처", "호텔 가까운" 같이 숙소와의 거리를 말하지 않습니다.\n\n${BONGTOUR_FREE_DAY_VOICE_BLOCK}\n` : ''}
 [상품] ${String(p.title ?? '').slice(0, 160)}
 [나라/도시] ${p.countryLabel ?? ''} / ${p.cityLabel ?? ''}
 ${lines.join('\n')}
 
-JSON 으로만 답합니다: {"days":[{"day":1,"text":"..."}]}`
+JSON 으로만 답합니다: {"days":[{"day":1,"text":"..."}]} — day 는 숫자만(예: 1), 위 대상 일차마다 하나씩.`
 }
 
-function parseDays(raw: string): Map<number, string> {
+/** 일차 번호 읽기 — 숫자 1, "1", "1일차", "Day 1" 모두 같은 번호로 읽는다(예전엔 "1일차" 가 NaN 이라 글이 비어 실패로 셌다) */
+function parseDayNo(v: unknown): number {
+  if (typeof v === 'number') return v
+  const m = /\d+/.exec(String(v ?? ''))
+  return m ? Number(m[0]) : NaN
+}
+
+/** 응답 JSON 추출 — 코드펜스·앞뒤 설명 허용, {days:[…]} · […] · {day,text} 모양 모두 읽는다. 글은 바꾸지 않는다 */
+export function parseDays(raw: string): Map<number, string> {
   const m = new Map<number, string>()
-  const s = raw.indexOf('{')
-  const e = raw.lastIndexOf('}')
-  if (s < 0 || e <= s) return m
-  try {
-    const j = JSON.parse(raw.slice(s, e + 1)) as { days?: Array<{ day?: unknown; text?: unknown }> }
-    for (const d of j.days ?? []) {
-      const n = Number(d?.day)
-      if (Number.isFinite(n) && typeof d?.text === 'string') m.set(n, d.text.trim())
+  const body = String(raw ?? '')
+    .replace(/```(?:json)?/gi, '')
+    .trim()
+  const tryParse = (t: string): unknown => {
+    try {
+      return JSON.parse(t)
+    } catch {
+      return undefined
     }
-  } catch {
-    /* 형식 오류 → 빈 결과(저장 0) */
+  }
+  let j: unknown = tryParse(body)
+  if (j === undefined) {
+    const s = body.indexOf('{')
+    const e = body.lastIndexOf('}')
+    if (s >= 0 && e > s) j = tryParse(body.slice(s, e + 1))
+    if (j === undefined) {
+      const as = body.indexOf('[')
+      const ae = body.lastIndexOf(']')
+      if (as >= 0 && ae > as) j = tryParse(body.slice(as, ae + 1))
+    }
+  }
+  const list: unknown[] = Array.isArray(j)
+    ? j
+    : j && typeof j === 'object' && Array.isArray((j as { days?: unknown }).days)
+      ? ((j as { days: unknown[] }).days)
+      : j && typeof j === 'object' && 'text' in (j as object)
+        ? [j]
+        : []
+  for (const d of list) {
+    const o = d as { day?: unknown; text?: unknown }
+    const n = parseDayNo(o?.day)
+    if (Number.isFinite(n) && typeof o?.text === 'string') m.set(n, o.text.trim())
   }
   return m
 }
