@@ -11,6 +11,7 @@ import { buildRegisterAdminPreviewCardData } from '@/lib/register-admin-preview-
 import { applyRegisterScheduleImageKeywordsForPreview } from '@/lib/register-schedule-image-keywords-preview'
 import { parseOptionalTourNamesFromStructuredJson } from '@/lib/register-schedule-llm-image-keyword-fallback'
 import { registerFlightCollectLooksComplete } from '@/lib/register-detail-collect-flight-apply'
+import { extractEnglishPoiFromLabel, mapKoreanPoiSegment } from '@/lib/pexels-keyword'
 import type { RegisterParsed } from '@/lib/register-llm-schema-hanatour'
 
 const URL =
@@ -90,7 +91,21 @@ async function main() {
   const d5 = schedule.find((d) => d.day === 5)
   const d2 = schedule.find((d) => d.day === 2)
   const d4 = schedule.find((d) => d.day === 4)
-  assert.ok((d3?.imageKeyword ?? '').length > 0, 'day3 free-day example keyword')
+  // 사장님 12/7 00:57 기준(봉실장 13:09): 자유일 키워드는 선택관광 이름이 아니라 그날 일정 원문의 도시·나라에서만 만든다.
+  // 이전 기대값: 선택관광 예시 키워드가 비어 있지 않음(Mantanani Island 등) → 지금: 선택관광 이름 미사용.
+  // 도시만 있는 자유일은 여행 전체 중복 방지(공통 dedupe)로 빈 칸이 될 수 있고, 빈 칸은 사진 단계가 그날 도시로 채운다(city_landmark 후보).
+  // 그래서 '비어 있지 않음' 대신 '비어 있거나 그날 도시(Kinabalu) 기반'이어야 한다.
+  const d3kw = d3?.imageKeyword ?? ''
+  assert.ok(d3kw === '' || /Kinabalu/i.test(d3kw), `day3 free-day keyword must be empty or city-based, got: ${d3kw}`)
+  const optionalNames = parseOptionalTourNamesFromStructuredJson(parsed.optionalToursStructured)
+  for (const name of optionalNames) {
+    const mapped = extractEnglishPoiFromLabel(name) || mapKoreanPoiSegment(name)
+    const kws = `${d3?.imageKeyword ?? ''} ${d3?.imageKeyword2 ?? ''}`.toLowerCase()
+    assert.ok(!kws.includes(name.toLowerCase()), `day3 keyword must not contain optional tour name: ${name}`)
+    if (mapped && !/kinabalu\s*$/i.test(mapped.trim()) && mapped.trim().toLowerCase() !== 'kota kinabalu') {
+      assert.ok(!kws.includes(mapped.toLowerCase()), `day3 keyword must not use optional tour keyword: ${mapped}`)
+    }
+  }
   assert.ok((d5?.imageKeyword ?? '').length > 0, 'day5 return visit city')
   assert.match(d5?.imageKeyword ?? '', /Kinabalu/i, 'return day keeps Kota Kinabalu')
   assert.notEqual(d5?.imageKeyword, d4?.imageKeyword, 'return visit city is not the previous landmark')

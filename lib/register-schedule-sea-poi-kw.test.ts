@@ -2,9 +2,12 @@
  * REGRESSION-FREEZE[register-schedule-sea-poi-kw]: 보홀·세부 한글 route → imageKeyword — manifest
  */
 import { describe, expect, it } from 'vitest'
-import { applyHanatourScheduleImageKeywordsToRows } from '@/lib/hanatour-schedule-image-keyword'
 import { applyRegisterScheduleImageKeywordsBySupplier } from '@/lib/register-schedule-image-keywords-apply'
 import { splitRouteTextPlaceSegments } from '@/lib/register-schedule-llm-image-keyword-fallback'
+
+/** 하나투어 등록 경로 — routeText SSOT + 일정 장소 키워드(상품명·제목·설명 미사용) */
+const applyHanatourRows = <T extends Parameters<typeof applyRegisterScheduleImageKeywordsBySupplier>[0][number]>(rows: T[], opts: { productDestination?: string | null } = {}) =>
+  applyRegisterScheduleImageKeywordsBySupplier(rows, { supplierKey: 'hanatour', productDestination: opts.productDestination ?? null })
 
 describe('register-schedule-sea-poi-kw', () => {
   it('normalizes CMS underscore compounds in route segments', () => {
@@ -15,7 +18,7 @@ describe('register-schedule-sea-poi-kw', () => {
   })
 
   it('maps Bohol 2030-style Korean routeText to English landmarks', () => {
-    const out = applyHanatourScheduleImageKeywordsToRows(
+    const out = applyHanatourRows(
       [
         {
           day: 1,
@@ -53,7 +56,7 @@ describe('register-schedule-sea-poi-kw', () => {
 
   // REGRESSION-FREEZE[register-schedule-sea-poi-kw]: 보홀 발리카삭·버진아일랜드≠Bali bleed — manifest
   it('maps Bohol Balicasag / Virgin Island Korean route (not Bali)', () => {
-    const out = applyHanatourScheduleImageKeywordsToRows(
+    const out = applyHanatourRows(
       [
         {
           day: 3,
@@ -76,7 +79,7 @@ describe('register-schedule-sea-poi-kw', () => {
 
   it('AAP218 Bangkok day4 — Bang Luang not NYC Central Park (Dusit)', () => {
     // REGRESSION-FREEZE[register-schedule-sea-poi-kw]: AAP218 방루앙·두짓≠NYC Central Park — manifest
-    const out = applyHanatourScheduleImageKeywordsToRows(
+    const out = applyHanatourRows(
       [
         {
           day: 4,
@@ -101,7 +104,7 @@ describe('register-schedule-sea-poi-kw', () => {
 
   it('AVP227 Nha Trang day2 — pirate hopping not Cebu', () => {
     // REGRESSION-FREEZE[register-schedule-sea-poi-kw]: AVP227 나트랑 해적호핑≠Cebu Pirate — manifest
-    const out = applyHanatourScheduleImageKeywordsToRows(
+    const out = applyHanatourRows(
       [
         {
           day: 2,
@@ -127,7 +130,7 @@ describe('register-schedule-sea-poi-kw', () => {
 
   it('AYP261 KK free day — 코타키나발루≠Kinabalu Park', () => {
     // REGRESSION-FREEZE[register-schedule-sea-poi-kw]: AYP261 코타키나발루≠Kinabalu Park — manifest
-    const out = applyHanatourScheduleImageKeywordsToRows(
+    const out = applyHanatourRows(
       [
         {
           day: 4,
@@ -153,7 +156,7 @@ describe('register-schedule-sea-poi-kw', () => {
 
   it('JKP135 Fukuoka day2 — Shikanoshima not Tottori Sand Dunes', () => {
     // REGRESSION-FREEZE[register-schedule-sea-poi-kw]: JKP135 시카노시마≠Tottori — manifest
-    const out = applyHanatourScheduleImageKeywordsToRows(
+    const out = applyHanatourRows(
       [
         {
           day: 1,
@@ -197,7 +200,7 @@ describe('register-schedule-sea-poi-kw', () => {
 
   it('ALP201 Laos — Vang Vieng days not Patuxai/That Luang; Wat Si Muang on day1', () => {
     // REGRESSION-FREEZE[register-schedule-sea-poi-kw]: ALP201 왓씨므앙·방비엥 액티비티 — manifest
-    const out = applyHanatourScheduleImageKeywordsToRows(
+    const out = applyHanatourRows(
       [
         {
           day: 1,
@@ -268,7 +271,7 @@ describe('register-schedule-sea-poi-kw', () => {
 
   it('ASP214 Singapore — Sentosa day not Gardens; Merlion typo; Peranakan/Siloso', () => {
     // REGRESSION-FREEZE[register-schedule-sea-poi-kw]: ASP214 멀라이언·페라나칸·실로소 — manifest
-    const out = applyHanatourScheduleImageKeywordsToRows(
+    const out = applyHanatourRows(
       [
         {
           day: 1,

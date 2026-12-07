@@ -2,7 +2,11 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { mergeScheduleWithFirstPassPreferExtractRows } from '../lib/register-schedule-extract-verygoodtour'
 import { polishVerygoodRegisterScheduleImageKeywords } from '../lib/verygoodtour-schedule-image-keyword'
-import { applyHanatourScheduleImageKeywordsToRows } from '../lib/hanatour-schedule-image-keyword'
+import { applyRegisterScheduleImageKeywordsBySupplier } from '../lib/register-schedule-image-keywords-apply'
+
+/** 하나투어 등록 경로(live) — routeText SSOT + 일정 장소 키워드. 상품명·제목·설명·LLM 키워드·schedule_section 본문은 읽지 않는다. */
+const applyItineraryPlaceKeywordsToRows = <T extends Parameters<typeof applyRegisterScheduleImageKeywordsBySupplier>[0][number]>(rows: T[], opts: { productDestination?: string | null; [k: string]: unknown } = {}) =>
+  applyRegisterScheduleImageKeywordsBySupplier(rows, { supplierKey: 'hanatour', productDestination: (opts.productDestination as string | null | undefined) ?? null })
 import { keywordFromTitleDescription } from '../lib/parse-and-register-ybtour-schedule'
 import { sanitizeVerygoodtourScheduleRowExpression } from '../lib/parse-and-register-verygoodtour-schedule'
 import { buildProductScheduleJsonForDb } from '../lib/schedule-image-keyword-persist'
@@ -57,23 +61,23 @@ describe('keywordFromTitleDescription (ybtour)', () => {
   })
 })
 
-describe('applyHanatourScheduleImageKeywordsToRows', () => {
-  it('LLM 영문 키워드를 유지하고 타대륙 환각은 제거한다', () => {
-    const out = applyHanatourScheduleImageKeywordsToRows(
+describe('하나투어 등록 키워드 — 일정 장소에서만, LLM 키워드·타대륙 환각 없음', () => {
+  it('LLM이 넣은 키워드(Taj Mahal·Paris Eiffel Tower)는 읽지 않고 routeText 장소에서 만든다', () => {
+    const out = applyItineraryPlaceKeywordsToRows(
       [
         {
           day: 2,
           title: '델리',
           description: '타지마할 관람',
           routeText: '델리 - 타지마할',
-          imageKeyword: '  Taj Mahal  ',
+          imageKeyword: '  Paris Eiffel Tower  ',
           imageKeyword2: 'Paris Eiffel Tower',
         },
       ],
       { productDestination: 'India' },
     )
-    assert.equal(out[0]!.imageKeyword, 'Taj Mahal')
-    assert.equal(out[0]!.imageKeyword2, null)
+    assert.doesNotMatch(`${out[0]!.imageKeyword} ${out[0]!.imageKeyword2}`, /Paris|Eiffel/i)
+    assert.match(String(out[0]!.imageKeyword), /Taj Mahal|Delhi/i)
   })
 })
 

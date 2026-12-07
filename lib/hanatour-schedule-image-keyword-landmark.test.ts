@@ -2,7 +2,6 @@
  * REGRESSION-FREEZE[pexels-normalize-da-nang-not-da]: 2030 다낭 imageKeyword ≠ Da — manifest
  */
 import { describe, expect, it } from 'vitest'
-import { applyHanatourScheduleImageKeywordsToRows } from '@/lib/hanatour-schedule-image-keyword'
 import { applyRegisterScheduleImageKeywordsBySupplier } from '@/lib/register-schedule-image-keywords-apply'
 import {
   isLikelyTourismLandmarkKeyword,
@@ -12,7 +11,11 @@ import {
   isScheduleImageKeywordLandmarkEligible,
   isWeakOpaqueImageKeyword,
 } from '@/lib/pexels-place-name-keyword'
-import { applyHanatourAirtelFreeTravelImageKeywordsToScheduleIfNeeded } from '@/lib/parse-and-register-hanatour-schedule'
+import { applyItineraryPlaceKeywordsToRows } from '@/lib/parse2/common/register-keywords'
+
+/** 하나투어 등록 경로 — routeText SSOT + 일정 장소 키워드(상품명·제목·설명 미사용) */
+const applyHanatourRows = <T extends Parameters<typeof applyRegisterScheduleImageKeywordsBySupplier>[0][number]>(rows: T[], opts: { productDestination?: string | null } = {}) =>
+  applyRegisterScheduleImageKeywordsBySupplier(rows, { supplierKey: 'hanatour', productDestination: opts.productDestination ?? null })
 
 describe('isNonLandmarkFoodOrDiningImageKeyword', () => {
   it('식당·카페·라멘 거리 차단', () => {
@@ -49,11 +52,11 @@ describe('isNonLandmarkFoodOrDiningImageKeyword', () => {
   })
 })
 
-describe('applyHanatourScheduleImageKeywordsToRows — 랜드마크 우선', () => {
+describe('applyItineraryPlaceKeywordsToRows — 랜드마크 우선', () => {
   const sydneyOpts = { productDestination: 'Australia Sydney' }
 
   it('LLM이 카페 키워드여도 본문 명소(본다이)로 교정', () => {
-    const out = applyHanatourScheduleImageKeywordsToRows(
+    const out = applyHanatourRows(
       [
         { day: 1, title: '출발', description: '인천 출발', routeText: '인천 - 시드니', imageKeyword: '', imageKeyword2: null },
         {
@@ -75,7 +78,7 @@ describe('applyHanatourScheduleImageKeywordsToRows — 랜드마크 우선', () 
   })
 
   it('LLM이 블루마운틴 대신 식당 키워드면 본문 명소 사용', () => {
-    const out = applyHanatourScheduleImageKeywordsToRows(
+    const out = applyHanatourRows(
       [
         { day: 1, title: '출발', description: '인천 출발', routeText: '인천 - 시드니', imageKeyword: '', imageKeyword2: null },
         {
@@ -99,7 +102,7 @@ describe('푸꾸옥 자유여행 — 스파·식당·불투명 단어 거부', (
   const phuQuocOpts = { productDestination: '베트남 푸꾸옥' }
 
   it('Day1 Restaurant / Day4 Moon Spa / Day2 Khem → 랜드마크·도시로 교정', () => {
-    const out = applyHanatourScheduleImageKeywordsToRows(
+    const out = applyHanatourRows(
       [
         {
           day: 1,
@@ -149,43 +152,38 @@ describe('푸꾸옥 자유여행 — 스파·식당·불투명 단어 거부', (
   })
 })
 
-describe('applyHanatourAirtelFreeTravelImageKeywordsToScheduleIfNeeded — 에어텔 폴백', () => {
-  const meta = {
-    productType: 'air-hotel' as const,
-    title: '호주 시드니 자유여행 6일',
-    destinationRaw: '호주',
-    primaryDestination: '시드니',
-    destination: '호주,시드니',
-    pastedSnippet: '시드니 오페라하우스',
-  }
-
-  it('멜번·후쿠오카 폴백에 식당·카페 문구 없음', () => {
-    const mel = applyHanatourAirtelFreeTravelImageKeywordsToScheduleIfNeeded(
-      [{ day: 1, title: '', description: '', imageKeyword: '' }],
-      { ...meta, title: '멜번 자유여행', primaryDestination: '멜번' },
-    )
-    expect(mel[0]!.imageKeyword).not.toMatch(/cafe|restaurant|ramen/i)
-
-    const fuku = applyHanatourAirtelFreeTravelImageKeywordsToScheduleIfNeeded(
-      [{ day: 1, title: '', description: '', imageKeyword: '' }],
-      { ...meta, title: '후쿠오카 자유여행', primaryDestination: '후쿠오카' },
-    )
-    expect(fuku[0]!.imageKeyword).not.toMatch(/cafe|restaurant|ramen/i)
+describe('에어텔 — 키워드는 일정 장소에서만 (옛 제목·목적지 기반 폴백 삭제)', () => {
+  it('일정에 장소가 없으면 상품명·제목·붙여넣기에 시드니가 있어도 키워드를 만들지 않는다', () => {
+    const out = applyItineraryPlaceKeywordsToRows([
+      { day: 1, routeText: '', imageKeyword: '' },
+      { day: 2, routeText: '', imageKeyword: '' },
+    ])
+    expect(out.every((r) => r.imageKeyword === '' && r.imageKeyword2 === null)).toBe(true)
   })
 
-  it('시드니는 오페라하우스·하버 랜드마크', () => {
-    const out = applyHanatourAirtelFreeTravelImageKeywordsToScheduleIfNeeded(
-      [{ day: 1, title: '', description: '', imageKeyword: '' }],
-      meta,
-    )
-    expect(out[0]!.imageKeyword).toMatch(/Opera House|harbour/i)
-    expect(isNonLandmarkFoodOrDiningImageKeyword(out[0]!.imageKeyword!)).toBe(false)
+  it('일정에 도시만 있으면 그 도시가 키워드(식당·카페 문구 없음)', () => {
+    const out = applyItineraryPlaceKeywordsToRows([
+      { day: 1, routeText: '멜번', imageKeyword: '' },
+      { day: 2, routeText: '후쿠오카', imageKeyword: '' },
+    ])
+    for (const r of out) expect(r.imageKeyword).not.toMatch(/cafe|restaurant|ramen/i)
+    expect(out[0]!.imageKeyword).toMatch(/Melbourne|멜번/i)
+  })
+
+  it('시드니 일정 장소는 오페라하우스 같은 랜드마크 영문', () => {
+    const out = applyItineraryPlaceKeywordsToRows([
+      { day: 1, routeText: '인천', imageKeyword: '' },
+      { day: 2, routeText: '시드니 - 오페라하우스', imageKeyword: '' },
+      { day: 3, routeText: '인천', imageKeyword: '' },
+    ])
+    expect(out[1]!.imageKeyword).toMatch(/Opera House|harbour|Sydney/i)
+    expect(isNonLandmarkFoodOrDiningImageKeyword(out[1]!.imageKeyword!)).toBe(false)
   })
 })
 
 describe('hanatour 2030 다낭 imageKeyword', () => {
   it('다낭 일정은 Da 조각이 아니라 Da Nang·명소', () => {
-    const out = applyHanatourScheduleImageKeywordsToRows(
+    const out = applyHanatourRows(
       [
         { day: 1, title: '다낭 도착', routeText: '인천 - 다낭', imageKeyword: '', imageKeyword2: null },
         {
@@ -208,19 +206,10 @@ describe('hanatour 2030 다낭 imageKeyword', () => {
     expect(joined.join(' ')).toMatch(/Da Nang|My Khe|Dragon Bridge|Hoi An|Cathedral/i)
   })
 
-  it('에어텔 다낭 폴백도 Da Nang', () => {
-    const out = applyHanatourAirtelFreeTravelImageKeywordsToScheduleIfNeeded(
-      [{ day: 1, title: '', description: '', imageKeyword: '' }],
-      {
-        productType: 'air-hotel',
-        title: '[2030전용] 다낭/호이안 4일',
-        destinationRaw: '다낭',
-        primaryDestination: '다낭',
-        destination: '베트남,다낭',
-        pastedSnippet: '다낭',
-      },
-    )
-    expect(out[0]!.imageKeyword).toBe('Da Nang')
+  it('다낭 일정 장소(도시)는 Da 조각이 아니라 Da Nang', () => {
+    const out = applyItineraryPlaceKeywordsToRows([{ day: 1, routeText: '다낭', imageKeyword: '' }])
+    expect(out[0]!.imageKeyword).not.toMatch(/^Da$/i)
+    expect(out[0]!.imageKeyword).toMatch(/Da Nang|다낭/i)
   })
 })
 

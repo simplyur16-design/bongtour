@@ -5999,11 +5999,11 @@
       "summary": "하나투어 자유여행 imageKeyword — 식당·카페 금지, 랜드마크만",
       "checks": [
         {
-          "file": "lib/hanatour-schedule-image-keyword.ts",
+          "file": "lib/parse2/common/register-keywords.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[hanatour-schedule-image-keyword-landmark]",
             "isNonLandmarkFoodOrDiningImageKeyword",
-            "acceptedIsLandmarkEligible"
+            "isNonLandmarkSpaShoppingLoungeImageKeyword"
           ]
         },
         {
@@ -6033,13 +6033,11 @@
         },
         {
           "file": "lib/parse-and-register-hanatour-schedule.ts",
-          "mustInclude": [
-            "Bondi Beach",
-            "Federation Square"
-          ],
           "mustNotInclude": [
             "laneway cafes",
-            "ramen street"
+            "ramen street",
+            "HanatourAirtelFreeTravel",
+            "hanatourEnglishPexelsImageKeywordFromBlob"
           ]
         }
       ]
@@ -6161,10 +6159,11 @@
           ]
         },
         {
-          "file": "lib/hanatour-schedule-image-keyword.ts",
+          "file": "lib/parse2/common/keywords.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[schedule-image-keyword-adjacent-poi]",
-            "pickHanatourAdjacentUnusedKeyword"
+            "isAirportOrHubPlace",
+            "인접일"
           ]
         },
         {
@@ -6247,10 +6246,10 @@
           ]
         },
         {
-          "file": "lib/hanatour-schedule-image-keyword.ts",
+          "file": "lib/parse2/common/register-keywords.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[hanatour-schedule-image-keyword-landmark]",
-            "applyHanatourScheduleImageKeywordsToRows"
+            "applyItineraryPlaceKeywordsToRows"
           ]
         },
         {
@@ -6451,12 +6450,12 @@
       "summary": "admin register preview·marketing client — gemini-client·fs 금지",
       "checks": [
         {
-          "file": "lib/hanatour-schedule-image-keyword.ts",
+          "file": "lib/parse2/common/keywords.ts",
           "mustInclude": [
-            "REGRESSION-FREEZE[gemini-client-client-bundle]",
-            "hanatour-schedule-card-day-kind"
+            "REGRESSION-FREEZE[gemini-client-client-bundle]"
           ],
           "mustNotInclude": [
+            "from '@/lib/gemini-client'",
             "from '@/lib/parse-and-register-hanatour-schedule'"
           ]
         },
@@ -10277,10 +10276,10 @@
           ]
         },
         {
-          "file": "lib/hanatour-schedule-image-keyword.ts",
+          "file": "lib/parse2/common/keywords.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[hanatour-register-schedule-image-keyword-apply]",
-            "allocateHanatourImageKeywordsByScheduleRules"
+            "assignDayKeywords"
           ]
         },
         {
@@ -12274,11 +12273,16 @@
           ]
         },
         {
-          "file": "lib/hanatour-schedule-image-keyword.ts",
+          "file": "lib/parse2/common/register-keywords.ts",
           "mustInclude": [
-            "hanatourLandmarkFromRouteSegment",
-            "isRegisterScheduleRoutePlaceNoise",
-            "isHanatourDepartureMovementOnlyRow"
+            "isRegisterScheduleRoutePlaceNoise"
+          ]
+        },
+        {
+          "file": "lib/parse2/common/keywords.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[register-schedule-mongolia-image-keyword]",
+            "assignDayKeywords"
           ]
         },
         {
@@ -12517,7 +12521,7 @@
           ]
         },
         {
-          "file": "lib/hanatour-schedule-image-keyword.ts",
+          "file": "lib/parse2/common/register-keywords.ts",
           "mustInclude": [
             "schedule-poi-regex-ssot",
             "REGRESSION-FREEZE[schedule-poi-regex-ssot]"
@@ -15914,11 +15918,32 @@
           ]
         },
         {
-          "file": "lib/hanatour-schedule-image-keyword.ts",
+          "file": "lib/parse2/common/keywords.ts",
           "mustInclude": [
-            "pickHanatourFreeDayExampleImageKeyword",
-            "isHanatourScheduleFreeLeisureDay",
-            "reconcileHanatourTripUniqueImageKeywords"
+            "REGRESSION-FREEZE[hanatour-register-kk-live-gate]",
+            "assignDayKeywords",
+            "isUsed"
+          ]
+        },
+        {
+          "file": "lib/parse2/common/free-day-keyword.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[hanatour-register-kk-live-gate]",
+            "isFreeLeisureDayText"
+          ],
+          "mustNotInclude": [
+            "optionalTourNames",
+            "pickFreeDayExampleImageKeyword"
+          ]
+        },
+        {
+          "file": "lib/parse2/common/register-keywords.ts",
+          "mustInclude": [
+            "assignDayKeywords"
+          ],
+          "mustNotInclude": [
+            "optionalTourNames",
+            "pickFreeDayExampleImageKeyword"
           ]
         },
         {

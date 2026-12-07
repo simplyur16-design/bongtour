@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { applyHanatourScheduleImageKeywordsToRows } from '@/lib/hanatour-schedule-image-keyword'
+import { applyRegisterScheduleImageKeywordsBySupplier } from '@/lib/register-schedule-image-keywords-apply'
 
-describe('applyHanatourScheduleImageKeywordsToRows — routeText 일차 슬롯', () => {
+/** 하나투어 등록 경로 — routeText SSOT + 일정 장소 키워드(상품명·제목·설명 미사용) */
+const applyHanatourRows = <T extends Parameters<typeof applyRegisterScheduleImageKeywordsBySupplier>[0][number]>(rows: T[], opts: { productDestination?: string | null } = {}) =>
+  applyRegisterScheduleImageKeywordsBySupplier(rows, { supplierKey: 'hanatour', productDestination: opts.productDestination ?? null })
+
+describe('applyItineraryPlaceKeywordsToRows — routeText 일차 슬롯', () => {
   const uaeOpts = { productDestination: 'UAE' }
 
   it('routeText a→g 순서 + 일차 슬롯 — 1일 kw1·귀국(N-1 routeText)', () => {
-    const out = applyHanatourScheduleImageKeywordsToRows(
+    const out = applyHanatourRows(
       [
         { day: 1, routeText: 'Incheon - Dubai', imageKeyword: '', imageKeyword2: null },
         {

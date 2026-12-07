@@ -5,7 +5,9 @@
  * 값은 저장 원문에서 읽은 것만. 가격 추정·LLM 보정·다른 칸 대입 없음.
  */
 import { deriveDayStay, deriveStayFromCities, detectFreeDay } from '@/lib/parse2/common/free-day'
-import { extractDayPlaces, isKoreaOrigin, placeCountryLabel } from './places'
+import { extractDayPlaces, isKoreaOrigin, placeCountryLabel, placeCountryOf } from './places'
+import { assignDayKeywords } from './keywords'
+import { itineraryKeywordOpts } from './register-keywords'
 import { detectDomesticKoreaProduct } from '@/lib/register-ingest-reject-domestic-korea'
 import {
   inferRegisterFactProductKindFromListingHaystack,
@@ -220,7 +222,7 @@ export function storedDaysToSpec(
   const country = countryKey ? val(countryKey, { raw: 'db:Product.countryKey' }) : why<string>('NOT_IN_RAW', 'countryKey 없음')
   let prevCity: string | null = null
   const maxDay = Math.max(0, ...(sch ?? []).map((x) => x.day))
-  return (sch ?? [])
+  const days: Parse2Day[] = (sch ?? [])
     .slice()
     .sort((a, b) => a.day - b.day)
     .map((d) => {
@@ -239,7 +241,6 @@ export function storedDaysToSpec(
       const ext = extractDayPlaces({ day: d.day, items: placeItems, routeText: d.routeText, prevCity, countryKey: country, S })
       prevCity = ext.lastCity
       const places = ext.places
-      const imageKeyword = storedImageKeyword(places, d.day, S)
       const desc = String(d.description ?? '').trim()
       const iday = (idays ?? []).find((x) => x.day === d.day)
       // 일정 요약·설명은 우리가 원문 사실로 다시 쓰는 글이다(사장님 11/7·12/7 기준). 원문과 같은지가 아니라 원문 사실과 어긋나는 것이 없는지로 판정한다.
@@ -262,11 +263,21 @@ export function storedDaysToSpec(
         places,
         free: detectFreeDay({ title: d.title, route: String(d.routeText ?? ''), body: desc, spots: names }),
         stay: opts?.cityFromItineraryDay && idayCity ? deriveStayFromCities(idayCity, hotel || iday?.hotel, d.day === maxDay) : deriveDayStay(places),
-        imageKeyword,
         ...(bodyFacts ? { bodyFacts: { composed: isComposedScheduleBody(desc), contradictions: bodyFacts } } : {}),
         ...(places.length ? {} : { placesReason: so == null && !d.routeText ? ('RAW_NOT_STORED' as const) : ('NOT_IN_RAW' as const) }),
       }
     })
+  // 이미지 키워드는 일정 원문 장소에서만(상품명·제목·생성 문장 사용 안 함) — 규칙은 keywords.ts
+  const kws = assignDayKeywords(days.map((d) => ({ day: d.day, places: d.places.filter((x) => hasValue(x.name)).map((x) => ({ name: (x.name as { value: string }).value, city: hasValue(x.city) ? x.city.value : null, countryLabel: hasValue(x.country) ? placeCountryLabel(x.country.value) : null, isCity: placeCountryOf((x.name as { value: string }).value) != null })) })), itineraryKeywordOpts)
+  return days.map((d) => {
+    const k = kws.find((x) => x.day === d.day)
+    const S: RawRef = { raw: 'db:Product.schedule', path: `day${d.day} places` }
+    return {
+      ...d,
+      imageKeyword: k?.imageKeyword ? val(k.imageKeyword, S) : why<string>('NOT_IN_RAW', '일정 원문에 장소 없음', S),
+      ...(k?.imageKeyword2 ? { imageKeyword2: val(k.imageKeyword2, S) } : {}),
+    }
+  })
 }
 
 /**

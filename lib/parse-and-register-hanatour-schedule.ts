@@ -25,15 +25,10 @@ import {
 import { applyAugmentScheduleImageKeywordsBySupplier } from '@/lib/register-schedule-augment-image-keywords'
 import { hanatourOptionalTourNamesFromParsed } from '@/lib/register-parse-hanatour'
 import { isRegisterAirtelListing } from '@/lib/register-admin-airtel-listing'
-import {
-  extractPlaceNameKeyword,
-  finalizeScheduleImageKeyword,
-} from '@/lib/pexels-place-name-keyword'
-import { isKnownDestinationCityEnglishKeyword } from '@/lib/pexels-keyword'
 import { gatherHanatourScheduleSectionBodiesByDay } from '@/lib/hanatour-schedule-section-by-day'
 
 export { gatherHanatourScheduleSectionBodiesByDay } from '@/lib/hanatour-schedule-section-by-day'
-import { applyHanatourScheduleImageKeywordsToRows } from '@/lib/hanatour-schedule-image-keyword'
+import { applyItineraryPlaceKeywordsToRows } from '@/lib/parse2/common/register-keywords'
 import { hanatour2030RegisterScheduleOkAtConfirm } from '@/lib/hanatour-register-schedule-2030'
 import { isRegisterAirHotelListing } from '@/lib/register-admin-airtel-listing'
 
@@ -43,253 +38,6 @@ export {
 } from '@/lib/hanatour-schedule-card-day-kind'
 
 export const DAY_N_TRAVEL_RE = /^day\s*\d+\s*travel$/i
-
-const HANGUL_RE = /[\uAC00-\uD7AF]/
-
-/** LLM/레거시가 넣은 무관한 글로벌 fallback — 유럽·북유럽 상품에서 재사용 금지 */
-const HANATOUR_TOXIC_IMAGE_KEYWORD_RES =
-  /\bscenic\s+asian\s+city\s+travel\s+skyline\s+dusk\b/i
-
-/** Pexels용: 라틴 문자·공백·구두부호만, 2~10 단어 권역 */
-function isLikelyEnglishPexelsKeyword(k: string): boolean {
-  const t = k.trim()
-  if (t.length < 10 || t.length > 120) return false
-  if (HANGUL_RE.test(t)) return false
-  if (isHanatourDateLikeScheduleToken(t)) return false
-  if (DAY_N_TRAVEL_RE.test(t)) return false
-  if (isHanatourMealOrHotelLine(t)) return false
-  if (/\d{1,2}\/\d{1,2}/.test(t) || /\d{1,2}-\d{1,2}\b/.test(t)) return false
-  if (/\b(hotel|resort|buffet|breakfast|lunch|dinner|brunch)\b/i.test(t)) return false
-  const words = t.split(/\s+/).filter(Boolean).length
-  if (words < 2 || words > 10) return false
-  return /^[A-Za-z0-9\s,.'-]+$/.test(t)
-}
-
-export function isHanatourEnglishPexelsImageKeywordReady(kw: string): boolean {
-  const t = kw.trim()
-  if (!t || HANATOUR_TOXIC_IMAGE_KEYWORD_RES.test(t)) return false
-  return isLikelyEnglishPexelsKeyword(t)
-}
-
-function hanatourBlobLooksEuropeanOrNordic(j: string): boolean {
-  return /(코펜하겐|Copenhagen|København|오슬로|Oslo|베르겐|Bergen|스톡홀름|Stockholm|헬싱키|Helsinki|노르웨이|Norway|스웨덴|Sweden|핀란드|Finland|덴마크|Denmark|북유럽|유럽|피요르드|fjord|Fjord|게일로|Geilo|플롬|Flåm|Flam|에이드|Aurland|Aurlands|플라\b|외레브로|Örebro|Silja|DFDS|노르딜|스칸디나비아|Scandinavia|바사|Vasa|감라스탄|Gamla Stan|시벨리우스|Sibelius|우스펜스키|Uspenski|핀에어|Finnair|쉥겐|Baltic|발틱|발트)/i.test(
-    j
-  )
-}
-
-/** 일차 블록에서 관광지 후보(한글 위주) — 미리보기·키워드 보강용 */
-export function extractDayPoiCandidatesHanatour(blob: string): string[] {
-  const lines = stripHanatourScheduleNoiseLines(blob.replace(/\r/g, ''))
-  const joined = lines.join('\n')
-  const head = findHanatourItineraryHeadline(lines)
-  const seg = headlineTourismSegments(head)
-  const pois = extractOrderedKnownPoiFromJoined(joined)
-  const out: string[] = []
-  const seen = new Set<string>()
-  for (const s of [...seg, ...pois]) {
-    const k = s.trim()
-    if (!k || seen.has(k)) continue
-    seen.add(k)
-    out.push(k)
-    if (out.length >= 12) break
-  }
-  return out
-}
-
-/** 한글 관광지/도시 조각 → Pexels용 영문 구(매핑 없으면 null) */
-export function mapHanatourKoreanSightFragmentToEnglishPexels(fragment: string, blobCtx: string): string | null {
-  const f = fragment.replace(/\s+/g, ' ').trim()
-  if (!f) return null
-  const j = blobCtx
-  const rows: [RegExp, string][] = [
-    [/뉘하운/i, 'Copenhagen Nyhavn canal colorful houses'],
-    [/아말리엔보르|아마리엔보/i, 'Copenhagen Amalienborg palace square'],
-    [/크리스티안스보르/i, 'Christiansborg Palace Copenhagen'],
-    [/게피온/i, 'Gefion Fountain Copenhagen'],
-    [/작은\s*인어상|인어\s*공주/i, 'Copenhagen Little Mermaid statue'],
-    [/비겔란/i, 'Oslo Vigeland Sculpture Park'],
-    [/뭉크\s*미술관|Munch\s+Museum/i, 'Oslo Munch Museum waterfront'],
-    [/시청사/i, /오슬로|Oslo/i.test(j) ? 'Oslo City Hall exterior' : /스톡홀름|Stockholm/i.test(j) ? 'Stockholm City Hall waterfront' : 'Nordic city hall architecture'],
-    [/왕궁/i, /오슬로|Oslo/i.test(j) ? 'Oslo Royal Palace' : /스톡홀름|Stockholm/i.test(j) ? 'Stockholm Royal Palace Gamla Stan' : 'European royal palace exterior'],
-    [/카를\s*요한스/i, 'Oslo Karl Johans gate shopping street'],
-    [/오슬로\s*국립극장/i, 'Oslo National Theatre building'],
-    [/게일로/i, 'Geilo Norway mountain resort scenic'],
-    [/에이드피오르드|에이드피요르드/i, 'Norway Aurland fjord scenic mountains'],
-    [/뵈링폭포|Vøringfossen|Voringfossen/i, 'Voringfossen waterfall Norway plateau'],
-    [/베르겐/i, 'Bergen Norway Bryggen harbor wooden houses'],
-    [/브리겐|브뤼겐/i, 'Bergen Bryggen UNESCO wooden wharf'],
-    [/플뢰엔|Fløyen|Floyen/i, 'Bergen Floyen funicular mountain view'],
-    [/플롬라인|플롬\s*라인/i, 'Flam railway Norway scenic train fjord'],
-    [/플롬\b|Flåm|Flam\b/i, 'Flam Norway fjord village scenic'],
-    [/송네\s*피요르드|Sognefjord/i, 'Sognefjord Norway cruise scenic cliffs'],
-    [/구드방겐|Gudvangen/i, 'Gudvangen Norway fjord village'],
-    [/플라\b/i, 'Fla Norway village Sognefjord area'],
-    [/외레브로|Örebro/i, 'Orebro Sweden city river old town'],
-    [/바사\s*박물관|바사박물관/i, 'Stockholm Vasa Museum ship interior'],
-    [/감라스탄/i, 'Stockholm Gamla Stan old town cobblestone'],
-    [/드로트닝홀름|Drottningholm/i, 'Drottningholm Palace Stockholm Sweden'],
-    [/헬싱키\s*대성당|Helsinki\s+Cathedral/i, 'Helsinki Cathedral white neoclassical dome'],
-    [/우스펜스키/i, 'Helsinki Uspenski Cathedral red brick domes'],
-    [/시벨리우스/i, 'Helsinki Sibelius Monument park'],
-    [/암석교회|Temppeliaukion/i, 'Helsinki Rock Church Temppeliaukio'],
-    [/코펜하겐|Copenhagen/i, 'Copenhagen Denmark city canal scenic'],
-    [/오슬로\b|Oslo\b/i, 'Oslo Norway city waterfront scenic'],
-    [/스톡홀름|Stockholm/i, 'Stockholm Sweden waterfront old town scenic'],
-    [/헬싱키|Helsinki/i, 'Helsinki Finland Baltic waterfront scenic'],
-    [/핀에어|Finnair/i, 'Finnair airplane cabin travel Europe'],
-    [/나트랑|Nha\s*Trang|ニャチャン/i, 'Nha Trang Vietnam beach city skyline'],
-    [/레이비치|Long\s*Beach/i, 'Nha Trang beach coast resort view'],
-  ]
-  if (/호핑\s*투어|호핑투어/i.test(f) && /(나트랑|Nha\s*Trang|베트남|Vietnam|다낭|Da\s*Nang)/i.test(j)) {
-    return 'Nha Trang island hopping turquoise sea'
-  }
-  for (const [re, en] of rows) {
-    if (re.test(f)) return en
-  }
-  return null
-}
-
-/**
- * headline·후보에서 첫 유효 영문 키워드 — 없으면 null
- */
-export function pickPrimarySightEnglishForHanatourDay(blob: string): string | null {
-  const lines = stripHanatourScheduleNoiseLines(blob.replace(/\r/g, ''))
-  const head = findHanatourItineraryHeadline(lines)
-  const joined = lines.join('\n')
-  for (const seg of headlineTourismSegments(head)) {
-    const hit = mapHanatourKoreanSightFragmentToEnglishPexels(seg, joined)
-    if (hit) return hit
-  }
-  for (const c of extractDayPoiCandidatesHanatour(blob)) {
-    const hit = mapHanatourKoreanSightFragmentToEnglishPexels(c, joined)
-    if (hit) return hit
-  }
-  return null
-}
-
-/** 유럽·북유럽 문맥에서만 쓰는 안전한 마지막 fallback(아시아 스카이라인 금지) */
-export function buildSafeHanatourImageFallbackKeyword(blob: string, day: number, maxDay: number): string {
-  const j = blob.replace(/\r/g, '').slice(0, 24_000)
-  const tv = j.match(/여행도시\s*([^\n예약]+)/)
-  if (tv?.[1]) {
-    const parts = tv[1]
-      .split(/[-–‑]/)
-      .map((s) => s.replace(/\([^)]*\)/g, ' ').trim())
-      .filter(Boolean)
-    const pick = parts[Math.min(Math.max(0, day - 1), parts.length - 1)] ?? parts[0]
-    if (pick) {
-      const mapped = mapHanatourKoreanSightFragmentToEnglishPexels(pick, j) ?? mapKoreanTravelCityTokenToEnglish(pick)
-      if (mapped) return mapped.slice(0, 120)
-    }
-  }
-  const primary = pickPrimarySightEnglishForHanatourDay(j)
-  if (primary) return primary.slice(0, 120)
-  if (/코펜하겐|Copenhagen/i.test(j) && day <= 3) return 'Copenhagen Denmark historic city canal travel'
-  if (/오슬로|Oslo/i.test(j)) return 'Oslo Norway fjord city scenic travel'
-  if (/베르겐|Bergen/i.test(j)) return 'Bergen Norway fjord harbor scenic'
-  if (/스톡홀름|Stockholm/i.test(j)) return 'Stockholm Sweden Baltic waterfront scenic'
-  if (/헬싱키|Helsinki/i.test(j)) return 'Helsinki Finland Nordic city waterfront scenic'
-  if (day === maxDay && maxDay >= 2 && /(인천|ICN)/i.test(j) && /(헬싱키|Helsinki|핀란드)/i.test(j)) {
-    return 'Helsinki Vantaa airport departure Finland winter'
-  }
-  return 'Northern Europe Scandinavian fjord landscape scenic'
-}
-
-function mapKoreanTravelCityTokenToEnglish(token: string): string | null {
-  const t = token.replace(/\([^)]*\)/g, ' ').replace(/\d+/g, ' ').replace(/\s+/g, ' ').trim()
-  if (!t) return null
-  const m: [RegExp, string][] = [
-    [/코펜하겐|Copenhagen/i, 'Copenhagen Denmark'],
-    [/오슬로|Oslo/i, 'Oslo Norway'],
-    [/게일로|Geilo/i, 'Geilo Norway'],
-    [/에이드피오르드|에이드피요르드/i, 'Aurland Norway fjord'],
-    [/베르겐|Bergen/i, 'Bergen Norway'],
-    [/플롬|Flåm|Flam/i, 'Flam Norway'],
-    [/구드방겐/i, 'Gudvangen Norway'],
-    [/플라\b/i, 'Fla Norway'],
-    [/외레브로/i, 'Orebro Sweden'],
-    [/스톡홀름|Stockholm/i, 'Stockholm Sweden'],
-    [/헬싱키|Helsinki/i, 'Helsinki Finland'],
-    [/보스\b|Voss/i, 'Voss Norway'],
-  ]
-  for (const [re, en] of m) {
-    if (re.test(t)) return `${en} travel scenic`
-  }
-  return null
-}
-
-/**
- * 하나투어 일차 블록(한글 본문 포함) → Pexels 검색용 영문 noun phrase.
- * 최소 장소 매핑만 사용; 불명확 시 도시+배경 fallback.
- */
-export function hanatourEnglishPexelsImageKeywordFromBlob(blob: string, day: number, maxDay: number): string {
-  const j = blob.replace(/\r/g, '').slice(0, 24_000)
-
-  const spots: [RegExp, string][] = [
-    [/나트랑|Nha\s*Trang|ニャチャン/i, 'Nha Trang Vietnam beach bay coastline'],
-    [
-      /(?:나트랑|Nha\s*Trang|베트남|Vietnam).*(?:레이비치|Long\s*Beach|Hon\s*Tre|Vinpearl)|(?:레이비치|Long\s*Beach|Hon\s*Tre|Vinpearl).*(?:나트랑|Nha|베트남|Vietnam)/i,
-      'Nha Trang beach resort bay view',
-    ],
-    [
-      /(?=.*(?:나트랑|Nha\s*Trang|베트남|Vietnam|다낭|Da\s*Nang)).*(?:호핑\s*투어|호핑투어|island\s*hopping)|(?=.*(?:호핑\s*투어|호핑투어|island\s*hopping)).*(?:나트랑|Nha|베트남|Vietnam|다낭)/i,
-      'Nha Trang island hopping boat turquoise sea',
-    ],
-    [/레이비치|Vinpearl\s*Nha|Hon\s*Tre\b/i, 'Nha Trang beach resort bay view'],
-    [/스타벅스\s*리저브|Starbucks\s+Reserve\s+Roastery/i, 'Shanghai Starbucks Reserve Roastery interior'],
-    [/우캉(루|로)|Wukang\s+Road/i, 'Wukang Road historic street Shanghai'],
-    [/외탄|와이탄|The\s+Bund|\bBund\b/i, 'Shanghai Bund night skyline'],
-    [/남경로|Nanjing\s+Road/i, 'Nanjing Road Shanghai neon shopping street'],
-    [/임시정부|Provisional\s+Government|Former\s+Provisional/i, 'Shanghai Korea Provisional Government museum'],
-    [/신천지|Xintiandi/i, 'Xintiandi Shanghai shikumen lanes'],
-    [/장위엔/i, 'Zhangyuan Shanghai historic garden quarter'],
-    [/동방명주|Oriental\s+Pearl/i, 'Shanghai Oriental Pearl tower skyline'],
-    [/황포강|Huangpu\s+River/i, 'Huangpu River Shanghai skyline cruise boat'],
-    [/예원|Yu\s*Garden|豫园/i, 'Yu Garden Shanghai classical pavilion pond'],
-    [/상해\s*옛\s*거리|Shanghai\s+Old\s+Street/i, 'Shanghai Old Street traditional architecture'],
-    [/방생교/, 'Zhujiajiao stone bridge canal water town'],
-    [/주가각|朱家角|Zhujiajiao/i, 'Zhujiajiao water town canal bridge Shanghai'],
-    [/백두산|장백산|Changbai\s+Mountain/i, 'Changbai Mountain scenic volcanic peaks'],
-    [/장백폭포|Changbai\s+waterfall/i, 'Changbai Mountain waterfall forest gorge'],
-    [/금강대|Heaven\s*Lake/i, 'Heaven Lake Changbai volcanic crater scenic'],
-  ]
-  for (const [re, kw] of spots) {
-    if (re.test(j)) return kw
-  }
-
-  const fromHeadlineSight = pickPrimarySightEnglishForHanatourDay(blob)
-  if (fromHeadlineSight) return fromHeadlineSight.slice(0, 120)
-
-  if (day === 1 && /ICN|인천|Incheon/i.test(j) && /PVG|Pudong|푸동|상해|Shanghai/i.test(j) && /도착|arrival/i.test(j)) {
-    return 'Shanghai Pudong airport arrival'
-  }
-  if (
-    day === maxDay &&
-    maxDay >= 2 &&
-    /PVG|Pudong|푸동|상해|Shanghai/i.test(j) &&
-    /출발|departure/i.test(j) &&
-    /ICN|인천|Incheon/i.test(j)
-  ) {
-    return 'Shanghai airport departure international terminal'
-  }
-
-  if (/상해|上海|Shanghai/i.test(j)) return 'Shanghai skyline night Huangpu river'
-  if (/연길|延吉|Yanji/i.test(j)) return 'Yanji Korean quarter street night market'
-  if (/방콕|Bangkok/i.test(j)) return 'Bangkok temple river golden hour skyline'
-  if (/도쿄|Tokyo/i.test(j)) return 'Tokyo Shibuya crossing night city lights'
-  if (/파리|Paris/i.test(j)) return 'Paris Eiffel Tower skyline twilight'
-  if (/인천|Incheon/i.test(j) && day === 1) return 'Incheon International Airport departure'
-
-  if (hanatourBlobLooksEuropeanOrNordic(j)) {
-    return buildSafeHanatourImageFallbackKeyword(blob, day, maxDay).slice(0, 120)
-  }
-
-  if (/(베트남|Vietnam)/i.test(j) && /(바다|해안|beach|호핑|섬|island|리조트|resort|다이빙|snorkel|coast|bay)/i.test(j)) {
-    return 'Vietnam tropical beach coastline resort'
-  }
-
-  return 'Scenic Asian city travel skyline dusk'
-}
 
 /** 카드 description: 3~4문장·300자 이내(본문이 짧으면 그 이하 허용) */
 const HANATOUR_CARD_DESCRIPTION_MAX = 300
@@ -1226,10 +974,6 @@ export function composeHanatourScheduleDescriptionFromRawBody(
   return composeHanatourScheduleDescriptionSentence(lines, joined, day, maxDay, movementTitle, title)
 }
 
-function inferHanatourImageKeyword(_day: number, _maxDay: number, _rawBlob: string): string {
-  return ''
-}
-
 function hanatourTitleLooksLikePlaceRoute(t: string): boolean {
   const s = t.trim()
   if (!s || s.length > 80) return false
@@ -1280,14 +1024,6 @@ function hanatourDescriptionNeedsReplace(desc: string, title?: string): boolean 
   return false
 }
 
-export function hanatourImageKeywordNeedsReplace(kw: string): boolean {
-  const k = kw.trim()
-  if (!k) return true
-  if (HANATOUR_TOXIC_IMAGE_KEYWORD_RES.test(k)) return true
-  if (!isLikelyEnglishPexelsKeyword(k)) return true
-  return false
-}
-
 export function polishHanatourScheduleDayFromRawBody(
   day: number,
   maxDay: number,
@@ -1307,13 +1043,12 @@ export function polishHanatourScheduleDayFromRawBody(
     movementTitle,
     title
   )
-  const imageKeyword = inferHanatourImageKeyword(day, maxDay, rawBody)
   return {
     day,
     title,
     description,
     routeText: title ? title.slice(0, 500) : null,
-    imageKeyword: imageKeyword.slice(0, 120),
+    imageKeyword: '',
     breakfastText: meals.breakfastText ?? null,
     lunchText: meals.lunchText ?? null,
     dinnerText: meals.dinnerText ?? null,
@@ -1348,17 +1083,8 @@ export function polishHanatourScheduleDayForItinerary(
     )
   }
   const description = descriptionRaw.slice(0, HANATOUR_CARD_DESCRIPTION_MAX).trim()
-  const rawKw = hanatourImageKeywordNeedsReplace(row.imageKeyword)
-    ? ''
-    : row.imageKeyword.trim().slice(0, 120)
-  const imageKeyword = finalizeScheduleImageKeyword(
-    extractPlaceNameKeyword({
-      llmImageKeyword: rawKw,
-      title,
-      description,
-      rawBody: rawBlob,
-    }),
-  ).slice(0, 120)
+  // 이미지 키워드는 여기서 만들지 않는다(제목·설명·LLM 문구에서 뽑던 옛 규칙 삭제) — 등록 단계에서 일정 장소로 채운다
+  const imageKeyword = ''
   return {
     ...row,
     title: title.slice(0, 200).trim(),
@@ -1394,16 +1120,8 @@ export function polishHanatourScheduleRowsPreferDetailBody(
     const chunk = bodies.get(day)?.trim() ?? ''
     if (chunk.length >= 36) {
       const polished = polishHanatourScheduleDayFromRawBody(day, maxDay, chunk)
-      // LLM imageKeyword가 유효(비어 있지 않고 "Day N travel" 폴백이 아님)하면 보존, 아니면 polished 추론값
-      const llmKw = (row.imageKeyword ?? '').trim()
-      const llmKwIsFallback = DAY_N_TRAVEL_RE.test(llmKw)
-      const llmKwIsBareCity =
-        !!llmKw &&
-        !llmKwIsFallback &&
-        isKnownDestinationCityEnglishKeyword(finalizeScheduleImageKeyword(llmKw))
-      const preservedImageKeyword = finalizeScheduleImageKeyword(
-        llmKw && !llmKwIsFallback && !llmKwIsBareCity ? llmKw : polished.imageKeyword,
-      ).slice(0, 120)
+      // 이미지 키워드는 일정 장소에서만 채운다(LLM·제목에서 뽑던 옛 규칙 삭제) — 등록 단계 applyItineraryPlaceKeywordsToRows
+      const preservedImageKeyword = ''
       const llmDescRaw = (row.description ?? '').trim()
       const chunkLines = stripHanatourScheduleNoiseLines(chunk)
       const chunkJoined = chunkLines.join('\n')
@@ -1423,13 +1141,13 @@ export function polishHanatourScheduleRowsPreferDetailBody(
         mealSummaryText: polished.mealSummaryText?.trim() || row.mealSummaryText?.trim() || null,
         hotelText: polished.hotelText?.trim() || row.hotelText?.trim() || null,
         imageKeyword: preservedImageKeyword,
-        imageKeyword2: row.imageKeyword2 ?? null,
+        imageKeyword2: null,
         description: preservedDescription,
       }
     }
     return {
       ...polishHanatourScheduleDayForItinerary(row, maxDay),
-      imageKeyword2: row.imageKeyword2 ?? null,
+      imageKeyword2: null,
     }
   })
 }
@@ -1536,193 +1254,13 @@ export async function applyHanatourRegisterSchedulePipeline(
     })
   }
   if (opts.skipImageKeywords) return schedule
-  const sectionByDay =
-    opts.scheduleSectionByDay ??
-    (opts.detailBody ? gatherHanatourScheduleSectionBodiesByDay(opts.detailBody) : null)
-  return applyHanatourScheduleImageKeywordsToRows(schedule, {
-    productDestination: opts.productDestination ?? null,
-    optionalTourNames: opts.optionalTourNames,
-    scheduleSectionByDay: sectionByDay?.size ? sectionByDay : null,
-  })
+  // 이미지 키워드: 일정 원문 장소에서만(lib/parse2/common/keywords.ts) — 상품명·제목·설명·LLM 키워드 미사용
+  return applyItineraryPlaceKeywordsToRows(schedule)
 }
 
 function isPlaceholderHotel(ht: string): boolean {
   const t = ht.trim()
   return !t || t === '-' || t === '—' || t === '–'
-}
-
-/** 에어텔(항공+호텔) + 일정 빈약 시에만: 도시/권역 기반 Pexels용 키워드(하나투어 일정 표현층 전용) */
-const HANATOUR_AIRTEL_SCHEDULE_STOPWORDS = new Set([
-  '공항',
-  '호텔',
-  '이동',
-  '출발',
-  '도착',
-  '자유일정',
-  '체크인',
-  '귀국',
-  '입국',
-  '일차',
-  '미팅',
-  '호텔숙박',
-  '석식',
-  '조식',
-  '중식',
-  '식사',
-  '자유',
-  '예정',
-  '체크인',
-  '픽업',
-  '탑승',
-  '수속',
-])
-
-function hanatourAirtelScheduleRowHasPlaceSignal(row: RegisterScheduleDay): boolean {
-  const t = `${row.title ?? ''}\n${row.description ?? ''}`
-  const compact = t.replace(/\s/g, '')
-  if (compact.length < 10) return false
-  const hangulWords = t.match(/[가-힣]{3,}/g) ?? []
-  for (const w of hangulWords) {
-    if (w.length >= 3 && !HANATOUR_AIRTEL_SCHEDULE_STOPWORDS.has(w) && !/^제?\d+일차?$/.test(w)) return true
-  }
-  if (/[A-Za-z]{6,}/.test(t) && !/^day\s*\d+/i.test(t.trim())) return true
-  return false
-}
-
-export function isHanatourAirtelWeakScheduleForImageKw(sched: RegisterScheduleDay[]): boolean {
-  if (!sched.length) return true
-  const rows = sched.filter((r) => (Number(r.day) || 0) >= 1)
-  if (!rows.length) return true
-  return rows.every((r) => !hanatourAirtelScheduleRowHasPlaceSignal(r))
-}
-
-export type HanatourAirtelFreeTravelImageKwMeta = {
-  productType: string
-  title: string
-  destinationRaw: string | null | undefined
-  primaryDestination: string | null | undefined
-  destination: string | null | undefined
-  pastedSnippet: string
-}
-
-function buildHanatourAirtelFreeTravelHaystackLocal(
-  meta: HanatourAirtelFreeTravelImageKwMeta,
-  sched: RegisterScheduleDay[]
-): string {
-  const parts = [
-    meta.title,
-    meta.destinationRaw,
-    meta.primaryDestination,
-    meta.destination,
-    meta.pastedSnippet,
-    ...sched.flatMap((r) => [r.title, r.description, r.imageKeyword]),
-  ]
-    .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
-    .map((x) => x.trim())
-  return parts.join('\n').slice(0, 24_000)
-}
-
-function hanatourAirtelFreeTravelRegionalFallbackLocal(h: string): string {
-  if (/(북유럽|노르웨이|스웨덴|핀란드|덴마크|스칸디나비아|Norway|Sweden|Finland|Denmark|Scandinavia)/i.test(h))
-    return 'Scandinavia Nordic waterfront city harbor view'
-  if (/(발틱|에스토니아|라트비아|리투아니아|타린|리가|빌뉴스)/i.test(h))
-    return 'Baltic historic old town cobblestone street'
-  if (/(유럽|프랑스|독일|이탈리아|스페인|포르투갈|오스트리아|스위스|그리스|크로아티아|슬로베니아)/i.test(h))
-    return 'European historic city center architecture plaza'
-  if (/(영국|아일랜드|스코틀랜드|에든버러)/i.test(h)) return 'British Isles historic city street architecture'
-  if (/(중동|터키|요르단|이집트|모로코|UAE|아랍)/i.test(h)) return 'Middle East historic mosque old city skyline'
-  if (/(아프리카|케냐|남아프리카|모잠비크)/i.test(h)) return 'Africa savanna lodge sunrise landscape'
-  if (/(호주|뉴질랜드|Oceania)/i.test(h)) return 'Oceania coastal city waterfront skyline'
-  if (/(미국|캐나다|하와이|알래스카|멕시코|Mexico)/i.test(h)) return 'North America urban skyline downtown day'
-  if (/(일본|도쿄|오사카|교토|沖縄)/i.test(h)) return 'Japan city street skyline night district'
-  if (/(중국|홍콩|마카오|대만|타이베이)/i.test(h)) return 'East Asia metropolitan skyline riverfront'
-  if (/(태국|베트남|캄보디아|라오스|미얀마|필리핀|인도네시아|말레이시아|싱가포르|동남아)/i.test(h))
-    return 'Southeast Asia tropical city riverfront temples'
-  if (/(인도|네팔|스리랑카)/i.test(h)) return 'South Asia historic monument cityscape'
-  if (/(한국|서울|제주|부산)/i.test(h)) return 'Korea modern city skyline Han river'
-  return 'International city travel destination view'
-}
-
-function resolveHanatourAirtelFreeTravelImageKeywordFromHaystackLocal(hay: string): string {
-  const h = hay.replace(/\s+/g, ' ').replace(/\r/g, ' ').trim()
-  if (!h) return 'International city travel destination view'
-
-  const cityRules: ReadonlyArray<{ re: RegExp; en: string }> = [
-    { re: /코펜하겐|Copenhagen|København/i, en: 'Copenhagen Nyhavn waterfront' },
-    { re: /파리|Paris/i, en: 'Paris Eiffel Tower city view' },
-    { re: /로마|Roma?\b|Rome/i, en: 'Rome Colosseum historic city' },
-    { re: /오사카|大阪|Osaka/i, en: 'Osaka Castle park city view' },
-    { re: /방콕|Bangkok/i, en: 'Bangkok riverside city skyline' },
-    // REGRESSION-FREEZE[pexels-normalize-da-nang-not-da]: 에어텔 다낭 ≠ Da — manifest
-    { re: /다낭|Da\s*Nang/i, en: 'Da Nang' },
-    { re: /나트랑|Nha\s*Trang|ニャチャン/i, en: 'Nha Trang beach city skyline' },
-    { re: /바르셀로나|Barcelona/i, en: 'Barcelona Sagrada Familia city view' },
-    { re: /스톡홀름|Stockholm/i, en: 'Stockholm Gamla Stan waterfront' },
-    { re: /오슬로|Oslo/i, en: 'Oslo fjord harbor city view' },
-    { re: /헬싱키|Helsinki/i, en: 'Helsinki waterfront market square' },
-    { re: /베르겐|Bergen/i, en: 'Bergen Norway harbor colorful houses' },
-    { re: /상해|上海|Shanghai/i, en: 'Shanghai Bund skyline Huangpu river' },
-    { re: /도쿄|東京|Tokyo/i, en: 'Tokyo Shibuya crossing night city' },
-    { re: /라스베이거스|Las\s*Vegas/i, en: 'Las Vegas Strip neon skyline night' },
-    { re: /런던|London/i, en: 'London Thames skyline Westminster' },
-    { re: /암스테르담|Amsterdam/i, en: 'Amsterdam canal houses bridges' },
-    { re: /프라하|Prague|Praha/i, en: 'Prague old town square historic towers' },
-    { re: /비엔나|Vienna|Wien/i, en: 'Vienna historic palace district city view' },
-    { re: /마드리드|Madrid/i, en: 'Madrid Gran Via city sunset' },
-    { re: /리스본|Lisbon/i, en: 'Lisbon Alfama hillside tram city view' },
-    { re: /뮌헨|Munich/i, en: 'Munich Marienplatz historic square' },
-    { re: /베를린|Berlin/i, en: 'Berlin Brandenburg Gate city view' },
-    { re: /취리히|Zurich/i, en: 'Zurich lake Alps city waterfront' },
-    { re: /제네바|Geneva/i, en: 'Geneva lake Jet dEau waterfront' },
-    { re: /부다페스트|Budapest/i, en: 'Budapest Danube Parliament night' },
-    { re: /두브로브니크|Dubrovnik/i, en: 'Dubrovnik old town walls Adriatic sea' },
-    { re: /레이캬비크|Reykjavik/i, en: 'Reykjavik colorful harbor houses' },
-    { re: /뉴욕|Manhattan|New\s*York/i, en: 'New York Manhattan skyline Hudson' },
-    { re: /호놀룰루|Honolulu|하와이|Hawaii/i, en: 'Honolulu Waikiki beach palm sunset' },
-    { re: /본다이\s*비치|본다이|Bondi/i, en: 'Bondi Beach' },
-    { re: /블루\s*마운틴|Blue\s*Mountain/i, en: 'Blue Mountains' },
-    { re: /포트\s*스티븐|Port\s*Stephens/i, en: 'Port Stephens' },
-    { re: /시드니|Sydney/i, en: 'Sydney Opera House harbour bridge view' },
-    { re: /멜번|Melbourne/i, en: 'Melbourne Federation Square skyline' },
-    { re: /아테네|Athens/i, en: 'Athens Acropolis historic skyline' },
-    { re: /이스탄불|Istanbul/i, en: 'Istanbul Bosporus mosque skyline sunset' },
-    { re: /두바이|Dubai/i, en: 'Dubai Marina skyline skyscrapers night' },
-    { re: /싱가포르|Singapore/i, en: 'Singapore Marina Bay night skyline' },
-    { re: /쿠알라룸푸르|Kuala Lumpur/i, en: 'Kuala Lumpur Petronas Twin Towers' },
-    { re: /세부|Cebu/i, en: 'Cebu tropical turquoise beach' },
-    { re: /치앙마이|Chiang Mai/i, en: 'Chiang Mai old city temple street' },
-    { re: /하노이|Hanoi/i, en: 'Hanoi Old Quarter colonial street day' },
-    { re: /호치민|Ho Chi Minh|사이공/i, en: 'Ho Chi Minh city skyline Saigon river' },
-    { re: /교토|京都|Kyoto/i, en: 'Kyoto bamboo forest temple path' },
-    { re: /후쿠오카|福岡|Fukuoka/i, en: 'Fukuoka Ohori Park castle view' },
-    { re: /삿포로|札幌|Sapporo/i, en: 'Sapporo snow festival winter city' },
-    { re: /나고야|名古屋/i, en: 'Nagoya castle cherry park view' },
-    { re: /요코하마|横浜/i, en: 'Yokohama bay Minato Mirai night' },
-    { re: /괌|Guam/i, en: 'Guam Tumon beach lagoon' },
-    { re: /발리|Bali/i, en: 'Bali rice terraces jungle sunrise' },
-    { re: /연길|延吉|Yanji/i, en: 'Yanji Korean quarter winter street' },
-    { re: /북경|베이징|北京/i, en: 'Beijing' },
-    { re: /광저우|广州/i, en: 'Guangzhou skyline night' },
-  ]
-  for (const { re, en } of cityRules) {
-    if (re.test(h)) return en
-  }
-  return hanatourAirtelFreeTravelRegionalFallbackLocal(h)
-}
-
-/** LLM 파싱 직후·오케스트레이션 augment 공통: 에어텔+빈약 일정이면 일괄 도시/권역 키워드로 교체 */
-export function applyHanatourAirtelFreeTravelImageKeywordsToScheduleIfNeeded(
-  schedule: RegisterScheduleDay[],
-  meta: HanatourAirtelFreeTravelImageKwMeta
-): RegisterScheduleDay[] {
-  if (meta.productType !== 'air-hotel' && meta.productType !== 'airtel') return schedule
-  if (!isHanatourAirtelWeakScheduleForImageKw(schedule)) return schedule
-  const hay = buildHanatourAirtelFreeTravelHaystackLocal(meta, schedule)
-  const kwMain = resolveHanatourAirtelFreeTravelImageKeywordFromHaystackLocal(hay).slice(0, 120)
-  return schedule.map((row) => ({
-    ...row,
-    imageKeyword: kwMain,
-  }))
 }
 
 /** 등록 파이프라인: imageKeyword는 LLM·상위 단계 값을 그대로 둔다(상담어 제거만 상위에서 처리). */
@@ -1750,7 +1288,7 @@ export function augmentHanatourScheduleExpressionParsed(
       ? sched0
       : applyAugmentScheduleImageKeywordsBySupplier(sched0, {
           supplierKey: 'hanatour',
-          productTitle: parsed.title,
+          productTitle: null,
           productDestination: parsed.destination,
           travelScope: ctx?.travelScope,
           productType: parsed.productType,
@@ -1772,7 +1310,7 @@ export function augmentHanatourScheduleExpressionParsed(
     ? sched
     : applyAugmentScheduleImageKeywordsBySupplier(sched, {
         supplierKey: 'hanatour',
-        productTitle: parsed.title,
+        productTitle: null,
         productDestination: parsed.destination,
         travelScope: ctx?.travelScope,
         productType: parsed.productType,

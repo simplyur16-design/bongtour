@@ -143,7 +143,7 @@ export async function ensureHanatourRegisterScheduleImageKeywords(
   const withKeywords = applyRegisterScheduleImageKeywordsBySupplier(normalized, {
     supplierKey: 'hanatour',
     productDestination: parsed.primaryDestination ?? parsed.destination ?? null,
-    productTitle: parsed.title ?? null,
+    productTitle: null, // 키워드는 일정 장소에서만 — 상품명 미사용
     optionalTourNames: hanatourOptionalTourNamesFromParsed(parsed),
     scheduleSectionByDay: parsed.detailBodyStructured
       ? gatherHanatourScheduleSectionBodiesByDay(parsed.detailBodyStructured)
@@ -387,7 +387,7 @@ export async function augmentHanatourParsedWithDetailCollect(
         : applyRegisterScheduleImageKeywordsBySupplier(scheduleDays, {
             supplierKey: 'hanatour',
             productDestination: next.primaryDestination ?? next.destination ?? null,
-            productTitle: next.title ?? null,
+            productTitle: null, // 키워드는 일정 장소에서만 — 상품명 미사용
             productType: next.productType ?? null,
             optionalTourNames: hanatourOptionalTourNamesFromParsed(next),
             scheduleSectionByDay: next.detailBodyStructured

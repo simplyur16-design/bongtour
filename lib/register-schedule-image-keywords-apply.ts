@@ -198,6 +198,7 @@ export function applyRegisterScheduleImageKeywordsBySupplier<
       productTitle: opts.productTitle ?? null,
       optionalTourNames: opts.optionalTourNames,
       scheduleSectionByDay: opts.scheduleSectionByDay ?? null,
+      rawRouteTextByDay: new Map(rows.map((row) => [Number(row.day), row.routeText ?? null])),
     })
   }
   out = applyHawaiiFreeDayRecommendedExampleItineraries(out, {

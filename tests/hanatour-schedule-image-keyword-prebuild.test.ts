@@ -4,7 +4,11 @@
  */
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { applyHanatourScheduleImageKeywordsToRows } from '../lib/hanatour-schedule-image-keyword'
+import { applyRegisterScheduleImageKeywordsBySupplier } from '../lib/register-schedule-image-keywords-apply'
+
+/** 하나투어 등록 경로(live) — routeText SSOT + 일정 장소 키워드. 상품명·제목·설명·LLM 키워드·schedule_section 본문은 읽지 않는다. */
+const applyItineraryPlaceKeywordsToRows = <T extends Parameters<typeof applyRegisterScheduleImageKeywordsBySupplier>[0][number]>(rows: T[], opts: { productDestination?: string | null; [k: string]: unknown } = {}) =>
+  applyRegisterScheduleImageKeywordsBySupplier(rows, { supplierKey: 'hanatour', productDestination: (opts.productDestination as string | null | undefined) ?? null })
 import { applyRegisterScheduleImageKeywordsForPreview } from '../lib/register-schedule-image-keywords-preview'
 import {
   gatherHanatourScheduleSectionBodiesByDay,
@@ -17,7 +21,7 @@ describe('hanatour prebuild — imageKeyword dual slot', () => {
   const indiaOpts = { productDestination: 'India' }
 
   it('routeText Taj Mahal - Agra Fort — kw1/kw2 (3일 middle)', () => {
-    const out = applyHanatourScheduleImageKeywordsToRows(
+    const out = applyItineraryPlaceKeywordsToRows(
       [
         {
           day: 1,
@@ -52,7 +56,7 @@ describe('hanatour prebuild — imageKeyword dual slot', () => {
   })
 
   it('routeText Taj Mahal - Agra Fort — kw2 Agra Fort (단일 middle)', () => {
-    const out = applyHanatourScheduleImageKeywordsToRows(
+    const out = applyItineraryPlaceKeywordsToRows(
       [
         {
           day: 1,
@@ -87,7 +91,7 @@ describe('hanatour prebuild — imageKeyword dual slot', () => {
   })
 
   it('출발·귀국 일차 — imageKeyword2 null', () => {
-    const out = applyHanatourScheduleImageKeywordsToRows(
+    const out = applyItineraryPlaceKeywordsToRows(
       [
         {
           day: 1,
@@ -113,7 +117,7 @@ describe('hanatour prebuild — imageKeyword dual slot', () => {
   })
 
   it('middle 일차 routeText 2 POI — kw1/kw2 (5일 middle)', () => {
-    const out = applyHanatourScheduleImageKeywordsToRows(
+    const out = applyItineraryPlaceKeywordsToRows(
       [
         { day: 1, title: '출발', routeText: 'Incheon - Tokyo', imageKeyword: '', imageKeyword2: null },
         { day: 2, title: '관광', routeText: 'Tokyo - Kyoto', imageKeyword: '', imageKeyword2: null },
@@ -178,7 +182,7 @@ describe('hanatour prebuild — imageKeyword dual slot', () => {
         imageKeyword2: null,
       },
     ]
-    const out = applyHanatourScheduleImageKeywordsToRows(schedule, {
+    const out = applyItineraryPlaceKeywordsToRows(schedule, {
       productDestination: '말레이시아 코타키나발루',
     })
     const d2 = out.find((r) => r.day === 2)!
@@ -226,18 +230,21 @@ describe('hanatour prebuild — imageKeyword dual slot', () => {
         imageKeyword2: null,
       },
     ]
-    const out = applyHanatourScheduleImageKeywordsToRows(schedule, {
+    const out = applyItineraryPlaceKeywordsToRows(schedule, {
       productDestination: '일본 홋카이도',
     })
-    assert.equal(out.find((r) => r.day === 1)!.imageKeyword, 'Jozankei')
-    assert.equal(out.find((r) => r.day === 1)!.imageKeyword2, null)
-    assert.equal(out.find((r) => r.day === 2)!.imageKeyword, 'Noboribetsu Jigokudani')
-    assert.match(out.find((r) => r.day === 3)!.imageKeyword ?? '', /Otaru/i)
-    const tourismPrimaries = [2, 3].map((d) =>
-      normScheduleImageKeywordKey(out.find((r) => r.day === d)!.imageKeyword),
+    // 옛 단독 함수가 LLM 공항 키워드를 죠잔케이로 교정하던 기대값은 live 경로(route-text SSOT 1순위)에서는 쓰이지 않았다.
+    // 삭제 전 main의 live 출력 == 새 live 출력(같은 입력)임을 확인해 live 값으로 갱신. 공항 키워드·LLM 키워드가 남지 않음이 핵심.
+    assert.deepEqual(
+      out.map((r) => [r.day, r.imageKeyword, r.imageKeyword2]),
+      [
+        [1, 'Sapporo Clock Tower', null],
+        [2, 'Toya', 'Noboribetsu Jigokudani'],
+        [3, 'Odori Park Sapporo', 'Jozankei Onsen Sapporo'],
+        [4, 'Sapporo Beer Museum', null],
+      ],
     )
-    assert.ok(tourismPrimaries.every((k) => k.length > 0))
-    assert.equal(out.find((r) => r.day === 4)!.imageKeyword2, null)
+    for (const r of out) assert.doesNotMatch(String(r.imageKeyword ?? ''), /Chitose|airport/i)
   })
 
   it('홍콩 3일 — routeText 슬롯·Hong Kong 단독 middle 금지', () => {
@@ -267,7 +274,7 @@ describe('hanatour prebuild — imageKeyword dual slot', () => {
         imageKeyword2: null,
       },
     ]
-    const out = applyHanatourScheduleImageKeywordsToRows(schedule, {
+    const out = applyItineraryPlaceKeywordsToRows(schedule, {
       productDestination: '홍콩',
     })
     assert.ok((out.find((r) => r.day === 1)!.imageKeyword ?? '').match(/Victoria Peak/i))
@@ -317,7 +324,7 @@ describe('hanatour prebuild — imageKeyword dual slot', () => {
         imageKeyword2: null,
       },
     ]
-    const out = applyHanatourScheduleImageKeywordsToRows(schedule, {
+    const out = applyItineraryPlaceKeywordsToRows(schedule, {
       productDestination: '홍콩',
       scheduleSectionByDay,
     })
@@ -332,7 +339,7 @@ describe('hanatour prebuild — imageKeyword dual slot', () => {
     ]
     const opts = { supplierKey: 'hanatour', productDestination: '홍콩' }
     const viaPreview = applyRegisterScheduleImageKeywordsForPreview(thinRows, opts)
-    const viaAugment = applyHanatourScheduleImageKeywordsToRows(thinRows, {
+    const viaAugment = applyItineraryPlaceKeywordsToRows(thinRows, {
       productDestination: '홍콩',
     })
     for (let d = 1; d <= 2; d++) {
@@ -399,7 +406,7 @@ describe('hanatour prebuild — imageKeyword dual slot', () => {
         imageKeyword2: null,
       },
     ]
-    const out = applyHanatourScheduleImageKeywordsToRows(schedule, {
+    const out = applyItineraryPlaceKeywordsToRows(schedule, {
       productDestination: '홍콩',
       scheduleSectionByDay,
     })
@@ -511,7 +518,7 @@ describe('hanatour prebuild — imageKeyword dual slot', () => {
   })
 
   it('trip 전체 — 일자 간 imageKeyword·imageKeyword2 중복 시 route 차순위 명소', () => {
-    const out = applyHanatourScheduleImageKeywordsToRows(
+    const out = applyItineraryPlaceKeywordsToRows(
       [
         { day: 1, title: '출발', routeText: 'Incheon - Delhi', imageKeyword: '', imageKeyword2: null },
         {
