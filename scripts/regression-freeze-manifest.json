@@ -38154,6 +38154,50 @@
           ]
         }
       ]
+    },
+    {
+      "id": "hanjin-list-wait-diag-1208",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "사장님 2026-12-08 01:56 「한진은 대기 코드 고치고 기록 보강한 뒤 새벽 2시 정기 수집에서 다시 해」 — 목록 응답 30초 대기는 사람 간격 뒤 이동 직전에 시작, 목록도 같은 화면 확인 1번(기존 추가 대기), 진단은 화면마다 새로·버린 줄 수 표시, 멈춘 화면 네트워크(호스트+경로·상태·시각·종류)만 저장. 30초·재시도 0·간격 규칙 불변.",
+      "checks": [
+        {
+          "file": "lib/hanjintour-screen/collect.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[hanjin-list-wait-diag-1208]",
+            "let listReply = null as Promise<boolean> | null",
+            "          .waitForResponse(isListReply, { timeout: READY_WAIT_MS })",
+            "    resetScreenRecord()\n",
+            "diag: diagForSave(), network: [...screenNet]",
+            "if (!ready && kind === 'list') {"
+          ],
+          "mustNotInclude": [
+            "    if (diag.length < 40) diag.push(s.slice(0, 240))"
+          ]
+        },
+        {
+          "file": "lib/hanjintour-screen/rules.ts",
+          "mustInclude": [
+            "export const READY_WAIT_MS = 30_000",
+            "export const DIAG_LINES_PER_SCREEN = 200"
+          ]
+        },
+        {
+          "file": "lib/hanjintour-screen/guard.ts",
+          "mustInclude": [
+            "export const SCREEN_GAP_MIN_MS = 4_000",
+            "export const SCREEN_GAP_MAX_MS = 7_000"
+          ]
+        },
+        {
+          "file": "lib/hanjintour-screen/raw-store.ts",
+          "mustInclude": [
+            "...(c.network?.length ? { network: c.network } : {})"
+          ]
+        }
+      ]
     }
   ],
   "vitestSuites": [
@@ -38858,6 +38902,17 @@
       "summary": "7곳 빈 칸 채우기: 빈 칸 판정, 값 있는 칸 덮어쓰기 0, 백업 후 쓰기·실패 시 쓰지 않음, 일정 동시 변경 시 다시 읽어 재시도, fetch 막힌 환경에서 끝까지 실행(공급사 요청 0), 두 번째 실행 쓰기 0, 표·md, 한진·노랑 원문 변환, 정적 금지어",
       "files": [
         "lib/register-supplier7-fill.test.ts"
+      ]
+    },
+    {
+      "id": "hanjin-list-wait-diag-1208-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "한진 목록 대기·화면별 진단·멈춘 화면 네트워크 기록 — 저장된 정지 화면만, 한진 접속 0",
+      "files": [
+        "lib/hanjintour-screen/list-wait-diag-1208.test.ts",
+        "lib/hanjintour-screen/collect.test.ts"
       ]
     }
   ]

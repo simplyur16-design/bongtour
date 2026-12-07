@@ -44,7 +44,7 @@ export function createHanjintourScreenBlockSink(put: BlockObjectPut) {
     const meta = k.html.replace(/\.html$/, '.json')
     await put(
       meta,
-      Buffer.from(JSON.stringify({ gdsNo: c.gdsNo, reason: c.reason, url: c.url, finalUrl: c.finalUrl, at: c.at, saved: keys, ...(c.diag?.length ? { diag: c.diag } : {}) }), 'utf8'),
+      Buffer.from(JSON.stringify({ gdsNo: c.gdsNo, reason: c.reason, url: c.url, finalUrl: c.finalUrl, at: c.at, saved: keys, ...(c.diag?.length ? { diag: c.diag } : {}), ...(c.network?.length ? { network: c.network } : {}) }), 'utf8'),
       'application/json; charset=utf-8',
     )
     keys.push(meta)

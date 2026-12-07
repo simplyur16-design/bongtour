@@ -77,4 +77,8 @@ export type HanjintourScreenBlockCapture = {
   png: Buffer | null
   /** 이 화면에서 브라우저가 스스로 겪은 실패(요청 실패·화면 오류·콘솔 오류) 요약 — 원인 확인용, 주소는 쿼리 없이 */
   diag?: string[]
+  /** 멈춘 화면에서 받은 한진 응답(주소는 호스트+경로만·상태·시각·종류). 쿠키·헤더·쿼리·본문 없음 — hanjin-list-wait-diag-1208 */
+  network?: HanjintourScreenNetSummaryRow[]
 }
+
+export type HanjintourScreenNetSummaryRow = { at: string; method: string; status: number; path: string; type: string }
