@@ -755,6 +755,7 @@ function VerygoodMobileProductDetailView({ product: productInput, showEsimCrossS
 
       <SimilarItineraryDetailShelf
         shelf={product.similarItineraryShelf}
+        productId={product.id}
         selectedAdultKrw={selectedDepartureCurrentPrice}
       />
 

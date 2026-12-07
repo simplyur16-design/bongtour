@@ -48,7 +48,8 @@ export function renderProductDetailFromModel(
   model: ProductPublicDetailRenderModel,
   travelProduct: Pick<ProductDetailViewRow, 'id' | 'registrationStatus'>,
   isMobile: boolean,
-  similarItineraryShelf: SimilarItineraryDetailShelf | null = null,
+  /** undefined 면 화면이 본문 뒤에 따로 받아 그린다(detail-speed-stream-1208) */
+  similarItineraryShelf: SimilarItineraryDetailShelf | null | undefined = undefined,
 ) {
   const isAdminDraftPreview = travelProduct.registrationStatus !== 'registered'
 

@@ -60,12 +60,56 @@ function Row({
   )
 }
 
+/**
+ * REGRESSION-FREEZE[detail-speed-stream-1208]: 사장님 2026-12-08 01:56 「속도는 세 가지 다 하고」 —
+ * 서버가 묶음을 넘기지 않은 상세(shelf === undefined)는 본문을 먼저 그린 뒤 이 상품 묶음을 따로 받아 그린다(상품별 10분 캐시 API). 내용·정렬·표시는 그대로 — manifest
+ */
 export default function SimilarItineraryDetailShelf({
+  shelf,
+  selectedAdultKrw = null,
+  productId,
+}: {
+  shelf: ShelfModel | null | undefined
+  /** 예약 패널에 보이는 선택 출발일의 성인 1인 가격. 출발일이 바뀌면 이 값이 바뀐다. */
+  selectedAdultKrw?: number | null
+  /** shelf 를 서버가 안 넘겼을 때 따로 받아 올 상품 id */
+  productId?: string | number | null
+}) {
+  if (shelf === undefined && productId != null && String(productId)) {
+    return <SimilarItineraryDetailShelfDeferred productId={String(productId)} selectedAdultKrw={selectedAdultKrw} />
+  }
+  return <SimilarItineraryDetailShelfView shelf={shelf} selectedAdultKrw={selectedAdultKrw} />
+}
+
+export function similarShelfApiPath(productId: string): string {
+  return `/api/products/${encodeURIComponent(productId)}/similar-shelf`
+}
+
+function SimilarItineraryDetailShelfDeferred({ productId, selectedAdultKrw }: { productId: string; selectedAdultKrw: number | null }) {
+  const [loaded, setLoaded] = useState<ShelfModel | null | undefined>(undefined)
+  useEffect(() => {
+    let alive = true
+    fetch(similarShelfApiPath(productId))
+      .then((r) => (r.ok ? r.json() : { shelf: null }))
+      .then((j: { shelf?: ShelfModel | null }) => {
+        if (alive) setLoaded(j?.shelf ?? null)
+      })
+      .catch(() => {
+        if (alive) setLoaded(null)
+      })
+    return () => {
+      alive = false
+    }
+  }, [productId])
+  if (!loaded) return null
+  return <SimilarItineraryDetailShelfView shelf={loaded} selectedAdultKrw={selectedAdultKrw} />
+}
+
+function SimilarItineraryDetailShelfView({
   shelf,
   selectedAdultKrw = null,
 }: {
   shelf: ShelfModel | null | undefined
-  /** 예약 패널에 보이는 선택 출발일의 성인 1인 가격. 출발일이 바뀌면 이 값이 바뀐다. */
   selectedAdultKrw?: number | null
 }) {
   const [open, setOpen] = useState(false)

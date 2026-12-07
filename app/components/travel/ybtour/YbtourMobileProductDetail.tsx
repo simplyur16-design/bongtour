@@ -781,6 +781,7 @@ function YbtourMobileProductDetailView({ product: productInput, showEsimCrossSel
 
       <SimilarItineraryDetailShelf
         shelf={product.similarItineraryShelf}
+        productId={product.id}
         selectedAdultKrw={selectedDepartureCurrentPrice}
       />
 
