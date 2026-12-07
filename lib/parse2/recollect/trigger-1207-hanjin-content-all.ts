@@ -10,6 +10,7 @@
  * REGRESSION-FREEZE[hanjin-content-all-1207]: 동시 1·가격 0·차단 즉시 정지·01:45 정지·재요청 가능 — manifest
  */
 import type { PrismaClient } from '@prisma/client'
+import { isStaleRunRow, reclaimStaleRun } from '@/lib/scraper-state-stale-reclaim'
 import { markRecollect1206Active } from '@/lib/parse2/recollect/active-1206'
 import { runHanjinContent, type HanjinContentOps, type HanjinContentReport, type HanjinContentTarget } from '@/lib/parse2/recollect/run-1206c-hanjin-content'
 
@@ -46,6 +47,10 @@ type Deps = {
   loadTargets(): Promise<HanjinContentTarget[]>
   /** 이전 실행 보고서(없으면 null) */
   readPrevReport(): Promise<HanjinContentReport | null>
+  /** 죽은 실행 행인지(배포로 프로세스 교체) — 없으면 이어 받기 안 함 */
+  isStale?(prev: StateRow, now: Date): boolean
+  /** 죽은 실행 행 원자적 되찾기 */
+  reclaimStale?(key: string, prev: StateRow, now: Date): Promise<boolean>
 }
 
 export type HanjinAllTickResult =
@@ -62,14 +67,18 @@ export async function tickRecollect1207HanjinAll(
   if (!req?.lastStartedAt) return { ran: false, why: 'not_requested' }
   if (inNoStartWindowKst(now())) return { ran: false, why: 'no_start_window' }
   const prev = await deps.findState(run.runKey)
-  if (prev && (!prev.lastFinishedAt || (prev.lastStartedAt && prev.lastStartedAt.getTime() >= req.lastStartedAt.getTime()))) {
+  // 배포로 죽은 실행(끝나지 않은 실행 행이 이 프로세스 시작 전 것, 프로세스 5분 경과)은 이어 받는다 — scraper-state-stale-reclaim-1208
+  const stale = !!prev && !!deps.isStale?.(prev, now())
+  if (!stale && prev && (!prev.lastFinishedAt || (prev.lastStartedAt && prev.lastStartedAt.getTime() >= req.lastStartedAt.getTime()))) {
     return { ran: false, why: 'already_claimed' }
   }
   const prevReport = prev ? await deps.readPrevReport().catch(() => null) : null
-  const done = new Set((prevReport?.rows ?? []).filter((r) => r.status === 'saved' || r.status === 'saved_partial').map((r) => r.code))
+  const priorRows = (prevReport?.rows ?? []).filter((r) => r.status === 'saved' || r.status === 'saved_partial')
+  const done = new Set(priorRows.map((r) => r.code))
   const targets = (await deps.loadTargets()).filter((t) => !HANJIN_ALL_ALREADY_HAVE_RAW.includes(t.code) && !done.has(t.code))
   if (!targets.length) return { ran: false, why: 'no_targets' }
-  if (!(await deps.claimRun(run.runKey, req.lastStartedAt, now()))) return { ran: false, why: 'already_claimed' }
+  const claimed = stale ? await deps.reclaimStale!(run.runKey, prev!, now()) : await deps.claimRun(run.runKey, req.lastStartedAt, now())
+  if (!claimed) return { ran: false, why: 'already_claimed' }
   const endActive = markRecollect1206Active()
   const ops = makeOps()
   try {
@@ -78,6 +87,7 @@ export async function tickRecollect1207HanjinAll(
       reportKey: run.reportKey,
       allowRegistered: true,
       deadline: nextDeadline0145Kst(now()),
+      priorRows,
     })
     return { ran: true, report }
   } finally {
@@ -137,6 +147,8 @@ export function liveHanjinAllDeps(prisma: PrismaClient): Deps {
           departureDate: r.departures[0].departureDate.toISOString().slice(0, 10),
         }))
     },
+    isStale: (prev, now) => isStaleRunRow(prev, now),
+    reclaimStale: (key, prev, now) => reclaimStaleRun(prisma, key, prev, now),
     async readPrevReport() {
       const { readStorageObject } = await import('@/lib/object-storage')
       const buf = await readStorageObject(RECOLLECT_1207_HANJIN_ALL.reportKey)

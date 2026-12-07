@@ -79,6 +79,13 @@ async function tickParse2Recollect1206Cron() {
         if (rDay.ran) console.log('[parse2-recollect-1206-cron] 1207 day-text fill done', { prefix: rDay.prefix, ...rDay.report, rows: undefined })
       })
       .catch((e) => console.error('[parse2-recollect-1206-cron] 1207 day-text fill failed', e))
+    // 에어텔 추천일정 현지 통화 금액(1208, 요청 행 fit-local-cost-fill-1208:request — Gemini 검색 그라운딩, 공급사 요청 0)
+    const { tickLocalCostFill1208 } = await import('@/lib/fit-local-cost-fill')
+    void tickLocalCostFill1208(prisma)
+      .then((rCost) => {
+        if (rCost.ran) console.log('[parse2-recollect-1206-cron] 1208 local-cost fill done', { prefix: rCost.prefix, ...rCost.report, rows: undefined })
+      })
+      .catch((e) => console.error('[parse2-recollect-1206-cron] 1208 local-cost fill failed', e))
     // 한진 내용 전체(1207, 요청 행 parse2-recollect-1207-hanjin-content-all:request — 다시 요청하면 이어서, 01:45 KST 정지, DB 는 실행 행만)
     const { tickRecollect1207HanjinAll, liveHanjinAllDeps } = await import('@/lib/parse2/recollect/trigger-1207-hanjin-content-all')
     const rHjAll = await tickRecollect1207HanjinAll(liveHanjinAllDeps(prisma), () => createLiveHanjinContentOps(prisma))

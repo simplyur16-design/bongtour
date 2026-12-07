@@ -1,6 +1,7 @@
 'use client'
 // REGRESSION-FREEZE[fit-public-schedule-fallback]: Fit 마스터 없으면 schedule 표시 — manifest
 
+import { localCostLabelFromNote } from '@/lib/fit-local-cost'
 import Link from 'next/link'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import {
@@ -775,8 +776,8 @@ export function ItineraryView({
                               {act.transportMode && act.transportDuration && (
                                 <span className="inline-flex items-center gap-1"><Route size={14} /> {act.transportMode} {act.transportDuration}</span>
                               )}
-                              {act.estimatedCostKrw > 0 && <span className="font-semibold fit-tx-price">₩{act.estimatedCostKrw.toLocaleString()}</span>}
-                              {act.estimatedCostNote && <span className="text-xs text-[#B4B2A9]">{act.estimatedCostNote}</span>}
+                              {/* REGRESSION-FREEZE[fit-local-cost-note-1208]: 사장님 2026-12-08 00:16 「현지 통화 금액은 기존 메모 칸에 넣어」 — 메모 칸 앞머리(JPY 1500)만 ¥1,500 처럼, 원화 칸·옛 추정 메모는 그리지 않음 — manifest */}
+                              {localCostLabelFromNote(act.estimatedCostNote) && <span className="font-semibold fit-tx-price">{localCostLabelFromNote(act.estimatedCostNote)}</span>}
                             </div>
                           </div>
                         </div>

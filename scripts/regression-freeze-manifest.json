@@ -37918,6 +37918,85 @@
           ]
         }
       ]
+    },
+    {
+      "id": "fit-local-cost-note-1208",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "추천일정 금액: 메모 칸(estimatedCostNote) 현지 통화 'JPY 1500' 형식(스키마 변경 0), 원화 칸 화면 표시 0, Gemini 검색 그라운딩 확인 금액만·없으면 빈칸·환율 계산·출처 0, 기존 메모 보존, 쓰기 전 백업",
+      "checks": [
+        {
+          "file": "lib/fit-local-cost.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[fit-local-cost-note-1208]",
+            "cur !== 'KRW'",
+            "rest ? `${head} | ${rest}` : head"
+          ]
+        },
+        {
+          "file": "components/itinerary/ItineraryView.tsx",
+          "mustInclude": [
+            "REGRESSION-FREEZE[fit-local-cost-note-1208]",
+            "localCostLabelFromNote(act.estimatedCostNote)"
+          ],
+          "mustNotInclude": [
+            "act.estimatedCostKrw.toLocaleString"
+          ]
+        },
+        {
+          "file": "lib/register-air-hotel-itinerary-day-drafts.ts",
+          "mustInclude": [
+            "localCostLabelFromNote(act.estimatedCostNote)"
+          ],
+          "mustNotInclude": [
+            "estimatedCostKrw.toLocaleString"
+          ]
+        },
+        {
+          "file": "lib/fit-local-cost-fill.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[fit-local-cost-note-1208]",
+            "googleSearch",
+            "res.grounded ?",
+            "estimatedCostKrw: null",
+            "backup: (id, data) => put(`backup/${id}.json`, data)",
+            "DAY_TEXT_STOP_RE"
+          ],
+          "mustNotInclude": [
+            ".delete(",
+            "deleteMany(",
+            "sourceUrl",
+            "exchangeRate"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scraper-state-stale-reclaim-1208",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "배포로 죽은 실행 행만 이어 받기: 끝나지 않은 행이 이 프로세스 시작 전 것이고 프로세스 5분 경과일 때, 같은 시작 시각 조건 updateMany 로 원자적(동시 실행 0 유지)",
+      "checks": [
+        {
+          "file": "lib/scraper-state-stale-reclaim.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[scraper-state-stale-reclaim-1208]",
+            "STALE_RECLAIM_MIN_UPTIME_MS = 5 * 60_000",
+            "lastFinishedAt: null, lastStartedAt: prev!.lastStartedAt"
+          ]
+        },
+        {
+          "file": "lib/parse2/recollect/trigger-1207-hanjin-content-all.ts",
+          "mustInclude": [
+            "reclaimStaleRun(prisma, key, prev, now)",
+            "priorRows,"
+          ]
+        }
+      ]
     }
   ],
   "vitestSuites": [

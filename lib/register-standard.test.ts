@@ -281,3 +281,122 @@ describe('일차 글 채우기 — 준비 단계(Fit 없는 에어텔 추정 금
     expect(touched).toEqual([])
   })
 })
+
+describe('장소 줄 빈 괄호·일차 사진 — 프라하(cmnt8ue12008k11jjrt38m0a2) DAY1 「브로츠와프 공항 도착 ( )」', () => {
+  const day = (over: Record<string, unknown>) => ({ day: 1, title: 't', routeText: 'r', description: 'd', detailItems: 1, lunchText: 'x', hotelText: 'h', ...over })
+  it('공통 정리 함수는 괄호 안 소요시간을 지울 때 빈 괄호를 남기지 않는다', async () => {
+    const { stripRegisterScheduleRouteFlightDurationBlocks } = await import('@/lib/register-schedule-route-place-noise')
+    const out = stripRegisterScheduleRouteFlightDurationBlocks('브로츠와프 공항 도착 (약 13시간 35분 소요) - 중세 시장 리넥광장(구 시장관장)')
+    expect(out).toBe('브로츠와프 공항 도착 - 중세 시장 리넥광장(구 시장관장)')
+    expect(out).not.toMatch(/[(（]\s*[)）]/)
+  })
+  it('장소 줄·제목에 빈 괄호가 있으면 기준 미달, 내용 있는 괄호는 통과', () => {
+    const bad = checkDayDisplayStandard('package', [day({ routeText: '브로츠와프 공항 도착 ( ) - 중세 시장 리넥광장(구 시장관장)' }), day({ day: 2, title: '출발 （ ）' })], null)
+    expect(bad.issues).toEqual([{ day: 1, cell: 'routeText:emptyParen' }, { day: 2, cell: 'title:emptyParen' }])
+    expect(checkDayDisplayStandard('package', [day({ routeText: '중세 시장 리넥광장(구 시장관장)' })], null).ok).toBe(true)
+  })
+  it('일차 사진 URL 이 있고 HEAD 200 이어야 한다(URL 없음·404 는 기준 미달)', () => {
+    const u = 'https://kr.object.ncloudstorage.com/bongtour/photo-pool/x.webp'
+    expect(checkDayDisplayStandard('package', [day({ imageUrl: u, imageHttpStatus: 200 })], null).ok).toBe(true)
+    expect(checkDayDisplayStandard('package', [day({ imageUrl: '' })], null).issues).toEqual([{ day: 1, cell: 'photo' }])
+    expect(checkDayDisplayStandard('package', [day({ imageUrl: u, imageHttpStatus: 404 })], null).issues).toEqual([{ day: 1, cell: 'photo:http404' }])
+    const fit = [{ dayNumber: 1, title: 't', summary: 's', activities: [{ category: 'attraction', title: 'a', hasDescription: true, durationMinutes: 60, location: 'l' }] }]
+    expect(checkDayDisplayStandard('free_travel', [{ day: 1, imageUrl: u, imageHttpStatus: 404 }], fit).issues).toEqual([{ day: 1, cell: 'photo:http404' }])
+    expect(checkDayDisplayStandard('free_travel', [{ day: 1, hasImage: true }], fit).ok).toBe(true)
+  })
+})
+
+describe('추천일정 금액 — 메모 칸 현지 통화(사장님 12-08 00:16), 원화 화면 0', () => {
+  it('메모 칸 형식: 통화코드+숫자, 기존 메모는 | 뒤에 보존, KRW 금지', async () => {
+    const m = await import('@/lib/fit-local-cost')
+    expect(m.composeLocalCostNote({ currency: 'JPY', amount: 1500 }, null)).toBe('JPY 1500')
+    expect(m.composeLocalCostNote({ currency: 'EUR', amount: 12 }, '현지 통화 약 18 EUR 기준')).toBe('EUR 12 | 현지 통화 약 18 EUR 기준')
+    expect(m.composeLocalCostNote({ currency: 'EUR', amount: 14 }, 'EUR 12 | 조식 포함 상품')).toBe('EUR 14 | 조식 포함 상품')
+    expect(m.composeLocalCostNote(null, '야외 관람 무료')).toBe('야외 관람 무료')
+    expect(m.composeLocalCostNote({ currency: 'KRW', amount: 15000 }, '메모')).toBe('메모')
+    expect(m.checkLocalCostNote('JPY 1500')).toEqual([])
+    expect(m.checkLocalCostNote('JPY 1,500')).toEqual(['bad_format'])
+    expect(m.checkLocalCostNote('KRW 15000')).toEqual(['krw_currency'])
+    expect(m.checkLocalCostNote('야외 관람 무료')).toEqual([])
+  })
+  it('화면 표시: ¥1,500·€12·150,000₫·1,200 CZK, 옛 추정 메모·원화는 그리지 않음', async () => {
+    const { localCostLabelFromNote } = await import('@/lib/fit-local-cost')
+    expect(localCostLabelFromNote('JPY 1500')).toBe('¥1,500')
+    expect(localCostLabelFromNote('EUR 12 | 현지 통화 약 18 EUR 기준')).toBe('€12')
+    expect(localCostLabelFromNote('VND 150000')).toBe('150,000₫')
+    expect(localCostLabelFromNote('CZK 1200')).toBe('1,200 CZK')
+    expect(localCostLabelFromNote('현지 통화 약 1,300엔 기준')).toBeNull()
+    expect(localCostLabelFromNote('KRW 15000')).toBeNull()
+  })
+  it('공통 검사: 메모 형식 위반·원화 화면 표시 건수', async () => {
+    const { localCostLabelFromNote } = await import('@/lib/fit-local-cost')
+    const { checkFitActivityCostDisplay } = await import('@/lib/register-standard')
+    expect(checkFitActivityCostDisplay([{ estimatedCostNote: 'JPY 1500' }, { estimatedCostNote: '무료' }, { estimatedCostNote: null }], localCostLabelFromNote)).toEqual({ ok: true, noteFormat: 0, krwOnScreen: 0 })
+    expect(checkFitActivityCostDisplay([{ estimatedCostNote: 'JPY 1,500' }], localCostLabelFromNote).noteFormat).toBe(1)
+    expect(checkFitActivityCostDisplay([{ estimatedCostNote: 'x' }], () => '약 15,000원').krwOnScreen).toBe(1)
+  })
+  it('화면 코드는 원화 칸을 그리지 않는다(ItineraryView·일차 초안)', () => {
+    for (const f of ['components/itinerary/ItineraryView.tsx', 'lib/register-air-hotel-itinerary-day-drafts.ts']) {
+      const src = readFileSync(f, 'utf8')
+      expect(src).toContain('localCostLabelFromNote(')
+      expect(src).not.toMatch(/₩\{act\.estimatedCostKrw|estimatedCostKrw\.toLocaleString/)
+    }
+  })
+})
+
+describe('금액 채우기 — 그라운딩 확인 금액만, 원화 칸 비움, 메모 보존, 그라운딩 없으면 멈춤', () => {
+  const product = (id: string) => ({
+    productId: id, title: 'p', country: '일본', city: '오사카',
+    days: [{ dayNumber: 1, title: 'd', activities: [
+      { id: `${id}-a1`, title: '오사카성 천수각', category: 'attraction', location: '오사카성', description: null, estimatedCostKrw: 12000, estimatedCostNote: '현지 통화 약 1,200엔 기준' },
+      { id: `${id}-a2`, title: '도톤보리 산책', category: 'attraction', location: '도톤보리', description: null, estimatedCostKrw: null, estimatedCostNote: null },
+    ] }],
+  })
+  const fakeDb = () => {
+    const writes: Array<{ id: string; data: unknown }> = []
+    const db = {
+      fitItineraryActivity: { update: (a: { where: { id: string }; data: unknown }) => (writes.push({ id: a.where.id, data: a.data }), a) },
+      $transaction: async (ops: unknown[]) => ops,
+    } as never
+    return { db, writes }
+  }
+  it('그라운딩 있음: 확인된 금액만 메모 칸, 원화 칸 null, 짐작(KRW·이상한 값) 버림', async () => {
+    const { fillLocalCosts } = await import('@/lib/fit-local-cost-fill')
+    const { db, writes } = fakeDb()
+    const gen = async () => ({ grounded: true, text: '[{"id":"P1-a1","currency":"JPY","amount":1200},{"id":"P1-a2","currency":"KRW","amount":5000}]' })
+    const r = await fillLocalCosts(db, [product('P1')], gen, { backup: async () => undefined })
+    expect(r.groundingCheck).toBe('ok')
+    expect({ confirmed: r.confirmed, blank: r.blank, krwCleared: r.krwCleared }).toEqual({ confirmed: 1, blank: 1, krwCleared: 1 })
+    expect(writes).toEqual([{ id: 'P1-a1', data: { estimatedCostKrw: null, estimatedCostNote: 'JPY 1200 | 현지 통화 약 1,200엔 기준' } }])
+  })
+  it('첫 상품에 그라운딩이 없으면 금액 0·이후 상품 시작 안 함', async () => {
+    const { fillLocalCosts } = await import('@/lib/fit-local-cost-fill')
+    const { db, writes } = fakeDb()
+    const seen: string[] = []
+    const gen = async (prompt: string) => (seen.push(prompt), { grounded: false, text: '[{"id":"P1-a1","currency":"JPY","amount":1200}]' })
+    const r = await fillLocalCosts(db, [product('P1'), product('P2')], gen, { backup: async () => undefined })
+    expect(r.groundingCheck).toBe('failed')
+    expect(r.confirmed).toBe(0)
+    expect(seen.length).toBe(1)
+    expect(writes.every((w) => (w.data as { estimatedCostNote: unknown }).estimatedCostNote === '현지 통화 약 1,200엔 기준')).toBe(true)
+  })
+  it('429 면 멈춘다', async () => {
+    const { fillLocalCosts } = await import('@/lib/fit-local-cost-fill')
+    const { db } = fakeDb()
+    const r = await fillLocalCosts(db, [product('P1'), product('P2')], async () => { throw new Error('429 Too Many Requests') }, { backup: async () => undefined })
+    expect(r.stopped).toMatch(/429/)
+    expect(r.ran).toBe(1)
+  })
+})
+
+describe('배포로 죽은 실행 행 이어 받기', () => {
+  it('끝나지 않았고 프로세스 시작 전 것이며 5분 지났을 때만', async () => {
+    const { isStaleRunRow } = await import('@/lib/scraper-state-stale-reclaim')
+    const start = new Date('2026-12-08T00:00:00Z')
+    const old = { lastStartedAt: new Date('2026-12-07T23:00:00Z'), lastFinishedAt: null }
+    expect(isStaleRunRow(old, new Date('2026-12-08T00:06:00Z'), start)).toBe(true)
+    expect(isStaleRunRow(old, new Date('2026-12-08T00:03:00Z'), start)).toBe(false)
+    expect(isStaleRunRow({ ...old, lastFinishedAt: new Date() }, new Date('2026-12-08T00:06:00Z'), start)).toBe(false)
+    expect(isStaleRunRow({ lastStartedAt: new Date('2026-12-08T00:01:00Z'), lastFinishedAt: null }, new Date('2026-12-08T00:06:00Z'), start)).toBe(false)
+  })
+})

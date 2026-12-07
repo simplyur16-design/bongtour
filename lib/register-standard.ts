@@ -5,6 +5,7 @@
  * REGRESSION-FREEZE[register-standard-1207]: 공통 기준 모듈 — manifest
  */
 import { checkBongtourFreeDayFormat } from '@/lib/bongtour-free-day-postcheck'
+import { checkLocalCostNote } from '@/lib/fit-local-cost'
 
 export type RegisterStandardKind = 'package' | 'free_travel'
 
@@ -128,6 +129,10 @@ export type DayDisplayScheduleDay = {
   lunchText?: string | null
   dinnerText?: string | null
   hasImage?: boolean | null
+  /** 일차 사진 URL(있으면 hasImage 대신 이 값으로 판정) */
+  imageUrl?: string | null
+  /** 호출 쪽이 사진 URL 을 HEAD 로 확인한 HTTP 상태(확인 안 했으면 비움) — 200 아니면 실패 */
+  imageHttpStatus?: number | null
   /** 새 파서가 표시한 자유일정 일차 */
   isFreeDay?: boolean | null
 }
@@ -144,6 +149,16 @@ export type DayDisplayFitDay = { dayNumber: number; title?: string | null; summa
 export const DAY_DISPLAY_FIT_CATEGORIES = ['transport', 'hotel', 'meal', 'attraction', 'shopping', 'tip', 'leisure'] as const
 
 export type DayDisplayIssue = { day: number; cell: string }
+
+/** 장소 줄·제목의 빈 괄호 `( )`·`（ ）` — 소요시간 등을 지우고 괄호만 남은 흔적 */
+export const DAY_DISPLAY_EMPTY_PAREN_RE = /[(（]\s*[)）]/u
+
+function dayPhotoIssues(d: DayDisplayScheduleDay): string[] {
+  const hasUrl = d.imageUrl !== undefined ? has(d.imageUrl) : !!d.hasImage
+  if (!hasUrl) return ['photo']
+  if (d.imageHttpStatus != null && d.imageHttpStatus !== 200) return [`photo:http${d.imageHttpStatus}`]
+  return []
+}
 
 /**
  * 일차 표시 칸 검사(공급사 무관). 패키지: 모든 일차 제목·장소 줄·일정 요약·자세한 일정 원문 1개 이상·식사 칸 1개 이상,
@@ -164,6 +179,9 @@ export function checkDayDisplayStandard(
       const p = (cell: string) => issues.push({ day: d.day, cell })
       if (!has(d.title)) p('title')
       if (!has(d.routeText)) p('routeText')
+      else if (DAY_DISPLAY_EMPTY_PAREN_RE.test(String(d.routeText))) p('routeText:emptyParen')
+      if (has(d.title) && DAY_DISPLAY_EMPTY_PAREN_RE.test(String(d.title))) p('title:emptyParen')
+      if (d.imageUrl !== undefined || d.imageHttpStatus != null) for (const k of dayPhotoIssues(d)) p(k)
       if (!has(d.description)) p('summary')
       if (!(Number(d.detailItems) > 0)) p('detailItems')
       if (d.day !== last && !has(d.hotelText)) p('hotel')
@@ -176,12 +194,12 @@ export function checkDayDisplayStandard(
     const fd = [...(fitDays ?? [])].sort((a, b) => a.dayNumber - b.dayNumber)
     if (!fd.length) return { ok: false, issues: [{ day: 0, cell: 'fitDays' }] }
     if (fd.length !== sd.length) issues.push({ day: 0, cell: 'fitDayCount' })
-    const img = new Map(sd.map((d) => [d.day, !!d.hasImage]))
+    const img = new Map(sd.map((d) => [d.day, dayPhotoIssues(d)]))
     for (const d of fd) {
       const p = (cell: string) => issues.push({ day: d.dayNumber, cell })
       if (!has(d.title)) p('title')
       if (!has(d.summary)) p('description')
-      if (!img.get(d.dayNumber)) p('photo')
+      for (const k of img.get(d.dayNumber) ?? ['photo']) p(k)
       const acts = d.activities ?? []
       if (!acts.length) p('cards')
       acts.forEach((a, i) => {
@@ -195,4 +213,22 @@ export function checkDayDisplayStandard(
     }
   }
   return { ok: issues.length === 0, issues }
+}
+
+/**
+ * 추천일정 활동 금액 표시 검사(공급사 무관) — 사장님 2026-12-08 00:16 「현지 통화 금액은 기존 메모 칸에 넣어」.
+ * 메모 칸 앞머리는 `통화코드 숫자`(KRW 금지), 화면 문구에 원화 금액(₩·원)이 0건이어야 한다. 검사만 — 값 추정·채움 없음.
+ */
+export function checkFitActivityCostDisplay(
+  activities: readonly { estimatedCostNote?: string | null }[],
+  renderLabel: (note: string | null | undefined) => string | null,
+): { ok: boolean; noteFormat: number; krwOnScreen: number } {
+  let noteFormat = 0
+  let krwOnScreen = 0
+  for (const a of activities) {
+    if (checkLocalCostNote(a.estimatedCostNote).length) noteFormat++
+    const shown = renderLabel(a.estimatedCostNote)
+    if (shown && /₩|KRW|\d\s*원/.test(shown)) krwOnScreen++
+  }
+  return { ok: noteFormat === 0 && krwOnScreen === 0, noteFormat, krwOnScreen }
 }

@@ -93,9 +93,11 @@ export async function runHanjinContent(
     allowRegistered?: boolean
     /** 이 시각이 되면 새 상품을 열지 않고 멈춘다(02:00 정기 수집과 안 겹치게 01:45 KST) */
     deadline?: Date
+    /** 이어 받기: 이전 실행에서 이미 저장된 줄(보고서를 누적으로 유지 — 다시 이어 받을 때 건너뛰기용). 요청 0 */
+    priorRows?: readonly HanjinContentRow[]
   },
 ): Promise<HanjinContentReport> {
-  const rows: HanjinContentRow[] = []
+  const rows: HanjinContentRow[] = [...(opts.priorRows ?? [])]
   let stop: HanjinContentReport['stop'] = null
   let consecutiveErrors = 0
   const startedAt = ops.now().toISOString()
@@ -108,7 +110,7 @@ export async function runHanjinContent(
     runId: opts.runId,
     startedAt,
     finishedAt: finished ? ops.now().toISOString() : null,
-    jobsPlanned: targets.length,
+    jobsPlanned: targets.length + (opts.priorRows?.length ?? 0),
     jobsRun: rows.filter((r) => r.status !== 'not_run').length,
     counts: counts(),
     stop,

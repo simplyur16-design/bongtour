@@ -7,6 +7,7 @@
  * REGRESSION-FREEZE[register-day-text-gemini-1207]: 서버 채우기도 공통 함수 — manifest
  */
 import type { PrismaClient } from '@prisma/client'
+import { reclaimStaleRun } from '@/lib/scraper-state-stale-reclaim'
 import targets from '@/lib/__fixtures__/day-text-fill-targets-1207.json'
 import { fillRegisterDayTexts, geminiDayTextGenerate, type DayTextFillReport } from '@/lib/register-day-text-persist'
 
@@ -29,7 +30,8 @@ export async function tickDayTextFill1207(prisma: PrismaClient): Promise<{ ran: 
       where: { supplierKey: DAY_TEXT_FILL_1207.runKey, lastFinishedAt: { not: null }, lastStartedAt: { lt: req.lastStartedAt } },
       data: { lastStartedAt: now, lastFinishedAt: null },
     })
-    if (c.count !== 1) return { ran: false, why: 'already_claimed' }
+    // 배포로 죽은 실행은 이어서(같은 대상, 이미 기준을 맞춘 일차는 공통 함수가 다시 고르지 않음) — scraper-state-stale-reclaim-1208
+    if (c.count !== 1 && !(await reclaimStaleRun(prisma, DAY_TEXT_FILL_1207.runKey, prev, now))) return { ran: false, why: 'already_claimed' }
   }
   const { uploadStorageObjectPrivate } = await import('@/lib/object-storage')
   const { rebuildProductPublicDetailPayload } = await import('@/lib/product-public-detail/persist-payload')

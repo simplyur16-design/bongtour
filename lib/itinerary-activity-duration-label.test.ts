@@ -15,7 +15,8 @@ describe("활동 소요시간 표시 — 빈 값·0·null 이면 숨김('0분' �
     const src = readFileSync(path.resolve(__dirname, '../components/itinerary/ItineraryView.tsx'), 'utf-8')
     expect(src).not.toMatch(/\{act\.durationMinutes\}분/)
     expect(src).toContain('formatItineraryActivityDurationLabel(act.durationMinutes)')
-    // 요금 표시는 그대로
-    expect(src).toContain('{act.estimatedCostKrw > 0 && <span className="font-semibold fit-tx-price">₩{act.estimatedCostKrw.toLocaleString()}</span>}')
+    // 금액은 메모 칸 현지 통화만(사장님 12-08 00:16) — 원화 칸은 화면에 그리지 않음
+    expect(src).toContain('{localCostLabelFromNote(act.estimatedCostNote) && <span className="font-semibold fit-tx-price">{localCostLabelFromNote(act.estimatedCostNote)}</span>}')
+    expect(src).not.toContain('act.estimatedCostKrw')
   })
 })
