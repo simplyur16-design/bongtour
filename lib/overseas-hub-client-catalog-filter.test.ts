@@ -84,8 +84,10 @@ describe('filterOverseasHubCatalogByUrl menuGroup', () => {
         id: 'golf',
         title: '니세코 골프',
         originSource: 'modetour',
-        browseMegaRegionTabId: 'sports_theme',
+        browseMegaRegionTabId: 'japan',
         countryRowLabel: '홋카이도',
+        cityTags: [{ cityKey: 'niseko' }],
+        countryTags: [{ countryKey: 'jp', nodeKey: 'niseko' }],
         sportsThemeTags: ['golf'],
       },
     ] as ResultItem[]
@@ -93,7 +95,9 @@ describe('filterOverseasHubCatalogByUrl menuGroup', () => {
       items,
       new URLSearchParams('scope=overseas&region=japan&country=japan&menuGroup=hokkaido'),
     )
-    expect(out.map((it) => it.id)).toEqual(['hk'])
+    // 2026-12-07 사장님 "테마를 왜 빼니?" — 옛 기대값 ['hk'](테마 상품은 홋카이도 목록에서 빠짐)를 ['hk','golf']로 바꿈.
+    // 테마(골프) 상품도 홋카이도 중분류 목록에 나오고, 오사카(간사이) 상품은 계속 빠진다.
+    expect(out.map((it) => it.id)).toEqual(['hk', 'golf'])
   })
 
   it('shows multi-column japan product under both kansai and hokkaido mid', () => {

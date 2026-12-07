@@ -49,7 +49,7 @@ export function treeGroupKeyForMasterCountry(countryKey: string): string | null 
 }
 
 /** 마스터 countryKey → 트리 groupKey (중남미는 트리 countryKey가 latin-caribbean 클러스터) */
-function groupKeyForMasterCountryTag(countryKey: string): string | null {
+export function groupKeyForMasterCountryTag(countryKey: string): string | null {
   const fromTree = findGroupKeyForCountryKey(countryKey)
   if (fromTree) return fromTree
   // REGRESSION-FREEZE[mega-menu-product-alignment]: SA master countries → americas group — manifest
@@ -84,10 +84,26 @@ function groupKeyForMasterCountryTag(countryKey: string): string | null {
   ) {
     return 'europe-me-africa'
   }
+  // 사장님 2026-12-07 22:17 승인(나라 목록 추가): 발트·몰타·루마니아·불가리아·그린란드(유럽) → europe-me-africa, 타히티·피지(오세아니아) → guam-au-nz
+  // (대륙은 Country.continentKey 와 같다. 리투아니아는 나라 목록에 이미 있었으나 이 트리 그룹이 없어 발트 3국 태그 행을 못 만들었다)
+  if (
+    countryKey === 'lithuania' ||
+    countryKey === 'latvia' ||
+    countryKey === 'estonia' ||
+    countryKey === 'malta' ||
+    countryKey === 'romania' ||
+    countryKey === 'bulgaria' ||
+    countryKey === 'greenland'
+  ) {
+    return 'europe-me-africa'
+  }
+  if (countryKey === 'french-polynesia' || countryKey === 'fiji') {
+    return 'guam-au-nz'
+  }
   return null
 }
 
-function buildMultiCountryTagRows(
+export function buildMultiCountryTagRows(
   productId: string,
   geo: ProductLocationKeyPrismaFields,
   countryKeys: string[],

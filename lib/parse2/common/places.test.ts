@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extractDayPlaces } from './places'
+import { extractDayPlaces, findDictLabelInName, routeTextToItems } from './places'
 import { dayBodyFactCheck } from './stored'
 import { val, hasValue, type Got } from './spec'
 
@@ -72,5 +72,42 @@ describe('일차 설명(우리가 다시 쓴 글)은 원문 사실과 어긋나�
   })
   it('다른 날 문장이 복사돼 원문에 없는 장소가 있으면 잡는다', () => {
     expect(dayBodyFactCheck('밴쿠버와 그랜빌 아일랜드를 둘러봅니다.', raw).length).toBe(2)
+  })
+})
+
+describe('이름 안 사전 도시 — 부분 문자열 오류(2026-12-07 한진 150·하나 0026 점검)', () => {
+  it('이름 속 비방문 지명·동음 지명은 도시로 읽지 않는다', () => {
+    expect(findDictLabelInName('그랜빌 아일랜드')).toBeNull() // 나라 아일랜드가 아님
+    expect(findDictLabelInName('네덜란드 광장')).not.toBe('네덜란드')
+    expect(findDictLabelInName('산티아고 요새')).not.toBe('산티아고')
+    expect(findDictLabelInName('옥스퍼드 크라이스트 처치 칼리지')).toBeNull() // 뉴질랜드 크라이스트처치 아님
+    expect(findDictLabelInName('조지아 스톤 마운틴')).toBeNull() // 미국 조지아주
+  })
+  it('진짜 도시 이름은 그대로 찾는다', () => {
+    expect(findDictLabelInName('하노이 시내 관광')).toBe('하노이')
+    expect(findDictLabelInName('윈덤가든하노이')).toBe('하노이')
+    expect(findDictLabelInName('그란 프리 쿠알라룸푸르')).toBe('쿠알라룸푸르')
+  })
+  it('명소만 적힌 일차: 이름이 가리키는 도시가 전날 도시 이어받기보다 먼저다(에펠탑→파리, 전날 로마여도)', () => {
+    const r = run([{ name: '에펠탑 등정(2층) + 세느강 유람선' }, { name: '콩코드 광장' }], '로마', val('italy', { raw: 'db:Product.countryKey' }))
+    expect(row(r)).toEqual(['에펠탑 등정 + 세느강 유람선|파리|france', '콩코드 광장|파리|france'])
+  })
+  it('이동 줄도 명소도 사전에도 없으면 전날 도시를 이어받는다(이어받음 표시 유지)', () => {
+    const r = run([{ name: '알수없는 시장' }], '로마', val('italy', { raw: 'db:Product.countryKey' }))
+    expect(row(r)).toEqual(['알수없는 시장|로마|italy'])
+    const p = r.places[0]!
+    expect(hasValue(p.city) && p.city.src.path).toMatch(/전날 도시 이어받음/)
+  })
+})
+
+describe('routeText(저장된 도시·방문지 나열) 읽기', () => {
+  it('" - "로 나눠 항목으로 만든다', () => {
+    expect(routeTextToItems('프라하 - 체스키크룸로프', null).map((x) => x.name ?? x.text)).toEqual(['프라하', '체스키크룸로프'])
+  })
+  it('상품명·해시태그·숙박 없음 문구는 장소가 아니다', () => {
+    const items = routeTextToItems('체코 일주 7일 #소그룹여행 #체코일주 #맞춤여행 체코', '체코 일주 7일 #소그룹여행 #체코일주 #맞춤여행')
+    expect(items).toEqual([])
+    expect(routeTextToItems('숙박 없음', null)).toEqual([])
+    expect(routeTextToItems('※ 현지 사정에 따라 변경', null)).toEqual([])
   })
 })

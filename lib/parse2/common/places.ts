@@ -12,6 +12,7 @@
 import { val, why, type Got, type RawRef } from './spec'
 import type { Parse2Place } from './spec'
 import { PLACE_DICT_SIGHTS, PLACE_DICT_CITIES, PLACE_DICT_COUNTRIES, PLACE_DICT_KOREA_ORIGINS, PLACE_DICT_SUPPLEMENT } from './place-dict'
+import { stripNonVisitGeoPhrases } from '@/lib/geo-country-evidence-sanitize'
 
 export type PlaceItem = { name?: string | null; text?: string | null; label?: string | null; city?: string | null }
 
@@ -33,15 +34,57 @@ export const isKoreaOrigin = (city: string): boolean => ORIGINS.has(nospace(city
 const CITY_LABEL = new Map<string, string>()
 for (const c of PLACE_DICT_CITIES) CITY_LABEL.set(nospace(c.label), c.label)
 for (const k of Object.keys(PLACE_DICT_SUPPLEMENT)) if (!CITY_LABEL.has(nospace(k))) CITY_LABEL.set(nospace(k), k)
+
+/**
+ * 이름 안 사전 도시 찾기 — 부분 문자열 오류 수정(2026-12-07, 한진 150·하나 0026 점검).
+ * 옛 방식은 공백을 지운 이름에 사전 도시가 '들어 있기만' 하면 맞다고 봤다. 그래서 '그랜빌 아일랜드'→아일랜드(나라), '네덜란드 광장'→네덜란드,
+ * '산티아고 요새'→산티아고(칠레), '옥스퍼드 크라이스트 처치 칼리지'→크라이스트처치(뉴질랜드), '조지아 스톤 마운틴'→조지아(나라)로 갔다.
+ * 지금은 장소 이름 속 지명 문구(비방문 지명·아래 FALSE_FRIEND)를 먼저 지운 다음 사전 도시를 찾는다.
+ */
+const FALSE_FRIEND_RE: RegExp[] = [
+  /[가-힣A-Za-z]{2,}\s*아일랜드/g, // 그랜빌 아일랜드·빅/리틀 아일랜드·북아일랜드 — 섬 이름이지 나라 아일랜드가 아님
+  /옥스퍼드\s*크라이스트\s*처치|크라이스트\s*처치\s*칼리지|Christ\s*Church\s*College/gi, // 영국 옥스퍼드 대학 칼리지
+  /조지아\s*(?:스톤|주(?![가-힣]))|Stone\s*Mountain/gi, // 미국 조지아주(스톤마운틴)
+  /시드니\s*\(?\s*(?:캐나다|노바\s*스코샤)|Sydney,?\s*Nova\s*Scotia/gi, // 캐나다 노바스코샤 시드니
+]
+const spacedLower = (s: string) => s.replace(/\([^)]*\)/g, ' ').replace(/[·,]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase()
+const LABEL_RES: Array<{ key: string; re: RegExp }> = DICT_LABELS.map((key) => {
+  // 글자 사이 공백은 있어도 없어도 같은 이름('체스키 크룸로프'=체스키크룸로프). 앞에 다른 글자가 붙은 호텔명('윈덤가든하노이')도 도시로 읽는 기존 동작은 유지한다.
+  const body = [...spacedLower(CITY_LABEL.get(key) ?? key).replace(/\s+/g, '')].map((ch) => ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*')
+  return { key, re: new RegExp(body, 'u') }
+})
+/** 이름(공백 보존)에서 사전 도시 키(공백 없는 정규형) 하나를 찾는다. 가장 긴 것 우선. 없으면 null */
+export function findDictLabelInName(rawName: string): string | null {
+  let s = String(rawName ?? '')
+  for (const re of FALSE_FRIEND_RE) s = s.replace(re, ' ')
+  s = spacedLower(stripNonVisitGeoPhrases(s))
+  if (!s) return null
+  return LABEL_RES.find((x) => x.re.test(s))?.key ?? null
+}
+
 /** 이름 안에서 사전 도시를 찾는다: 이름(괄호 영문 제외)이 도시와 같으면 그 도시, 아니면 3자 이상 사전 도시 중 가장 긴 것이 이름 안에 들어 있을 때(한국 출발지 제외). 없으면 null. 반환은 사전 표기 */
 export const findDictCityInName = (name: string): string | null => {
   const n = nospace(name)
   if (!n) return null
   if (!ORIGINS.has(n) && CITY_LABEL.has(n)) return CITY_LABEL.get(n)!
-  const lab = DICT_LABELS.find((l) => n.includes(l))
+  const lab = findDictLabelInName(name)
   return lab ? (CITY_LABEL.get(lab) ?? null) : null
 }
 export const isPlaceNoticeCard = (name: string): boolean => NOTICE_RE.test(name)
+
+/**
+ * 저장 routeText('A - B - C' — 도시·방문지 나열, 한진 2026-11-22 이후 등록분은 이것만 저장)를 일차 항목으로 읽는다.
+ * 사전 도시·한국 출발지는 도시 줄({text}), 나머지는 방문지 이름({name}). 도시가 아닌 토큰을 도시로 만들지 않는다.
+ */
+export function routeTextToItems(routeText: string | null | undefined, productTitle?: string | null): PlaceItem[] {
+  const titleN = nospace(String(productTitle ?? ''))
+  return String(routeText ?? '')
+    .split(/\s+(?:-|→)\s+/)
+    .map((x) => x.trim())
+    // 상품명·해시태그가 일차 경로에 섞여 들어온 토큰('체코 일주 7일 #소그룹여행 …')과 '숙박 없음(귀국)' 같은 안내는 장소가 아니다
+    .filter((x) => x && !/[#＃]/.test(x) && !/^숙박\s*없음|^※/.test(x) && !(titleN.length >= 4 && nospace(x).length >= 4 && (titleN.includes(nospace(x)) || nospace(x).includes(titleN.slice(0, 6)))))
+    .map((tok) => (isKoreaOrigin(tok) || CITY_COUNTRY.has(nospace(tok)) ? { name: null, text: tok } : { name: tok, text: null }))
+}
 /** 'A(English / 日本語)' → 'A' */
 export const cleanPlaceName = (name: string): string => name.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim() || name.trim()
 
@@ -138,12 +181,13 @@ export function extractDayPlaces(inp: DayPlacesInput): DayPlacesResult {
       if (inName) { city = inName; how = '이름 안의 도시' }
       else if (CITY_COUNTRY.has(n) || CITY_COUNTRY.has(nospace(name))) { city = name; how = '이름이 도시' }
       else if (dayCities.length === 1) { city = dayCities[0]!; how = '그날 도시 하나' }
-      else if (dayCities.length === 0 && inp.prevCity) { city = inp.prevCity; how = '이동 줄 없음 — 전날 도시 이어받음' }
       else {
+        // 이름 자체가 가리키는 도시(명소 사전·이름 안 사전 도시)가 전날 도시 이어받기보다 먼저다(새 나라로 넘어간 날의 명소가 전날 나라로 붙지 않게)
         const sight = SIGHT_KEYS.find((k) => n.includes(k))
-        const lab = sight ? null : DICT_LABELS.find((l) => n.includes(l))
+        const lab = sight ? null : findDictLabelInName(v.raw)
         if (sight) { city = PLACE_DICT_SIGHTS[sight]!; how = '장소 사전(명소→도시)' }
         else if (lab) { city = lab; how = '이름 안의 사전 도시' }
+        else if (dayCities.length === 0 && inp.prevCity) { city = inp.prevCity; how = '이동 줄 없음 — 전날 도시 이어받음' }
       }
     }
     if (city) return { country: mkCountry(city), city: val(city, { ...SO, path: `${SO.path} (${how})` }), name: val(name, SO) }

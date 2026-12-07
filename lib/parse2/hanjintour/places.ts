@@ -7,6 +7,7 @@
 import { OVERSEAS_LOCATION_TREE_DATA } from '@/lib/overseas-location-tree.data'
 import { findAllScheduleSpotMatchesInText } from '@/lib/schedule-poi-regex-ssot'
 import { findDictCityInName, isKoreaOrigin, placeCountryLabel, placeCountryOf } from '@/lib/parse2/common/places'
+import { PLACE_DICT_COUNTRIES } from '@/lib/parse2/common/place-dict'
 
 type Obj = Record<string, unknown>
 const isObj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x)
@@ -15,6 +16,7 @@ const arr = (x: unknown): Obj[] => (Array.isArray(x) ? x.filter(isObj) : [])
 
 const foldKey = (s: string) => s.toLowerCase().replace(/[\s·.,()-]/g, '')
 
+const COUNTRY_LABELS = new Set(Object.values(PLACE_DICT_COUNTRIES))
 let cityToCountries: Map<string, Set<string>> | null = null
 /**
  * 장소 사전: 도시(별칭 포함) → 나라 라벨 후보들.
@@ -37,6 +39,8 @@ export function countriesOfCity(city: string): string[] {
     for (const g of OVERSEAS_LOCATION_TREE_DATA)
       for (const c of g.countries) {
         const countryTokens = new Set([c.countryLabel, ...(c.aliases ?? [])].map(foldKey))
+        // 옛 트리의 countryLabel 이 나라가 아니라 묶음 이름('미국 동부'·'중앙아시아'·'북유럽 · 발트'·'아프리카 · 모리셔스'·'간토(관동)')이면 나라로 내보내지 않는다
+        if (!COUNTRY_LABELS.has(c.countryLabel)) continue
         for (const leaf of c.children) {
           for (const k of [leaf.nodeLabel, ...(leaf.aliases ?? [])]) if (!countryTokens.has(foldKey(k))) add(k, c.countryLabel)
         }

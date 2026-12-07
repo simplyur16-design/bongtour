@@ -6,6 +6,7 @@
  *   npx tsx scripts/resync-all-mega-menu-geo.ts --apply        # DB 반영
  *   npx tsx scripts/resync-all-mega-menu-geo.ts --apply --include-pending
  */
+import { blockOldGeoWrite } from '@/lib/old-geo-write-block'
 import './load-env-for-scripts'
 
 import { writeFileSync, mkdirSync } from 'fs'
@@ -111,6 +112,7 @@ async function auditMegaMenuCityCoverage(): Promise<
 }
 
 async function main(): Promise<void> {
+  blockOldGeoWrite('scripts/resync-all-mega-menu-geo.ts')
   const apply = process.argv.includes('--apply')
   const includePending = process.argv.includes('--include-pending')
   const limit = parseLimitArg()

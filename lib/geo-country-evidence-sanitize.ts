@@ -17,6 +17,9 @@
  *    - 「썬라이즈」 속 「이즈」(한진 KWSEA0040 태국 골프 → japan 오매칭)
  *    - 「#크라이스트처치 내부관람」(한진 KWWEU0024 영국 남부 → newzealand 오태깅)
  *    - 「수하물 찾은 후에」(한진 KW41339·KW41C10 프랑스 → vietnam 「후에」 오매칭)
+ *    - 「라페루즈(La Perouse)」 속 「페루」(참좋은 pkg-vg-0056 시드니 → peru 오태깅)
+ *    - 「산티아고 요새」「네덜란드 광장」(말라카 명소), 「방콕의 키오산로드와 같이」(존커 스트리트 설명) (하나 pkg-hn-0026 쿠알라룸푸르 → chile·netherlands·thailand 오태깅)
+ *    - 호텔 이름 「프리미어 하바나 호텔」「#하바나호텔」(하나 pkg-hn-0345·0349 나트랑 → cuba 오태깅)은 위 하바나 항목으로 계속 막는다
  * 2) 도시 태그와 같은 방문 근거 정리(`sanitizeCityVisitText`): 경유·환승·공항 토막, 안내문 줄, 비유 표현.
  *
  * 1)은 제목·목적지에도 적용, 2)는 일정 본문 전용(제목 해시태그는 건드리지 않음).
@@ -31,6 +34,13 @@ const NON_VISIT_GEO_PHRASES: readonly RegExp[] = [
   /밀라노\s*노천/g,
   /프랑스\s*식민(?:지|시대)?/g,
   /(?:하바나|havana)\s*(?:호텔|hotel)/gi,
+  // 「라페루즈(La Perouse)」 — 시드니 해안, 속 「페루」는 나라 아님
+  /라\s*페루즈|La\s*Perouse/gi,
+  // 말라카 명소 — 「산티아고 요새」(Porta de Santiago)·「네덜란드 광장」(Dutch Square)은 칠레·네덜란드 방문 근거 아님
+  /산티아고\s*요새|Santiago\s*Fort|Porta\s*de\s*Santiago/gi,
+  /네덜란드\s*광장|Dutch\s*Square/gi,
+  // 「방콕의 키오산로드와 같이」 — 다른 도시 설명 속 비교 표현
+  /방콕의\s*(?:키오산|카오산)\s*로드/g,
   /스페인\s*광장/g,
   /몽골리안/g,
   /바쿠테/g,

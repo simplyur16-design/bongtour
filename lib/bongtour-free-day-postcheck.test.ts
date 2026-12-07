@@ -2,6 +2,7 @@
  * 톤 1031(봉실장 23:50): 패키지 자유일정 추천일정 사후 검사 — 통과 예(샘플 B D3 최종), 숫자·금지어·숙소 근처 실패 예,
  * 실패한 날은 저장하지 않고 재생성 대상으로 남는지(제미나이는 가짜 응답, DB 없음).
  */
+import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import sampleB from '@/lib/__fixtures__/tone-1031-sample-B-d3.json'
 
@@ -58,7 +59,8 @@ describe('postcheckBongtourFreeDayItinerary', () => {
     for (const s of ['저녁은 숙소 근처 라멘집에서 드셔 보세요.', '호텔 바로 옆 골목도 걸어 보세요.', '숙소와 가까운 시장부터 가 보세요.']) {
       const r = postcheckBongtourFreeDayItinerary({ title: b.title, summary: `${SUMMARY_OK} ${s}` })
       expect(r.ok).toBe(false)
-      expect(r.issues.map((i) => i.kind)).toEqual(['lodging_near_unknown_hotel'])
+      // 짧은 예문이라 문장 수 검사(22:30 추가)는 이 테스트의 관심사가 아님 — 숙소 근처 사유만 본다
+      expect(r.issues.map((i) => i.kind).filter((k) => k !== 'sentence_count')).toEqual(['lodging_near_unknown_hotel'])
     }
     // 주소를 아는 경우(fit)는 허용, '돌아오는 길'은 숙소 거리 말이 아님
     expect(checkBongtourFreeDayText('summary', '호텔에서 가까운 에비스초역부터 가 보세요.', { hotelKnown: true })).toEqual([])
@@ -91,7 +93,9 @@ describe('패키지 자유일정 저장 경로 — 검사 실패한 날은 저�
     const { kept, rejected } = rejectGeminiFreeLeisureDaysFailingPostcheck(byDay)
     expect([...kept.keys()]).toEqual([2])
     expect(kept.get(2)!.summary).toBe(SUMMARY_OK)
-    expect(rejected).toEqual([{ day: 3, issues: [expect.objectContaining({ kind: 'lodging_near_unknown_hotel' })] }])
+    expect(rejected.map((r) => ({ day: r.day, issues: r.issues.filter((i) => i.kind !== 'sentence_count') }))).toEqual([
+      { day: 3, issues: [expect.objectContaining({ kind: 'lodging_near_unknown_hotel' })] },
+    ])
   })
 
   it('통과: 샘플 B D3 요약이 설명에 그대로 저장', async () => {
@@ -114,5 +118,45 @@ describe('패키지 자유일정 저장 경로 — 검사 실패한 날은 저�
     expect(out[1]!.routeText).toBe(before[1]!.routeText)
     expect(String(out[1]!.imageKeyword ?? '')).toBe('')
     expect(scheduleFreeLeisureDaysMissingImageKeyword(out, productTitle)).toContain(2)
+  })
+})
+
+describe('추천일정 형식 검사 — 가봐야 할 곳·먹어볼 것 3~4문장(사장님 2026-12-07 22:30)', () => {
+  const ok =
+    '츠텐카쿠 아래 골목은 해가 진 뒤 간판 불이 들어와야 제맛이에요. 이어서 도톤보리 강변을 천천히 걸어 보세요. 먹어볼 것은 골목 쿠시카츠집의 튀김 꼬치예요. 짐 무거운 날은 강변 쪽만 돌아도 충분해요.'
+  it('3~4문장·시각/가격/목록 기호 없음이면 통과', async () => {
+    const { checkBongtourFreeDayFormat } = await import('@/lib/bongtour-free-day-postcheck')
+    expect(checkBongtourFreeDayFormat('summary', ok)).toEqual([])
+  })
+  it('문장 수가 2개이거나 5개 이상이면 걸린다', async () => {
+    const { checkBongtourFreeDayFormat } = await import('@/lib/bongtour-free-day-postcheck')
+    expect(checkBongtourFreeDayFormat('summary', '골목을 걸어 보세요. 쿠시카츠를 드셔 보세요.').map((i) => i.kind)).toContain('sentence_count')
+    expect(checkBongtourFreeDayFormat('summary', '가요. 걸어요. 먹어요. 쉬어요. 또 가요.').map((i) => i.kind)).toContain('sentence_count')
+  })
+  it('시각·가격·통화 표현이 있으면 걸린다', async () => {
+    const { checkBongtourFreeDayFormat } = await import('@/lib/bongtour-free-day-postcheck')
+    for (const t of ['오후 세 시에 도톤보리로 가 보세요. 구경하세요. 먹어요.', '입장료가 드는 성에 가 보세요. 구경하세요. 먹어요.', '쿠시카츠는 천 엔 안쪽이에요. 가 보세요. 걸어요.', '$ 환전부터 해 두세요. 가 보세요. 걸어요.', '열두 시쯤 점심을 드세요. 가 보세요. 걸어요.'])
+      expect(checkBongtourFreeDayFormat('summary', t).map((i) => i.kind), t).toContain('time_or_price')
+  })
+  it('목록 기호(글머리·번호·장소 나열)가 있으면 걸린다', async () => {
+    const { checkBongtourFreeDayFormat } = await import('@/lib/bongtour-free-day-postcheck')
+    expect(checkBongtourFreeDayFormat('summary', '- 도톤보리\n- 신사이바시\n- 쿠시카츠').map((i) => i.kind)).toContain('list_marker')
+    expect(checkBongtourFreeDayFormat('summary', '1. 도톤보리 2. 신사이바시. 걸어요. 먹어요.').map((i) => i.kind)).toContain('list_marker')
+    expect(checkBongtourFreeDayFormat('summary', '도톤보리 · 신사이바시 · 난바 · 쿠시카츠. 걸어요. 먹어요.').map((i) => i.kind)).toContain('list_marker')
+  })
+  it('postcheckBongtourFreeDayItinerary 는 형식에 걸리면 ok=false 라 저장하지 않는다', async () => {
+    const { postcheckBongtourFreeDayItinerary } = await import('@/lib/bongtour-free-day-postcheck')
+    expect(postcheckBongtourFreeDayItinerary({ title: '추천일정 1day · 도톤보리', recommendedRoute: '도톤보리 - 난바', summary: ok }).ok).toBe(true)
+    expect(postcheckBongtourFreeDayItinerary({ title: '추천일정 1day · 도톤보리', recommendedRoute: '도톤보리 - 난바', summary: '도톤보리에 가 보세요.' }).ok).toBe(false)
+  })
+  it('프롬프트: A·B 모두 가봐야 할 곳·먹어볼 것 3~4문장을 요구한다', async () => {
+    const { BONGTOUR_FREE_DAY_VOICE_BLOCK } = await import('@/lib/bongtour-free-day-voice-block')
+    expect(BONGTOUR_FREE_DAY_VOICE_BLOCK).toContain('가봐야 할 곳과 먹어볼 것을 3~4문장')
+    expect(BONGTOUR_FREE_DAY_VOICE_BLOCK).toContain('시간표')
+  })
+  it('상품당 Gemini 1회(재호출 없음)', () => {
+    const src = readFileSync('lib/fit-itinerary-generate-for-product.ts', 'utf8')
+    expect(src).toContain('const FIT_ITINERARY_GENERATE_ATTEMPTS = 1')
+    expect(src).not.toContain('FIT_ITINERARY_MAX_OUTPUT_TOKENS_RETRY')
   })
 })

@@ -12,6 +12,7 @@ import { revalidateProductDetailCaches } from '@/lib/revalidate-product-detail-c
 import { ensureBongtourRouteMapPersisted } from '@/lib/bongtour-route-map-persist-ssot'
 import { prisma } from '@/lib/prisma'
 import { auditIcnTerminalClaims, logIcnTerminalClaimAudit } from '@/lib/icn-terminal-claim-audit'
+import { fireRegisterDayTextsAfterRegister } from '@/lib/register-parse2-geo'
 
 export async function finalizeRegisterConfirmAfterSave(productId: string): Promise<void> {
   const id = String(productId ?? '').trim()
@@ -22,6 +23,8 @@ export async function finalizeRegisterConfirmAfterSave(productId: string): Promi
   } catch (err) {
     console.error('[register-confirm-after-save] verify-gate failed', id, err)
   }
+  // 일차 글(일정 요약·추천일정): 공통 등록 경로 하나(register-parse2-geo) — 키 없으면 아무것도 안 함, 대기 없이 뒤에서
+  void fireRegisterDayTextsAfterRegister(id)
   // 동선지도: 등록 시 Gemini로 그려 rawMeta에 저장 (조회 클릭 생성 금지)
   void ensureBongtourRouteMapPersisted(id).catch((err) => {
     console.warn('[register-confirm-after-save] route-map persist skip', id, err)

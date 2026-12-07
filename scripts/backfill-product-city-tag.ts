@@ -3,6 +3,7 @@
  * 실행: npx tsx scripts/backfill-product-city-tag.ts
  *       npx tsx scripts/backfill-product-city-tag.ts --dry-run
  */
+import { blockOldGeoWrite } from '@/lib/old-geo-write-block'
 import { config as loadEnv } from 'dotenv'
 import path from 'path'
 
@@ -52,6 +53,7 @@ function toGeo(row: {
 }
 
 async function main(): Promise<void> {
+  blockOldGeoWrite('scripts/backfill-product-city-tag.ts')
   const resyncAll = process.argv.includes('--all-registered')
   const countryKeyFilter =
     process.argv.find((a) => a.startsWith('--country-key='))?.split('=')[1]?.trim() || ''

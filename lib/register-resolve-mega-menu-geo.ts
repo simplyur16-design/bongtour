@@ -5,12 +5,15 @@
  * 공급사별 geo 분기 금지.
  */
 import type { Prisma } from '@prisma/client'
-import { normalizeProductGeoForPrisma } from '@/lib/normalize-product-geo'
+import type { MultiCountryAutoPlan } from '@/lib/normalize-product-geo-master'
+import type { Parse2Geo } from '@/lib/parse2/common/geo'
 import {
-  detectMultiCountryAutoPlan,
-  multiCountryNeedsOperatorReview,
-  type MultiCountryAutoPlan,
-} from '@/lib/normalize-product-geo-master'
+  loadParse2GeoMaster,
+  multiPlanFromParse2Plan,
+  planParse2Geo,
+  productGeoWriteFromPlan,
+  type Parse2GeoPlan,
+} from '@/lib/register-parse2-geo'
 import type {
   ProductLocationKeyMatchInput,
   ProductLocationKeyPrismaFields,
@@ -24,18 +27,24 @@ export type RegisterMegaMenuGeoResult = {
   multiPlan: MultiCountryAutoPlan
   /** pending 유지 여부 — low confidence 다국가·마스터 미달 */
   needsOperatorReview: boolean
+  /** 새 파서 출력 → 마스터와 맞춘 쓰기 계획(태그 행 포함) */
+  parse2Plan: Parse2GeoPlan
+  /** Product 에 spread 할 지역 컬럼(빈 칸 없음; destination·primaryDestination·destinationRaw 포함) */
+  productGeoWrite: Parse2GeoPlan['product']
 }
 
 export function registerGeoTagSyncOpts(
   input: RegisterMegaMenuGeoInput,
   scheduleHaystack?: string | null,
   cityVisitHaystack?: string | null,
+  parse2Plan?: Parse2GeoPlan | null,
 ): {
   title: string
   primaryDestination: string | null
   destinationRaw: string | null
   scheduleHaystack: string | null
   cityVisitHaystack: string | null
+  parse2Plan: Parse2GeoPlan | null
 } {
   const destRaw = input.destinationRaw?.trim() || null
   const sched = scheduleHaystack?.trim() || null
@@ -45,6 +54,7 @@ export function registerGeoTagSyncOpts(
     destinationRaw: destRaw,
     scheduleHaystack: sched,
     cityVisitHaystack: cityVisitHaystack?.trim() || null,
+    parse2Plan: parse2Plan ?? null,
   }
 }
 
@@ -89,16 +99,37 @@ export function enrichRegisterGeoInput(input: RegisterMegaMenuGeoInput): Registe
 }
 
 /**
- * 상품 등록 confirm 직전 geo 확정 — normalize + 다국가 auto plan.
+ * 상품 등록 confirm 직전 geo 확정 — 새 파서(parse2) 출력 하나만 쓴다.
+ * REGRESSION-FREEZE[register-parse2-geo-single-path]: 제목·본문 키워드 추측(normalizeProductGeoForPrisma·detectMultiCountryAutoPlan)으로
+ * 나라·도시·목적지를 쓰지 않는다. 새 파서가 못 정한 값은 빈 값(기존 값 보존) — manifest
  */
 export async function resolveMegaMenuGeoForRegister(
   db: Prisma.TransactionClient | Prisma.DefaultPrismaClient,
-  input: RegisterMegaMenuGeoInput,
+  _input: RegisterMegaMenuGeoInput,
+  parse2Geo: Parse2Geo,
 ): Promise<RegisterMegaMenuGeoResult> {
-  const enriched = enrichRegisterGeoInput(input)
-  const { geo, masterRegistrationOk } = await normalizeProductGeoForPrisma(db, enriched)
-  const tagOpts = registerGeoTagSyncOpts(enriched, enriched.bodyText)
-  const multiPlan = await detectMultiCountryAutoPlan(db, tagOpts, geo.countryKey)
-  const needsOperatorReview = !masterRegistrationOk || multiCountryNeedsOperatorReview(multiPlan)
-  return { geo, masterRegistrationOk, multiPlan, needsOperatorReview }
+  const master = await loadParse2GeoMaster(db)
+  const parse2Plan = planParse2Geo(parse2Geo, master)
+  const p = parse2Plan.product
+  const geo: ProductLocationKeyPrismaFields = {
+    countryKey: p.countryKey ?? null,
+    nodeKey: p.nodeKey ?? null,
+    groupKey: p.groupKey ?? null,
+    locationMatchConfidence: p.locationMatchConfidence ?? null,
+    locationMatchSource: p.locationMatchSource ?? null,
+    continent: p.continent ?? null,
+    continentKey: p.continentKey ?? null,
+    cityKey: p.cityKey ?? null,
+    country: p.country ?? null,
+    city: p.city ?? null,
+  }
+  const masterRegistrationOk = parse2Plan.decided
+  return {
+    geo,
+    masterRegistrationOk,
+    multiPlan: multiPlanFromParse2Plan(parse2Plan),
+    needsOperatorReview: !masterRegistrationOk,
+    parse2Plan,
+    productGeoWrite: productGeoWriteFromPlan(parse2Plan),
+  }
 }

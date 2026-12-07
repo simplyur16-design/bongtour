@@ -20,6 +20,7 @@
  * REGRESSION-FREEZE[heal-never-write-product-title]: Product.title 힐 미기록 — manifest
  * REGRESSION-FREEZE[heal-write-guard-registered]: registered inferred 필드 skip·audit — manifest
  */
+import { buildRegisterParse2Geo, departureFieldsFromParse2 } from '@/lib/register-parse2-geo'
 import { selectHealQueueOpenFirst } from '@/lib/register-pre-photo-heal-queue-order'
 import { isRegisterIngestDomesticKoreaProduct } from '@/lib/register-ingest-reject-domestic-korea'
 import {
@@ -73,7 +74,6 @@ import {
 } from '@/lib/register-pre-photo-verify'
 import {
   buildHealPendingDepartureResolveArgs,
-  resolveRegisterProductDepartureAirportFields,
   scheduleRowsToInferHaystack,
 } from '@/lib/register-product-departure-airport-save'
 import { isRegisterPrePhotoPlaceLikeDestination } from '@/lib/register-schedule-cross-continent-keyword-guard'
@@ -379,31 +379,41 @@ export async function healPendingRegisterPrePhoto(
       // REGRESSION-FREEZE[heal-write-guard-registered]: unknown stays unknown — no empty default fill — manifest
       const nextDestination = stripSupplierTitleUiNoise(inferredDest || destFromScrub)
       const productDestination = nextDestination || (destNeedsInfer ? '' : product.destination)
-      const destinationToPersist =
-        nextDestination && String(nextDestination).trim()
-          ? String(nextDestination).trim()
-          : null
-      const destinationChanged =
-        destinationToPersist != null &&
-        String(destinationToPersist) !== String(product.destination ?? '')
+      // REGRESSION-FREEZE[register-parse2-geo-single-path]: Product.destination 은 새 파서(parse2) 경로만 쓴다.
+      // 제목·dest 추론값(nextDestination·productDestination)은 힐 판정용 메모리 값일 뿐 DB 에 쓰지 않는다 — manifest
+      const destinationToPersist: string | null = null
+      const destinationChanged = false
 
       // REGRESSION-FREEZE[register-pending-quality-keyword-desc-departure]: [부산] 제목 → 지방출발 — manifest
       // REGRESSION-FREEZE[local-departure-detect-explicit]: 원 제목·rawTitle(힐 머리말 무시)·출발공항 — tag만 기록 — manifest
       // REGRESSION-FREEZE[local-departure-new-product-path]: 등록 confirm 과 같은 명시 신호 빌더 — manifest
-      const depResolved = resolveRegisterProductDepartureAirportFields(
-        buildHealPendingDepartureResolveArgs({
-          product,
-          titleForInfer,
-          scheduleText: scheduleRowsToInferHaystack(mapped),
+      // REGRESSION-FREEZE[register-parse2-geo-single-path]: 출발공항 칸은 새 파서 출력만 쓴다(값이 없으면 기존 값 유지) — manifest
+      const healParse2Departure = departureFieldsFromParse2(
+        buildRegisterParse2Geo({
+          originSource: String(product.originSource ?? ''),
+          originCode: product.id,
+          title: titleForInfer,
+          airline: product.airline ?? null,
+          schedule: mapped as ReadonlyArray<unknown>,
+          departureResolverArgs: buildHealPendingDepartureResolveArgs({
+            product,
+            titleForInfer,
+            scheduleText: scheduleRowsToInferHaystack(mapped),
+          }),
         }),
       )
       const prevDepTags = Array.isArray(product.localDepartureTag)
         ? product.localDepartureTag.map((t) => String(t))
         : []
-      const nextDepTags = depResolved.localDepartureTag.map((t) => String(t))
+      const nextDepTags = healParse2Departure.localDepartureTag
+        ? healParse2Departure.localDepartureTag.map((t) => String(t))
+        : prevDepTags
+      const nextDepLabel: string | null = healParse2Departure.localDepartureTag
+        ? (healParse2Departure.departureAirportLabel ?? null)
+        : (product.departureAirportLabel ?? null)
       const departureChanged =
         JSON.stringify(prevDepTags) !== JSON.stringify(nextDepTags) ||
-        String(product.departureAirportLabel ?? '') !== String(depResolved.departureAirportLabel ?? '')
+        String(product.departureAirportLabel ?? '') !== String(nextDepLabel ?? '')
 
       // REGRESSION-FREEZE[register-ingest-theme-category-slots]: 제목 골프·러닝 → sportsThemeTag — manifest
       const prevThemeTags = canonicalSportsThemeTags(product.sportsThemeTag)
@@ -911,11 +921,11 @@ export async function healPendingRegisterPrePhoto(
           consider(
             'departureAirportLabel',
             product.departureAirportLabel,
-            depResolved.departureAirportLabel,
+            nextDepLabel,
             'departure_airport_infer',
             'inferred',
             () => {
-              data.departureAirportLabel = depResolved.departureAirportLabel
+              data.departureAirportLabel = nextDepLabel
             },
           )
         }

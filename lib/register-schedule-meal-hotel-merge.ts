@@ -78,7 +78,12 @@ export function mergeScheduleDaysPreservingExpressionMergingMealHotel<
       byDay.set(d, sup)
       continue
     }
-    byDay.set(d, mergeScheduleMealHotelPatch(ex, sup))
+    const patched = mergeScheduleMealHotelPatch(ex, sup)
+    // REGRESSION-FREEZE[register-standard-1207]: 일차 '자세한 일정 보기' 원문(supplierOriginal)은 기존 일차에 없을 때만 보강분의 것을 그대로 옮긴다(요약·제목은 그대로) — manifest
+    const exSo = (ex as { supplierOriginal?: unknown }).supplierOriginal
+    const supSo = (sup as { supplierOriginal?: unknown }).supplierOriginal
+    if (!exSo && supSo) (patched as Record<string, unknown>).supplierOriginal = supSo
+    byDay.set(d, patched)
   }
   return [...byDay.values()].sort((a, b) => a.day - b.day)
 }

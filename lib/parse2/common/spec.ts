@@ -4,6 +4,7 @@
  * 값은 원문에서 읽은 것만(가격 추정·LLM 보정 없음). src 로 원문 위치를 남겨 원문 대조 검사에 쓴다.
  */
 import type { Parse2FreeDay, Parse2Stay } from '@/lib/parse2/common/free-day'
+import type { Parse2Geo } from '@/lib/parse2/common/geo'
 
 export const PARSE2_REASON_CODES = [
   'NOT_IN_RAW', // 원문에 그 값이 없음(원문 확인됨)
@@ -100,4 +101,6 @@ export type Parse2Product = {
   flights: Record<string, Parse2Flights>
   flightsReason?: Parse2Reason
   flightsDetail?: string
+  /** 상품 단위 해외 여부·나라·목적지·listingKind·출발공항 (lib/parse2/common/geo.ts). 일정 원문·기존 등록 규칙에서만 */
+  geo?: Parse2Geo
 }

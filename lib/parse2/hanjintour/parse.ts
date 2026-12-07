@@ -25,6 +25,8 @@ import { isHanjintourDomesticListing } from '@/lib/hanjintour-category'
 import { departureStatusCode } from '@/lib/parse2/common/departures'
 import { deriveDayStay, detectFreeDay } from '@/lib/parse2/common/free-day'
 import { isHealComposed, rawDayCountHints, rawFlightNoTokens } from '@/lib/parse2/common/validate'
+import { extractDayPlaces, isKoreaOrigin, routeTextToItems, type PlaceItem } from '@/lib/parse2/common/places'
+import { withGeo } from '@/lib/parse2/common/geo'
 export { isHealComposed } from '@/lib/parse2/common/validate'
 import { parseHanjintourFlightsFromDayTexts, type TextFlights, type TextLeg } from '@/lib/parse2/hanjintour/flights-text'
 import {
@@ -113,9 +115,25 @@ export type DayIn = {
   hotels?: string[] | null
   meals?: { breakfast?: string | null; lunch?: string | null; dinner?: string | null } | null
   countries?: (string | null)[] | null
+  /** 저장 도시·방문지 나열('A - B - C'). 2026-11-22 이후 한진 등록분은 이것만 저장돼 있다 */
+  routeText?: string | null
+  /** 저장 방문지 줄(이름만) */
+  items?: Array<{ name?: string | null; text?: string | null; label?: string | null }> | null
 }
 
-export function dayToSpec(d: DayIn, src: RawRef): Parse2Day {
+/** 한진 저장분 일차 장소 — 나라 칸(tripList.nationKorNm)이 저장돼 있지 않으니 도시 줄·방문지·routeText 를 읽고 나라는 장소 사전에서 정한다 */
+function storedDayPlaces(d: DayIn, prevCity: string | null, src: RawRef, productTitle?: string | null): { places: Parse2Day['places']; lastCity: string | null } {
+  const cities = (d.cities ?? []).filter(Boolean)
+  const spots = (d.spots ?? []).filter(Boolean)
+  let items: PlaceItem[]
+  if (cities.length || spots.length) {
+    items = [...(cities.length ? [{ name: null, text: cities.join(' - ') }] : []), ...spots.map((name) => ({ name, text: null as string | null }))]
+  } else items = routeTextToItems(d.routeText, productTitle)
+  const ext = extractDayPlaces({ day: d.day, items, routeText: d.routeText, prevCity, countryKey: why<string>('NOT_IN_RAW', '한진 저장분은 tripList 나라 칸 없음 — 장소 사전으로 정함', src), S: src })
+  return { places: ext.places, lastCity: ext.lastCity }
+}
+
+export function dayToSpec(d: DayIn, src: RawRef, prevCity: string | null = null, productTitle: string | null = null): Parse2Day {
   const body = [d.description, ...(d.descriptions ?? [])].filter((x): x is string => !!x && !!x.trim()).join('\n')
   const cities = (d.cities ?? []).filter(Boolean)
   const spots = (d.spots ?? []).filter(Boolean)
@@ -123,10 +141,15 @@ export function dayToSpec(d: DayIn, src: RawRef): Parse2Day {
     const c = d.countries?.[i]
     return c ? val(c, src) : why(d.countries ? 'NOT_IN_RAW' : 'RAW_NOT_STORED', d.countries ? undefined : '일정 tripList 나라 칸 미저장', src)
   }
-  const places = [
-    ...spots.map((s) => ({ country: country(0), city: cities[0] ? val(cities[0], src) : why<string>('NOT_IN_RAW', undefined, src), name: val(s, src) })),
-    ...(spots.length ? [] : cities.map((c, i) => ({ country: country(i), city: val(c, src), name: why<string>('NOT_IN_RAW', '관광지 없음(도시만)', src) }))),
-  ]
+  // 나라 칸이 없는 저장분(d.countries 없음)은 장소 사전 경로, 수집 원문(tripList 나라 있음)은 기존 경로
+  const stored = d.countries == null && (cities.length > 0 || spots.length > 0 || !!String(d.routeText ?? '').trim())
+  const sp = stored ? storedDayPlaces(d, prevCity, src, productTitle) : null
+  const places = sp
+    ? sp.places
+    : [
+        ...spots.map((s) => ({ country: country(0), city: cities[0] ? val(cities[0], src) : why<string>('NOT_IN_RAW', undefined, src), name: val(s, src) })),
+        ...(spots.length ? [] : cities.map((c, i) => ({ country: country(i), city: val(c, src), name: why<string>('NOT_IN_RAW', '관광지 없음(도시만)', src) }))),
+      ]
   const meals = d.meals
   const hotel = (d.hotels ?? []).filter(Boolean)
   return {
@@ -193,7 +216,7 @@ export function parseHanjintourApiToSpec(raw: HanjintourApiRaw, todayIso: string
     flights[dep?.date ?? evtNo] = hanjintourFlightsToSpec(f, src('api:event-detail', evtNo), `${JSON.stringify(body)}\n${schText}`)
   }
   const future = departures.filter((d) => d.date >= todayIso && hasValue(d.adult))
-  return {
+  const product: Parse2Product = {
     supplier: 'hanjintour',
     supplierCode: raw.gdsNo,
     raws: ['api:calendar', 'api:event', 'api:schedule', 'api:event-detail'].filter((k) =>
@@ -208,6 +231,11 @@ export function parseHanjintourApiToSpec(raw: HanjintourApiRaw, todayIso: string
     flights,
     ...(Object.keys(flights).length ? {} : { flightsReason: 'RAW_NOT_STORED' as const, flightsDetail: '행사 상세(event-detail) 원문 없음' }),
   }
+  return withGeo(product, {
+    title: raw.title,
+    scheduleDays: sch.map((d) => ({ day: d.day, routeText: [...(d.cities ?? []), ...(d.spots ?? [])].join(' - ') || null, description: (d.descriptions ?? []).filter(Boolean).join('\n') || null })),
+    departureAirports: [],
+  })
 }
 
 // ---------------------------------------------------------------- DB 저장분 → 규격
@@ -226,6 +254,7 @@ export type HanjintourStoredRow = {
     spots?: string[] | null
     hotels?: string[] | null
     meals?: { breakfast?: string | null; lunch?: string | null; dinner?: string | null } | null
+    items?: Array<{ name?: string | null; text?: string | null; label?: string | null }> | null
   }> | null
   deps: Array<{ date: string; adult: number | null; child: number | null; infant: number | null; status: string | null; evtNo: string | null; carrier: string | null }> | null
   idays: Array<{ day: number; summary: string | null; city: string | null; poi: string | null; hotel: string | null }> | null
@@ -249,7 +278,14 @@ export function parseHanjintourStoredToSpec(row: HanjintourStoredRow, todayIso: 
   }))
   const departures = deps.map((d) => departureToSpec(d, D(d.date), { child: d.childPrice != null ? 'raw' : 'not_collected', infant: d.infantPrice != null ? 'raw' : 'not_collected' }))
   const sch = (row.sch ?? []).slice().sort((a, b) => a.day - b.day)
-  const days = sch.map((d) => dayToSpec({ ...d, title: d.title ?? null }, S(`day${d.day}`)))
+  // 이동 줄(도시 줄)이 없는 날은 전날 마지막 도시를 이어받는다(places.ts extractDayPlaces 규칙)
+  let prevCity: string | null = null
+  const days = sch.map((d) => {
+    const day = dayToSpec({ ...d, title: d.title ?? null }, S(`day${d.day}`), prevCity, row.title)
+    const last = [...day.places].reverse().map((p) => (hasValue(p.city) ? p.city.value : null)).find((c) => c && !isKoreaOrigin(c))
+    if (last) prevCity = last
+    return day
+  })
   // 항공: 재수집 행사 상세 우선, 없으면 저장 일정 설명 + ItineraryDay 요약 문장
   const schText = [...sch.map((d) => [d.description, d.title, d.routeText].filter(Boolean).join('\n')), ...(row.idays ?? []).map((d) => d.summary ?? '')].join('\n')
   const fromText = parseHanjintourFlightsFromDays([
@@ -273,7 +309,7 @@ export function parseHanjintourStoredToSpec(row: HanjintourStoredRow, todayIso: 
     if (tf.out || tf.back || tokens.length) flights['*'] = textFlightsToSpec(tf, fromText, row.airline, tokens, S('description'))
   }
   const future = departures.filter((d) => d.date >= todayIso && hasValue(d.adult))
-  return {
+  const product: Parse2Product = {
     supplier: 'hanjintour',
     supplierCode: row.code,
     raws: ['db:Product.schedule', 'db:ProductDeparture', 'db:ItineraryDay', ...(details.length ? ['api:event-detail'] : [])],
@@ -288,6 +324,12 @@ export function parseHanjintourStoredToSpec(row: HanjintourStoredRow, todayIso: 
       ? {}
       : { flightsReason: 'RAW_NOT_STORED' as const, flightsDetail: '저장 일정에 편명 문장 없음·행사 상세 원문 미저장 → event-detail 재수집' }),
   }
+  return withGeo(product, {
+    title: row.title,
+    airline: row.airline,
+    scheduleDays: sch.map((d) => ({ day: d.day, title: d.title, routeText: d.routeText, description: d.description, hotelText: (d.hotels ?? []).join(' / ') || null })),
+    departureAirports: [],
+  })
 }
 
 function textLegToSpec(leg: TextLeg, legacy: FlightLeg | null | undefined, airline: string | null, src: RawRef): Got<Parse2Leg> {

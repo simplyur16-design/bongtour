@@ -24,10 +24,10 @@ import { ensureBrandIdForKey } from '@/lib/ensure-product-brand'
 import { computeDepartureSlotKeyFromDate } from '@/lib/departure-slot-key'
 import { recomputeProductDepartureCacheSafe } from '@/lib/product-departure-cache'
 import { registerGeoTagSyncOpts, resolveMegaMenuGeoForRegister } from '@/lib/register-resolve-mega-menu-geo'
+import { fireFitItineraryGenerationAfterRegisterSerial } from '@/lib/fit-itinerary-register-hook'
+import { buildRegisterParse2Geo, departureFieldsFromParse2, fireRegisterDayTextsAfterRegister, listingWriteFieldsKeepExisting, registerListingMetaFromParse2 } from '@/lib/register-parse2-geo'
 import { syncProductGeoTagsForRegister } from '@/lib/sync-product-geo-tags'
-import type { ProductLocationKeyPrismaFields } from '@/lib/product-location-key-match'
 import { detectDomesticKoreaProductWriteData } from '@/lib/register-ingest-reject-domestic-korea'
-import { stripNonVisitGeoPhrases } from '@/lib/geo-country-evidence-sanitize'
 import {
   classifyHanjintourCategory,
   isHanjintourDomesticListing,
@@ -159,12 +159,6 @@ export function planHanjintourPendingEnqueue(input: HanjintourRegisterInput): Ha
   }
 }
 
-export type HanjintourTitleGeoSkipReason =
-  | 'empty_title'
-  | 'resolve_failed'
-  | 'no_country'
-  | 'title_lacks_country_or_city'
-
 /** 제목 안에 지명이 독립 표기로 있는가(「남프랑스」「파리와」는 허용, 「인도네시아」 속 「인도」는 불허) */
 export function hanjintourTitleHasPlaceName(title: string, name: string | null | undefined): boolean {
   const n = String(name ?? '').trim()
@@ -174,64 +168,44 @@ export function hanjintourTitleHasPlaceName(title: string, name: string | null |
 }
 
 /**
- * 한진 제목만으로 geo를 판정한다(일정 문자열 제외). 판정된 나라·도시명이 제목에 그대로 없으면 태그하지 않는다.
- * 반환 reason 은 로그용(DB 스키마 변경 없음).
+ * 한진 상품 지역 판정 — 새 파서(parse2) 출력 하나만 쓴다(저장할 일정 rawDay의 도시·방문지에서 읽은 나라·도시).
+ * REGRESSION-FREEZE[register-parse2-geo-single-path]: 제목 키워드 판정(옛 제목 기반 geo 함수)은 끊었다 — manifest
+ * 판정 불가(원문에 없음)는 적재를 막지 않고 지역 칸을 비워 둔다(기존 값 보존).
  */
-export async function resolveHanjintourTitleGeo(
+export async function resolveHanjintourParse2Geo(
   prisma: PrismaClient | Prisma.TransactionClient,
-  title: string,
-): Promise<
-  | { geo: ProductLocationKeyPrismaFields; syncOpts: ReturnType<typeof registerGeoTagSyncOpts>; reason: null }
-  | { geo: null; syncOpts: null; reason: HanjintourTitleGeoSkipReason }
-> {
-  const raw = String(title ?? '').trim()
-  if (!raw) return { geo: null, syncOpts: null, reason: 'empty_title' }
-  const t = stripNonVisitGeoPhrases(raw).replace(/\s+/g, ' ').trim()
-  // 판정용 제목에서만 비방문 표현(「#비즈니스」「썬라이즈」 등)을 지운다. 저장 제목은 그대로.
-  const geoInput = {
-    title: t,
+  plan: Pick<HanjintourPendingPlan, 'originCode' | 'title' | 'airline' | 'duration' | 'originUrl' | 'scheduleJson'>,
+) {
+  const parse2Geo = buildRegisterParse2Geo({
     originSource: HANJINTOUR_SUPPLIER_KEY,
-    destination: null,
-    destinationRaw: null,
-    primaryDestination: null,
-    bodyText: null,
-  }
+    originCode: plan.originCode,
+    title: plan.title,
+    airline: plan.airline,
+    duration: plan.duration,
+    originUrl: plan.originUrl,
+    schedule: plan.scheduleJson,
+  })
   let resolved: Awaited<ReturnType<typeof resolveMegaMenuGeoForRegister>>
   try {
-    resolved = await resolveMegaMenuGeoForRegister(prisma as never, geoInput)
-  } catch {
-    return { geo: null, syncOpts: null, reason: 'resolve_failed' }
+    resolved = await resolveMegaMenuGeoForRegister(prisma as never, { title: plan.title, originSource: HANJINTOUR_SUPPLIER_KEY }, parse2Geo)
+  } catch (e) {
+    // 마스터 조회 실패는 적재를 막지 않는다 — 지역 칸을 비워 둔 채 pending 저장(기존 값 보존)
+    resolved = await resolveMegaMenuGeoForRegister(
+      { country: { findMany: async () => [] }, city: { findMany: async () => [] } } as never,
+      { title: plan.title, originSource: HANJINTOUR_SUPPLIER_KEY },
+      parse2Geo,
+    )
+    resolved.parse2Plan.unresolved.push(`master_load_failed: ${String(e).slice(0, 120)}`)
   }
-  const geo = resolved.geo
-  if (!geo?.countryKey) return { geo: null, syncOpts: null, reason: 'no_country' }
-  // 권역 대표(코카서스·북유럽-발트 등)는 제목에 권역명이 없어도, 판정된 나라가 전부 제목에 국가명으로 있으면 확실로 본다.
-  const plan = resolved.multiPlan
-  const allPlanCountriesNamed =
-    plan.kind === 'multi' &&
-    plan.countryKeys.length > 0 &&
-    plan.countryKeys.every((k) => (plan.titleCountryKeys ?? []).includes(k))
-  let countryCityNamed = false
-  if (!allPlanCountriesNamed && !hanjintourTitleHasPlaceName(t, geo.country) && !hanjintourTitleHasPlaceName(t, geo.city)) {
-    // 「파리 7일」처럼 나라명 없이 그 나라 마스터 도시명만 제목에 있는 경우
-    try {
-      const cities = await prisma.city.findMany({
-        where: { countryKey: geo.countryKey, isActive: true },
-        select: { koreanLabel: true },
-      })
-      countryCityNamed = cities.some((c) => hanjintourTitleHasPlaceName(t, c.koreanLabel))
-    } catch {
-      countryCityNamed = false
-    }
+  return {
+    parse2Geo,
+    parse2Plan: resolved.parse2Plan,
+    geo: resolved.geo,
+    productGeoWrite: resolved.productGeoWrite,
+    listingMeta: registerListingMetaFromParse2(parse2Geo),
+    departureFields: departureFieldsFromParse2(parse2Geo),
+    syncOpts: registerGeoTagSyncOpts({ title: plan.title, originSource: HANJINTOUR_SUPPLIER_KEY }, null, null, resolved.parse2Plan),
   }
-  if (
-    !allPlanCountriesNamed &&
-    !countryCityNamed &&
-    !hanjintourTitleHasPlaceName(t, geo.country) &&
-    !hanjintourTitleHasPlaceName(t, geo.city)
-  ) {
-    return { geo: null, syncOpts: null, reason: 'title_lacks_country_or_city' }
-  }
-  return { geo, syncOpts: registerGeoTagSyncOpts(geoInput, null, null), reason: null }
 }
 
 function departureDate(iso: string): Date {
@@ -285,7 +259,7 @@ export async function applyHanjintourPendingPlan(
 
   const existing = await prisma.product.findUnique({
     where: { originSource_originCode: { originSource: plan.originSource, originCode: plan.originCode } },
-    select: { id: true, registrationStatus: true, schedule: true },
+    select: { id: true, registrationStatus: true, schedule: true, travelScope: true, listingKind: true, productType: true },
   })
   if (existing?.registrationStatus === 'registered') return { ok: false, reason: 'already_public' }
 
@@ -294,10 +268,10 @@ export async function applyHanjintourPendingPlan(
   // 다른 7곳 등록 흐름과 같은 메가메뉴 geo SSOT(resolve → 저장 → syncProductGeoTagsForRegister).
   // 한진은 일정 문자열로 나라를 판정하지 않고, 제목에 나라·도시명이 그대로 있을 때만 태그한다.
   // 판정 실패·불확실은 적재를 막지 않는다(geo 없이 pending 저장, 사유는 로그).
-  const titleGeo = await resolveHanjintourTitleGeo(prisma, plan.title)
-  const geo = titleGeo.geo
+  const parse2 = await resolveHanjintourParse2Geo(prisma, plan)
+  const geo = parse2.parse2Plan.decided ? parse2.geo : null
   if (!geo) {
-    console.info('[hanjintour-register] geo tag skipped', { originCode: plan.originCode, reason: titleGeo.reason })
+    console.info('[hanjintour-register] geo tag skipped', { originCode: plan.originCode, reason: parse2.parse2Plan.unresolved.join(' | ') || '새 파서가 나라를 정하지 못함(원문에 없음)' })
   }
 
   // 이미 힐·사진 채움이 넣은 사진·키워드가 있는 대기 상품은 일정을 덮어쓰지 않고 빈 칸만 병합한다(사진·키워드·대표 사진 보존).
@@ -319,12 +293,14 @@ export async function applyHanjintourPendingPlan(
     airline: plan.airline,
     duration: plan.duration,
     originUrl: plan.originUrl,
-    productType: plan.category.kind,
-    travelScope: plan.category.travelScope,
     themeTags: plan.category.themeTag,
-    localDepartureTag: plan.category.localDepartureTag,
+    // 해외 여부·listingKind·productType·출발공항·나라·목적지는 새 파서 출력 하나만(빈 값은 쓰지 않음)
+    // productType 등 빈 칸은 새 파서 값으로 채우고, 이미 값이 있으면 덮지 않는다
+    ...parse2.listingMeta.writeFields,
+    ...listingWriteFieldsKeepExisting(existing),
+    ...parse2.departureFields,
     ...(brandId ? { brandId } : {}),
-    ...(geo ?? {}),
+    ...parse2.productGeoWrite,
   }
 
   // REGRESSION-FREEZE[domestic-korea-ingest-block-1201]: 국내 상품 저장 금지(일정 구간·제목·국가) — manifest
@@ -343,8 +319,8 @@ export async function applyHanjintourPendingPlan(
       await syncProductGeoTagsForRegister(
         prisma,
         product.id,
-        geo,
-        titleGeo.syncOpts,
+        parse2.geo,
+        parse2.syncOpts,
       )
     } catch (e) {
       console.warn('[hanjintour-register] geo tag sync skipped', { productId: product.id, error: String(e) })
@@ -417,6 +393,17 @@ export async function applyHanjintourPendingPlan(
 
   // REGRESSION-FREEZE[departure-cache-from-rows]: 출발 row 쓰기 직후 캐시 재계산 — manifest
   await recomputeProductDepartureCacheSafe(prisma, product.id, 'hanjintour-register')
+
+  // REGRESSION-FREEZE[hanjin-fit-hook-1207]: 에어텔이면 다른 6곳과 같은 추천일정 생성 훅(새로 만든 상품만, 줄 세움) — manifest
+  if (!existing) {
+    fireFitItineraryGenerationAfterRegisterSerial(
+      product.id,
+      parse2.listingMeta.writeFields.productType ?? null,
+      parse2.listingMeta.writeFields.listingKind ?? null,
+    )
+    // REGISTER day text: 일정 요약·추천일정도 다른 6곳과 같은 공통 경로(register-parse2-geo)
+    void fireRegisterDayTextsAfterRegister(product.id)
+  }
 
   return { ok: true, productId: product.id, registrationStatus: HANJINTOUR_PENDING_STATUS }
 }

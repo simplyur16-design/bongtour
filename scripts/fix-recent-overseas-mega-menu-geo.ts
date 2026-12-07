@@ -5,6 +5,7 @@
  * npx tsx scripts/fix-recent-overseas-mega-menu-geo.ts --apply
  * npx tsx scripts/fix-recent-overseas-mega-menu-geo.ts --apply --days=30
  */
+import { blockOldGeoWrite } from '@/lib/old-geo-write-block'
 import './load-env-for-scripts'
 
 import { prisma } from '@/lib/prisma'
@@ -106,6 +107,7 @@ async function auditProduct(p: {
 }
 
 async function main() {
+  blockOldGeoWrite('scripts/fix-recent-overseas-mega-menu-geo.ts')
   resetMegaMenuSsotCityKeysCache()
   resetMegaMenuCityPlacementCache()
 

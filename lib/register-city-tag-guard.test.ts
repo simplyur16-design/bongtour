@@ -126,3 +126,20 @@ describe('register city tag visit guard', () => {
     expect(clusterCityKeysForNode('sichuan')).toEqual(['chengdu', 'jiuzhaigou', 'chongqing'])
   })
 })
+
+describe('도시 태그 근거 — 장소 이름·비교 표현 속 도시 이름 (pkg-hn-0026 bangkok·santiago 오태깅)', () => {
+  it('「산티아고 요새」「네덜란드 광장」「방콕의 키오산로드」는 도시 방문 근거가 아니다', () => {
+    const visit = sanitizeCityVisitText(
+      '쿠알라룸푸르 - 말라카 - 네덜란드 광장 - 산티아고 요새 - 존커 스트리트\n말라카에서 가장 유명한 시장 골목으로 방콕의 키오산로드와 같이 북적입니다.',
+    )
+    expect(haystackCityKeyHasVisitEvidence(['산티아고', 'santiago'], visit)).toBe(false)
+    expect(haystackCityKeyHasVisitEvidence(['방콕', 'bangkok'], visit)).toBe(false)
+    expect(haystackCityKeyHasVisitEvidence(['말라카'], visit)).toBe(true)
+    expect(haystackCityKeyHasVisitEvidence(['쿠알라룸푸르'], visit)).toBe(true)
+  })
+
+  it('실제 산티아고·방콕 방문은 근거로 남는다', () => {
+    expect(haystackCityKeyHasVisitEvidence(['산티아고'], sanitizeCityVisitText('산티아고 시내 관광'))).toBe(true)
+    expect(haystackCityKeyHasVisitEvidence(['방콕'], sanitizeCityVisitText('방콕 - 아유타야'))).toBe(true)
+  })
+})

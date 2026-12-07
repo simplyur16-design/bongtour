@@ -7,22 +7,15 @@
 import type { Prisma } from '@prisma/client'
 import type { RegisterPrePhotoHealRow } from '@/lib/register-pre-photo-guards'
 import {
-  PRODUCT_COUNTRY_KEY_CONTENT_EVIDENCE,
   productCountryScheduleMismatchIssues,
   registerPrePhotoScheduleCountryHaystack,
   strongOtherCountryKeysFromHay,
 } from '@/lib/register-pre-photo-product-country-schedule-guard'
-import {
-  countryKeyIncompatibleWithRegionCluster,
-  detectActiveRegisterGeoRegionCluster,
-  regionClusterHealNudge,
-  isPoisonedRegionClusterDestination,
-} from '@/lib/register-geo-region-clusters'
 import { buildRegisterCityVisitHaystackFromSchedule } from '@/lib/register-geo-schedule-haystack'
 import { registerGeoTagSyncOpts, resolveMegaMenuGeoForRegister } from '@/lib/register-resolve-mega-menu-geo'
+import { buildRegisterParse2Geo, registerListingMetaFromParse2 } from '@/lib/register-parse2-geo'
 import { syncProductGeoTagsForRegister } from '@/lib/sync-product-geo-tags'
 import type { ProductLocationKeyPrismaFields } from '@/lib/product-location-key-match'
-import { isRegisterPrePhotoPlaceLikeDestination } from '@/lib/register-schedule-cross-continent-keyword-guard'
 // REGRESSION-FREEZE[register-geo-region-clusters]: 발틱≠poland·권역 클러스터 — manifest
 
 export type CountryScheduleHealRow = RegisterPrePhotoHealRow & {
@@ -201,8 +194,9 @@ const COUNTRY_KEY_HEAL_LABEL: Readonly<Record<string, string>> = {
 }
 
 /**
- * 일정 본문 기준으로 countryKey 등 메가메뉴 geo를 다시 잡는다.
- * 잘못된 메가메뉴 슬롯·poison destinationRaw는 버리고 title+본문만 쓴다.
+ * 저장된 일정으로 새 파서(parse2)가 읽은 나라·도시를 상품 칸에 채운다(등록대기 자가힐링).
+ * REGRESSION-FREEZE[register-parse2-geo-single-path]: 제목·목적지 키워드·권역 넛지로 나라를 추측해 쓰던 옛 경로는 끊었다.
+ * 새 파서가 못 정하면(원문에 없음) 아무것도 쓰지 않고 기존 값을 그대로 둔다 — manifest
  */
 export async function rematerializePendingProductCountryGeo(
   db: Prisma.TransactionClient | Prisma.DefaultPrismaClient,
@@ -217,172 +211,35 @@ export async function rematerializePendingProductCountryGeo(
   },
 ): Promise<RematerializePendingCountryGeoResult> {
   const dest = String(args.productDestination ?? '').trim()
-  // 이전 힐이 심은 권역 넛지 dest·countryKey↔일정 불일치 dest 는 버려 제목·본문으로 재해석
-  // REGRESSION-FREEZE[register-pre-photo-heal-blocked-geo-dest]: mismatch dest(라트비아≠연태) 폐기 — manifest
-  const destMismatchPoison =
-    productCountryScheduleMismatchIssues({
-      countryKey: args.previousCountryKey,
-      productTitle: args.title,
-      productDestination: dest,
-      rows: args.rows,
-    }).length > 0
-  const destPoisoned = isPoisonedRegionClusterDestination(dest) || destMismatchPoison
-  const placeDest =
-    !destPoisoned && dest && isRegisterPrePhotoPlaceLikeDestination(dest) ? dest : null
   const haystack = buildCountryScheduleSelfHealHaystack({
     productTitle: args.title,
-    productDestination: placeDest,
+    productDestination: dest || null,
     rows: args.rows,
   })
-  const cluster = detectActiveRegisterGeoRegionCluster({
-    hay: haystack,
-    productTitle: args.title,
-  })
-  const clusterNudge = cluster ? regionClusterHealNudge(cluster) : null
-  const hintKeys = strongOtherCountryKeysFromHay(haystack, null, {
-    productTitle: args.title,
-    productDestination: placeDest,
-  })
-  const hintLabel =
-    clusterNudge?.label ??
-    hintKeys.map((k) => COUNTRY_KEY_HEAL_LABEL[k]).find(Boolean) ??
-    null
-  const geoInput = {
-    title: args.title,
+  const parse2Geo = buildRegisterParse2Geo({
     originSource: String(args.originSource ?? ''),
-    destination: placeDest || clusterNudge?.label || null,
-    destinationRaw: placeDest || clusterNudge?.label || null,
-    primaryDestination: placeDest || clusterNudge?.label || null,
-    bodyText: clusterNudge
-      ? `${haystack}\n${clusterNudge.label}`.trim()
-      : haystack || null,
-  }
-  let { geo } = await resolveMegaMenuGeoForRegister(db, geoInput)
-  // 태항·보천 등 메가메뉴 토큰 미달 시 강한 나라 힌트 라벨을 붙여 재해석
-  if (!String(geo.countryKey ?? '').trim() && hintLabel) {
-    const retryInput = {
-      ...geoInput,
-      destination: hintLabel,
-      destinationRaw: hintLabel,
-      primaryDestination: hintLabel,
-      bodyText: `${haystack}\n${hintLabel}`.trim() || hintLabel,
-    }
-    const retry = await resolveMegaMenuGeoForRegister(db, retryInput)
-    geo = retry.geo
-    Object.assign(geoInput, retryInput)
-  }
-  // 권역 다국가 — resolve가 poland 등 hub/단일국을 내도 regionalKey 강제
-  // REGRESSION-FREEZE[register-geo-region-clusters]: 발틱≠poland·권역 클러스터 — manifest
-  if (
-    cluster &&
-    clusterNudge?.regionalKey &&
-    countryKeyIncompatibleWithRegionCluster({
-      countryKey: String(geo.countryKey ?? ''),
-      cluster,
-      hay: haystack,
-      productTitle: args.title,
-    })
-  ) {
-    geo = {
-      ...geo,
-      countryKey: clusterNudge.regionalKey,
-      country: clusterNudge.label,
-      city: null,
-      cityKey: null,
-      nodeKey: cluster.id === 'nordic_baltic' ? 'baltic3' : geo.nodeKey,
-      groupKey: geo.groupKey ?? 'europe-me-africa',
-      continent: geo.continent ?? 'europe-me-africa',
-      locationMatchSource: 'register-region-cluster-heal',
-      locationMatchConfidence: 'high',
-    }
-  }
-  // REGRESSION-FREEZE[register-pre-photo-heal-blocked-geo-dest]: resolve가 japan 고착 시 turkey/greece/china hint 강제 — manifest
-  if (
-    productCountryScheduleMismatchIssues({
-      countryKey: String(geo.countryKey ?? ''),
-      productTitle: args.title,
-      productDestination: placeDest,
-      rows: args.rows,
-    }).length > 0
-  ) {
-    // REGRESSION-FREEZE[register-pending-deep-geo-kw]: 제목·dest 증거가 있는 hint 우선(다낭≠작은산토리니 greece) — manifest
-    const titleDestHay = `${args.title}\n${placeDest ?? ''}`
-    const preferKey =
-      hintKeys.find((k) => {
-        const re = PRODUCT_COUNTRY_KEY_CONTENT_EVIDENCE[k]
-        return Boolean(re?.test(titleDestHay))
-      }) ??
-      hintKeys.find((k) =>
-        k === 'vietnam' ||
-        k === 'canada' ||
-        k === 'turkey' ||
-        k === 'greece' ||
-        k === 'china' ||
-        k === 'italy' ||
-        k === 'spain' ||
-        k === 'france',
-      ) ??
-      hintKeys[0]
-    const preferLabel = preferKey ? COUNTRY_KEY_HEAL_LABEL[preferKey] : null
-    if (preferKey && preferLabel) {
-      geo = {
-        ...geo,
-        countryKey: preferKey,
-        country: preferLabel,
-        city: null,
-        cityKey: null,
-        locationMatchSource: 'register-country-schedule-heal-hint',
-        locationMatchConfidence: 'high',
-      }
-    }
-  }
+    originCode: args.productId,
+    title: args.title,
+    schedule: args.rows as ReadonlyArray<unknown>,
+  })
+  const resolved = await resolveMegaMenuGeoForRegister(db, { title: args.title, originSource: String(args.originSource ?? '') }, parse2Geo)
+  const geo = resolved.geo
   const previousCountryKey = String(args.previousCountryKey ?? '').trim() || null
   const nextCk = String(geo.countryKey ?? '').trim() || null
   const changed = nextCk !== previousCountryKey
 
-  if (!args.dryRun && (changed || nextCk)) {
-    await db.product.update({
-      where: { id: args.productId },
-      data: {
-        countryKey: geo.countryKey,
-        continentKey: geo.continentKey,
-        cityKey: geo.cityKey,
-        nodeKey: geo.nodeKey,
-        groupKey: geo.groupKey,
-        continent: geo.continent,
-        country: geo.country,
-        city: geo.city,
-        locationMatchConfidence: geo.locationMatchConfidence,
-        locationMatchSource: geo.locationMatchSource,
-        ...(placeDest || hintLabel || (changed && COUNTRY_KEY_HEAL_LABEL[nextCk ?? ''])
-          ? {
-              destination:
-                placeDest ||
-                hintLabel ||
-                COUNTRY_KEY_HEAL_LABEL[nextCk ?? ''] ||
-                null,
-              destinationRaw:
-                placeDest ||
-                hintLabel ||
-                COUNTRY_KEY_HEAL_LABEL[nextCk ?? ''] ||
-                null,
-              primaryDestination:
-                placeDest ||
-                hintLabel ||
-                COUNTRY_KEY_HEAL_LABEL[nextCk ?? ''] ||
-                null,
-            }
-          : {}),
-      },
-    })
+  if (!args.dryRun && resolved.parse2Plan.decided) {
+    const geoWrite = { ...resolved.productGeoWrite, ...registerListingMetaFromParse2(parse2Geo).writeFields }
+    await db.product.update({ where: { id: args.productId }, data: geoWrite })
     await syncProductGeoTagsForRegister(
       db,
       args.productId,
       geo,
       registerGeoTagSyncOpts(
-        geoInput,
-        String(geoInput.bodyText ?? haystack ?? '') || null,
+        { title: args.title, originSource: String(args.originSource ?? '') },
+        haystack || null,
         buildRegisterCityVisitHaystackFromSchedule(args.rows),
+        resolved.parse2Plan,
       ),
     )
   }

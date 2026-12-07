@@ -3,6 +3,7 @@
  * npx tsx scripts/apply-mega-menu-geo-corrections.ts           # dry-run
  * npx tsx scripts/apply-mega-menu-geo-corrections.ts --apply
  */
+import { blockOldGeoWrite } from '@/lib/old-geo-write-block'
 import { config as loadEnv } from 'dotenv'
 import fs from 'fs'
 import path from 'path'
@@ -36,6 +37,7 @@ const DEFAULT_DATA_PATH = path.join(
 )
 
 async function main(): Promise<void> {
+  blockOldGeoWrite('scripts/apply-mega-menu-geo-corrections.ts')
   const apply = process.argv.includes('--apply')
   const fileArg = process.argv.find((a) => a.startsWith('--file='))?.split('=')[1]?.trim()
   const DATA_PATH = fileArg

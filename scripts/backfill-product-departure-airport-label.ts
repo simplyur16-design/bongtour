@@ -5,6 +5,7 @@
  *   npx tsx scripts/backfill-product-departure-airport-label.ts --apply
  *   npx tsx scripts/backfill-product-departure-airport-label.ts --apply --all
  */
+import { blockOldGeoWrite } from '@/lib/old-geo-write-block'
 import { config as loadEnv } from 'dotenv'
 import path from 'path'
 
@@ -38,6 +39,7 @@ const prisma = new PrismaClient({
 })
 
 async function main() {
+  blockOldGeoWrite('scripts/backfill-product-departure-airport-label.ts')
   const products = await prisma.product.findMany({
     where: {
       registrationStatus: 'registered',
