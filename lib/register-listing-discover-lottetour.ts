@@ -48,12 +48,14 @@ export async function waitLottetourListingHumanPause(): Promise<void> {
 }
 
 export async function fetchLottetourListingDetailUrlMap(
-  slots: Array<{ id: string; searchWord: string; seedOriginUrl: string }>,
+  slots: Array<{ id: string; searchWord: string; seedOriginUrl: string; listingMenu?: 'PKG' | 'FIT' }>,
+  opts?: { onDiag?: Parameters<typeof spawnListingDiscoverPython>[0]['onDiag'] },
 ): Promise<Map<string, string[]>> {
   const rows = await spawnListingDiscoverPython({
     module: LOTTETOUR_LISTING_DISCOVER_MODULE,
     slots,
     timeoutMs: LOTTETOUR_LISTING_PLAYWRIGHT_TIMEOUT_MS,
+    ...(opts?.onDiag ? { onDiag: opts.onDiag } : {}),
   })
   return new Map(rows.map((r) => [r.id, r.urls]))
 }
