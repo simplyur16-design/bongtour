@@ -36924,8 +36924,7 @@
         {
           "file": "lib/hanjintour-register.ts",
           "mustInclude": [
-            "resolveHanjintourTitleGeo(prisma, plan.title)",
-            "registerGeoTagSyncOpts(geoInput, null, null)",
+            "registerGeoTagSyncOpts({ title: plan.title, originSource: HANJINTOUR_SUPPLIER_KEY }, null, null, resolved.parse2Plan)",
             "syncProductGeoTagsForRegister("
           ]
         }
