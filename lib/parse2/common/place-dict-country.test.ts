@@ -26,4 +26,9 @@ describe('place-dict 나라 값', () => {
     for (const v of Object.values(PLACE_DICT_SUPPLEMENT)) if (!PLACE_DICT_COUNTRIES[v]) missing.add(v)
     expect([...missing]).toEqual([])
   })
+  it('롯데 일차 도시 7곳(2026-12-07)이 나라와 함께 있다', () => {
+    const want: Record<string, string> = { 타이페이: 'taiwan', 지우펀: 'taiwan', 스펀: 'taiwan', 단수이: 'taiwan', 다마즈쿠리: 'japan', 미사사: 'japan', 쿠라요시: 'japan' }
+    for (const [city, country] of Object.entries(want)) expect(PLACE_DICT_SUPPLEMENT[city], city).toBe(country)
+    expect(PLACE_DICT_CITIES.find((c) => c.label === '타이베이')?.countryKey).toBe('taiwan')
+  })
 })

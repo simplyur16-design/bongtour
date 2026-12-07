@@ -46,6 +46,18 @@ describe('일차 장소 — 일정 원문에서만', () => {
   })
 })
 
+describe('롯데 대만·일본 일차 도시(2026-12-07 사전 보충)', () => {
+  it('타이페이 표기도 타이베이와 같은 도시로 보고, 지우펀·단수이는 대만', () => {
+    const tw = val('taiwan', { raw: 'x' })
+    expect(row(run([{ text: '타이베이 - 지우펀' }, { name: '타이페이 101 전망대' }], null, tw))).toEqual(['타이페이 101 전망대|타이베이|taiwan'])
+    expect(row(run([{ text: '단수이' }, { text: '스펀' }], null, val('japan', { raw: 'x' })))).toEqual(['단수이|단수이|taiwan', '스펀|스펀|taiwan'])
+  })
+  it('미사사·쿠라요시·다마즈쿠리는 일본(상품 나라 칸이 비어도 사전으로)', () => {
+    const none = val('', { raw: 'x' })
+    expect(row(run([{ text: '미사사' }, { text: '쿠라요시' }, { text: '다마즈쿠리' }], null, none))).toEqual(['미사사|미사사|japan', '쿠라요시|쿠라요시|japan', '다마즈쿠리|다마즈쿠리|japan'])
+  })
+})
+
 describe('수집 때 저장한 방문지별 도시', () => {
   it('항목에 city 가 있으면 도시 줄이 여러 개여도 그 도시', () => {
     const r = run([{ text: '오타루' }, { text: '오타루 - 삿포로' }, { text: '삿포로' }, { name: '오타루 운하', city: '오타루' }, { name: '홋카이도 시계탑', city: '삿포로' }], null, val('japan', { raw: 'x' }))
