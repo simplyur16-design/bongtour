@@ -262,6 +262,13 @@ function detectModetourPriceSlotLine(line: string): PriceSlot | null {
   return null
 }
 
+const PRICE_SLOT_TABLE_KEY = {
+  adult: 'adultPrice',
+  childExtra: 'childExtraBedPrice',
+  childNo: 'childNoBedPrice',
+  infant: 'infantPrice',
+} as const satisfies Record<PriceSlot, keyof ProductPriceTableByLabels>
+
 function assignModetourSlot(out: ProductPriceTableByLabels, slot: PriceSlot, price: number) {
   if (slot === 'adult') out.adultPrice = price
   else if (slot === 'childExtra') out.childExtraBedPrice = price
@@ -409,6 +416,20 @@ function findModetourStackedProductPriceHeaderIndex(lines: string[]): number {
  * 기존 `expandModetourPriceLinesWithContinuation`은 중간에 다음 구간 라벨이 나오면 성인-금액 매칭이 끊긴다.
  */
 function extractModetourStackedPriceTableFromBlob(blob: string): ProductPriceTableByLabels | null {
+  return extractModetourStackedPriceTableDetailed(blob)?.table ?? null
+}
+
+type ModetourStackedPriceTableResult = {
+  table: ProductPriceTableByLabels
+  /** 구분 열에는 있는데 원문 금액이 없는 칸 — 다른 추출·LLM 값으로 채우지 않고 비운다 */
+  unfilledSlots: PriceSlot[]
+}
+
+/**
+ * 세로표 금액 열: `상품가격` 헤더 아래 `N원` 줄만 금액으로 받고, 표가 끝나면(금액·유류/제세 안내·연령 괄호가 아닌 줄) 멈춘다.
+ * 표 밖 본문의 우편번호·전화번호 끝자리(예: 〒904-1114, +81-54-252-8366)가 유아 칸에 들어가던 문제 방지.
+ */
+function extractModetourStackedPriceTableDetailed(blob: string): ModetourStackedPriceTableResult | null {
   const rawLines = blob.replace(/\r/g, '\n').split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean)
   let idx = findModetourStackedProductPriceHeaderIndex(rawLines)
   if (idx < 0) {
@@ -422,6 +443,8 @@ function extractModetourStackedPriceTableFromBlob(blob: string): ProductPriceTab
   const before = 구분Idx >= 0 ? rawLines.slice(구분Idx + 1, idx) : rawLines.slice(0, idx)
   const tiers: PriceSlot[] = []
   for (const line of before) {
+    /** `(만 2세 미만)` 같은 연령 괄호 줄은 앞 구분 칸의 설명 — 칸을 하나 더 세지 않는다(유아 칸 중복 → 표 밖 숫자가 유아로 들어가던 원인) */
+    if (/^\([^)]{1,120}\)\s*$/.test(line)) continue
     const slot = detectModetourPriceSlotLine(line)
     if (!slot) continue
     if (firstMainPriceKrwModetour(line) != null) continue
@@ -437,8 +460,15 @@ function extractModetourStackedPriceTableFromBlob(blob: string): ProductPriceTab
     if (isModetourPromoDiscountLine(t)) continue
     if (/^[\s·•]+(유류|제세|할증|공과)/i.test(t)) continue
     if (/^(유류|제세|할증|공과)/i.test(t)) continue
-    const n = firstMainPriceKrwModetour(t)
-    if (n != null && n > 0) prices.push(n)
+    /** 표 금액은 `원`이 붙은 줄만 — `원` 없는 줄 끝 숫자(우편번호·전화번호)는 금액 아님 */
+    const n = firstMainKrwInLine(t)
+    if (n != null && n > 0) {
+      prices.push(n)
+      continue
+    }
+    if (isModetourPriceNoiseBetweenTierAndKrw(t)) continue
+    /** 금액이 나온 뒤 금액·안내 줄이 아닌 줄 = 표 끝 */
+    if (prices.length > 0) break
   }
   if (prices.length === 0) return null
   const n = Math.min(tiers.length, prices.length, 4)
@@ -451,7 +481,8 @@ function extractModetourStackedPriceTableFromBlob(blob: string): ProductPriceTab
   for (let i = 0; i < n; i++) {
     assignModetourSlot(out, tiers[i]!, prices[i]!)
   }
-  return out
+  const unfilledSlots = prices.length >= 2 ? tiers.slice(n, 4) : []
+  return { table: out, unfilledSlots }
 }
 
 /** 본문 섹션에만 있고 priceTableRaw* 에 안 올라온 연령별 표를 보강(중복은 merge 단계에서 흡수) */
@@ -537,10 +568,22 @@ export function finalizeModetourProductPriceTable(
   const blobNorm = normalizeModetourPriceBlobForExtract(blob)
   let merged = mergeProductPriceTableWithLabelExtract(table, extractProductPriceTableByLabels(blobNorm))
   merged = mergeProductPriceTableWithLabelExtract(merged, extractModetourSupplementLabelTable(blobNorm))
-  merged = mergeProductPriceTableWithLabelExtract(merged, extractModetourStackedPriceTableFromBlob(blobNorm))
+  const stacked = extractModetourStackedPriceTableDetailed(blobNorm)
+  merged = mergeProductPriceTableWithLabelExtract(merged, stacked?.table ?? null)
   if (!merged) return table ?? null
 
-  const scrubbed = scrubModetourProductPriceTableSlotsAgainstBlob(merged, blobNorm)
+  const scrubbedRaw = scrubModetourProductPriceTableSlotsAgainstBlob(merged, blobNorm)
+  /**
+   * 세로표 금액은 표 안 `N원` 줄에서만 오므로(표 끝에서 멈춤) 1인 객실 등 부가요금과 숫자가 같아도 지우지 않는다.
+   * 예: 유아 100,000원 = 1인 객실 추가 사용료 100,000원 → 유아가 지워지고 성인가로 채워지던 문제.
+   */
+  const scrubbed: ProductPriceTableByLabels = { ...scrubbedRaw }
+  if (stacked) {
+    for (const key of ['adultPrice', 'childExtraBedPrice', 'childNoBedPrice', 'infantPrice'] as const) {
+      const v = stacked.table[key]
+      if (v != null && v > 0 && scrubbed[key] == null && merged[key] === v) scrubbed[key] = v
+    }
+  }
 
   /** 즉시할인·쿠폰 줄은 유아 추출 blob에서 제외 — `mergeInfantPriceIntoProductPriceTable`가 3만원을 유아로 덮어쓰는 것 방지 */
   const blobWithoutPromoLinesForInfant = blob
@@ -591,6 +634,12 @@ export function finalizeModetourProductPriceTable(
     childExtraBedPrice: base.childExtraBedPrice ?? null,
     childNoBedPrice: base.childNoBedPrice ?? null,
     infantPrice: inf,
+  }
+  /** 세로표 구분 열에는 있는데 원문 금액이 없는 칸은 비운다(본문 다른 숫자·성인가 동일값으로 채우지 않음) */
+  for (const slot of stacked?.unfilledSlots ?? []) {
+    const key = PRICE_SLOT_TABLE_KEY[slot]
+    if (out[key] != null) pushModetourPriceTrace(`rejectedPriceCandidate:${key}=${out[key]}:stacked-table-no-amount`)
+    out[key] = null
   }
   for (const k of ['adultPrice', 'childExtraBedPrice', 'childNoBedPrice', 'infantPrice'] as const) {
     const v = out[k]
