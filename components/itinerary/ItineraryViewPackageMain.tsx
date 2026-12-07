@@ -226,7 +226,10 @@ export function ItineraryViewPackageMain({
           className="sticky top-[72px] sm:top-20 z-30 -mx-1 bg-[#FAFAFC] border-b border-[#DAD4EE] py-3"
           style={siteHeaderOffsetPx != null ? { top: siteHeaderOffsetPx } : undefined}
         >
-          <div className="flex items-center gap-2 overflow-x-auto">
+          {/* REGRESSION-FREEZE[day-tabs-actions-not-cut-1208]: 사장님 2026-12-08 02:03 「일정상세가 깨지네?」 — 일차 탭만 옆으로 넘기고,
+              '전체 일정 펼치기'·'일정 상세보기' 버튼 묶음은 탭과 떼어 줄이지 않는다(일차가 많아도·모바일 폭에서도 잘리지 않음) — manifest */}
+          <div className="flex items-center gap-2">
+          <div data-testid="package-day-tabs-scroll" className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
             {!isAirHotelFree ? (
               // tab390: 모바일은 '일정 상세보기'를 맨 앞에 — 옆으로 밀지 않아도 보이게 (sm 이상은 기존 순서)
               <button
@@ -237,7 +240,7 @@ export function ItineraryViewPackageMain({
                 일정 상세보기
               </button>
             ) : null}
-            <span className="text-sm text-[#888780] font-medium whitespace-nowrap mr-2">전체 {totalDays}일</span>
+            <span className="shrink-0 text-sm text-[#888780] font-medium whitespace-nowrap mr-2">전체 {totalDays}일</span>
             {Array.from({ length: pageCount }, (_, i) => {
               const pageNum = i + 1
               const startDay = i * pageSize + 1
@@ -248,7 +251,7 @@ export function ItineraryViewPackageMain({
                   key={pageNum}
                   type="button"
                   onClick={() => setActivePage(pageNum)}
-                  className={`px-5 py-2 rounded-full text-sm whitespace-nowrap transition ${
+                  className={`shrink-0 px-5 py-2 rounded-full text-sm whitespace-nowrap transition ${
                     activePage === pageNum
                       ? 'bg-bt-text-navy text-white font-medium'
                       : 'bg-[#F5F2EA] fit-tx-meta hover:bg-[#E5DFC8] font-semibold'
@@ -258,6 +261,8 @@ export function ItineraryViewPackageMain({
                 </button>
               )
             })}
+          </div>
+          <div data-testid="package-day-tabs-actions" className="flex shrink-0 items-center gap-2">
             <span className="mx-1 text-[#DAD4EE]">|</span>
             <button
               type="button"
@@ -277,6 +282,7 @@ export function ItineraryViewPackageMain({
             >
               일정 상세보기
             </button>
+          </div>
           </div>
         </div>
       ) : null}

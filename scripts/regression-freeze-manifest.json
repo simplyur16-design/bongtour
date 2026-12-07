@@ -38154,6 +38154,35 @@
           ]
         }
       ]
+    },
+    {
+      "id": "day-tabs-actions-not-cut-1208",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "사장님 2026-12-08 02:03 「일정상세가 깨지네?」 — 상세 일차 탭 줄은 일차 탭만 옆으로 넘기고 '전체 일정 펼치기'·'일정 상세보기' 버튼 묶음은 탭과 떼어(shrink-0) 일차가 많아도·모바일 폭에서도 잘리지 않게(패키지·자유여행 공통 컴포넌트).",
+      "checks": [
+        {
+          "file": "components/itinerary/ItineraryViewPackageMain.tsx",
+          "mustInclude": [
+            "REGRESSION-FREEZE[day-tabs-actions-not-cut-1208]",
+            "data-testid=\"package-day-tabs-scroll\" className=\"flex min-w-0 flex-1 items-center gap-2 overflow-x-auto\"",
+            "data-testid=\"package-day-tabs-actions\" className=\"flex shrink-0 items-center gap-2\""
+          ],
+          "mustNotInclude": [
+            "<div className=\"flex items-center gap-2 overflow-x-auto\">"
+          ]
+        },
+        {
+          "file": "components/itinerary/ItineraryView.tsx",
+          "mustInclude": [
+            "REGRESSION-FREEZE[day-tabs-actions-not-cut-1208]",
+            "data-testid=\"fit-day-tabs-scroll\"",
+            "data-testid=\"fit-day-tabs-actions\" className=\"flex shrink-0 items-center gap-2\""
+          ]
+        }
+      ]
     }
   ],
   "vitestSuites": [
