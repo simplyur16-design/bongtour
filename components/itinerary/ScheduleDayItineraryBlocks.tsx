@@ -133,9 +133,10 @@ function DayThumb({
       type="button"
       onClick={onOpen}
       title={caption ?? alt}
-      className="group relative h-full min-h-0 w-full overflow-hidden rounded-lg border border-[#DAD4EE] bg-[#F5F2EA] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#85510B]"
+      className="group relative h-full min-h-0 w-full overflow-hidden rounded-lg border border-[#DAD4EE] bg-[#CFC8B8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#85510B]"
     >
-      <SafeImage src={src} alt={alt} fill className="object-cover transition group-hover:scale-[1.02]" sizes="120px" />
+      {/* 상품 상세 속도(1208): 로딩 중에는 흰 칸 대신 배경색, 칸 크기에 맞춘 사진(srcset) — detail-speed-images-1208 */}
+      <SafeImage src={src} alt={alt} fill className="object-cover transition group-hover:scale-[1.02]" sizes="(max-width: 768px) 50vw, 240px" responsiveNcloud />
       <PublicImageBottomOverlay leftLabel={leftLabel} rightLabel={rightLabel} />
     </button>
   )

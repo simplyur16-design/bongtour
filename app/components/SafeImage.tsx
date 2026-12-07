@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import Image, { type ImageProps } from 'next/image'
 import { isSrcOptimizableByNextImage } from '@/lib/is-src-optimizable-by-next-image'
+import { ncloudOptimizedSrcSet } from '@/lib/responsive-image-srcset'
 
 function isNcloudHostUrl(src: string): boolean {
   const lower = src.toLowerCase()
@@ -41,8 +42,13 @@ export default function SafeImage({
   loading: loadingProp,
   onError: onErrorProp,
   nativeSrcSet,
+  responsiveNcloud,
   ...rest
-}: ImageProps & { nativeSrcSet?: string | null }) {
+}: ImageProps & {
+  nativeSrcSet?: string | null
+  /** 상품 상세 속도(1208): Ncloud 사진을 화면 크기에 맞춘 srcset(/_next/image, avif·webp, q90)으로 — 원본은 그대로 */
+  responsiveNcloud?: boolean
+}) {
   const [error, setError] = useState(false)
 
   useEffect(() => {
@@ -117,7 +123,9 @@ export default function SafeImage({
         {...(priority ? { fetchPriority: 'high' as const } : {})}
         decoding="async"
         {...(sizesAttr ? { sizes: sizesAttr } : {})}
-        {...(nativeSrcSet ? { srcSet: nativeSrcSet } : {})}
+        {...((nativeSrcSet ?? (responsiveNcloud && typeof src === 'string' && isNcloudHostUrl(src) ? ncloudOptimizedSrcSet(src) : null))
+          ? { srcSet: (nativeSrcSet ?? ncloudOptimizedSrcSet(src as string))! }
+          : {})}
         className={imgClassName}
         style={mergedStyle}
         onError={(e) => {

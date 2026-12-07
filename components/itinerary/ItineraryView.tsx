@@ -735,6 +735,7 @@ export function ItineraryView({
                             fill
                             className="object-cover"
                             sizes="(max-width: 1024px) 100vw, 240px"
+                            responsiveNcloud
                           />
                           <div
                             className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/15 to-transparent"
