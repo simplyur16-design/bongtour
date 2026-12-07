@@ -139,4 +139,31 @@ describe('교원투어 목록 직접 열기', () => {
     )
     assert.match(out, /ok/)
   })
+
+  it('교원 목록은 노쇼핑·노옵션 필터를 누르지 않고 전부를 순서대로 본다 (사장님 2026-12-07 11:45 "전부다야", 교원 한정)', () => {
+    const src = readFileSync(new URL('../scripts/listing_discover_kyowontour/main.py', import.meta.url), 'utf8')
+    // 사유: 사장님 2026-12-07 11:45 "전부다야" — 쇼핑·옵션 유무는 상품 칸으로만 기록한다. 함수·freeze 표식은 남기고 호출만 뺀다.
+    assert.equal(src.includes('await _prefer_listing_no_shop_option_filters(page)'), false)
+    assert.ok(src.includes('async def _prefer_listing_no_shop_option_filters'))
+    assert.ok(src.includes('사장님 2026-12-07 11:45 "전부다야"'))
+    // 다른 공급사 파일은 그대로(필터·우선 정렬 유지)
+    const hana = readFileSync(new URL('../scripts/listing_discover_hanatour/main.py', import.meta.url), 'utf8')
+    assert.match(hana, /REGRESSION-FREEZE\[register-pre-photo-ingest-no-option-no-shopping\]/)
+    const out = runPy(
+      [
+        'import asyncio, os',
+        'from scripts.listing_discover_kyowontour import main as m',
+        'class P:',
+        '    async def evaluate(self, script, arg=None): return [2, 0, 1]',
+        'async def run():',
+        '    os.environ.pop("KYOWON_PREFER_NO_SHOP_OPTION", None)',
+        '    assert await m._depart_picker_priority_indices(P(), 3) == [0, 1, 2]',
+        '    os.environ["KYOWON_PREFER_NO_SHOP_OPTION"] = "1"',
+        '    assert await m._depart_picker_priority_indices(P(), 3) == [2, 0, 1]',
+        'asyncio.run(run())',
+        'print("ok")',
+      ].join('\n'),
+    )
+    assert.match(out, /ok/)
+  })
 })

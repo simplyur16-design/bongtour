@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import random
 import re
 import sys
@@ -710,8 +711,11 @@ async def _prefer_listing_no_shop_option_filters(page) -> None:
 
 
 async def _depart_picker_priority_indices(page, n: int) -> list[int]:
-    # 카드에 노옵션·노쇼핑 있는 출발일 선택을 먼저.
+    # 사장님 2026-12-07 11:45 "전부다야": 교원은 노옵션·노쇼핑 카드를 먼저 고르지 않고 목록 순서 그대로 본다(교원 한정).
+    # 아래 점수 정렬은 남겨 두되 KYOWON_PREFER_NO_SHOP_OPTION=1 일 때만 쓴다(기본 꺼짐).
     # REGRESSION-FREEZE[register-pre-photo-ingest-no-option-no-shopping]: 카드 우선 — manifest
+    if os.environ.get("KYOWON_PREFER_NO_SHOP_OPTION") != "1":
+        return list(range(n))
     try:
         raw = await page.evaluate(
             """(count) => {
@@ -773,7 +777,8 @@ async def _browse_country_listing_products(page) -> list[str]:
             await page.wait_for_selector("text=출발일선택", timeout=4000, state="visible")
         except Exception:
             pass
-    await _prefer_listing_no_shop_option_filters(page)
+    # 사장님 2026-12-07 11:45 "전부다야": 교원 목록은 '노쇼핑·노옵션' 필터를 누르지 않고 목록 상품 전부를 대상으로 한다
+    # (쇼핑·옵션 유무는 상품 칸으로만 기록). 필터 클릭 뒤 화면이 비는 일도 있었다(12/7 r5). 함수는 남겨 두고 호출만 뺀다(교원 한정).
     await _dump_listing_focus(page)
     n = await _count_depart_pickers(page)
     print(f"[listing-discover-kyowontour] listing-depart n={n}", file=sys.stderr)
