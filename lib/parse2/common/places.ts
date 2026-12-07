@@ -64,7 +64,7 @@ const isMoveItem = (x: PlaceItem): boolean => {
   return /^이동$/u.test(String(x.label ?? '').trim()) || /\s→\s/.test(name)
 }
 /** 도시 별칭(같은 도시의 다른 표기) */
-const ALIASES: Array<[string, string]> = [['비엔나', '빈'], ['베네치아', '베니스'], ['체스케부데요비체', '체스키부데요비치'], ['체스키크룸로프', '체스키크룸로프']]
+const ALIASES: Array<[string, string]> = [['비엔나', '빈'], ['베네치아', '베니스'], ['체스케부데요비체', '체스키부데요비치'], ['체스키크룸로프', '체스키크룸로프'], ['타이베이', '타이페이']]
 const aliasOf = (n: string): string[] => ALIASES.flatMap(([a, b]) => (n === nospace(a) ? [nospace(b)] : n === nospace(b) ? [nospace(a)] : []))
 /** 한 글자 도시(빈 등)는 조사가 붙은 경우에만 이름 안에서 찾는다 */
 const nameHasCity = (nameN: string, rawName: string, city: string): boolean => {

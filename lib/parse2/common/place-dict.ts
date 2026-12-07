@@ -698,6 +698,14 @@ export const PLACE_DICT_SUPPLEMENT: Record<string, string> = {
   "빌스호펜 안 데어 도나우": "germany",
   "입스 안 데어 도나우": "austria",
   "보히니": "slovenia",
+  // 2026-12-07 롯데 C35A261220KE031·D01A261221RS003 일차 도시 중 사전에 없던 곳(원문 표기 그대로, 괄호는 소속 행정구역)
+  "타이페이": "taiwan", // 타이베이의 다른 표기(places.ts ALIASES)
+  "지우펀": "taiwan", // 신베이시 루이팡구
+  "스펀": "taiwan", // 신베이시 핑시구
+  "단수이": "taiwan", // 신베이시 단수이구
+  "다마즈쿠리": "japan", // 시마네현 마쓰에시(다마쓰쿠리 온천)
+  "미사사": "japan", // 돗토리현 미사사초
+  "쿠라요시": "japan", // 돗토리현 구라요시시
 }
 /** 한국 출발 공항·지역(일정 도시 줄에 나오지만 방문지가 아님) */
 export const PLACE_DICT_KOREA_ORIGINS: readonly string[] = ["인천", "대구", "청주", "김해", "청주 출발", "부산", "김포", "제주", "광주", "무안", "양양"]
