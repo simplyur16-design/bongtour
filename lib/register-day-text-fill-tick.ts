@@ -10,6 +10,13 @@ import type { PrismaClient } from '@prisma/client'
 import { reclaimStaleRun } from '@/lib/scraper-state-stale-reclaim'
 import targets from '@/lib/__fixtures__/day-text-fill-targets-1207.json'
 import { fillRegisterDayTexts, geminiDayTextGenerate, type DayTextFillReport } from '@/lib/register-day-text-persist'
+import {
+  DAY_TEXT_FILL_STATE_KEY,
+  applyDayTextResult,
+  loadDayTextFillState,
+  shouldSkipDayTextDay,
+  summarizeDayTextFailing,
+} from '@/lib/register-day-text-fill-state'
 
 export const DAY_TEXT_FILL_1207 = { requestKey: 'register-day-text-fill-1207:request', runKey: 'register-day-text-fill-1207:run', prefix: 'day-text-fill-1207' }
 
@@ -41,9 +48,27 @@ export async function tickDayTextFill1207(prisma: PrismaClient): Promise<{ ran: 
   const prefix = `${DAY_TEXT_FILL_1207.prefix}/${now.toISOString().replace(/[:.]/g, '-')}`
   const put = (key: string, v: unknown) =>
     uploadStorageObjectPrivate({ objectKey: `${prefix}/${key}`, body: Buffer.from(JSON.stringify(v), 'utf8'), contentType: 'application/json; charset=utf-8' })
+  // 진행 상태(NCloud 한 파일): 재시작하면 처리한 상품은 건너뛰고, 같은 날 반복 실패는 상한에서 멈춘다
+  const { readStorageObject } = await import('@/lib/object-storage')
+  const requestAt = req.lastStartedAt.toISOString()
+  const st = loadDayTextFillState(
+    await readStorageObject(DAY_TEXT_FILL_STATE_KEY).then((b) => JSON.parse(b.toString('utf8'))).catch(() => null),
+    requestAt,
+  )
+  const visited = new Set(st.visited)
+  const saveState = () =>
+    uploadStorageObjectPrivate({ objectKey: DAY_TEXT_FILL_STATE_KEY, body: Buffer.from(JSON.stringify(st), 'utf8'), contentType: 'application/json; charset=utf-8' })
+  const withSummary = (r: DayTextFillReport, finished: boolean) => ({ ...r, finished, resumedSkippedProducts: visited.size, ...summarizeDayTextFailing(st) })
   try {
     const report = await fillRegisterDayTexts(prisma, targets as string[], geminiDayTextGenerate, {
       concurrency: 3,
+      skipProduct: (id) => visited.has(id),
+      skipDay: (id, day) => shouldSkipDayTextDay(st, id, day),
+      onResult: async (id, r) => {
+        applyDayTextResult(st, id, r)
+        if (r.status === 'generated' || r.status === 'nothing_to_do' || r.status === 'skipped_domestic') visited.add(id)
+        if (st.visited.length % 3 === 0 || r.failures?.length) await saveState()
+      },
       backup: (id, data) => put(`backup/${id}.json`, data),
       afterWrite: (id) => rebuildProductPublicDetailPayload(id),
       // 사장님 2026-12-08 00:04 「넣어야지」「원래있던거잖아」: Fit(항목 카드·추정 금액)이 없는 에어텔은 기존 생성기로 먼저 만든다(기존 Fit 은 건너뜀, 삭제·교체 0)
@@ -55,9 +80,10 @@ export async function tickDayTextFill1207(prisma: PrismaClient): Promise<{ ran: 
         const msg = 'detail' in r ? String((r as { detail?: unknown }).detail ?? '') : ''
         if (!r.success && DAY_TEXT_STOP_RE.test(msg)) return { stop: msg.slice(0, 200) }
       },
-      onProgress: (r) => put('report.json', { ...r, finished: false }),
+      onProgress: (r) => put('report.json', withSummary(r, false)),
     })
-    await put('report.json', { ...report, finished: true })
+    await saveState()
+    await put('report.json', withSummary(report, true))
     return { ran: true, report, prefix }
   } finally {
     await prisma.scraperSupplierState.update({ where: { supplierKey: DAY_TEXT_FILL_1207.runKey }, data: { lastFinishedAt: new Date() } })

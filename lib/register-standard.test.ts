@@ -292,6 +292,65 @@ describe('일차 글 — 샘플(12/7 이전 등록 상품)과 같은 모습, 어
     expect(r.failures?.[0].text).toContain('가장 유명한')
   })
 
+  it('교정 요청: 첫 응답이 검사에 걸린 일차만 이유를 알려 1회 다시 쓰게 하고, 같은 검사를 통과해야 저장한다(글을 코드로 고치지 않음)', async () => {
+    const p: DayTextProduct = { ...pkg(), isFreeTravel: true, schedule: [pkg().schedule[1], pkg().schedule[2]] }
+    const good = '저라면 왕궁 주변 골목을 천천히 걸으며 하루를 엽니다. 점심에는 차이나타운에서 쌀국수를 먹어 보세요. 오후에는 강변 사원에서 해 질 무렵 풍경을 보시면 좋아요. 저녁에는 야시장에서 꼬치구이를 맛보며 마무리하세요.'
+    const prompts: string[] = []
+    const out = await generateRegisterDayTexts(p, async (prompt) => {
+      prompts.push(prompt)
+      if (prompts.length === 1) return JSON.stringify({ days: [{ day: 2, text: good }, { day: 3, text: '방콕에서 가장 유명한 곳 3곳을 가요.' }] })
+      return JSON.stringify({ days: [{ day: 3, text: good }] })
+    })
+    expect(prompts.length).toBe(2)
+    expect(prompts[1]).toContain('[교정 요청]')
+    expect(prompts[1]).toContain('[3일차] 앞서 쓴 글: 방콕에서 가장 유명한 곳 3곳을 가요.')
+    expect(prompts[1]).toContain('금지어("유명")')
+    expect(prompts[1]).not.toContain('[2일차]')
+    expect(out.status === 'generated' && out.results.map((r) => [r.day, r.ok, !!r.corrected])).toEqual([[2, true, false], [3, true, true]])
+    // 교정 뒤에도 걸리면 저장하지 않고 두 번 부르지 않는다
+    let n = 0
+    const still = await generateRegisterDayTexts(p, async () => (n++, JSON.stringify({ days: [{ day: 2, text: good }, { day: 3, text: '가장 좋은 곳 3곳.' }] })))
+    expect(n).toBe(2)
+    expect(still.status === 'generated' && still.results.map((r) => r.ok)).toEqual([true, false])
+    // 교정 호출이 429 면 통과한 글은 남기고 멈춤 신호
+    let c = 0
+    const stop = await generateRegisterDayTexts(p, async () => {
+      if (++c === 1) return JSON.stringify({ days: [{ day: 2, text: good }, { day: 3, text: '짧아요.' }] })
+      throw new Error('429 quota')
+    })
+    expect(stop.status === 'generated' && stop.stopReason).toContain('429')
+    expect(stop.status === 'generated' && stop.results[0].ok).toBe(true)
+  })
+
+  it('이미 상한까지 실패한 일차는 대상에서 빼 유료 호출을 하지 않는다', async () => {
+    const p: DayTextProduct = { ...pkg(), isFreeTravel: true, schedule: [pkg().schedule[1]] }
+    let calls = 0
+    const out = await generateRegisterDayTexts(p, async () => (calls++, '{}'), { skipDay: () => true })
+    expect(out.status).toBe('nothing_to_do')
+    expect(calls).toBe(0)
+  })
+
+  it('진행 상태: 재시작은 처리한 상품을 건너뛰고, 실패는 서로 다른 날로만 세며, 같은 날 2회 실패면 멈춘다', async () => {
+    const st = await import('@/lib/register-day-text-fill-state')
+    const s0 = st.loadDayTextFillState(null, 'req1')
+    st.applyDayTextResult(s0, 'pA', { status: 'generated', written: [1], failures: [{ day: 2, kind: 'recommend', issues: ['number', 'sentence_count'] }] })
+    st.applyDayTextResult(s0, 'pB', { status: 'failed', written: [] })
+    st.applyDayTextResult(s0, 'pC', { status: 'nothing_to_do', written: [] })
+    expect(s0.visited).toEqual(['pA', 'pC'])
+    const s1 = st.loadDayTextFillState(JSON.parse(JSON.stringify(s0)), 'req1')
+    expect(s1.visited).toEqual(['pA', 'pC'])
+    expect(st.shouldSkipDayTextDay(s1, 'pA', 2)).toBe(false)
+    // 새 요청: 처리 목록만 비우고 실패 횟수는 이어진다
+    const s2 = st.loadDayTextFillState(JSON.parse(JSON.stringify(s1)), 'req2')
+    expect(s2.visited).toEqual([])
+    st.applyDayTextResult(s2, 'pA', { status: 'generated', written: [], failures: [{ day: 2, kind: 'recommend', issues: ['number'] }] })
+    expect(st.shouldSkipDayTextDay(s2, 'pA', 2)).toBe(true)
+    expect(st.summarizeDayTextFailing(s2)).toMatchObject({ stillFailingDays: 1, stillFailingProducts: 1, capped: 1 })
+    // 나중에 통과하면 실패 목록에서 빠진다
+    st.applyDayTextResult(s2, 'pA', { status: 'generated', written: [2] })
+    expect(st.summarizeDayTextFailing(s2).stillFailingDays).toBe(0)
+  })
+
   it('등록 훅: 동시 최대 3, 멈춤 뒤에는 새 상품을 부르지 않는다', async () => {
     __resetRegisterDayTextForTest()
     let running = 0

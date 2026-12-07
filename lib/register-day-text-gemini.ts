@@ -5,7 +5,7 @@
  *  - 일정 요약(summary): 해외 상품의 자유일정 아닌 일차 — 그날 원문 사실(제목·동선·'자세한 일정' 원문 항목)만으로 2~3문장.
  *  - 추천일정(recommend): 패키지 안 자유일정 일차 + 자유여행(에어텔) 상품 일차만 — 그날 도시 기준 가봐야 할 곳·먹어볼 것 3~4문장.
  *  - 기본일정(제목·동선·supplierOriginal·호텔·식사)은 건드리지 않는다. 바꾸는 칸은 일차 description 하나(에어텔은 Fit 일차 summary 도 같은 글).
- *  - 가격·금액·시각은 넣지 않는다(검사에서 걸리면 저장하지 않음). 상품당 Gemini 1회, 재시도 0, 429·결제·한도 오류는 즉시 멈춤.
+ *  - 가격·금액·시각은 넣지 않는다(검사에서 걸리면 저장하지 않음). 상품당 Gemini 1회 + 걸린 일차만 교정 요청 1회(같은 검사 통과해야 저장, 코드로 글을 고치지 않음), 429·결제·한도 오류는 즉시 멈춤.
  *  - 빈 칸이거나 기준에 못 미치는 일차만 대상. 이미 기준에 맞는 일차는 그대로 둔다.
  * REGRESSION-FREEZE[register-day-text-gemini-1207]: 공통 일차 글 생성(샘플 고정·대상 규칙·가격 없음·1회·멈춤) — manifest
  */
@@ -38,14 +38,24 @@ export type DayTextProduct = {
 
 export type DayTextTarget = { day: number; kind: DayTextKind; reasons: string[] }
 
-export type DayTextResult = { day: number; kind: DayTextKind; text: string; ok: boolean; issues: string[] }
+export type DayTextResult = {
+  day: number
+  kind: DayTextKind
+  text: string
+  ok: boolean
+  issues: string[]
+  /** 교정 요청을 했을 때: 첫 응답의 글·이유(기록용) */
+  firstText?: string
+  firstIssues?: string[]
+  corrected?: boolean
+}
 
 export type DayTextGenerateOutcome =
   | { status: 'nothing_to_do'; targets: [] }
   | { status: 'skipped_domestic'; targets: [] }
   | { status: 'stopped'; targets: DayTextTarget[]; reason: string }
   | { status: 'failed'; targets: DayTextTarget[]; reason: string }
-  | { status: 'generated'; targets: DayTextTarget[]; results: DayTextResult[] }
+  | { status: 'generated'; targets: DayTextTarget[]; results: DayTextResult[]; stopReason?: string }
 
 /** 상품당 Gemini 호출 하나(문자열 프롬프트 → 문자열 응답). 테스트는 모의 함수를 넣는다 */
 export type DayTextGenerate = (prompt: string) => Promise<string>
@@ -231,10 +241,69 @@ export function parseDays(raw: string): Map<number, string> {
   return m
 }
 
-/** 상품 하나: 대상 고르기 → Gemini 1회 → 기준 검사. 재시도 없음 */
-export async function generateRegisterDayTexts(p: DayTextProduct, generate: DayTextGenerate): Promise<DayTextGenerateOutcome> {
+/** 걸린 이유를 말로 풀어 준다(검사 함수와 같은 조건 — 교정 요청·기록용). 글은 바꾸지 않는다 */
+export function describeDayTextIssues(kind: DayTextKind, raw: string | null | undefined): string[] {
+  const t = String(raw ?? '').trim()
+  if (!t) return ['글이 비어 있음(응답에 이 일차가 없거나 읽을 수 없음)']
+  const out: string[] = []
+  if (kind === 'summary') {
+    const n = sentences(t).length
+    if (n < 2 || n > 3) out.push(`문장 수 ${n}개 — 일정요약은 2~3문장이어야 함`)
+    if (SUMMARY_RAW_RE.test(t)) out.push('원문 표식·템플릿 문구가 들어 있음(숙박:/식사:/조식:/★ 등)')
+    if (PRICE_RE.test(t)) out.push('가격·금액·통화 표현이 들어 있음')
+    return out
+  }
+  for (const i of checkBongtourFreeDayFormat('description', t)) {
+    if (i.kind === 'sentence_count') out.push(`문장 수 ${i.match} — 추천일정은 3~4문장이어야 함`)
+    else if (i.kind === 'list_marker') out.push(`목록 기호·늘어놓은 모양("${i.match}") — 이어진 문장으로만`)
+    else if (i.kind === 'time_or_price') out.push(`시각·가격 표현("${i.match}")`)
+  }
+  for (const i of checkBongtourFreeDayText('description', t, { hotelKnown: false })) {
+    if (i.kind === 'number') out.push(`숫자·수량 표현("${i.match}") — 아라비아 숫자와 시간·원·층·박 같은 수 표현 금지`)
+    else if (i.kind === 'banned_word') out.push(`금지어("${i.match}")`)
+    else if (i.kind === 'lodging_near_unknown_hotel') out.push(`숙소와의 거리 표현("${i.match}") — 숙소 위치를 모르면 쓰지 않음`)
+  }
+  if (PRICE_RE.test(t) && !out.some((x) => x.startsWith('시각·가격'))) out.push('가격·금액·통화 표현이 들어 있음')
+  return out
+}
+
+/**
+ * 교정 요청 프롬프트 — 검사에 걸린 일차만, 걸린 이유와 앞서 쓴 글을 보여 주고 다시 쓰게 한다.
+ * 규칙(검사)은 그대로이고, 글을 코드로 고치지 않는다(다시 쓴 글도 같은 검사를 통과해야 저장).
+ */
+export function buildDayTextCorrectionPrompt(p: DayTextProduct, failed: Array<{ target: DayTextTarget; text: string; reasons: string[] }>): string {
+  const base = buildDayTextPrompt(p, failed.map((f) => f.target))
+  const lines = failed.map(
+    (f) => `[${f.target.day}일차] 앞서 쓴 글: ${f.text.slice(0, 600) || '(없음)'}\n  걸린 이유: ${f.reasons.join(' / ')}`,
+  )
+  return `${base}
+
+[교정 요청] 위 일차는 앞서 쓴 글이 저장 검사에 걸렸습니다. 걸린 이유를 모두 지키도록 해당 일차 글만 처음부터 새로 씁니다.
+- 숫자를 다른 글자로 바꿔 치기하거나 규칙을 피해 가는 표현을 쓰지 말고, 규칙을 지키는 문장으로 다시 씁니다.
+- 대상 일차마다 하나씩 같은 JSON 모양으로 답합니다.
+${lines.join('\n')}`
+}
+
+function evaluate(targets: DayTextTarget[], got: Map<number, string>): DayTextResult[] {
+  return targets.map((t): DayTextResult => {
+    const text = got.get(t.day) ?? ''
+    const issues = t.kind === 'summary' ? checkDaySummaryText(text) : checkDayRecommendText(text)
+    return { day: t.day, kind: t.kind, text, ok: issues.length === 0, issues }
+  })
+}
+
+/**
+ * 상품 하나: 대상 고르기 → Gemini 1회 → 기준 검사 → (걸린 일차가 있으면) 교정 요청 1회 → 같은 기준 검사.
+ * 교정 요청도 한 번뿐(사장님·봉실장 2026-12-08 03:03). 검사는 그대로이며 통과한 글만 저장된다.
+ * opts.skipDay: 같은 날이 여러 번 실패해 더는 부르지 않기로 한 일차(유료 호출 낭비 방지).
+ */
+export async function generateRegisterDayTexts(
+  p: DayTextProduct,
+  generate: DayTextGenerate,
+  opts: { skipDay?: (day: number) => boolean; correct?: boolean } = {},
+): Promise<DayTextGenerateOutcome> {
   if (String(p.travelScope ?? '').toLowerCase() === 'domestic') return { status: 'skipped_domestic', targets: [] }
-  const targets = planDayTextTargets(p)
+  const targets = planDayTextTargets(p).filter((t) => !opts.skipDay?.(t.day))
   if (!targets.length) return { status: 'nothing_to_do', targets: [] }
   let raw: string
   try {
@@ -244,12 +313,25 @@ export async function generateRegisterDayTexts(p: DayTextProduct, generate: DayT
     if (DAY_TEXT_STOP_RE.test(msg)) return { status: 'stopped', targets, reason: msg.slice(0, 200) }
     return { status: 'failed', targets, reason: msg.slice(0, 200) }
   }
-  const got = parseDays(raw)
-  const results = targets.map((t): DayTextResult => {
-    const text = got.get(t.day) ?? ''
-    const issues = t.kind === 'summary' ? checkDaySummaryText(text) : checkDayRecommendText(text)
-    return { day: t.day, kind: t.kind, text, ok: issues.length === 0, issues }
-  })
+  let results = evaluate(targets, parseDays(raw))
+  const bad = results.filter((r) => !r.ok)
+  if (bad.length && opts.correct !== false) {
+    const failed = bad.map((r) => ({ target: targets.find((t) => t.day === r.day)!, text: r.text, reasons: describeDayTextIssues(r.kind, r.text) }))
+    try {
+      const raw2 = await generate(buildDayTextCorrectionPrompt(p, failed))
+      const second = evaluate(failed.map((f) => f.target), parseDays(raw2))
+      results = results.map((r) => {
+        if (r.ok) return r
+        const n = second.find((x) => x.day === r.day)
+        if (!n) return r
+        return { ...n, firstText: r.text, firstIssues: r.issues, corrected: true }
+      })
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      // 교정 호출이 실패해도 첫 응답에서 통과한 글은 저장한다. 429·결제·한도면 호출부가 이후 상품을 멈춘다
+      if (DAY_TEXT_STOP_RE.test(msg)) return { status: 'generated', targets, results, stopReason: msg.slice(0, 200) }
+    }
+  }
   return { status: 'generated', targets, results }
 }
 
