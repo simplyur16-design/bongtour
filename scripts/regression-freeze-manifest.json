@@ -37999,6 +37999,67 @@
       ]
     },
     {
+      "id": "register-supplier7-fill-1208",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "7곳 빈 칸 채우기 서버 작업(요청 행으로 반복 실행): 저장 원문(DB·NCloud)만 읽고 공급사 요청 0, 빈 칸에만 채움(덮어쓰기 없음), 쓰기 전 상품별 NCloud 백업, 삭제·가격·제목 변경 없음, 결과 표를 NCloud에 저장, 자기 크론(한진 수집을 기다리지 않음)",
+      "checks": [
+        {
+          "file": "lib/register-supplier7-fill.ts",
+          "mustInclude": [
+            "runSupplier7Fill(",
+            "planFill(",
+            "blankCells("
+          ],
+          "mustNotInclude": [
+            "fetch(",
+            "playwright",
+            ".delete(",
+            "deleteMany(",
+            "priceFrom",
+            "publicDetailPayloadJson:"
+          ]
+        },
+        {
+          "file": "lib/register-supplier7-raw.ts",
+          "mustNotInclude": [
+            "fetch(",
+            "playwright",
+            ".delete(",
+            "deleteMany("
+          ]
+        },
+        {
+          "file": "lib/register-supplier7-fill-tick.ts",
+          "mustInclude": [
+            "tickSupplier7Fill1208",
+            "SUPPLIER7_FILL_1208"
+          ],
+          "mustNotInclude": [
+            "fetch(",
+            "playwright",
+            ".delete(",
+            "deleteMany(",
+            "removeStorageObject"
+          ]
+        },
+        {
+          "file": "lib/instrumentation-supplier7-fill-cron.ts",
+          "mustInclude": [
+            "tickSupplier7Fill1208"
+          ]
+        },
+        {
+          "file": "instrumentation.ts",
+          "mustInclude": [
+            "startInstrumentationSupplier7FillCron()"
+          ]
+        }
+      ]
+    },
+    {
       "id": "detail-speed-images-1208",
       "tier": [
         "prebuild",
@@ -38748,6 +38809,16 @@
       "summary": "한 회차 재현(가짜 시계·가짜 DB): publicScanned 0·공개 호출 0회, 등록대기 scanned>0·autoRegisterCheckedAt 기록, 남은 회차 시간 전부 등록대기가 사용(구 코드에서 실패)",
       "files": [
         "lib/photo-pending-register-stage-1206.test.ts"
+      ]
+    },
+    {
+      "id": "register-supplier7-fill-1208-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "7곳 빈 칸 채우기: 빈 칸 판정, 값 있는 칸 덮어쓰기 0, 백업 후 쓰기·실패 시 쓰지 않음, 일정 동시 변경 시 다시 읽어 재시도, fetch 막힌 환경에서 끝까지 실행(공급사 요청 0), 두 번째 실행 쓰기 0, 표·md, 한진·노랑 원문 변환, 정적 금지어",
+      "files": [
+        "lib/register-supplier7-fill.test.ts"
       ]
     }
   ]

@@ -141,6 +141,9 @@ export async function register() {
         '@/lib/instrumentation-parse2-recollect-1206-cron'
       )
       startInstrumentationParse2Recollect1206Cron()
+      // 7곳 빈 칸 채우기(사장님 2026-12-08 00:37 「서버로하게해야지」) — DB 요청 행이 있을 때만, 다시 요청하면 다시 돈다
+      const { startInstrumentationSupplier7FillCron } = await import('@/lib/instrumentation-supplier7-fill-cron')
+      startInstrumentationSupplier7FillCron()
       // REGRESSION-FREEZE[register-pre-photo-heal-cron-always]: ingest off여도 heal-only — manifest
       const { isRegisterPrePhotoHealOnlyCronEnabled } = await import(
         '@/lib/register-listing-ingest-cron-gate'
