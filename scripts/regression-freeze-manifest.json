@@ -32993,6 +32993,38 @@
       ]
     },
     {
+      "id": "register-standard-1207",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "공통 등록 기준 한 장(사장님 2026-12-07 22:43 '기준잡고 어딜봐도 그렇게 나와야지') — 필수 칸·추천일정 형식·화면 구역을 공급사 모르는 모듈 하나로 두고 검사는 공통 테스트 하나. 한진 내용 칸은 저장 원문에서 빈 칸만 채우는 계획(쓰기 없음)",
+      "checks": [
+        {
+          "file": "lib/register-standard.ts",
+          "mustInclude": [
+            "export function checkRegisterStandard",
+            "REGISTER_STANDARD_SCREEN_SECTIONS",
+            "checkBongtourFreeDayFormat"
+          ]
+        },
+        {
+          "file": "lib/parse2/hanjintour/content-fill-plan.ts",
+          "mustInclude": [
+            "export function planHanjinContentFill",
+            "const empty ="
+          ]
+        },
+        {
+          "file": "lib/register-standard.test.ts",
+          "mustInclude": [
+            "HANJIN_KNOWN_GAPS_1207",
+            "checkRegisterStandard"
+          ]
+        }
+      ]
+    },
+    {
       "id": "free-day-recommend-format-1207",
       "tier": [
         "prebuild",
