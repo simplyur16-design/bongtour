@@ -29,6 +29,7 @@ import { parseYbtourStoredToSpec } from '@/lib/parse2/ybtour/parse'
 import { parseVerygoodStoredToSpec } from '@/lib/parse2/verygoodtour/parse'
 import { parseHanjintourStoredToSpec } from '@/lib/parse2/hanjintour/parse'
 import { hasValue, type Parse2Product } from '@/lib/parse2/common/spec'
+import { rawCellsFromStructuredSignals, type RawCell } from '@/lib/parse2/common/departure-raw'
 
 type Db = Prisma.TransactionClient | Prisma.DefaultPrismaClient
 
@@ -50,6 +51,8 @@ export type RegisterParse2GeoInput = {
   idays?: StoredGeoRow['idays']
   /** 출발일별 가는편 출발공항(저장 출발일 행) */
   departureAirports?: StoredGeoRow['departureAirports']
+  /** 저장 원문 칸(항공 구간·출발일 카드·집결 안내·원 제목 …) — 출발공항 근거. ss 의 칸은 자동으로 더해진다 */
+  rawCells?: ReadonlyArray<RawCell>
 }
 
 function scheduleRows(schedule: RegisterParse2GeoInput['schedule']): Array<Record<string, unknown>> {
@@ -118,10 +121,11 @@ export function buildRegisterParse2Geo(inp: RegisterParse2GeoInput): Parse2Geo {
     default:
       break
   }
+  const rawCells: RawCell[] = [...(inp.rawCells ?? []), ...rawCellsFromStructuredSignals(inp.ss)]
   const scheduleDays = sch.map((d) => ({ day: d.day, title: d.title, routeText: d.routeText, description: d.description, hotelText: d.hotelText ?? null }))
   if (product?.geo) {
     // 출발공항만 등록 확인 때 입력(수동 태그·항공 facts·명시 신호)을 더해 다시 판정한다
-    if (inp.departureResolverArgs || inp.departureAirports?.length) {
+    if (inp.departureResolverArgs || inp.departureAirports?.length || rawCells.length) {
       const departureAirport = deriveParse2Departure({
         title: inp.title,
         airline: inp.airline ?? null,
@@ -131,6 +135,7 @@ export function buildRegisterParse2Geo(inp: RegisterParse2GeoInput): Parse2Geo {
         scheduleDays,
         departureAirports: inp.departureAirports ?? [],
         departureResolverArgs: inp.departureResolverArgs ?? null,
+        rawCells,
       })
       return { ...product.geo, departureAirport }
     }
@@ -149,6 +154,7 @@ export function buildRegisterParse2Geo(inp: RegisterParse2GeoInput): Parse2Geo {
     ss: inp.ss,
     cityFromItineraryDay: inp.originSource === 'ybtour',
     departureResolverArgs: inp.departureResolverArgs ?? null,
+    rawCells,
   })
   return geo
 }
@@ -170,10 +176,29 @@ export function registerListingMetaFromParse2(geo: Parse2Geo): RegisterListingMe
   return { ...meta, writeFields }
 }
 
+/**
+ * 기존 상품 행에 이미 값이 있는 칸(travelScope·listingKind·productType)은 새 파서 값이 덮지 못하게 기존 값을 그대로 되돌려 준다
+ * (writeFields 뒤에 spread). 빈 칸만 새 파서 값으로 채워진다.
+ * REGRESSION-FREEZE[register-parse2-geo-single-path]: 기존 값 보존 — manifest
+ */
+export function listingWriteFieldsKeepExisting(
+  existing: { travelScope?: string | null; listingKind?: string | null; productType?: string | null } | null | undefined,
+): { travelScope?: string; listingKind?: string; productType?: string } {
+  const out: { travelScope?: string; listingKind?: string; productType?: string } = {}
+  if (!existing) return out
+  const has = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
+  if (has(existing.travelScope)) out.travelScope = existing.travelScope
+  if (has(existing.listingKind)) out.listingKind = existing.listingKind
+  if (has(existing.productType)) out.productType = existing.productType
+  return out
+}
+
 /** 출발공항 칸 — 새 파서가 값을 낸 경우만 */
 export function departureFieldsFromParse2(geo: Parse2Geo): { localDepartureTag?: string[]; departureAirportLabel?: string | null } {
   if (!hasValue(geo.departureAirport)) return {}
   const d = geo.departureAirport.value
+  // 기본 규칙(원문에 한국 공항 표기 없음 → 인천 메인)은 저장하지 않는다 — 기존 값을 지우지 않고, 컬럼 기본값이 이미 같은 뜻이다
+  if (d.kind === 'default-rule') return {}
   return { localDepartureTag: [...d.localDepartureTag], departureAirportLabel: d.label }
 }
 

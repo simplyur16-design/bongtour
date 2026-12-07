@@ -32764,7 +32764,8 @@
           "file": "lib/hanjintour-register.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[register-parse2-geo-single-path]",
-            "buildRegisterParse2Geo({"
+            "buildRegisterParse2Geo({",
+            "listingWriteFieldsKeepExisting("
           ],
           "mustNotInclude": [
             "resolveHanjintourTitleGeo",
@@ -32957,6 +32958,38 @@
       ],
       "vitestSuites": [
         "lib/register-parse2-geo.test.ts"
+      ]
+    },
+    {
+      "id": "departure-raw-cells-1207",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "출발공항은 저장 원문 칸 전체(항공 구간·출발일 카드·집결 안내·제목 'OO출발'·일차 원문 문장)에서 읽고, 원문에 한국 공항 표기가 없고 항공편 단서만 있으면 '기본 규칙(인천 메인)'으로 따로 표시하며 저장하지 않는다. 항공편 단서가 없는 상품(현지조인·항공미포함)은 값을 만들지 않는다 — 사장님 2026-12-07 22:17",
+      "checks": [
+        {
+          "file": "lib/parse2/common/departure-raw.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[departure-raw-cells-1207]",
+            "export function deriveDepartureFromRawCells",
+            "export function rawCellsFromStructuredSignals",
+            "export function rawCellsFromRegisterParsed"
+          ]
+        },
+        {
+          "file": "lib/parse2/common/geo.ts",
+          "mustInclude": [
+            "deriveDepartureFromRawCells"
+          ]
+        },
+        {
+          "file": "lib/register-parse2-geo.ts",
+          "mustInclude": [
+            "rawCellsFromStructuredSignals",
+            "d.kind === 'default-rule'"
+          ]
+        }
       ]
     },
     {
@@ -37580,8 +37613,8 @@
           ]
         }
       ]
-    }
-    ,{
+    },
+    {
       "id": "photo-job-public-off-1206",
       "tier": [
         "prebuild",

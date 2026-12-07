@@ -24,7 +24,7 @@ import { ensureBrandIdForKey } from '@/lib/ensure-product-brand'
 import { computeDepartureSlotKeyFromDate } from '@/lib/departure-slot-key'
 import { recomputeProductDepartureCacheSafe } from '@/lib/product-departure-cache'
 import { registerGeoTagSyncOpts, resolveMegaMenuGeoForRegister } from '@/lib/register-resolve-mega-menu-geo'
-import { buildRegisterParse2Geo, departureFieldsFromParse2, registerListingMetaFromParse2 } from '@/lib/register-parse2-geo'
+import { buildRegisterParse2Geo, departureFieldsFromParse2, listingWriteFieldsKeepExisting, registerListingMetaFromParse2 } from '@/lib/register-parse2-geo'
 import { syncProductGeoTagsForRegister } from '@/lib/sync-product-geo-tags'
 import { detectDomesticKoreaProductWriteData } from '@/lib/register-ingest-reject-domestic-korea'
 import {
@@ -258,7 +258,7 @@ export async function applyHanjintourPendingPlan(
 
   const existing = await prisma.product.findUnique({
     where: { originSource_originCode: { originSource: plan.originSource, originCode: plan.originCode } },
-    select: { id: true, registrationStatus: true, schedule: true },
+    select: { id: true, registrationStatus: true, schedule: true, travelScope: true, listingKind: true, productType: true },
   })
   if (existing?.registrationStatus === 'registered') return { ok: false, reason: 'already_public' }
 
@@ -294,7 +294,9 @@ export async function applyHanjintourPendingPlan(
     originUrl: plan.originUrl,
     themeTags: plan.category.themeTag,
     // 해외 여부·listingKind·productType·출발공항·나라·목적지는 새 파서 출력 하나만(빈 값은 쓰지 않음)
+    // productType 등 빈 칸은 새 파서 값으로 채우고, 이미 값이 있으면 덮지 않는다
     ...parse2.listingMeta.writeFields,
+    ...listingWriteFieldsKeepExisting(existing),
     ...parse2.departureFields,
     ...(brandId ? { brandId } : {}),
     ...parse2.productGeoWrite,

@@ -290,3 +290,14 @@ describe('resolveMegaMenuGeoForRegister — 새 파서 출력만', () => {
     expect(r.productGeoWrite).toEqual({})
   })
 })
+
+describe('listingWriteFieldsKeepExisting — productType 등 기존 값 보존(한진 등록)', () => {
+  it('기존 값이 있는 칸은 그대로 돌려주고, 빈 칸은 돌려주지 않는다(새 파서 값이 채움)', async () => {
+    const { listingWriteFieldsKeepExisting } = await import('@/lib/register-parse2-geo')
+    expect(listingWriteFieldsKeepExisting(null)).toEqual({})
+    expect(listingWriteFieldsKeepExisting({ travelScope: null, listingKind: 'travel', productType: null })).toEqual({ listingKind: 'travel' })
+    expect(listingWriteFieldsKeepExisting({ travelScope: 'overseas', listingKind: 'travel', productType: 'air-hotel' })).toEqual({ travelScope: 'overseas', listingKind: 'travel', productType: 'air-hotel' })
+    const spread = { ...{ travelScope: 'overseas', listingKind: 'travel', productType: 'travel' }, ...listingWriteFieldsKeepExisting({ productType: 'airtel' }) }
+    expect(spread.productType).toBe('airtel')
+  })
+})

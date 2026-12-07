@@ -19,12 +19,20 @@ import {
   scheduleRowsToInferHaystack,
 } from '@/lib/register-product-departure-airport-save'
 import { isKoreaOrigin } from '@/lib/parse2/common/places'
+import { deriveDepartureFromRawCells, type RawCell } from '@/lib/parse2/common/departure-raw'
 import { PLACE_DICT_COUNTRIES } from '@/lib/parse2/common/place-dict'
 import { hasValue, val, why, type Got, type Parse2Flights, type Parse2Product, type RawRef } from '@/lib/parse2/common/spec'
 
 export type Parse2GeoCountry = { key: string; label: string; days: number[] }
 /** label: Product.departureAirportLabel 에 저장할 값(busan·cheongju·daegu·jeju·gimpo, 인천·태그 없는 공항은 null — 기존 등록 규칙) */
-export type Parse2DepartureAirport = { airport: string; localDepartureTag: string[]; label: string | null; basis: string }
+export type Parse2DepartureAirport = {
+  airport: string
+  localDepartureTag: string[]
+  label: string | null
+  basis: string
+  /** raw: 저장 원문에서 직접 읽음 · default-rule: 한국 공항·지방출발 표기가 없어 기존 규칙(인천 메인)을 적용 */
+  kind?: 'raw' | 'default-rule'
+}
 /** 일정 원문에서 읽은 도시(방문한 나라별). 등록 때 마스터 City 와 이름으로 맞춰 Product.cityKey·ProductCityTag 로 쓴다 */
 export type Parse2GeoCity = { name: string; countryKey: string; days: number[] }
 export type Parse2Geo = {
@@ -76,6 +84,8 @@ export type Parse2GeoInput = {
    * 주면 resolveRegisterProductDepartureAirportFields 에 이 인자를 그대로 넘기고(항공 구간·출발일 출발공항만 명시 신호에 보탠다), 없으면 제목·일정만 쓴다.
    */
   departureResolverArgs?: Parameters<typeof resolveRegisterProductDepartureAirportFields>[0] | null
+  /** 저장 원문 전체(항공 구간·출발일 카드·집결 안내 등 칸 이름+문자열) — 출발공항 근거 */
+  rawCells?: ReadonlyArray<RawCell> | null
 }
 
 function legAirports(f: Record<string, Parse2Flights>): string[] {
@@ -255,6 +265,23 @@ export function deriveParse2Departure(inp: Parse2GeoInput): Got<Parse2DepartureA
       return val({ airport, localDepartureTag: tag, label: labelOf(airport), basis: `가는편 출발공항 '${dep.trim()}'` }, { raw: 'db:rawMeta.flightStructured', path: '가는편 출발공항' })
     }
   }
+  const rawStep = (kindWanted: 'raw' | 'default-rule') => {
+    const h = deriveDepartureFromRawCells(inp.rawCells ?? [], { title: inp.title, scheduleDays: sched, airline: inp.airline })
+    if (!h || h.kind !== kindWanted) return null
+    const tag = (['busan', 'daegu', 'cheongju', 'jeju'] as string[]).includes(h.airport) ? [h.airport] : []
+    return val(
+      {
+        airport: h.airport,
+        localDepartureTag: tag,
+        label: labelOf(h.airport),
+        basis: h.kind === 'raw' ? `저장 원문 ${h.cell}: '${h.excerpt}'` : `기본 규칙(한국 공항·지방출발 표기 없음, 항공편 단서 ${h.cell}: '${h.excerpt}') — 인천 메인`,
+        kind: h.kind,
+      },
+      { raw: `db:${h.cell}` },
+    )
+  }
+  const rawHit = rawStep('raw')
+  if (rawHit) return rawHit
   // 일차1 도시 줄의 한국 출발지(인천·김포·부산 …) — 일정 원문 근거
   const day1 = inp.days.find((d) => d.day === 1)
   const sd1 = sched.find((d) => Number(d.day) === 1)
@@ -274,6 +301,8 @@ export function deriveParse2Departure(inp: Parse2GeoInput): Got<Parse2DepartureA
       return val({ airport, localDepartureTag: tag, label: labelOf(airport), basis: `일차1 도시 줄 '${origin}'` }, { raw: 'db:Product.schedule', path: 'day1 도시 줄' })
     }
   }
+  const def = rawStep('default-rule')
+  if (def) return def
   return why('NOT_IN_RAW', '항공·제목·일정에 출발공항 표기 없음(기존 규칙: 출발지 정보가 없으면 인천·메인으로 둔다)')
 }
 

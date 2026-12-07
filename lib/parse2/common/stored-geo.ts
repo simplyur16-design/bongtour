@@ -7,6 +7,7 @@ import { deriveParse2Geo, type Parse2Geo, type Parse2GeoInput } from '@/lib/pars
 import { storedDaysToSpec, type StoredItineraryDay, type StoredScheduleDay } from '@/lib/parse2/common/stored'
 import { storedTarget } from '@/lib/parse2/common/stored'
 import type { Parse2Product } from '@/lib/parse2/common/spec'
+import type { RawCell } from '@/lib/parse2/common/departure-raw'
 
 export type StoredGeoRow = {
   /** 등록 확인 때의 출발공항 판정 인자(수동 태그·항공 facts·명시 신호) — 없으면 제목·일정만 */
@@ -25,6 +26,8 @@ export type StoredGeoRow = {
   /** 일정 JSON 에 도시 줄이 없고 ItineraryDay.city 만 있는 공급사(노랑풍선)는 true */
   cityFromItineraryDay?: boolean
   /** 저장 항공 구조(rawMeta.structuredSignals) — 가는편 출발공항만 읽는다 */
+  /** 저장 원문 칸(출발공항 근거) */
+  rawCells?: ReadonlyArray<RawCell>
   ss?: { flightStructured?: { outbound?: { departureAirport?: string | null } | null } | null; flightManualCorrection?: { outbound?: { final?: { departureAirport?: string | null } | null; auto?: { departureAirport?: string | null } | null } | null } | null } | null
 }
 
@@ -47,6 +50,7 @@ export function parseStoredGeoOnly(row: StoredGeoRow): { days: Parse2Product['da
     days,
     flights,
     departureResolverArgs: row.departureResolverArgs ?? null,
+    rawCells: row.rawCells ?? null,
     scheduleDays: (row.sch ?? []).map((d) => ({ day: d.day, title: d.title, routeText: d.routeText, description: d.description, hotelText: d.hotelText ?? null })),
     departureAirports: [
       ...(row.departureAirports ?? []),

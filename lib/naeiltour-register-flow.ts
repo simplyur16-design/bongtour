@@ -3,6 +3,7 @@ import {
   departureFieldsFromParse2,
   registerListingMetaFromParse2,
 } from '@/lib/register-parse2-geo'
+import { rawCellsFromRegisterParsed } from '@/lib/parse2/common/departure-raw'
 import { applyTitleRestoreLockToProductUpdate } from '@/lib/product-title-restore-lock'
 import { coercePrefetchedRegisterFactBundle } from '@/lib/register-facts/resolve-prefetched-bundle'
 /**
@@ -1559,6 +1560,7 @@ export async function runNaeiltourRegisterFlow(request: Request, flowOptions: Pa
       duration: parsed.duration ?? null,
       originUrl,
       schedule: scheduleJson,
+      rawCells: rawCellsFromRegisterParsed(parsed as unknown as Record<string, unknown>),
       departureResolverArgs: {
         manualLocalDepartureTags: parseLocalDepartureTagArrayFromAdminBody(body),
         inferHaystack: buildRegisterFlightInferHaystack({
