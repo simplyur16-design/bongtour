@@ -1,0 +1,1069 @@
+{
+ "tourCode": "AVP023261208VJ01",
+ "_note": "교원 r7 저장 원문(2026-12-07)에서 탭 4개 전체 + 상세 HTML 중 예약현황·가격표 발췌. tel·사진 칸 제거. 공급사 사진 주소 없음.",
+ "detailHtmlExcerpt": "<dl class=\"view-reserve\">\n                        <dt class=\"label\">예약현황</dt>\n                        <dd class=\"cont\">\n\t\t\t\t\t\t\t<span class=\"txt\">예약<em class=\"color-point-red\">\n\t\t\t\t\t\t\t\t0</em>명(\n\t\t\t\t\t\t\t\t\n                                        마감\n                                    \n\t\t\t\t\t\t\t\t/ 최소 출발인원 <em class=\"color-point-4\">6</em>명)\n\t\t\t\t\t\t\t</span>\n                            <div class=\"manager-info\">\n                                <button type=\"button\" class=\"btn-info\" data-toggle=\"modal\" data-target=\"#popup-df-manager\">담당자 정보</button>\n                            </div>\n                        </dd>\n                    </dl><!-- //item-info_reserve -->\n                    <div class=\"view-review\"><!-- 20220324 : 고객평가 삭제 -->\n                        <dl>\n                            <dt class=\"label\">여행후기</dt>\n                            <dd><a href=\"/tourInfo/reviewList?masterCode=AVP023\">18</a></dd>\n                        </dl>\n                    </di\n<div class=\"cell age-1\">\n                            <div class=\"tit\">성인(만 12세 이상)</div>\n                            <div class=\"cont\">\n                                <strong class=\"won\">619,000<em>원</em></strong>\n                                <p>\n                                    \n                                            유류할증료 포함<br>\n                                        \n                                            제세공과금 포함<br>\n                                        </p>\n                            </div>\n                        </div><!-- //cell -->\n                        <div class=\"cell age-2\">\n                            <div class=\"tit\">\n                                <div class=\"tooltip\">\n                                    <span>아동(만 12세 미만)</span>\n                                    <div class=\"view\">\n                                        <button type=\"button\" class=\"btn-q\">정보보기</button>\n                                        <div class=\"tooltip-area\">\n                                            2014.12.09    ~    2024.12.08</div>\n                                    </div>\n                                </div><!-- // tooltip-->\n                            </div>\n                            <div class=\"cont\">\n                                <strong class=\"won\">\n                                    619,000<em>원</em></strong>\n                                <p>\n                                    \n                                            유류할증료 포함<br>\n                                        \n                                            제세공과금 포함<br>\n                                        </p>\n                            </div>\n                        </div><!-- //cell -->\n                        <div class=\"cell age-3\">\n                            <div class=\"tit\">\n                                <div class=\"tooltip\">\n                                    <span>유아(24개월 미만)</span>\n                                    <div class=\"view\">\n                                        <button type=\"button\" class=\"btn-q\">정보보기</button>\n                                        <div class=\"tooltip-area\">\n                                            2024.12.09    ~    2026.12.08</div>\n                                    </div>\n                                </div><!-- // tooltip-->\n                            </div>\n                            <div class=\"cont\">\n                                <strong class=\"won\">\n                                    150,000<em>원</em></strong>\n                                <p>\n                                    \n                                            유류할증료 포함<br>\n                                        \n                                            제세공과금 포함<br>\n                                        </p>\n                            </div>\n                        </div><!-- //cell -->\n                    </div><!-- //tb-tb-price -->\n                    <p class=\"txt\">- 유류할증료, 제세공과금은 유가와 환율에 따라 변동될 수 있습니다.</p>\n                    <p class=\"txt\">- 아동/유아 요금은 항공사·현지 규정에 따라 변동될 수 있습니다.</p>\n                </div><!-- // item-price -->\n                    <div id=\"downlo",
+ "tabs": {
+  "core": {
+   "evtType": [
+    {
+     "productId": 4324956,
+     "etc": {
+      "shopping_list": [
+       {
+        "item": "침향",
+        "location": "침향샵",
+        "time": "1시간",
+        "cancel": "조건부가능(15일이내)"
+       },
+       {
+        "item": "커피",
+        "location": "커피샵",
+        "time": "1시간",
+        "cancel": "조건부가능(15일이내)"
+       },
+       {
+        "item": "잡화",
+        "location": "잡화점",
+        "time": "1시간",
+        "cancel": "조건부가능(15일이내)"
+       }
+      ]
+     },
+     "typeName": "쇼핑정보",
+     "id": 41963277,
+     "type": 8
+    },
+    {
+     "etc3": [
+      {
+       "tag": "왕복항공권",
+       "val": "I1",
+       "remark": ""
+      },
+      {
+       "tag": "TAX",
+       "val": "I20",
+       "remark": ""
+      },
+      {
+       "tag": "유류할증료",
+       "val": "I3",
+       "remark": "발권 월에 따라 변동되며 인상되거나 인하될 수 있습니다."
+      },
+      {
+       "tag": "제세공과금",
+       "val": "I21",
+       "remark": ""
+      },
+      {
+       "tag": "일정표상의 숙박",
+       "val": "I5",
+       "remark": "2인1실 기준"
+      },
+      {
+       "tag": "일정표상의 식사",
+       "val": "I6",
+       "remark": ""
+      },
+      {
+       "tag": "일정표상의 관광지 입장료",
+       "val": "I7",
+       "remark": ""
+      },
+      {
+       "tag": "전용차량",
+       "val": "I9",
+       "remark": ""
+      },
+      {
+       "tag": "여행자 보험",
+       "val": "I8",
+       "remark": "KB 1억원 여행자보험"
+      },
+      {
+       "tag": "선택관광 비용",
+       "val": "I14",
+       "remark": ""
+      }
+     ],
+     "etcFlag5": 0,
+     "etcFlag2": 1,
+     "productId": 4324956,
+     "typeName": "포함/불포함",
+     "id": 41963278,
+     "type": 2,
+     "etcFlag": 1,
+     "etc4": [
+      {
+       "tag": "가이드/기사 경비",
+       "val": "I10",
+       "remark": "3박4일 $40, 3박5일 $50"
+      },
+      {
+       "tag": "싱글룸 사용료",
+       "val": "I11",
+       "remark": "3박기준 15만원"
+      },
+      {
+       "tag": "기타경비",
+       "val": "E1",
+       "remark": "쇼핑, 매너팁 등 기타 개인 비용"
+      }
+     ]
+    },
+    {
+     "etc3": "- 가상계좌 발송해드립니다.\r\n- 카드결제 희망 시 ARS발송드립니다.\r\n- 기한: 24시간이내",
+     "productId": 4324956,
+     "typeName": "예약안내사항",
+     "id": 41963279,
+     "type": 5,
+     "etc5": "현지 연락처는 출발 당일 공항에서 확정서를 통해 안내드립니다.",
+     "etc4": "-예약시 여권상에 기재된 정확한 영문이름과 생년월일을 입력바랍니다.\r\n-여권만료일은 반드시 6개월 이상 남아 있어야 합니다.\r\n-호텔은 현지사정에 의해 동급의 다른 호텔로 변경될 수 있습니다."
+    },
+    {
+     "productId": 4324956,
+     "etc": "특별약관\n본 상품은 특별약관이 적용되며, 항공 좌석 또는 호텔 객실에 대한 비용이 선납된 상품으로 취소 시 국외여행 표준약관과는 별도의 취소수수료가 아래와 같이 적용됩니다.\n\n기간에 따른 취소료 규정\n여행 취소시 국외여행표준약관 제 15조 소비자분쟁해결규정에 따라 아래의 비율로 취소료가 부과됩니다. (단, 당사의 귀책사유로 여행출발 취소 경우에도 동일한 규정이 적용됩니다.)\n여행개시 30일전(~30)까지 통보시 : 계약금환급\n여행개시 29일~21일까지 통보시 : 총상품가격의 30% 배상\n여행개시 20일~11일까지 통보시 : 총상품가격의 50% 배상\n여행개시 10일~여행당일까지 통보시 : 총상품가격의 100% 배상\n\n최저출발인원 미 충족 시 계약해제\n당사가 여행참가자 수 미달로 인하여 여행계약을 해제하는 경우 여행개시 7일전까지 여행자에게 통지하여야 합니다.\n당사가 여행참가자 수 미달로 전항의 기일내 통지를 하지 아니하고 계약을 해제하는 경우 이미 지급받은 계약금 환급 외에 다음 각 항목의 1의 금액을 여행자에게 배상하여야 합니다.\n여행개시 7일전(~7)까지 통지시 : 계약금 환급\n여행개시 1일전(6~1)까지 통지시 : 여행요금의 30% 배상\n여행개시 당일 통지시 : 여행요금의 50% 배상\n\n-선발권 진행하는 경우 별도 공지 드립니다.\n-해당상품은 단체 항공권요금 적용받는 상품으로서, 최소행사인원이 깨질시 추가항공요금이 발생할 수 있습니다. 건별 발생되면 담당자가 재안내드리고 있습니다.\n-근무일(공휴일 및 토,일요일 제외) 및 근무시간(18시까지) 내에 취소 요청에 한함\n\n★ 비엣젯항공과 에어로케이항공의 선발권 규정★ \n- 선발권 시에 남아 있는 기간과 상관 없이 전액 납부 진행하셔야 합니다.\n- 선발권 이후 취소 시 남아 있는 기간과 상관 없이 상품가 전액 환불 불가합니다.\n\n★ 티웨이항공의 선발권 규정★\n- 발권 후 취소시 : 150,000원/인 부과 (명단변경불가(EX.홍길동-&gt;김장군)\n- 발권 후 취소하는 고객님은 출발일이 한달 이상 남더라도 항공 취소 패널티 150,000원 발생\n- 취소접수는 업무시간 내에 유선접수만 가능합니다.\n(업무시간 : 월-금 10:00~17:00, 토/일요일 및 국가 공휴일 제외)\n\n★ 아시아나항공, 대한항공, ★\n- 발권 후 취소시 : 200,000원/인 부과 (명단변경불가(EX.홍길동-&gt;김장군)\n- 발권 후 취소하는 고객님은 출발일이 한달 이상 남더라도 항공 취소 패널티 200,000원 발생\n- 취소접수는 업무시간 내에 유선접수만 가능합니다.\n(업무시간 : 월-금 10:00~17:00, 토/일요일 및 국가 공휴일 제외)",
+     "typeName": "여행약관",
+     "id": 41963280,
+     "type": 3,
+     "etcFlag": 2
+    },
+    {
+     "productId": 4324956,
+     "typeName": "해외안전정보2",
+     "id": 41963281,
+     "type": 7
+    },
+    {
+     "productId": 4324956,
+     "etc": "해외 여행자보험(최대1억원/KB손해보험)",
+     "typeName": "보험",
+     "id": 41963283,
+     "type": 1,
+     "etcFlag": 1
+    },
+    {
+     "productId": 4324956,
+     "typeName": "비용정보",
+     "id": 41963284,
+     "type": 4
+    }
+   ],
+   "videoInfo": null,
+   "banner": [
+    {
+     "bannerSeq": 3907,
+     "bannerNm": "베트남 전자입국신고서 ",
+     "mainWords": "베트남 전자입국신고서 작성 (PAI) 안내",
+     "mainWordsEtc": "베트남 입국하는 외국인이 대상이며",
+     "cndcyWords": "사전 전자 신고를 필수로 작성하셔야 합니다.",
+     "dspyGbCode": "DS0603",
+     "dspyGbCodeName": "상세",
+     "srmBannerExpsrLcCode": "DS0103",
+     "srmBannerExpsrLcCodeName": "PC+모바일",
+     "fileId": "/202607/20260701103048681igbrhmqxcmmpmbz.jpg",
+     "linkUrl": "/customer/noticeView?bbsDetailSeq=5144"
+    }
+   ],
+   "point": [
+    {
+     "productId": 4324956,
+     "type": 1,
+     "typeName": "숙박",
+     "refId": 37817,
+     "nameKo": "윈덤솔레일 하롱(Wyndham Soleil Halong Hotel )",
+     "descriptionShort": "델라씨 ,더 왓슨 ,디리오로 또는 동급"
+    },
+    {
+     "productId": 4324956,
+     "type": 1,
+     "typeName": "숙박",
+     "refId": 33941,
+     "nameKo": "윈덤가든하노이(Wyndham Garden Hanoi Hotel )",
+     "descriptionShort": "센그랜드 하노이,서머셋 호아빈 또는 동급"
+    },
+    {
+     "productId": 4324956,
+     "type": 3,
+     "typeName": "관광지",
+     "refId": 8368,
+     "nameKo": "36거리",
+     "descriptionShort": "하노이 유명거리인 36거리"
+    },
+    {
+     "productId": 4324956,
+     "type": 3,
+     "typeName": "관광지",
+     "refId": 8370,
+     "nameKo": "바딘광장",
+     "descriptionShort": "호치민이 독립 선언문을 낭독한 역사의 큰 획을 그은 곳"
+    },
+    {
+     "productId": 4324956,
+     "type": 3,
+     "typeName": "관광지",
+     "refId": 8372,
+     "nameKo": "하롱베이",
+     "descriptionShort": "1,969개의 섬이 바다에 뿌려진 느낌의 신비한 섬"
+    },
+    {
+     "productId": 4324956,
+     "type": 3,
+     "typeName": "관광지",
+     "refId": 8375,
+     "nameKo": "호안끼엠 호수",
+     "descriptionShort": " 베트남의 대표호수 호안끼엠 호수"
+    },
+    {
+     "productId": 4324956,
+     "type": 3,
+     "typeName": "관광지",
+     "refId": 9962,
+     "nameKo": "석회동굴",
+     "descriptionShort": "동굴 내부환경과 자연적으로 만들어진 아름다운 석회동굴"
+    },
+    {
+     "productId": 4324956,
+     "type": 3,
+     "typeName": "관광지",
+     "refId": 9963,
+     "nameKo": "호치민생가",
+     "descriptionShort": "호치민의 생가"
+    },
+    {
+     "productId": 4324956,
+     "type": 3,
+     "typeName": "관광지",
+     "refId": 13917,
+     "nameKo": "스트릿카 (매너팁 별도)",
+     "descriptionShort": "베트남의 명물 스트릿카 탑승 체험입니다.(매너팁 별도) "
+    },
+    {
+     "productId": 4324956,
+     "type": 3,
+     "typeName": "관광지",
+     "refId": 38254,
+     "nameKo": "★NO옵션 상품 특전: 하롱베이 선상식+씨푸드 중식 제공★",
+     "descriptionShort": "하롱베이에서만 즐기는 특별 선상식 + 씨푸드 포함!"
+    },
+    {
+     "productId": 4324956,
+     "type": 3,
+     "typeName": "관광지",
+     "refId": 38252,
+     "nameKo": "★NO옵션 상품 특전: 스피드보트&항루원 관광★",
+     "descriptionShort": "세계 7대 비경으로 선정된 하롱베이의 절경을 관람 "
+    },
+    {
+     "productId": 4324956,
+     "type": 3,
+     "typeName": "관광지",
+     "refId": 38995,
+     "nameKo": "★NO옵션 상품 특전: 하노이 랜드마크 65층 롯데전망대★",
+     "descriptionShort": "하노이의 랜드마크 롯데센터 전망대"
+    },
+    {
+     "productId": 4324956,
+     "type": 3,
+     "typeName": "관광지",
+     "refId": 38253,
+     "nameKo": "★NO옵션 상품 특전: 하롱베이 2층버스★",
+     "descriptionShort": "하롱베이의 야경을 한눈에 감상할 수 있는 2층버스 "
+    },
+    {
+     "productId": 4324956,
+     "type": 9,
+     "typeName": "기획전",
+     "refId": 103981,
+     "exImage": null
+    },
+    {
+     "productId": 4324956,
+     "type": 9,
+     "typeName": "기획전",
+     "refId": 103982,
+     "exImage": null
+    },
+    {
+     "productId": 4324956,
+     "type": 9,
+     "typeName": "기획전",
+     "refId": 103983,
+     "exImage": null
+    }
+   ]
+  },
+  "schedule": {
+   "iuggageInfo": {
+    "hydcmpSeq": 13,
+    "routeCode": "DP0201",
+    "routeName": "국제선",
+    "airmanCode": "DP0156",
+    "airmanName": "VJ",
+    "airmanNm": "비엣젯항공",
+    "freeHydcmpPermQy": "단체 항공권 무료 수하물 1인 20kg",
+    "excessChrge": "무게별 상이(15kg~40kg / 5kg 단위로 신청 가능)",
+    "inflgtTkinPermSize": "최대 7kg, 크기 56cm x 36cm x 23cm",
+    "goCd": "01",
+    "preferredAirline": "VJ",
+    "preferredAirlinePath": null
+   },
+   "schedule": [
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 1,
+     "step": 1,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 1,
+     "duration": 0,
+     "etc1": "출발시간 3시간 전에는 인천공항에 도착해주셔야합니다.",
+     "nameKo": "출발시간 3시간 전에는 인천공항에 도착해주셔야합니다."
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 1,
+     "step": 2,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 2,
+     "duration": 0,
+     "etc1": "인천 국제공항 출발",
+     "etc6": "04:20",
+     "nameKo": "인천 국제공항 출발",
+     "etc3": "OZ733",
+     "etc4": "ICN",
+     "etc5": "HAN"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 1,
+     "step": 3,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 3,
+     "duration": 0,
+     "etc1": "하노이 노이바이 국제공항 도착",
+     "nameKo": "하노이 노이바이 국제공항 도착",
+     "description": "※ 공항내 한국인 가이드 출입을 제한하므로 현지인 가이드와 미팅 합니다.\r\n※ 피켓명 : 교원투어-여행이지"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 1,
+     "step": 4,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 4,
+     "duration": 0,
+     "etc1": "가이드 미팅 후 이동",
+     "nameKo": "가이드 미팅 후 이동"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 1,
+     "step": 5,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 1,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 29550,
+     "contentType": 3,
+     "contentDetailId": 18517,
+     "nameKo": "쩐꾸옥 사원",
+     "descriptionShort": "서호 진국사",
+     "description": "서호는 하노이 수도에서 가장 큰 호수이자 가장 유명한 명승지입니다. 서호의 작은 섬에 위치한 쩐구옥 사원은 1,450년이 넘는  하노이에서 가장 오래 된 사찰입니다. "
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 1,
+     "step": 6,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 5,
+     "duration": 0,
+     "etc1": "호텔 체크인 및 휴식",
+     "nameKo": "호텔 체크인 및 휴식"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 1,
+     "step": 7,
+     "typeId": 2,
+     "type": "호텔",
+     "typeIdx": 1,
+     "duration": 0,
+     "etc1": "윈덤가든 하노이 또는 동급으로 수정하기",
+     "confirmed": 0,
+     "contentsId": 54322,
+     "contentType": 1,
+     "contentDetailId": 33941,
+     "nameKo": "윈덤가든하노이(Wyndham Garden Hanoi Hotel )",
+     "descriptionShort": "센그랜드 하노이,서머셋 호아빈 또는 동급",
+     "homepage": "https://www.wyndhamhotels.com/wyndham-garden/hanoi-vietnam/wyndham-garden-hanoi/overview",
+     "contents": "[&quot;&quot;]",
+     "contents2": "[&quot;&quot;]",
+     "address": "Tố Hữu, Street, H&agrave; Đ&ocirc;ng, H&agrave; Nội ",
+     "star": 4,
+     "description": "윈덤 가든 하노이에서 차로 15분 이내 거리에는 서호, 하노이 성 요셉 성당 등이 있습니다",
+     "contentRemark": "또는 동급"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 2,
+     "step": 1,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 1,
+     "duration": 0,
+     "etc1": "조식 후 체크아웃",
+     "nameKo": "조식 후 체크아웃"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 2,
+     "step": 2,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 2,
+     "duration": 0,
+     "etc1": "하노이 &gt; 옌뜨로 이동 (약 2시간 30분 소요)",
+     "nameKo": "하노이 &gt; 옌뜨로 이동 (약 2시간 30분 소요)"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 2,
+     "step": 3,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 1,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 13501,
+     "contentType": 3,
+     "contentDetailId": 8367,
+     "nameKo": "옌뜨 국립공원+케이블카",
+     "descriptionShort": "뾰족탑의 산이라 불리는 베트남 명승지",
+     "description": "세 명의 왕이 부처가 되어 산을 지킨다는 전설이 전해지는 곳으로 10여개의 사찰과 사리탑이 곳곳에 있으며, 일명 '뾰족탑의 산'이라 불리는 베트남 명승지입니다. 베트남 현지인들도 많이 찾고 있는 우리나라의 사찰과도 비슷한 국립 공원입니다.",
+     "contentRemark": "※ 옌뜨 입장 시 무릎 아래로 내려가는 긴 바지 또는 치마를 입으셔야 입장 가능하며, 민소매 끈나시 등 어깨가 드러나는 상의는 입장이 불가합니다."
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 2,
+     "step": 4,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 3,
+     "duration": 0,
+     "etc1": "옌뜨 &gt; 하롱베이로 이동 (약 2시간 소요)",
+     "nameKo": "옌뜨 &gt; 하롱베이로 이동 (약 2시간 소요)"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 2,
+     "step": 5,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 2,
+     "duration": 0,
+     "etc1": "전신마사지 2시간",
+     "confirmed": 0,
+     "contentsId": 59151,
+     "contentType": 3,
+     "contentDetailId": 38347,
+     "nameKo": "전신마사지 1시간",
+     "descriptionShort": "소아제외 / 매너팁 별도",
+     "description": "베트남 마사지의 특징은, 손톱, 손목, 팔꿈치 등을 사용해서 더 깊은 근육을 풀어주는 기술이 많아 피로를 푸는 것뿐만 아니라, 근육의 긴장을 해소하고 혈액 순환을 개선하는 데 도움을 줍니다.",
+     "contentRemark": "팁별도/아동제외"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 2,
+     "step": 6,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 4,
+     "duration": 0,
+     "etc1": "석식 후 호텔 체크인 및 휴식",
+     "nameKo": "석식 후 호텔 체크인 및 휴식"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 2,
+     "step": 7,
+     "typeId": 2,
+     "type": "호텔",
+     "typeIdx": 1,
+     "duration": 0,
+     "etc1": "윈덤솔레일 하롱 또는 동급으로 수정하기",
+     "confirmed": 0,
+     "contentsId": 60890,
+     "contentType": 1,
+     "contentDetailId": 37817,
+     "nameKo": "윈덤솔레일 하롱(Wyndham Soleil Halong Hotel )",
+     "descriptionShort": "델라씨 ,더 왓슨 ,디리오로 또는 동급",
+     "homepage": "https://wyndhamsoleilhalong.com/",
+     "contents": "[&quot;&quot;]",
+     "contents2": "[&quot;&quot;]",
+     "address": "No.82-84 ha long street,Bai Chay ward,ha long city, quang ninh provine",
+     "star": 5,
+     "description": "하롱베이 시내에 위치한 5성급 호텔",
+     "contentRemark": "또는 동급"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 3,
+     "step": 1,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 1,
+     "duration": 0,
+     "etc1": "호텔 조식 후 가이드 미팅",
+     "nameKo": "호텔 조식 후 가이드 미팅",
+     "description": "선착장으로 이동하여 유람선 타고 하롱베이 관광"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 3,
+     "step": 2,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 2,
+     "duration": 0,
+     "etc1": "선착장으로 이동하여 유람선 타고 하롱베이 관광",
+     "nameKo": "선착장으로 이동하여 유람선 타고 하롱베이 관광"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 3,
+     "step": 3,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 1,
+     "duration": 0,
+     "etc1": "간식 특전 NO.2 코코넛 아이스크림 1인 1개 제공",
+     "confirmed": 0,
+     "contentsId": 58820,
+     "contentType": 3,
+     "contentDetailId": 38252,
+     "nameKo": "★NO옵션 상품 특전: 스피드보트&항루원 관광★",
+     "descriptionShort": "세계 7대 비경으로 선정된 하롱베이의 절경을 관람 ",
+     "description": "2011년 12월 세계 7대 비경으로 선정된 하롱베이의 절경을 스피드 보트를 타고 시원한 바람과 함께 즐길 수 있습니다. 하롱베이 국립공원은 영화 인도차이나와 007, 굿모닝 베트남의 배경이 된곳으로 유명합니다."
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 3,
+     "step": 4,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 2,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 13506,
+     "contentType": 3,
+     "contentDetailId": 8372,
+     "nameKo": "하롱베이",
+     "descriptionShort": "1,969개의 섬이 바다에 뿌려진 느낌의 신비한 섬",
+     "description": "세계 7대 자연경관으로 지정된 하롱베이는 참으로 신비롭고 경이로운 자연의 걸작품입니다. 3000여개의 섬들이 뿜어내는 독특한 경관들은 잔잔한 바다와 어우러져 보는 이들의 탄성을 자아내기에 충분하였습니다. \n★기상악화로 유람선 탑승 불가할 경우 별도의 환불은 없으며 대체일정 (홍가이재래시장+전신마사지2시간 )으로 진행됩니다. ",
+     "contentRemark": "※기상 악화 시 하롱베이 관광이 다른 일정으로 대체 될 수 있습니다.\n※하롱베이에 태풍이 발생하면 베트남 당국에서 유람선의 출항을 금지합니다."
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 3,
+     "step": 5,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 3,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 15172,
+     "contentType": 3,
+     "contentDetailId": 9962,
+     "nameKo": "석회동굴",
+     "descriptionShort": "동굴 내부환경과 자연적으로 만들어진 아름다운 석회동굴",
+     "description": "좁은 입구와는 달리 웅장한 동굴 내부가 드러나고 틈새 사이사이로 외부에서 들어오는 햇빛과 잘 어우러진 내부 조명이 시선을 사로잡습니다.  기이한 동굴 내부 환경과 자연적으로 만들어진 석회동굴은 자연의 신비를 한 번 더 느끼게 해주는 곳입니다.\r\n\r\n-참고\r\n동굴 안이 미끄러울 수 있으니 운동화를 권장해드리고있습니다",
+     "contentRemark": " 하롱베이 태풍 발생 시 대체 일정  \r\n하롱베이 기상악화로 하롱베이 크루즈 탑승을 못할경우 별도의 환불 불가\r\n 하롱베이 태풍이 발생하면 베트남 당국에서 유람선의 출항을 금지합니다.\r\n이에 부득이하게 하롱베이 선상 관광이 불가하게 되면 다음과 같은 대체 일정으로 진행합니다.\r\n- 전신마사지 또는 발마사지 무료 제공 (약 2시간) \r\n- 혼가이 또는 하롱베이 재래시장 방문 (약 1시간) \r\n- 호텔 식당 또는 호텔 카페에서 열대 과일 시식 및 음료 또는 주류 제공(1인당 1병)"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 3,
+     "step": 6,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 3,
+     "duration": 0,
+     "etc1": "★NO옵션 상품 특전: 하롱베이 선상식+씨푸드 중식 제공★",
+     "nameKo": "★NO옵션 상품 특전: 하롱베이 선상식+씨푸드 중식 제공★"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 3,
+     "step": 7,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 4,
+     "duration": 0,
+     "etc1": "티톱섬전망대 감상",
+     "confirmed": 0,
+     "contentsId": 30090,
+     "contentType": 3,
+     "contentDetailId": 18917,
+     "nameKo": "티톱섬 전망대",
+     "descriptionShort": "하롱베이의 아름다운 전망을 한눈에 내려다 보는 티톱섬 전망대",
+     "description": "티톱섬(Ti Top Island)**은 하롱베이에서 가장 유명한 섬 중 하나로, 그 독특한 아름다움과 멋진 전망 덕분에 많은 관광객들이 찾는 명소입니다\n400여 개의 계단을 올라야 하지만, 정상에 도달했을 때의 장관 같은 경치는 그만큼의 가치를 충분히 느낄 수 있습니다.\n※ 참고\n계단을 올라가야 되는 전망대는 체력적으로 자신있는 분들만 올라가주시길 바랍니다. 또한, 비오는 날에는 계단이 미끄러울 수 있으니 운동화를 권장해드리고있습니다."
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 3,
+     "step": 8,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 4,
+     "duration": 0,
+     "etc1": "육지로 귀환",
+     "nameKo": "육지로 귀환"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 3,
+     "step": 9,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 5,
+     "duration": 0,
+     "etc1": "쿨허브 마사지 1시간 체험 (팁별도/아동제외)",
+     "nameKo": "쿨허브 마사지 1시간 체험 (팁별도/아동제외)"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 3,
+     "step": 10,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 5,
+     "duration": 0,
+     "etc1": "★호텔 루프탑 1인 1잔 음료 또는 맥주 제공★",
+     "confirmed": 0,
+     "contentsId": 58826,
+     "contentType": 3,
+     "contentDetailId": 38253,
+     "nameKo": "★NO옵션 상품 특전: 하롱베이 2층버스★",
+     "descriptionShort": "하롱베이의 야경을 한눈에 감상할 수 있는 2층버스 ",
+     "description": "자연의 아름다움과 문화적인 체험을 동시에 즐길수있습니다. \n"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 3,
+     "step": 11,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 6,
+     "duration": 0,
+     "etc1": "석식 후 호텔 투숙 및 휴식",
+     "nameKo": "석식 후 호텔 투숙 및 휴식"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 3,
+     "step": 12,
+     "typeId": 2,
+     "type": "호텔",
+     "typeIdx": 1,
+     "duration": 0,
+     "etc1": "윈덤 솔레일 하롱 또는 동급으로 변경하기",
+     "confirmed": 0,
+     "contentsId": 60890,
+     "contentType": 1,
+     "contentDetailId": 37817,
+     "nameKo": "윈덤솔레일 하롱(Wyndham Soleil Halong Hotel )",
+     "descriptionShort": "델라씨 ,더 왓슨 ,디리오로 또는 동급",
+     "homepage": "https://wyndhamsoleilhalong.com/",
+     "contents": "[&quot;&quot;]",
+     "contents2": "[&quot;&quot;]",
+     "address": "No.82-84 ha long street,Bai Chay ward,ha long city, quang ninh provine",
+     "star": 5,
+     "description": "하롱베이 시내에 위치한 5성급 호텔",
+     "contentRemark": "또는 동급"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 4,
+     "step": 1,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 1,
+     "duration": 0,
+     "etc1": "호텔 조식 후 체크아웃",
+     "nameKo": "호텔 조식 후 체크아웃"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 4,
+     "step": 2,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 2,
+     "duration": 0,
+     "etc1": "하롱베이 &gt; 하노이로 이동 (약 3시간 30분)",
+     "nameKo": "하롱베이 &gt; 하노이로 이동 (약 3시간 30분)"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 4,
+     "step": 3,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 3,
+     "duration": 0,
+     "etc1": "쇼핑센터 방문 (휴게소-잡화)",
+     "nameKo": "쇼핑센터 방문 (휴게소-잡화)"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 4,
+     "step": 4,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 4,
+     "duration": 0,
+     "etc1": "중식 후 하노이 시내 관광",
+     "nameKo": "중식 후 하노이 시내 관광"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 4,
+     "step": 5,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 1,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 13504,
+     "contentType": 3,
+     "contentDetailId": 8370,
+     "nameKo": "바딘광장",
+     "descriptionShort": "호치민이 독립 선언문을 낭독한 역사의 큰 획을 그은 곳",
+     "description": "바딘광장은 베트남인들의 마음 한가운데 자리 잡고 있는 광장입니다. 또한 베트남의 &lsquo;독립&rsquo;과 &lsquo;통일&rsquo;이라는 두 가지 위대한 업적을 남김 호치민의 묘소가 있는 곳이기도 합니다.\r\n1945년 호치민이 베트남 독립선언문을 낭독한 곳으로 건국기념일이면 수많은 시민들이 바딘광장에 모이고, 평일에도 그들의 영웅인 호치민묘를 찾아오는 시민들과 관광객들로 북적이는 곳입니다."
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 4,
+     "step": 5,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 2,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 13508,
+     "contentType": 3,
+     "contentDetailId": 8374,
+     "nameKo": "한기둥사원",
+     "descriptionShort": "1개의 기둥 위에 세워진 베트남에서 가장 오래된 사원",
+     "description": "베트남에서 가장 오래된 사찰로서 베트남의 국보 1호입니다. 기둥 하나에 사원이 만들어져 있어 일주사라고도 불리는 사찰입니다. 이름에 걸맞게 기둥 하나가 사찰을 받치고 있는 형태를 띄우고 있는데, 그 주변은 물로 차 있고 네 귀퉁이에는 연꽃이 새겨져 있습니다. \r\n일주사에 얽힌 전설이 하나 있는데 그 옛날 베트남의 왕이 자식이 없어 이곳 일주사에서 치성을 드린 후에 아들을 낳았다고 합니다. 그 이후로 많은 사람들이 이곳에 치성을 드린 후 아이를 가졌다고 하는데 사원을 두 바퀴 돌고 올라가서 관음보살에게 기도를 드려야 아이를 얻을 수 있었다고 하는 전설이 있습니다."
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 4,
+     "step": 5,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 3,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 15173,
+     "contentType": 3,
+     "contentDetailId": 9963,
+     "nameKo": "호치민생가",
+     "descriptionShort": "호치민의 생가",
+     "description": "1954 ~ 1969년에 베트남 영웅 호치민의 생가로 나무로 된 주상가옥 형태이며, 2층으로 된 저택 앞에는 연못이 있으며, 호치민이 받았던 서신과 사진, 영상물 등으로 꾸며져있습니다.\r\n\r\n- 호치민 생가 및 박물관 월,금 휴관으로 문학사원 또는 환검호수으로 대체 진행 예정입니다. ",
+     "contentRemark": "* 휴무일(월,금)에는 문묘 또는 옥산사 일정으로 대체 진행됩니다."
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 4,
+     "step": 6,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 4,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 21590,
+     "contentType": 3,
+     "contentDetailId": 13917,
+     "nameKo": "스트릿카 (매너팁 별도)",
+     "descriptionShort": "베트남의 명물 스트릿카 탑승 체험입니다.(매너팁 별도) ",
+     "description": "하노이의 올드쿼터(구시가지) 지역을 천천히 지나가면서 도시의 역사를 느낄수있고 좁은 골목길과 전통적인 베트남 건축물을 지나며, 하노이의 일상적인 풍경을 편안하게 구경할 수 있습니다. ",
+     "contentRemark": "스트릿카 탑승 후 호안키엠 호수 주변 관광\n※ 매너팁 별도"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 4,
+     "step": 6,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 5,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 13509,
+     "contentType": 3,
+     "contentDetailId": 8375,
+     "nameKo": "호안끼엠 호수",
+     "descriptionShort": " 베트남의 대표호수 호안끼엠 호수",
+     "description": "하노이 시민들의 사랑을 가장 많이 받는 호수가 바로 호안끼엠 호수입니다. 호안끼엠은 &ldquo;부흥한검&rdquo;이라는 뜻으로 15세기 중국 명나라에 대항해 전쟁에서 승리했던 황제가 이 호수의 거북이에게 검을 받아 전쟁에 승리하여 베트남의 평화를 찾았다는 전설이 있습니다.\r\n상쾌한 바람과 시원한 나무 그늘, 그리고 아름다운 야경 때문에 이른 아침부터 저녁까지 많은 사람들의 발길이 끊이지 않는 명소입니다."
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 4,
+     "step": 7,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 5,
+     "duration": 0,
+     "etc1": "릴렉스 오일마사지 1시간 체험 (팁별도/아동제외)",
+     "nameKo": "릴렉스 오일마사지 1시간 체험 (팁별도/아동제외)"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 4,
+     "step": 8,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 6,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 60902,
+     "contentType": 3,
+     "contentDetailId": 38995,
+     "nameKo": "★NO옵션 상품 특전: 하노이 랜드마크 65층 롯데전망대★",
+     "descriptionShort": "하노이의 랜드마크 롯데센터 전망대",
+     "description": "롯데센터 하노이는 베트남 하노이시에 건설한 마천루입니다. \n별칭으로는 하노이 시티 콤플레스 라는 별칭이 있으며, 2014년 완공되었습니다.\n완공 시에는 경남 랜드마크 73에 이어 베트남에서 두 번째로 높은 빌딩이 되었습니다. \n롯데전망대에 오르면 하노이 시내를 한눈에 담을 수 있으며, 투명 유리로 공중에 떠 있는 듯한 사진을 찍을 수 있어 인기가 많습니다."
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 4,
+     "step": 9,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 6,
+     "duration": 0,
+     "etc1": "석식 후 공항으로 이동",
+     "nameKo": "석식 후 공항으로 이동"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 4,
+     "step": 10,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 7,
+     "duration": 0,
+     "etc1": "하노이 노이바이 국제공항 출발",
+     "nameKo": "하노이 노이바이 국제공항 출발"
+    },
+    {
+     "masterId": 37177,
+     "productId": 4324956,
+     "day": 5,
+     "step": 1,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 1,
+     "duration": 0,
+     "etc1": "인천 국제공항 도착",
+     "nameKo": "인천 국제공항 도착"
+    }
+   ],
+   "schAir": [
+    {
+     "minPaxCount": 6,
+     "maxPaxCount": 8,
+     "departTotalFlyingTime": "0505",
+     "departTime": "19000101110500",
+     "departArriveTime": "19000101141000",
+     "departFlight": "VJ961",
+     "departFlightName": "비엣젯항공",
+     "departNextDay": "0",
+     "departPlaceStart": "ICN",
+     "departPlaceStartName": "인천",
+     "departPlaceEnd": "HAN",
+     "departPlaceEndName": "하노이",
+     "departDate": "20261208000000",
+     "departArrivalDate": "20261208000000",
+     "departDestinationDate": "20261208000000",
+     "returnFlyingTime": "0410",
+     "returnTime": "19000101014500",
+     "returnArriveTime": "19000101075500",
+     "returnFlight": "VJ960",
+     "returnFlightName": "비엣젯항공",
+     "returnNextDay": "0",
+     "returnPlaceStart": "HAN",
+     "returnPlaceStartName": "하노이",
+     "returnPlaceEnd": "ICN",
+     "returnPlaceEndName": "인천",
+     "returnDepartDate": "20261212000000",
+     "returnArrivalDate": "20261212000000",
+     "returnOriginArrivalDate": "20261212000000",
+     "startDate": "20261208000000",
+     "endDate": "20261212000000",
+     "departTypeId": 1,
+     "departDestinationLayoverDate": "20261208000000",
+     "returnArrivalLayoverDate": "20261212000000"
+    }
+   ],
+   "meetingImages": [
+    {
+     "id": "36815",
+     "image": "/imagecontentfile/c26c8aad-452d-4129-8f5c-98ee2a8da462.jpg",
+     "note": null,
+     "title": "인천공항_제1여객터미널_N",
+     "sort": "0"
+    }
+   ],
+   "scheduleMeal": [
+    {
+     "day": 1,
+     "breakfastType": 16,
+     "breakfast": "없음",
+     "lunchType": 17,
+     "dinnerType": 17,
+     "dinner": "해물순두부"
+    },
+    {
+     "day": 2,
+     "breakfastType": 2,
+     "breakfast": "호텔식",
+     "lunchType": 17,
+     "lunch": "옌뜨정식",
+     "dinnerType": 17,
+     "dinner": "샤브샤브"
+    },
+    {
+     "day": 3,
+     "breakfastType": 2,
+     "breakfast": "호텔식",
+     "lunchType": 17,
+     "lunch": "선상식+씨푸드",
+     "dinnerType": 17,
+     "dinner": "삼겹살"
+    },
+    {
+     "day": 4,
+     "breakfastType": 2,
+     "breakfast": "호텔식",
+     "lunchType": 17,
+     "lunch": "분짜정식",
+     "dinnerType": 17,
+     "dinner": "제육쌈밥"
+    },
+    {
+     "day": 5,
+     "breakfastType": 16,
+     "breakfast": "없음",
+     "lunchType": 16,
+     "lunch": "없음",
+     "dinnerType": 16,
+     "dinner": "없음"
+    }
+   ],
+   "meeting": {
+    "masterId": 37177,
+    "contentsId": 15214,
+    "productId": 4324956,
+    "nameKo": "인천국제공항 제1여객터미널 3층 N카운터 27-28번 여행이지 미팅테이블 앞(미팅 담당자 연락처: 000-0000-0000) ",
+    "departportId": 1,
+    "departportType": "airport",
+    "departportCode": "ICN",
+    "departportName": "인천",
+    "terminal": "1",
+    "id": 15214,
+    "meetingCode": "MTGMP00243",
+    "description": "미팅시간 : 출발 3시간 전 / 출발 전 개별안내 드립니다.\n장소 : 인천국제공항 제1터미널 3층 N카운터 [교원투어] 미팅테이블 앞"
+   }
+  },
+  "reservation": {
+   "reservation": {
+    "type": 5,
+    "beforeTourInfo": "■ 인터넷 예약은 항공 실시간으로 인해 담당자 통화 후 실 예약 전환되며, 보여지는 좌석 수와 다를수 있습니다.\n\n■ 해당 상품은 동일 일정 타여행사, 타항공을 이용하시는 고객님들과 함께 행사가 진행될 수 있습니다.\n\n■ 해당 상품은 단체관광을 목적으로 하는 고객을 위한 상품으로, 단체관광을 목적으로 하는 여행자에 한해 예약이 가능하며, 관광에 참여하지 않고 개별적인 활동(친지방문 등)을 원하시는 분들은 자유여행 상품으로 예약 해 주시기 바랍니다.\n\n■ 해당 상품은 단체 항공권을 이용하는 상품으로, 출발편 미탑승 시 귀국편은 자동 취소되며 미 사용 항공권은 환불되지 않습니다.\n\n■ 공항수속 안내 사항\n기내 좌석배정은 공항 탑승수속시 배정되는 사항입니다.\n단체항공권 이용시 출발전 사전 좌석배정은 불가합니다. 여유있는 공항수속을 부탁드립니다.\n\n■ 기내 액체류 반입 제한 안내 (귀국 공항 공통사항)\n① 100ml 를 초과하는 액체류의 경우 기내반입이 불가능합니다. (부치는 수화물로 가능)\n② 100ml 이하의 액체류는 합계 1리터까지 투명한 지퍼백(최대 20cm X 20cm)에 담아 기내로 들고 가실 수 있습니다.\n\n■ 해외여행자보험 안내\n① 현지 병원 이용시 진단서,치료 영수증을 꼭 챙겨오셔야만 보험처리 가능\n② 도난 사고시 현지경찰서의 확인서(폴리스리포트)가 있어야만 보험처리 가능 (분실시에는 보험처리불가능)\n\n■ 베트남 입국시 안내사항\n여행객들이 주재국의 휴대담배 통과 및 절차 등을 제대로 숙지하지 못하고 필요이상의 면세품을 반입함으로써 벌금을 부과하는 경우가 종종 있습니다.\n휴대품 통관 면세범위 : 1인 담배 1보루, 양주1병 (초과시 꼭 세관신고를 해야 합니다.)\n베트남은 모든 전자담배의 반입, 소지, 사용 등을 금지하고 있는 국가입니다.(베트남 내 반입 시 벌금이 부과될 수 있으니 반드시 확인 부탁드립니다.)\n\n■ 베트남 알고가기\n① 시차 : 우리나라보다 2시간 느립니다.\n② 날씨 : 11월~5월 건기, 6월~10월 우기\n우기라도 장마처럼 비가 계속 오는것이 아니라 짧은 집중호우 스콜이 한 두차례 지나가는 정도입니다.\n③ 전압 : 220V, 50HZ\n④ 화폐 : 베트남 1000동(VND) = 약 55원\n현지에서 대부분 달러로 사용하므로, US달러로 환전하는 것이 좋습니다.\n\n■ 베트남 소아 동행시 유의사항\n베트남 출입국 관리법(제 21조 제2항) 만 14세 미만 어린이가 부모, 보호자, 위임된 사람 없이 입국 하는 경우 입국을 금지 할 수 있도록 규정하고있습니다.\n만 14세 이하 소아동행시 담당자에게 꼭! 알려주시기 바랍니다.\n① 부모(부 또는 모)가 14세 이하 소아 동반 시 필요 서류\n- 영문 가족관계증명서 1부\n② 부모 미동반 시 (제 3자가 소아 동반 시)\n- 부모로부터 받은 위임장 (베트남어 또는 영어 번역 후 공증) 1부\n- 위임장 안에는 미성년자의 부모로부터 여행기간 동안 보호자에게 위탁하는 내용 이 반드시 기재되어 있어야 합니다.\n- 영문 가족관계증명서 1부\n※ 위의 서류가 없을 시, 입국 거절 될 수 있습니다.\n※ 공증은 공증 사무실에서 개별로 진행하셔야 하며 별도의 비용이 발생됩니다.",
+    "backAccountInfo": "- 가상계좌 발송해드립니다.\r\n- 카드결제 희망 시 ARS발송드립니다.\r\n- 기한: 24시간이내",
+    "etcInfo": "-예약시 여권상에 기재된 정확한 영문이름과 생년월일을 입력바랍니다.\r\n-여권만료일은 반드시 6개월 이상 남아 있어야 합니다.\r\n-호텔은 현지사정에 의해 동급의 다른 호텔로 변경될 수 있습니다.",
+    "safetyInfo": "현지 연락처는 출발 당일 공항에서 확정서를 통해 안내드립니다."
+   }
+  },
+  "optShop": {
+   "insurance": {
+    "protectionInfoHtml": "&lt;h3 style=&quot;margin:0 0 16px;font-size:18px&quot;&gt;2026년 기본플랜&lt;/h3&gt;&lt;div style=&quot;overflow-x:auto&quot;&gt;&lt;table style=&quot;width:100%;border-collapse:collapse&quot;&gt;&lt;thead&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px&quot;&gt;보장내역&lt;/th&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px&quot;&gt;만 0~14세&lt;/th&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px&quot;&gt;만 15~69세&lt;/th&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px&quot;&gt;만 70~79세&lt;/th&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px&quot;&gt;만 80~89세&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;사망&lt;br&gt;&lt;small&gt;Death due to Injury&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;-&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;100000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;100000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;100000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;후유장해&lt;br&gt;&lt;small&gt;Permanent Disability due to Injury&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;100000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;-&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;-&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;-&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;해외상해의료실비(해외치료)&lt;br&gt;&lt;small&gt;Overseas Injury Medical Expenses (Treatment Abroad)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;(해외여행)상해급여 국내의료비&lt;br&gt;&lt;small&gt;Injury Covered Medical Expenses in Korea (Overseas Travel)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;(해외여행)상해 중증비급여 국내의료비&lt;br&gt;&lt;small&gt;Injury Severe Non-covered Medical Expenses in Korea (Overseas Travel)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;(해외여행)상해 비중증비급여 국내의료비&lt;br&gt;&lt;small&gt;Injury Non-severe Non-covered Medical Expenses in Korea (Overseas Travel)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;해외질병의료실비(해외치료)&lt;br&gt;&lt;small&gt;Overseas Illness Medical Expenses (Treatment Abroad)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;(해외여행)질병급여 국내의료비&lt;br&gt;&lt;small&gt;Illness Covered Medical Expenses in Korea (Overseas Travel)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;(해외여행)질병 중증비급여 국내의료비&lt;br&gt;&lt;small&gt;Illness Severe Non-covered Medical Expenses in Korea (Overseas Travel)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;(해외여행)질병 비중증비급여 국내의료비&lt;br&gt;&lt;small&gt;Illness Non-severe Non-covered Medical Expenses in Korea (Overseas Travel)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;질병사망 및 80%이상 고도후유장해&lt;br&gt;&lt;small&gt;Death due to Illness and Permanent Disability of 80% or More&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;(해외여행)3대비급여 국내의료비&lt;br&gt;&lt;small&gt;Three Major Non-covered Medical Expenses in Korea (Overseas Travel)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;3500000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;3500000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;3500000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;3500000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;(해외여행)비중증자기공명 국내의료비&lt;br&gt;&lt;small&gt;Non-severe MRI Medical Expenses in Korea (Overseas Travel)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;배상책임(자기부담금 1만원)&lt;br&gt;&lt;small&gt;Personal Liability (Deductible KRW 10,000)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;휴대품(자기부담금 1만원)&lt;br&gt;&lt;small&gt;Personal Belongings (Deductible KRW 10,000)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;500000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;500000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;500000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;500000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;중대사고 구조송환비용(특별비용)&lt;br&gt;&lt;small&gt;Emergency Rescue &amp;amp; Repatriation Expenses for Serious Accidents (Special Expenses)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;항공기납치&lt;br&gt;&lt;small&gt;Aircraft Hijacking&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;70000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;70000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;70000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;70000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;여권분실 재발급비용 (실비)&lt;br&gt;&lt;small&gt;Passport Reissuance Expenses (Actual Cost)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;50000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;50000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;50000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;50000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;항공기 및 수하물 지연비용&lt;br&gt;&lt;small&gt;Flight &amp;amp; Baggage Delay Expenses&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;200000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;200000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;200000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;200000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;해외여행중 중단사고발생 추가비용&lt;br&gt;&lt;small&gt;Additional Expenses due to Trip Interruption during Overseas Travel&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;200000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;200000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;200000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;200000&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;",
+    "structured": true
+   },
+   "evtType": [
+    {
+     "productId": 4324956,
+     "etc": {
+      "shopping_list": [
+       {
+        "item": "침향",
+        "location": "침향샵",
+        "time": "1시간",
+        "cancel": "조건부가능(15일이내)"
+       },
+       {
+        "item": "커피",
+        "location": "커피샵",
+        "time": "1시간",
+        "cancel": "조건부가능(15일이내)"
+       },
+       {
+        "item": "잡화",
+        "location": "잡화점",
+        "time": "1시간",
+        "cancel": "조건부가능(15일이내)"
+       }
+      ]
+     },
+     "typeName": "쇼핑정보",
+     "id": 41963277,
+     "type": 8
+    }
+   ],
+   "etcTour": []
+  }
+ }
+}

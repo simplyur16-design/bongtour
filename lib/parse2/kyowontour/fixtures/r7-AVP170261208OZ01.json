@@ -1,0 +1,818 @@
+{
+ "tourCode": "AVP170261208OZ01",
+ "_note": "교원 r7 저장 원문(2026-12-07)에서 탭 4개 전체 + 상세 HTML 중 예약현황·가격표 발췌. tel·사진 칸 제거. 공급사 사진 주소 없음.",
+ "detailHtmlExcerpt": "<dl class=\"view-reserve\">\n                        <dt class=\"label\">예약현황</dt>\n                        <dd class=\"cont\">\n\t\t\t\t\t\t\t<span class=\"txt\">예약<em class=\"color-point-red\">\n\t\t\t\t\t\t\t\t0</em>명(\n\t\t\t\t\t\t\t\t\n                                        마감\n                                    \n\t\t\t\t\t\t\t\t/ 최소 출발인원 <em class=\"color-point-4\">4</em>명)\n\t\t\t\t\t\t\t</span>\n                            <div class=\"manager-info\">\n                                <button type=\"button\" class=\"btn-info\" data-toggle=\"modal\" data-target=\"#popup-df-manager\">담당자 정보</button>\n                            </div>\n                        </dd>\n                    </dl><!-- //item-info_reserve -->\n                    <div class=\"view-review\"><!-- 20220324 : 고객평가 삭제 -->\n                        <dl>\n                            <dt class=\"label\">여행후기</dt>\n                            <dd><a href=\"/tourInfo/reviewList?masterCode=AVP170\">2</a></dd>\n                        </dl>\n                    </div\n<div class=\"cell age-1\">\n                            <div class=\"tit\">성인(만 12세 이상)</div>\n                            <div class=\"cont\">\n                                <strong class=\"won\">3,990,000<em>원</em></strong>\n                                <p>\n                                    \n                                            유류할증료 포함<br>\n                                        \n                                            제세공과금 포함<br>\n                                        </p>\n                            </div>\n                        </div><!-- //cell -->\n                        <div class=\"cell age-2\">\n                            <div class=\"tit\">\n                                <div class=\"tooltip\">\n                                    <span>아동(만 12세 미만)</span>\n                                    <div class=\"view\">\n                                        <button type=\"button\" class=\"btn-q\">정보보기</button>\n                                        <div class=\"tooltip-area\">\n                                            2014.12.09    ~    2024.12.08</div>\n                                    </div>\n                                </div><!-- // tooltip-->\n                            </div>\n                            <div class=\"cont\">\n                                <strong class=\"won\">\n                                    3,990,000<em>원</em></strong>\n                                <p>\n                                    \n                                            유류할증료 포함<br>\n                                        \n                                            제세공과금 포함<br>\n                                        </p>\n                            </div>\n                        </div><!-- //cell -->\n                        <div class=\"cell age-3\">\n                            <div class=\"tit\">\n                                <div class=\"tooltip\">\n                                    <span>유아(24개월 미만)</span>\n                                    <div class=\"view\">\n                                        <button type=\"button\" class=\"btn-q\">정보보기</button>\n                                        <div class=\"tooltip-area\">\n                                            2024.12.09    ~    2026.12.08</div>\n                                    </div>\n                                </div><!-- // tooltip-->\n                            </div>\n                            <div class=\"cont\">\n                                <strong class=\"won\">\n                                    150,000<em>원</em></strong>\n                                <p>\n                                    \n                                            유류할증료 포함<br>\n                                        \n                                            제세공과금 포함<br>\n                                        </p>\n                            </div>\n                        </div><!-- //cell -->\n                    </div><!-- //tb-tb-price -->\n                    <p class=\"txt\">- 유류할증료, 제세공과금은 유가와 환율에 따라 변동될 수 있습니다.</p>\n                    <p class=\"txt\">- 아동/유아 요금은 항공사·현지 규정에 따라 변동될 수 있습니다.</p>\n                </div><!-- // item-price -->\n                    <div id=\"downlo",
+ "tabs": {
+  "core": {
+   "evtType": [
+    {
+     "etc3": "예약시 라이프캐시 사용 가능하며, 잔금 결제는 출발 약 3주전 안내 드립니다.\n- 예약 후 일주일내 여권정보 발송 부탁드립니다. (준비 어려운 경우 정확한 영문이름+생년월일+성별 발송)\n※ 여권 발송하실 문자 전용번호 : 1666-3729\n※ 문자 발송시 예약자분 핸드폰번호로 전달 부탁드립니다. 다른 번호일 경우 확인이 불가할 수 있습니다.",
+     "productId": 3601988,
+     "typeName": "예약안내사항",
+     "id": 40314576,
+     "type": 5,
+     "etc5": "현지 연락처는 출발 당일 공항에서 확정서를 통해 안내드립니다.",
+     "etc4": "(1) 여행준비물\n- 여권 : 출발일 기준 만료일이 6개월 이상 남아있어야 합니다.\n- 복장 : 반팔, 반바지, 편한신발(운동화), 얇은긴팔, 가디건 등\n- 세면도구 : 샴푸, 린스, 칫솔, 치약, 면도기, 바디워시 등 휴대용 세면도구 준비 부탁드립니다.\n- 필수도구 : 우산, 선글라스, 선크림, 모자, 실내용슬리퍼 등 준비 부탁드립니다.\n- 전압 : 220V 한국과 동일합니다.\n- 비상약 : 소화제, 감기약, 멀미약, 지사제 등\n- 환전 : 미국달러(US $), 평균 환전금액은 약 $200입니다.(한국화폐 사용불가)\n\n(2) 시차 : 한국보다 2시간 느립니다.\n\n(3) 기후 : 건기 3월~9월 우리나라 여름날씨 약 26℃~34℃, 우기 10월~2월 우리나라 초가을 날씨 약 22℃~28℃"
+    },
+    {
+     "productId": 3601988,
+     "etc": "※ 특별약관일 경우, 표준약관보다 높은 수수료가 부과되며, 별도의 동의절차를 거치게 되오니 취소수수료 부과기준을 반드시 확인 해주십시오.\n공정거래위원회 소비자분쟁 해결기준과 별도로 진행되는 규정으로 하단 환불 규정은 당사 해외여행 표준약관보다 우선 적용되는 특약규정입니다. 예약 취소 시 해외여행 약관 제5조(특약)에 의한 자체 특별약관이 적용됨을 양지하여 주시기 바랍니다.\n\n(1) 여행자의 여행계약 해제 요청이 있는 경우 / 특별약관적용\n- 출발 30일전까지 취소 시 100% 환불\n- 출발 29~21일전까지 취소시 전체 여행경비의 30% 배상\n- 출발 20~11일전까지 취소시 전체 여행경비의 50% 배상\n- 출발 10~당일취소시 전체 여행경비의 100% 배상\n\n(2) 항공 규정(선발권포함)\n- 발권 후 취소시 : 100,000원~150,000원/인 부과 (항공사별 상이, 명단변경불가(EX.홍길동-&gt;김장군)\n- 발권 후 취소하는 고객님은 출발일이 한달 이상 남더라도 항공취소패널티 100,000원~150,000원 발생\n- 항공권 발권 후 예약 변경이나 재발행(영문변경)으로 인하여 발생되는 비용은 항공사 규정에 따르며 본인부담입니다.\n- 전세기 및 일부 특가 항공권은 예약확정 또는 발권 후 취소시 100% 비용이 부과됩니다.\n- 항공은 항공편의 취소, 지연, 기종 변경 등의 부득이한 사유로 예고없이 변경될 수 있습니다.\n\n※ 행사 진행 중 천재지변 및 불가피한 상황으로 소요되는 비용은 고객님께서 부담하셔야 합니다.\n\n※ 본 예약상품은 계약금 지불 시점부터 계약이 체결되며, 계약 해제 요청 시 귀책사유에 따라 취소수수료가 부과됩니다. 취소수수료부과 기준은 (국외표준약관/특별약관)에 따릅니다.\n\n※ 취소위약금 증빙 제공 및 차액환급\n고객은 계약취소와 관련하여 취소수수료(여행사 인건비 포함) 부과내역에 대한 구체적인 증빙과 설명을 여행사에 요구할 수 있으며, 여행사는 관련 설명과 증빙을 제시하고 취소수수료 규정과 차액이 있는경우 환급합니다.\n(단, 취소수수료의 합이 총 여행경비의 10%를 초과하지 않는 경우 증빙을 제시하지 않습니다.)\n\n※ 최저출발인원 미 충족 시 계약해제\n본 여행상품의 최소출발인원 기준은 8명이며, 미충족 시 여행표준약관 제9조에 따라 여행사는 여행출발 7일전까지 여행계약을 일방적으로 해제하고 소비자에게 통보할 수 있습니다.\nㆍ가. 여행개시 7일전까지 통지시 : 계약금환급\nㆍ나. 여행개시 1일전까지 통지시 : 여행요금의 30% 배상\nㆍ다. 여행개시 당일 통지시 : 여행요금의 50% 배상\n\n※ 취소요청 적용 기준은 평일 업무시간 월~금요일 09:00~18:00까지이며, 주말 혹은 공휴일 취소는 월요일 혹은 익일평일 취소로 적용됩니다.\n※ 여행자의 중대한 질병이나 부상, 3촌 이내 가족의 사망, 천재지변으로 인한 계약 해지 시에도 교통편 및 숙소 등의 취소위약금이 부과될 수 있습니다.",
+     "typeName": "여행약관",
+     "id": 40314577,
+     "type": 3,
+     "etcFlag": 2
+    },
+    {
+     "productId": 3601988,
+     "etc": {
+      "shopping_list": [
+       {
+        "item": "노니",
+        "location": "노니샵",
+        "time": "약1시간~2시간",
+        "cancel": "환불여부 조건부가능(15일이내)"
+       },
+       {
+        "item": "커피",
+        "location": "커피샵",
+        "time": "약1시간~2시간",
+        "cancel": "환불여부 조건부가능(15일이내)"
+       },
+       {
+        "item": "잡화",
+        "location": "잡화샵",
+        "time": "약1시간~2시간",
+        "cancel": "환불여부 조건부가능(15일이내)"
+       }
+      ]
+     },
+     "typeName": "쇼핑정보",
+     "id": 40314578,
+     "type": 8
+    },
+    {
+     "productId": 3601988,
+     "etc": "해외 여행자보험(최대1억원/KB손해보험)\n※ 한국국적이 아닌 고객님은 개별적으로 가입하셔야 합니다.",
+     "typeName": "보험",
+     "id": 40314580,
+     "type": 1,
+     "etcFlag": 1
+    },
+    {
+     "etc3": [
+      {
+       "tag": "왕복항공권",
+       "val": "I1",
+       "remark": ""
+      },
+      {
+       "tag": "TAX",
+       "val": "I20",
+       "remark": ""
+      },
+      {
+       "tag": "유류할증료",
+       "val": "I3",
+       "remark": ""
+      },
+      {
+       "tag": "일정표상의 숙박",
+       "val": "I5",
+       "remark": "2인1실 기준으로 룸타입 및 층수는 랜덤배정입니다."
+      },
+      {
+       "tag": "일정표상의 식사",
+       "val": "I6",
+       "remark": ""
+      },
+      {
+       "tag": "일정표상의 관광지 입장료",
+       "val": "I7",
+       "remark": ""
+      },
+      {
+       "tag": "가이드/기사 경비",
+       "val": "I10",
+       "remark": "[라이프 전환 고객 특전] 가이드/기사경비 $50 포함"
+      },
+      {
+       "tag": "전용차량",
+       "val": "I9",
+       "remark": ""
+      },
+      {
+       "tag": "여행자 보험",
+       "val": "I8",
+       "remark": "KB손해보험 ※ 한국국적이 아닌 고객님은 개별적으로 가입하셔야 합니다."
+      }
+     ],
+     "etcFlag5": 1,
+     "etcFlag2": 0,
+     "productId": 3601988,
+     "etc": "가이드 연락처는 출발 2~3일 전 개별적으로 문자 안내 드립니다.",
+     "typeName": "포함/불포함",
+     "id": 40314582,
+     "type": 2,
+     "etcFlag": 1,
+     "etc5": "오전 반나절 자유일정이 포함되어 있습니다.",
+     "etc4": [
+      {
+       "tag": "싱글룸 사용료",
+       "val": "I11",
+       "remark": "3박 20만원 (3인시 2인실에 간이침대 추가, 비용없음)"
+      },
+      {
+       "tag": "성수기 서차지",
+       "val": "I17",
+       "remark": "25'4/7, 4/30,5/1, 9/1,2, 26'1/1 : 3만원(룸당/박당) 발생 / 써차지 기간 및 금액은 변동될 수 있으며, 잔금결제시 안내드립니다."
+      },
+      {
+       "tag": "기타경비",
+       "val": "E1",
+       "remark": "매너팁(USD)은 자율적 선택사항으로 지불여부에 따른 불이익은 없습니다."
+      }
+     ]
+    }
+   ],
+   "videoInfo": null,
+   "banner": [
+    {
+     "bannerSeq": 3907,
+     "bannerNm": "베트남 전자입국신고서 ",
+     "mainWords": "베트남 전자입국신고서 작성 (PAI) 안내",
+     "mainWordsEtc": "베트남 입국하는 외국인이 대상이며",
+     "cndcyWords": "사전 전자 신고를 필수로 작성하셔야 합니다.",
+     "dspyGbCode": "DS0603",
+     "dspyGbCodeName": "상세",
+     "srmBannerExpsrLcCode": "DS0103",
+     "srmBannerExpsrLcCodeName": "PC+모바일",
+     "fileId": "/202607/20260701103048681igbrhmqxcmmpmbz.jpg",
+     "linkUrl": "/customer/noticeView?bbsDetailSeq=5144"
+    }
+   ],
+   "point": [
+    {
+     "productId": 3601988,
+     "type": 6,
+     "typeName": "기타",
+     "refId": 7079,
+     "nameKo": "*라이프회원혜택*",
+     "descriptionShort": "5성 리조트 숙박"
+    },
+    {
+     "productId": 3601988,
+     "type": 6,
+     "typeName": "기타",
+     "refId": 7080,
+     "nameKo": "*라이프회원혜택*",
+     "descriptionShort": "노팁/노옵션"
+    },
+    {
+     "productId": 3601988,
+     "type": 1,
+     "typeName": "숙박",
+     "refId": 16577,
+     "nameKo": "더 펄 호이안 리조트",
+     "descriptionShort": "또는 동급(슈페리어룸)",
+     "remark": "또는 동급"
+    },
+    {
+     "productId": 3601988,
+     "type": 3,
+     "typeName": "관광지",
+     "refId": 8357,
+     "nameKo": "바나산국립공원+골든브릿지",
+     "descriptionShort": "바나산은 고산지대에 위치하고 있기 때문에 다낭보다 약 10~15도 정도 낮고, 날씨가 시원하거나 추울 수 있습니다. 기온이 낮을 때 입을 수 있는 가벼운 자켓을 준비하는 것이 좋습니다."
+    },
+    {
+     "productId": 3601988,
+     "type": 3,
+     "typeName": "관광지",
+     "refId": 8362,
+     "nameKo": "호이안 구시가지",
+     "descriptionShort": "유네스코 세계문화유산으로도 등록되어 있는 호이안은 15세기부터 19세기까지 번성한 국제 무역 도시로, 다양한 문화가 융합되었던 중요한 항구였습니다. 그 덕분에 오늘날까지도 다채로운 문화적 영향을 받은 건축물과 거리 풍경을 볼 수 있습니다."
+    },
+    {
+     "productId": 3601988,
+     "type": 3,
+     "typeName": "관광지",
+     "refId": 9964,
+     "nameKo": "마블마운틴",
+     "descriptionShort": "산 전체가 석회암으로 이루어진 다낭의 대표적인 관광명소"
+    },
+    {
+     "productId": 3601988,
+     "type": 3,
+     "typeName": "관광지",
+     "refId": 9969,
+     "nameKo": "투본강",
+     "descriptionShort": "베트남 중부 다낭 인근을 흐르는 주요한 강"
+    },
+    {
+     "productId": 3601988,
+     "type": 3,
+     "typeName": "관광지",
+     "refId": 9970,
+     "nameKo": "다낭 대성당",
+     "descriptionShort": "다낭 시내의 중심에 위치해 있는 핑크 대성당 "
+    }
+   ]
+  },
+  "schedule": {
+   "iuggageInfo": {
+    "hydcmpSeq": 3,
+    "routeCode": "DP0201",
+    "routeName": "국제선",
+    "airmanCode": "DP0166",
+    "airmanName": "KE",
+    "airmanNm": "대한항공",
+    "freeHydcmpPermQy": "일반석 : 크기 : 3면의 합 158cm 이내, 23kg이하(1개)-미주/브라질 제외, 23kg이하(2개)-미주   ",
+    "inflgtTkinPermSize": "인당 10kg / 삼변의 합 115cm 이내, 표준규격 : 가로 40cm * 세로 55cm * 높이 20cm",
+    "goCd": "01",
+    "preferredAirline": "KE",
+    "preferredAirlinePath": null
+   },
+   "schedule": [
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 1,
+     "step": 1,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 1,
+     "duration": 0,
+     "etc1": "대항공 예약 절차 안내",
+     "nameKo": "대항공 예약 절차 안내",
+     "description": "대한항공 이용상품은 실시간 특가항공권 이용조건으로 예약이후 좌석 가능여부를 실시간으로 확인해드립니다.\n실시간 좌석 현황에 따라 추가요금 발생될 수 있으며, 실시간 특가항공권은 예약후 2~3일이내로 발권해야 합니다.\n단, 패키지 최소출발인원 모집이 안된 경우 항공권 발권이 불가하며, 최소출발인원 모집 대기후 추후 발권시 추가요금이 발생할 수 있습니다."
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 1,
+     "step": 2,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 2,
+     "duration": 0,
+     "etc1": "인천 국제공항 출발",
+     "nameKo": "인천 국제공항 출발",
+     "description": "●베트남 입국시 면세한도 $400\n담배는 1인당 한보루/양주는 한병까지만 가능합니다. (1명이 담배 2보루 구매 후 입국시 걸리면 벌금 부과)\n\n★베트남 입국시 전자담배 반입 불가로 입국 규정 변경된 점 참고 부탁드립니다.★"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 1,
+     "step": 3,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 3,
+     "duration": 0,
+     "etc1": "다낭 국제공항 도착",
+     "nameKo": "다낭 국제공항 도착",
+     "description": "- 도착 후 &rarr; 입국심사(여권) &rarr; 수하물 찾기 &rarr; 세관통과 &rarr; 가이드 미팅\n- 교원투어-여행이지 미팅 보드를 찾아주세요"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 1,
+     "step": 4,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 4,
+     "duration": 0,
+     "etc1": "가이드 미팅 후 호텔 투숙 및 휴식",
+     "nameKo": "가이드 미팅 후 호텔 투숙 및 휴식"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 1,
+     "step": 5,
+     "typeId": 2,
+     "type": "호텔",
+     "typeIdx": 1,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 33129,
+     "contentType": 1,
+     "contentDetailId": 16577,
+     "nameKo": "더 펄 호이안 리조트",
+     "descriptionShort": "또는 동급(슈페리어룸)",
+     "homepage": "https://thepearlhoian.vn/kr",
+     "contents": "[&quot;&quot;]",
+     "contents2": "[&quot;&quot;]",
+     "address": "An Bang Beach, Cam An Ward, Hoi An City, Quang Nam Province, Viet Nam 560000",
+     "star": 5,
+     "description": "더 펄 호이안 리조트는 호이안 올드타운에서 4.5킬로미터 내에 5성급의 숙박 시설입니다. 전체 368실의 세련된 객실에는 모던한 시설이 갖춰져 있습니다. \n해변가 지역에 위치하며, 호텔에서 450미터 내에 해변가가 있습니다.\n료 셔틀 버스 서비스, 24시간 룸 서비스, 객실 정리 서비스 및 환전소, 흡연 구역, 엘리베이터 제공됩니다. (수영장 이용시간 06:30 ~ 19:30)"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 2,
+     "step": 1,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 1,
+     "duration": 0,
+     "etc1": "호텔 조식 후 오전 자유시간 (오전 11시경 가이드 미팅)",
+     "nameKo": "호텔 조식 후 오전 자유시간 (오전 11시경 가이드 미팅)"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 2,
+     "step": 2,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 2,
+     "duration": 0,
+     "etc1": "중식 후 유네스코 세계 문화유산 호이안으로 이동",
+     "nameKo": "중식 후 유네스코 세계 문화유산 호이안으로 이동"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 2,
+     "step": 3,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 3,
+     "duration": 0,
+     "etc1": "흔들흔들 바구니배 체험 (팁별도)",
+     "nameKo": "흔들흔들 바구니배 체험 (팁별도)"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 2,
+     "step": 4,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 1,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 15206,
+     "contentType": 3,
+     "contentDetailId": 9969,
+     "nameKo": "투본강",
+     "descriptionShort": "베트남 중부 다낭 인근을 흐르는 주요한 강",
+     "description": "투본강은 베트남 중부 다낭 인근을 흐르는 주요한 강으로 자연과 문화를 함께 즐길 수 있는 중요한 관광지이며, 강을 따라 펼쳐진 경치와 생태 환경은 관광객들에게 평화롭고 아름다운 경험을 선사합니다.\n아름다운 목선을 타고 투본강을 가로질러 호이안 구시가지 올드타운으로 이동해보세요!"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 2,
+     "step": 5,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 2,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 57931,
+     "contentType": 3,
+     "contentDetailId": 37943,
+     "nameKo": "호이안 구시가지",
+     "descriptionShort": "유네스코 세계문화유산으로도 등록되어 있는 호이안은 15세기부터 19세기까지 번성한 국제 무역 도시로, 다양한 문화가 융합되었던 중요한 항구였습니다. 그 덕분에 오늘날까지도 다채로운 문화적 영향을 받은 건축물과 거리 풍경을 볼 수 있습니다.",
+     "description": "① 풍흥의집 - 전통적인 베트남 가옥으로, 호이안의 역사와 문화가 잘 보존되어 있는 대표적인 건축물\n② 내원교 - 일본 다리라고도 불리며 중요한 역사적 상징물로 매우 인기 있는 명소\n③ 떤키의 집 - 호이안 구시가지의 문화유산을 대표하는 중요한 건축물\n④ 광조회관 - 호이안의 역사적인 중국 공동체와 깊은 관련이 있는 중국식 사원"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 2,
+     "step": 6,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 4,
+     "duration": 0,
+     "etc1": "호이안 하이라이트! 야경투어+소원등+씨클로 탑승",
+     "nameKo": "호이안 하이라이트! 야경투어+소원등+씨클로 탑승"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 2,
+     "step": 7,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 5,
+     "duration": 0,
+     "etc1": "석식 후 호텔 투숙 및 휴식",
+     "nameKo": "석식 후 호텔 투숙 및 휴식"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 2,
+     "step": 8,
+     "typeId": 2,
+     "type": "호텔",
+     "typeIdx": 1,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 33129,
+     "contentType": 1,
+     "contentDetailId": 16577,
+     "nameKo": "더 펄 호이안 리조트",
+     "descriptionShort": "또는 동급(슈페리어룸)",
+     "homepage": "https://thepearlhoian.vn/kr",
+     "contents": "[&quot;&quot;]",
+     "contents2": "[&quot;&quot;]",
+     "address": "An Bang Beach, Cam An Ward, Hoi An City, Quang Nam Province, Viet Nam 560000",
+     "star": 5,
+     "description": "더 펄 호이안 리조트는 호이안 올드타운에서 4.5킬로미터 내에 5성급의 숙박 시설입니다. 전체 368실의 세련된 객실에는 모던한 시설이 갖춰져 있습니다. \n해변가 지역에 위치하며, 호텔에서 450미터 내에 해변가가 있습니다.\n료 셔틀 버스 서비스, 24시간 룸 서비스, 객실 정리 서비스 및 환전소, 흡연 구역, 엘리베이터 제공됩니다. (수영장 이용시간 06:30 ~ 19:30)"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 3,
+     "step": 1,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 1,
+     "duration": 0,
+     "etc1": "호텔 조식 후 오전 자유시간 (호텔 부대시설 이용 및 휴식)",
+     "nameKo": "호텔 조식 후 오전 자유시간 (호텔 부대시설 이용 및 휴식)"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 3,
+     "step": 2,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 1,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 15177,
+     "contentType": 3,
+     "contentDetailId": 9964,
+     "nameKo": "마블마운틴",
+     "descriptionShort": "산 전체가 석회암으로 이루어진 다낭의 대표적인 관광명소",
+     "description": "다낭 마블마운틴(오행산)은 베트남 다낭에 위치한 유명한 관광 명소로, 베트남의 역사와 문화, 자연을 동시에 경험할 수 있는 멋진 여행지이며, 많은 관광객들이 이곳을 방문합니다.\n마블마운틴은 다섯개의 석회암 산으로 이루어져 있으며, 동굴과 사원, 다낭 시내와 바다를 한눈에 볼수있는 파노라마 뷰, 경치와 더불어 등산과 탐방을 즐길 수 있습니다."
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 3,
+     "step": 3,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 2,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 32150,
+     "contentType": 3,
+     "contentDetailId": 19960,
+     "nameKo": "전신마사지 90분 (매너팁별도/아동제외)",
+     "descriptionShort": "여행 동안 긴 이동, 새로운 환경에 적응, 많은 활동으로 인해 몸에 쌓인 피로를 풀어주고 몸과 마음을 이완시키는 효과적인 방법입니다. 전신 마사지는 몸의 모든 주요 부위를 다루어 피로를 해소하고, 근육의 긴장을 풀어주며, 여행 후 회복에 큰 도움이 됩니다.",
+     "description": " "
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 3,
+     "step": 4,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 2,
+     "duration": 0,
+     "etc1": "중식 후",
+     "nameKo": "중식 후"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 3,
+     "step": 5,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 3,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 13491,
+     "contentType": 3,
+     "contentDetailId": 8357,
+     "nameKo": "바나산국립공원+골든브릿지",
+     "descriptionShort": "바나산은 고산지대에 위치하고 있기 때문에 다낭보다 약 10~15도 정도 낮고, 날씨가 시원하거나 추울 수 있습니다. 기온이 낮을 때 입을 수 있는 가벼운 자켓을 준비하는 것이 좋습니다.",
+     "description": "세계에서 가장 긴 케이블카를 20~30분정도 타고 산꼭대기로 올라가면 바나산의 아름다운 계곡과 멋진 숲을 볼 수 있습니다. 가장 큰 매력포인트를 꼽자면 전 세계적으로 잘 알려진 독특한 다리 골든브릿지 입니다. 두 거대한 손이 다리를 받쳐주는 모습이 특징으로 많은 관광객들이 찾는 명소입니다."
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 3,
+     "step": 6,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 3,
+     "duration": 0,
+     "etc1": "석식 후 다낭 야시장투어",
+     "nameKo": "석식 후 다낭 야시장투어"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 3,
+     "step": 7,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 4,
+     "duration": 0,
+     "etc1": "호텔 투숙 및 휴식",
+     "nameKo": "호텔 투숙 및 휴식"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 3,
+     "step": 8,
+     "typeId": 2,
+     "type": "호텔",
+     "typeIdx": 1,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 33129,
+     "contentType": 1,
+     "contentDetailId": 16577,
+     "nameKo": "더 펄 호이안 리조트",
+     "descriptionShort": "또는 동급(슈페리어룸)",
+     "homepage": "https://thepearlhoian.vn/kr",
+     "contents": "[&quot;&quot;]",
+     "contents2": "[&quot;&quot;]",
+     "address": "An Bang Beach, Cam An Ward, Hoi An City, Quang Nam Province, Viet Nam 560000",
+     "star": 5,
+     "description": "더 펄 호이안 리조트는 호이안 올드타운에서 4.5킬로미터 내에 5성급의 숙박 시설입니다. 전체 368실의 세련된 객실에는 모던한 시설이 갖춰져 있습니다. \n해변가 지역에 위치하며, 호텔에서 450미터 내에 해변가가 있습니다.\n료 셔틀 버스 서비스, 24시간 룸 서비스, 객실 정리 서비스 및 환전소, 흡연 구역, 엘리베이터 제공됩니다. (수영장 이용시간 06:30 ~ 19:30)"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 4,
+     "step": 1,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 1,
+     "duration": 0,
+     "etc1": "호텔 조식 후 체크아웃",
+     "nameKo": "호텔 조식 후 체크아웃"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 4,
+     "step": 2,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 2,
+     "duration": 0,
+     "etc1": "쇼핑센터(노니/커피/잡화) 3회 방문",
+     "nameKo": "쇼핑센터(노니/커피/잡화) 3회 방문"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 4,
+     "step": 3,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 3,
+     "duration": 0,
+     "etc1": "중식 후 APEC 조각공원 관광",
+     "nameKo": "중식 후 APEC 조각공원 관광"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 4,
+     "step": 4,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 1,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 15207,
+     "contentType": 3,
+     "contentDetailId": 9970,
+     "nameKo": "다낭 대성당",
+     "descriptionShort": "다낭 시내의 중심에 위치해 있는 핑크 대성당 ",
+     "description": " 프랑스 식민 시절에 지어진 프랑스 건축 양식입니다. 성당의 아름다움과 종교적인 분위기를 느낄 수 있으며, 매일 미사가 열리며, 많은 신자들이 이곳에서 예배를 드립니다. 특히 핑크색 외관이 인상적입니다. &quot;핑크 대성당&quot;이라고도 불리며, 다낭 시내에서 쉽게 찾아볼 수 있는 명소입니다. 성당의 독특한 색깔과 건축양식 덕분에 사진을 찍기 좋은 곳이기도 합니다. "
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 4,
+     "step": 5,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 2,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 20014,
+     "contentType": 3,
+     "contentDetailId": 12877,
+     "nameKo": "손짜반도-영흥사(비밀의사원) 관광",
+     "descriptionShort": " 손짜반도에 위치한 비밀의 사원 영흥사",
+     "description": "다낭에서 중요한 불교 사원 중 하나로, 베트남 최대 불상(해수관음상)이 있는 곳으로 유명합니다. 이 불상은 67미터 높이로, 세계에서 가장 큰 불상 중 하나로 꼽힙니다. 손짜반도에 위치하고 있으며, 평화롭고 고요한 분위기 속에서 불교의 정신을 느낄 수 있는 장소입니다. 원에서 내려다보는 경치가 매우 아름다워 사진을 찍기에 아주 좋은 장소입니다."
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 4,
+     "step": 6,
+     "typeId": 4,
+     "type": "관광지",
+     "typeIdx": 3,
+     "duration": 0,
+     "confirmed": 0,
+     "contentsId": 13490,
+     "contentType": 3,
+     "contentDetailId": 8356,
+     "nameKo": "미케비치",
+     "descriptionShort": "세계 6대 해변인 미케비치 해변관광",
+     "description": "미케비치는 베트남에서 가장 유명한 해변 중의 하나입니다. \n20킬로미터에 이르는 백사장이 1970년대 베트남전쟁 당시 미군의 휴양소로 사용되었습니다. 다낭시내에서 5킬로미터 떨어져있고 해변의 길이에비해 개발이 덜된 편이라 조용하고 한적합니다."
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 4,
+     "step": 7,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 4,
+     "duration": 0,
+     "etc1": "석식 후 공항으로 이동",
+     "nameKo": "석식 후 공항으로 이동"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 4,
+     "step": 8,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 5,
+     "duration": 0,
+     "etc1": "다낭 국제공항 출발",
+     "nameKo": "다낭 국제공항 출발"
+    },
+    {
+     "masterId": 17288,
+     "productId": 3601988,
+     "day": 5,
+     "step": 1,
+     "typeId": 7,
+     "type": "직접입력",
+     "typeIdx": 1,
+     "duration": 0,
+     "etc1": "인천 국제공항 도착",
+     "nameKo": "인천 국제공항 도착",
+     "description": "●인천공항 세관에 신고해야 할 사항\n  - 면세 또는 해외 취득가격 $800을 초괴하는 경우\n  - 1인당 면세기준을 초과하여 반입한 주류(합산 2L이하 2병) 및 담배(한보루), 향수(60ml)\n    (단, 19세 미만인 자가 반입하는 주류와 담배는 면세기준에 관계없이 모두 신고)\n  - 판매를 목적으로 반입하는 상용물품\n  - 반입금지 및 제한물품\n  - 출국 시 휴대 반출 신고했다가 재반입하는 물품\n  - 예치물품"
+    }
+   ],
+   "schAir": [
+    {
+     "minPaxCount": 4,
+     "maxPaxCount": 8,
+     "departTotalFlyingTime": "0445",
+     "departTime": "19000101184000",
+     "departArriveTime": "19000101214000",
+     "departFlight": "KE459",
+     "departFlightName": "대한항공",
+     "departNextDay": "0",
+     "departPlaceStart": "ICN",
+     "departPlaceStartName": "인천",
+     "departPlaceEnd": "DAD",
+     "departPlaceEndName": "다낭",
+     "departDate": "20261208000000",
+     "departArrivalDate": "20261208000000",
+     "departDestinationDate": "20261208000000",
+     "returnFlyingTime": "0435",
+     "returnTime": "19000101230000",
+     "returnArriveTime": "19000101052000",
+     "returnFlight": "KE460",
+     "returnFlightName": "대한항공",
+     "returnNextDay": "1",
+     "returnPlaceStart": "DAD",
+     "returnPlaceStartName": "다낭",
+     "returnPlaceEnd": "ICN",
+     "returnPlaceEndName": "인천",
+     "returnDepartDate": "20261211000000",
+     "returnArrivalDate": "20261212000000",
+     "returnOriginArrivalDate": "20261212000000",
+     "startDate": "20261208000000",
+     "endDate": "20261212000000",
+     "departTypeId": 1,
+     "departDestinationLayoverDate": "20261208000000",
+     "returnArrivalLayoverDate": "20261212000000"
+    }
+   ],
+   "meetingImages": [],
+   "scheduleMeal": [
+    {
+     "day": 1,
+     "breakfastType": 16,
+     "breakfast": "없음",
+     "lunchType": 16,
+     "lunch": "없음",
+     "dinnerType": 1,
+     "dinner": "기내식"
+    },
+    {
+     "day": 2,
+     "breakfastType": 2,
+     "breakfast": "호텔식",
+     "lunchType": 17,
+     "lunch": "샤브샤브정식",
+     "dinnerType": 17,
+     "dinner": "호이안가정식"
+    },
+    {
+     "day": 3,
+     "breakfastType": 2,
+     "breakfast": "호텔식",
+     "lunchType": 17,
+     "lunch": "반쎄오정식",
+     "dinnerType": 17,
+     "dinner": "무제한삼겹살"
+    },
+    {
+     "day": 4,
+     "breakfastType": 2,
+     "breakfast": "호텔식",
+     "lunchType": 17,
+     "lunch": "분짜정식",
+     "dinnerType": 17,
+     "dinner": "제육쌈밥"
+    },
+    {
+     "day": 5,
+     "breakfastType": 1,
+     "breakfast": "기내식",
+     "lunchType": 16,
+     "lunch": "없음",
+     "dinnerType": 16,
+     "dinner": "없음"
+    }
+   ],
+   "meeting": {
+    "masterId": 17288,
+    "contentsId": 65685,
+    "productId": 3601988,
+    "nameKo": "인천국제공항 제2여객터미널 3층 A카운터 교원투어 미팅테이블",
+    "departportId": 1,
+    "departportType": "airport",
+    "departportCode": "ICN",
+    "departportName": "인천",
+    "terminal": "인천공항 제2터미널",
+    "id": 65685,
+    "meetingCode": "MTICN00887",
+    "description": "　"
+   }
+  },
+  "reservation": {
+   "reservation": {
+    "type": 5,
+    "beforeTourInfo": "※ 해당상품은 연합상품으로 타 항공사, 타 호텔 또는 타 여행사 손님들과 조인되어 행사진행 될 수 있습니다.\n- 해당상품은 패키지 일정으로 일정 미참여시 패널티가 발생됩니다.\n- 현지 사정으로 호텔/식사 및 도시/관광지 관광 순서 및 포함여부가 달라질 수 있으며, 포함 관광지가 휴관일 경우, 타 관광지로 대체 될 수 있습니다.\n\n(1) 공항수속 안내\n- 기내 좌석배정은 공항 탑승수속시 배정되오니 여유있는 공항수속을 부탁드립니다.\n\n(2) 베트남 출입국 규정 개정\n- 출발일 기준 여권 만료일이 6개월 이상 남아있어야 합니다.\n- 단수여권(긴급여권 포함) 입국불가입니다.\n- 만 14세 미만 입국자의 경우 일행 중 반드시 성인 보호자가 있어야 합니다.\n□ 부모 동반 여행시\n- 만14세 미만 어린이 동반시 영문등본 또는 영문가족관계증명서를 반드시 지참하여야 합니다.\n- 발급 방법 : ① 정부24 또는 대한민국법원 전자가족관계등록시스템 홈페이지(모바일)에서 발급 가능\n                     ② 구청 및 주민센터 방문 발급 가능\n\n□ 부모 미동반 여행시\n- 부모 이외 보호자와 동행하는 만14세 미만 어린이가 베트남 입국시 공증된 위임장 필히 지참하여야 합니다.\n- 준비 방법 : ① 만14세 미만 어린이 부모의 동의서 작성 (자유양식) \n                     ※ 위임장에 &quot;미성년자의 부모로부터 여행기간 동안 위탁한다는 내용&quot;이 필히 기재되어있어야 합니다.\n                     ② 동의서 베트남어 또는 영어 번역 후 공증 (비용 발생되며, 비자업체 통해서 진행하시면 됩니다.)\n                     ③ 만 14세 미만 소아의 영문 가족관계증명서 발급\n                     ④ 모든 서류는 원본으로 필히 지참하여 주셔야 합니다.\n\n(3) 대한민국 이외의 국적인 고객은 비자를 필히 소지하셔야 합니다.(개별준비)",
+    "backAccountInfo": "예약시 라이프캐시 사용 가능하며, 잔금 결제는 출발 약 3주전 안내 드립니다.\n- 예약 후 일주일내 여권정보 발송 부탁드립니다. (준비 어려운 경우 정확한 영문이름+생년월일+성별 발송)\n※ 여권 발송하실 문자 전용번호 : 1666-3729\n※ 문자 발송시 예약자분 핸드폰번호로 전달 부탁드립니다. 다른 번호일 경우 확인이 불가할 수 있습니다.",
+    "etcInfo": "(1) 여행준비물\n- 여권 : 출발일 기준 만료일이 6개월 이상 남아있어야 합니다.\n- 복장 : 반팔, 반바지, 편한신발(운동화), 얇은긴팔, 가디건 등\n- 세면도구 : 샴푸, 린스, 칫솔, 치약, 면도기, 바디워시 등 휴대용 세면도구 준비 부탁드립니다.\n- 필수도구 : 우산, 선글라스, 선크림, 모자, 실내용슬리퍼 등 준비 부탁드립니다.\n- 전압 : 220V 한국과 동일합니다.\n- 비상약 : 소화제, 감기약, 멀미약, 지사제 등\n- 환전 : 미국달러(US $), 평균 환전금액은 약 $200입니다.(한국화폐 사용불가)\n\n(2) 시차 : 한국보다 2시간 느립니다.\n\n(3) 기후 : 건기 3월~9월 우리나라 여름날씨 약 26℃~34℃, 우기 10월~2월 우리나라 초가을 날씨 약 22℃~28℃",
+    "safetyInfo": "현지 연락처는 출발 당일 공항에서 확정서를 통해 안내드립니다."
+   }
+  },
+  "optShop": {
+   "insurance": {
+    "protectionInfoHtml": "&lt;h3 style=&quot;margin:0 0 16px;font-size:18px&quot;&gt;2026년 기본플랜&lt;/h3&gt;&lt;div style=&quot;overflow-x:auto&quot;&gt;&lt;table style=&quot;width:100%;border-collapse:collapse&quot;&gt;&lt;thead&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px&quot;&gt;보장내역&lt;/th&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px&quot;&gt;만 0~14세&lt;/th&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px&quot;&gt;만 15~69세&lt;/th&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px&quot;&gt;만 70~79세&lt;/th&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px&quot;&gt;만 80~89세&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;사망&lt;br&gt;&lt;small&gt;Death due to Injury&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;-&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;100000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;100000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;100000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;후유장해&lt;br&gt;&lt;small&gt;Permanent Disability due to Injury&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;100000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;-&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;-&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;-&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;해외상해의료실비(해외치료)&lt;br&gt;&lt;small&gt;Overseas Injury Medical Expenses (Treatment Abroad)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;(해외여행)상해급여 국내의료비&lt;br&gt;&lt;small&gt;Injury Covered Medical Expenses in Korea (Overseas Travel)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;(해외여행)상해 중증비급여 국내의료비&lt;br&gt;&lt;small&gt;Injury Severe Non-covered Medical Expenses in Korea (Overseas Travel)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;(해외여행)상해 비중증비급여 국내의료비&lt;br&gt;&lt;small&gt;Injury Non-severe Non-covered Medical Expenses in Korea (Overseas Travel)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;해외질병의료실비(해외치료)&lt;br&gt;&lt;small&gt;Overseas Illness Medical Expenses (Treatment Abroad)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;(해외여행)질병급여 국내의료비&lt;br&gt;&lt;small&gt;Illness Covered Medical Expenses in Korea (Overseas Travel)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;(해외여행)질병 중증비급여 국내의료비&lt;br&gt;&lt;small&gt;Illness Severe Non-covered Medical Expenses in Korea (Overseas Travel)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;(해외여행)질병 비중증비급여 국내의료비&lt;br&gt;&lt;small&gt;Illness Non-severe Non-covered Medical Expenses in Korea (Overseas Travel)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;질병사망 및 80%이상 고도후유장해&lt;br&gt;&lt;small&gt;Death due to Illness and Permanent Disability of 80% or More&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;(해외여행)3대비급여 국내의료비&lt;br&gt;&lt;small&gt;Three Major Non-covered Medical Expenses in Korea (Overseas Travel)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;3500000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;3500000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;3500000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;3500000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;(해외여행)비중증자기공명 국내의료비&lt;br&gt;&lt;small&gt;Non-severe MRI Medical Expenses in Korea (Overseas Travel)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;배상책임(자기부담금 1만원)&lt;br&gt;&lt;small&gt;Personal Liability (Deductible KRW 10,000)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;2000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;휴대품(자기부담금 1만원)&lt;br&gt;&lt;small&gt;Personal Belongings (Deductible KRW 10,000)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;500000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;500000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;500000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;500000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;중대사고 구조송환비용(특별비용)&lt;br&gt;&lt;small&gt;Emergency Rescue &amp;amp; Repatriation Expenses for Serious Accidents (Special Expenses)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;10000000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;항공기납치&lt;br&gt;&lt;small&gt;Aircraft Hijacking&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;70000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;70000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;70000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;70000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;여권분실 재발급비용 (실비)&lt;br&gt;&lt;small&gt;Passport Reissuance Expenses (Actual Cost)&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;50000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;50000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;50000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;50000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;항공기 및 수하물 지연비용&lt;br&gt;&lt;small&gt;Flight &amp;amp; Baggage Delay Expenses&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;200000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;200000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;200000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;200000&lt;/td&gt;&lt;/tr&gt;&lt;tr&gt;&lt;th style=&quot;border:1px solid #ddd;padding:8px;text-align:left&quot;&gt;해외여행중 중단사고발생 추가비용&lt;br&gt;&lt;small&gt;Additional Expenses due to Trip Interruption during Overseas Travel&lt;/small&gt;&lt;/th&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;200000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;200000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;200000&lt;/td&gt;&lt;td style=&quot;border:1px solid #ddd;padding:8px;text-align:center&quot;&gt;200000&lt;/td&gt;&lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;",
+    "structured": true
+   },
+   "evtType": [
+    {
+     "productId": 3601988,
+     "etc": {
+      "shopping_list": [
+       {
+        "item": "노니",
+        "location": "노니샵",
+        "time": "약1시간~2시간",
+        "cancel": "환불여부 조건부가능(15일이내)"
+       },
+       {
+        "item": "커피",
+        "location": "커피샵",
+        "time": "약1시간~2시간",
+        "cancel": "환불여부 조건부가능(15일이내)"
+       },
+       {
+        "item": "잡화",
+        "location": "잡화샵",
+        "time": "약1시간~2시간",
+        "cancel": "환불여부 조건부가능(15일이내)"
+       }
+      ]
+     },
+     "typeName": "쇼핑정보",
+     "id": 40314578,
+     "type": 8
+    }
+   ],
+   "etcTour": []
+  }
+ }
+}

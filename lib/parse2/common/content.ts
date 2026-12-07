@@ -2,6 +2,7 @@
  * parse2 내용 칸 규격(공급사 공통) — 일차 식사(조·중·석 각각)·호텔(이름·등급·주소)·포함·불포함·선택관광·쇼핑·1인실·기타 안내.
  * 칸마다 값 또는 사유(spec.ts 의 Got). 값은 저장 원문에서 읽은 것만(추정·LLM 보정 없음).
  */
+import type { Parse2FreeDay, Parse2Stay } from './free-day'
 import type { Got } from './spec'
 
 export type Parse2MealSlot = 'breakfast' | 'lunch' | 'dinner'
@@ -14,6 +15,10 @@ export type Parse2ContentDay = {
   hotelName: Got<string>
   hotelGrade: Got<string>
   hotelAddress: Got<string>
+  /** 그날 자유일정 표시(공급사가 내줄 때만 — 교원 1207). 표시만 하고 추천일정 작성은 이후 단계 */
+  freeDay?: Parse2FreeDay
+  /** 그날 머무는 도시·나라(교원 1207: 숙박 호텔 행 도시 → '~로 이동' 도착 도시 → 그날 방문 도시). 도시 칸에 나라명 금지 */
+  stay?: Parse2Stay
 }
 
 export type Parse2OptionalTour = {
@@ -52,6 +57,10 @@ export type Parse2Content = {
     guideLeader: Got<string>
     reservationNotice: Got<string>
     childAgeBasis: Got<string>
+    /** 현재 예약 인원(교원 상세 HTML '예약 N명'). 칸이 없는 공급사는 생략 */
+    currentBooked?: Got<number>
+    /** 남은 좌석(교원 상세 HTML '남은 좌석 N석'·'잔여 N석'). 마감 상품은 문구 없음 */
+    remainingSeats?: Got<number>
   }
 }
 
