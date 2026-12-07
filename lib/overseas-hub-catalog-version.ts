@@ -5,4 +5,5 @@
 // (서버 unstable_cache 1h·응답 s-maxage=3600/stale-while-revalidate=86400·sessionStorage 10분)가 남아 섹션 「유럽」 표시.
 // 봉실장 12/01 19:54: 카드 제목 교정(동유럽 N일·B분류) 배포 즉시 새 카탈로그 — 11→12
 // 지역분류 12/04: 오키나와 본섬·시드니 고아 섹션, 서유럽 오분류 교정 반영 — 구 카탈로그(1h 서버·SWR·세션) 즉시 무효 — 12→13
-export const OVERSEAS_HUB_CATALOG_CLIENT_VERSION = '13'
+// 지방출발 메뉴 정리 12/07: 카드에 localDepartureTags 추가, 해외 메인·대륙 목록에서 지방출발 분리 — 구 카탈로그 무효 — 13→14
+export const OVERSEAS_HUB_CATALOG_CLIENT_VERSION = '14'

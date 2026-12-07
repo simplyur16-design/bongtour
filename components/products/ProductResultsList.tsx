@@ -97,6 +97,8 @@ export type ResultItem = {
   browseCountry?: string | null
   /** browse API — `Product.sportsThemeTag` (종목별 섹션 그룹용) */
   sportsThemeTags?: SportsThemeTag[]
+  /** browse API — 지방출발 태그(busan|cheongju|daegu|jeju). 비면 인천·김포·출발지 미상. 구 캐시 카드엔 없음 */
+  localDepartureTags?: string[]
   /** browse API — 지방·제주 출발 공항 라벨 (인천·김포는 null) */
   departureAirportLabelDisplay?: string | null
   /**

@@ -18,6 +18,7 @@ import {
   localDepartureTagForBrowseRegion,
   sportsThemeTagForBrowseRegion,
 } from '@/lib/browse-master-geo-continents'
+import { REGIONAL_DEPARTURE_EXCLUDE_WHERE } from '@/lib/overseas-regional-departure-where'
 import { TOP_NAV_MEGA_REGIONS } from '@/lib/top-nav-resolve'
 import { collectMegaMenuHrefs, type MegaMenuLiveCounts } from '@/lib/mega-menu-live-menu'
 
@@ -34,8 +35,10 @@ export async function megaMenuHrefGeoWhere(href: string): Promise<Prisma.Product
     const tag = sportsThemeTagForBrowseRegion(region, sportsTheme || null)
     return [tag ? { sportsThemeTag: { has: tag } } : { sportsThemeTag: { isEmpty: false } }]
   }
+  // 지방출발 상품은 지방출발 메뉴에서만 센다 — 대륙·국가·도시 링크 수에서 제외 (lib/overseas-regional-departure.ts)
+  const noRegional = REGIONAL_DEPARTURE_EXCLUDE_WHERE
   if (region && !country && !city && !menuGroup) {
-    return [prismaWhereProductCountryTagKeysIn(await resolveBrowseRegionToCountryKeys(region))]
+    return [prismaWhereProductCountryTagKeysIn(await resolveBrowseRegionToCountryKeys(region)), noRegional]
   }
   const geo = await buildOverseasBrowseGeoResolution({
     region: region || null,
@@ -43,7 +46,7 @@ export async function megaMenuHrefGeoWhere(href: string): Promise<Prisma.Product
     city: city || null,
     menuGroup: menuGroup || null,
   })
-  return geo.whereClauses
+  return [...geo.whereClauses, noRegional]
 }
 
 export async function countPublicProductsForMegaMenuHref(href: string): Promise<number> {

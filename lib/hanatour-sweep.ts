@@ -18,6 +18,7 @@ import {
   validateHanatourAdminMonthYm,
 } from '@/lib/hanatour-departures'
 import { collectHanatourPriceInputsWithE2eFallback } from '@/lib/hanatour-price-collect'
+import { assertPriceWindowCollectOk, humanlikeMonthsForProduct, isPriceWindowHumanlikeActive } from '@/lib/price-window-humanlike'
 import { isAirHotelProduct } from '@/lib/air-hotel-product-ssot'
 import {
   clearHanatourPriceRecheckFromRawMeta,
@@ -293,17 +294,31 @@ export async function sweepDueHanatourProducts(
       const registeredRawTitle =
         (product.originalTitle ?? '').trim() || (product.title ?? '').trim() || null
 
+      // 02시 창: 상품당 꼭 필요한 달만(아는 출발이 있는 달 + 다음 달, 없으면 앞 3개월). 창 밖은 기존대로 전체 달.
+      const monthsForProduct = isPriceWindowHumanlikeActive()
+        ? humanlikeMonthsForProduct(
+            monthYms,
+            (
+              await prisma.productDeparture.findMany({
+                where: { productId: product.id, departureDate: { gte: ymdToUtcMidnight(fromYmd), lte: ymdToUtcMidnight(toYmd) } },
+                select: { departureDate: true },
+              })
+            ).map((r) => r.departureDate.toISOString().slice(0, 10)),
+          )
+        : monthYms
       const collected = await collectHanatourPriceInputsWithE2eFallback(
         detailUrl,
         fromYmd,
         toYmd,
         {
-          monthYms,
+          monthYms: monthsForProduct,
           registeredRawTitle,
           adminTravelScope: adminTravelScopeFromSweepProduct(product),
         },
       )
 
+      // 02시 창: 막힘·E2E 차단이 있었으면 결과를 쓰기 전에 이 상품을 건너뜀(부분 결과로 삭제·판매종료 판정 금지)
+      assertPriceWindowCollectOk('hanatour')
       if (collected.source === 'e2e') {
         result.e2eCollected += 1
       }

@@ -55,7 +55,11 @@ export type VerygoodHxrOnlyCollectResult = {
 }
 
 /** 상품 기간(박·일) — 있으면 다른 기간 출발 제외, 없으면 지금 동작 + 섞임 경고 */
-export type VerygoodCollectDurationOptions = { expectedTripDuration?: SupplierTripDuration | null }
+export type VerygoodCollectDurationOptions = {
+  expectedTripDuration?: SupplierTripDuration | null
+  /** 02시 가격 창: 이 달('YYYY-MM')만 요청한다(없으면 창 전체 달). */
+  onlyMonths?: readonly string[]
+}
 
 /** 참좋은 달력 JSON 행 기간 — TourNight·TourDay 우선, 없으면 TravelPeriodExt('4박 6일'). */
 export function verygoodCalendarJsonRowTripDuration(
@@ -278,7 +282,9 @@ export async function collectVerygoodHxrOnlyForDateRange(
   let durationUnknownKept = 0
   const durationSeen = new Map<string, number>()
 
+  const onlyMonths = options?.onlyMonths ? new Set(options.onlyMonths) : null
   for (const ym of monthKeysInclusive(fromYmd, toYmd)) {
+    if (onlyMonths && !onlyMonths.has(`${ym.year}-${String(ym.month).padStart(2, '0')}`)) continue
     const calUrl = buildVerygoodProductCalendarSearchUrl({
       masterCode,
       menuCode,
@@ -402,6 +408,7 @@ export async function collectVerygoodtourPriceInputsWithE2eFallback(
   try {
     const hxr = await collectVerygoodHxrOnlyForDateRange(normalized, fromYmd, toYmd, {
       expectedTripDuration: options?.expectedTripDuration ?? null,
+      ...(options?.onlyMonths ? { onlyMonths: options.onlyMonths } : {}),
     })
     warnings.push(...hxr.warnings)
     if (hxr.inputs.length === 0 && hxr.durationFilterApplied) {

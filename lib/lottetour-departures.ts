@@ -33,6 +33,7 @@ import {
 import type { DepartureInput } from '@/lib/upsert-product-departures-lottetour'
 import { upsertProductDepartures } from '@/lib/upsert-product-departures-lottetour'
 import { resolvePythonExecutable } from '@/lib/resolve-python-executable'
+import { assertPriceWindowBrowserE2eAllowed, priceWindowMaxRetries } from '@/lib/price-window-humanlike'
 import { isDepartureOnSaleForImport } from '@/lib/departure-booking-status'
 import { seqGap } from '@/lib/supplier-sequential'
 
@@ -286,6 +287,8 @@ async function collectLottetourCalendarViaPythonE2eOnce(args: {
   let stdout = ''
   let stderr = ''
   try {
+    // 02시 가격 창 안에서는 브라우저(E2E) 폴백을 쓰지 않는다(가드 밖 다중 화면 요청 방지)
+    assertPriceWindowBrowserE2eAllowed()
     const r = await execFileAsync(py, argv, {
       cwd,
       timeout: args.timeoutMs,
@@ -439,7 +442,7 @@ export async function fetchLottetourEvtDetailHtml(
   return fetchEvtListAjaxPage({
     url: detailUrl,
     timeoutMs: options?.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-    maxRetries: options?.maxRetries ?? 2,
+    maxRetries: priceWindowMaxRetries(options?.maxRetries ?? 2),
     headers: options?.headers,
     fetchImpl: options?.fetchImpl,
   })
@@ -777,7 +780,8 @@ export async function collectLottetourCalendarRange(
   }
 
   const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS
-  const maxRetries = Math.max(1, Math.min(6, options?.maxRetries ?? 3))
+  // 02시 가격 창 안에서는 재시도 없음(1회)
+  const maxRetries = priceWindowMaxRetries(Math.max(1, Math.min(6, options?.maxRetries ?? 3)))
   const maxEvtCnt = Math.max(5, Math.min(50, options?.maxEvtCnt ?? DEFAULT_MAX_EVT_CNT))
   const evtOrderBy = options?.evtOrderBy ?? 'DT'
   const monthCount = resolveMonthCount(options?.monthCount)

@@ -171,6 +171,7 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
   let stopped: StopRec | null = null
   const stoppedBySupplier = new Map<string, StopRec>()
   const sentAtBySupplier = new Map<string, number[]>()
+  const callsBySupplier = new Map<string, number>()
   const perSupplier = deps.stopScope === 'supplier'
   const log: RecollectHttpLogRow[] = []
   let captured: RecollectCapturedResponse[] = []
@@ -213,6 +214,7 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
       await sleep(gap)
     }
     calls += 1
+    callsBySupplier.set(sup, (callsBySupplier.get(sup) ?? 0) + 1)
     if (deps.hourlyCapBySupplier?.[sup]) sentAtBySupplier.set(sup, [...(sentAtBySupplier.get(sup) ?? []), now().getTime()])
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
     headers.set('User-Agent', RECOLLECT_FIXED_USER_AGENT)
@@ -254,6 +256,8 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
   return {
     fetch: guardedFetch,
     callCount: () => calls,
+    /** 공급사별로 실제 네트워크에 보낸 요청 수(하루 요청 예산·보고용) */
+    callCountFor: (supplier: string) => callsBySupplier.get(supplier) ?? 0,
     /** 실행 동안 붙잡았던 다른 정기 작업 요청 수(재수집 요청 수에 안 들어감) */
     heldCount: () => held,
     stopped: () => stopped,

@@ -10,6 +10,8 @@
  *  - 신규 등록 상품도 동일 sweep 루프를 타므로 자동 적용.
  */
 
+import { priceWindowProductGapMs, priceWindowShouldStopSupplier } from '@/lib/price-window-humanlike'
+
 export type SupplierSweepPacerOptions = {
   minDelayMs?: number
   maxDelayMs?: number
@@ -105,8 +107,10 @@ export function createSupplierSweepPacer(
   opts: SupplierSweepPacerOptions = {},
 ): SupplierSweepPacer {
   const inTest = Boolean(process.env.VITEST) || process.env.NODE_ENV === 'test'
-  const minDelay = opts.minDelayMs ?? (inTest ? 0 : envInt('SUPPLIER_SWEEP_DELAY_MIN_MS', 1500))
-  const maxDelay = Math.max(minDelay, opts.maxDelayMs ?? (inTest ? 0 : envInt('SUPPLIER_SWEEP_DELAY_MAX_MS', 3500)))
+  // 02시 가격 창 안: 상품 사이 20~45초(사람이 다음 상품으로 넘어가듯). 환경변수·옵션으로 줄일 수 없다.
+  const windowGap = priceWindowProductGapMs()
+  const minDelay = windowGap ? Math.max(windowGap.minMs, opts.minDelayMs ?? 0) : (opts.minDelayMs ?? (inTest ? 0 : envInt('SUPPLIER_SWEEP_DELAY_MIN_MS', 1500)))
+  const maxDelay = Math.max(minDelay, windowGap ? Math.max(windowGap.maxMs, opts.maxDelayMs ?? 0) : (opts.maxDelayMs ?? (inTest ? 0 : envInt('SUPPLIER_SWEEP_DELAY_MAX_MS', 3500))))
   const threshold = Math.max(1, opts.refusalThreshold ?? envInt('SUPPLIER_SWEEP_REFUSAL_THRESHOLD', 2))
   const pauseMs = opts.pauseMs ?? envInt('SUPPLIER_SWEEP_PAUSE_MS', 6 * 60 * 60 * 1000)
   const sleep = opts.sleep ?? defaultSleep
@@ -123,6 +127,12 @@ export function createSupplierSweepPacer(
     supplierKey,
     async beforeProduct() {
       if (localPauseReason) return false
+      // 02시 가격 창: 가드가 이 공급사를 멈췄거나 하루 요청 예산을 넘었으면 새 상품을 시작하지 않는다(남은 상품은 다음 날 due)
+      const windowStop = priceWindowShouldStopSupplier(supplierKey)
+      if (windowStop) {
+        console.warn('[supplier-sweep-pacing] price-window-stop', { supplierKey, reason: windowStop })
+        return false
+      }
       const existing = getSupplierSweepPause(supplierKey, now())
       if (existing) {
         localPauseReason = existing.reason

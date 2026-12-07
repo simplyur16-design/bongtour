@@ -33,6 +33,7 @@ import { departureInputToYmd } from '@/lib/scrape-date-bounds'
 import { syncSupplierUrgentDealForProduct } from '@/lib/supplier-urgent-deal'
 import { normalizeVerygoodtourDetailUrlForCollect } from '@/lib/verygoodtour-detail-url-health'
 import { collectVerygoodtourPriceInputsWithE2eFallback } from '@/lib/verygoodtour-price-collect'
+import { assertPriceWindowCollectOk, humanlikeMonthsForProduct, isPriceWindowHumanlikeActive } from '@/lib/price-window-humanlike'
 import {
   clearVerygoodtourPriceRecheckFromRawMeta,
   computeVerygoodtourNextPriceRecheckYmd,
@@ -91,6 +92,25 @@ type SweepProductRow = {
   duration: string | null
   tripNights: number | null
   tripDays: number | null
+}
+
+/** from~to 가 걸치는 달 목록('YYYY-MM', 오름차순) */
+function monthsBetweenYmd(fromYmd: string, toYmd: string): string[] {
+  const out: string[] = []
+  let y = Number(fromYmd.slice(0, 4))
+  let m = Number(fromYmd.slice(5, 7))
+  const ey = Number(toYmd.slice(0, 4))
+  const em = Number(toYmd.slice(5, 7))
+  for (let guard = 0; guard < 48; guard += 1) {
+    out.push(`${y}-${String(m).padStart(2, '0')}`)
+    if (y === ey && m === em) break
+    m += 1
+    if (m > 12) {
+      m = 1
+      y += 1
+    }
+  }
+  return out
 }
 
 function ymdToUtcMidnight(ymd: string): Date {
@@ -277,10 +297,25 @@ export async function sweepDueVerygoodtourProducts(
       }
 
       // 같은 MasterCode 달력에 다른 기간(박·일) 출발이 섞임 — 상품 기간으로 거름(모르면 지금 동작 + 경고)
+      // 02시 창: 상품당 꼭 필요한 달만(아는 출발이 있는 달 + 다음 달, 없으면 앞 3개월). 창 밖은 기존대로 전체 달.
+      const onlyMonths = isPriceWindowHumanlikeActive()
+        ? humanlikeMonthsForProduct(
+            monthsBetweenYmd(fromYmd, toYmd),
+            (
+              await prisma.productDeparture.findMany({
+                where: { productId: product.id, departureDate: { gte: ymdToUtcMidnight(fromYmd), lte: ymdToUtcMidnight(toYmd) } },
+                select: { departureDate: true },
+              })
+            ).map((r) => r.departureDate.toISOString().slice(0, 10)),
+          )
+        : undefined
       const collected = await collectVerygoodtourPriceInputsWithE2eFallback(detailUrl, fromYmd, toYmd, {
         expectedTripDuration: resolveSupplierProductTripDuration(product),
+        ...(onlyMonths ? { onlyMonths } : {}),
       })
 
+      // 02시 창: 막힘·E2E 차단이 있었으면 결과를 쓰기 전에 이 상품을 건너뜀(부분 결과로 삭제·판매종료 판정 금지)
+      assertPriceWindowCollectOk('verygoodtour')
       if (collected.source === 'e2e') {
         result.e2eCollected += 1
       }

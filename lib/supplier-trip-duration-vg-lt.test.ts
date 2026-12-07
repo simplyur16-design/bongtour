@@ -88,13 +88,25 @@ describe('verygoodtour — APP9074 2026-11 실제 달력', () => {
   it('상품 3박5일(vg-0100): 같은 날짜는 시드 접미(7C35) 우선, 4박6일 가격이 이기지 않음', () => {
     const rows = parseVerygoodCalendarProductListJson(VG_CAL)!
     const r = pickVerygoodCalendarJsonRowsForTripDuration(rows, { nights: 3, days: 5 }, 'APP9074-2610247C35')
-    expect(r.inputs).toHaveLength(24)
+    // #270(c48b496b, 12/7): 시드 접미(7C35) 행이 없는 날짜는 다른 항공 최저가로 채우지 않고 비운다 — 24건 중 7C35 가 있는 8일만 남고 16일은 비움
+    expect(r.inputs).toHaveLength(8)
+    expect(r.droppedNoOwnCode).toBe(16)
     const by = new Map(r.inputs.map((x) => [x.departureDate as string, x.adultPrice]))
     expect(by.get('2026-11-02')).toBeUndefined() // 3박5일은 BX35 예약마감뿐 — 4박6일 1,129,000 이 들어가지 않음
     expect(by.get('2026-11-05')).toBe(1069000) // 7C35 1,069,000 (BX35 1,091,000 아님)
     expect(by.get('2026-11-12')).toBe(1159000) // 7C35 대기예약 우선(BX35 1,111,000 보다 비싸도 같은 상품코드 우선)
-    expect(by.get('2026-11-07')).toBe(1051000) // 7C35 없는 날 → 같은 기간 최저가
-    expect(by.get('2026-11-16')).toBe(1051000) // 같은 날 4박6일 1,099,000 은 빠짐
+    expect(by.get('2026-11-07')).toBeUndefined() // 7C35 없는 날 → 비움(같은 기간 다른 항공 최저가 1,051,000 으로 채우지 않음)
+    expect(by.get('2026-11-16')).toBeUndefined() // 7C35 없는 날 → 비움(4박6일 1,099,000·다른 항공 1,051,000 모두 안 들어감)
+    expect([...by.entries()]).toEqual([
+      ['2026-11-05', 1069000],
+      ['2026-11-06', 1069000],
+      ['2026-11-12', 1159000],
+      ['2026-11-13', 1159000],
+      ['2026-11-19', 1159000],
+      ['2026-11-22', 1049000],
+      ['2026-11-25', 1089000],
+      ['2026-11-26', 1089000],
+    ])
     expect(r.droppedMismatch).toBe(6)
   })
 
@@ -117,6 +129,20 @@ describe('verygoodtour — APP9074 2026-11 실제 달력', () => {
     expect(noDur.durationFilterApplied).toBe(false)
     expect(noDur.inputs.length).toBeGreaterThan(withDur.inputs.length)
     expect(noDur.warnings.some((w) => w.includes('기간 섞임 경고'))).toBe(true)
+  })
+
+  it('onlyMonths 를 주면 그 달의 달력만 요청한다(02시 창: 상품당 꼭 필요한 달만)', async () => {
+    const calls = stubVerygoodFetch()
+    const r = await collectVerygoodHxrOnlyForDateRange(VG_0104_URL, '2026-10-15', '2027-01-15', {
+      expectedTripDuration: { nights: 4, days: 6 },
+      onlyMonths: ['2026-11'],
+    })
+    expect(calls.filter((u) => u.includes('ProductCalendarSearch'))).toHaveLength(1)
+    expect(calls.filter((u) => u.includes('ProductCalendarSearch'))[0]).toContain('Month=11')
+    expect(r.inputs).toHaveLength(5)
+    const all = stubVerygoodFetch()
+    await collectVerygoodHxrOnlyForDateRange(VG_0104_URL, '2026-10-15', '2027-01-15', { expectedTripDuration: { nights: 4, days: 6 } })
+    expect(all.filter((u) => u.includes('ProductCalendarSearch'))).toHaveLength(4)
   })
 
   it('같은 기간 출발 0건이면 E2E(기간 구분 못 함) 생략, 판매종료로 보지 않음', async () => {

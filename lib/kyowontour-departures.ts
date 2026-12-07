@@ -21,6 +21,7 @@ import {
   type KyowontourTripDuration,
 } from '@/lib/kyowontour-trip-duration-filter'
 import { resolvePythonExecutable } from '@/lib/resolve-python-executable'
+import { assertPriceWindowBrowserE2eAllowed, priceWindowMaxRetries } from '@/lib/price-window-humanlike'
 import type { DepartureInput } from '@/lib/upsert-product-departures-kyowontour'
 import { upsertProductDepartures } from '@/lib/upsert-product-departures-kyowontour'
 
@@ -224,6 +225,8 @@ async function collectKyowontourCalendarViaPythonE2eOnce(args: {
   let stdout = ''
   let stderr = ''
   try {
+    // 02시 가격 창 안에서는 브라우저(E2E) 폴백을 쓰지 않는다(가드 밖 다중 화면 요청 방지)
+    assertPriceWindowBrowserE2eAllowed()
     const r = await execFileAsync(py, argv, {
       cwd,
       timeout: args.timeoutMs,
@@ -468,7 +471,8 @@ export async function collectKyowontourCalendarRange(
   }
 
   const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS
-  const maxRetries = Math.max(1, Math.min(6, options?.maxRetries ?? 3))
+  // 02시 가격 창 안에서는 재시도 없음(1회)
+  const maxRetries = priceWindowMaxRetries(Math.max(1, Math.min(6, options?.maxRetries ?? 3)))
   const monthCount = Math.max(1, Math.min(36, options?.monthCount ?? DEFAULT_MONTHS))
   const start = options?.startMonth ?? new Date(new Date().getFullYear(), new Date().getMonth(), 1)
   const months = ymList(start, monthCount)
