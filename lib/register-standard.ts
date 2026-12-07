@@ -153,6 +153,25 @@ export type DayDisplayIssue = { day: number; cell: string }
 /** 장소 줄·제목의 빈 괄호 `( )`·`（ ）` — 소요시간 등을 지우고 괄호만 남은 흔적 */
 export const DAY_DISPLAY_EMPTY_PAREN_RE = /[(（]\s*[)）]/u
 
+/**
+ * REGRESSION-FREEZE[empty-paren-display-1208]: 사장님 2026-12-08 01:24 「빈 괄호는 화면 표시 코드에서 지우게 해」 —
+ * 이미 저장된 빈 괄호 "( )"는 화면에 내보내기 직전에만 지운다(DB 문장·캐시 불변). 내용 있는 괄호는 그대로 두고,
+ * 지운 자리에 남는 겹친 공백·문장부호 앞 공백만 정리한다. 빈 괄호가 없으면 원래 문자열을 그대로 돌려준다 — manifest
+ */
+export function stripEmptyParensForDisplay(text: string): string {
+  if (!text || !/[(（]\s*[)）]/u.test(text)) return text
+  return text
+    .split('\n')
+    .map((line) =>
+      line
+        .replace(/[ \t]*[(（][ \t\u3000]*[)）]/gu, '')
+        .replace(/[ \t]{2,}/g, ' ')
+        .replace(/[ \t]+([,.，。:;!?])/g, '$1')
+        .trim(),
+    )
+    .join('\n')
+}
+
 function dayPhotoIssues(d: DayDisplayScheduleDay): string[] {
   const hasUrl = d.imageUrl !== undefined ? has(d.imageUrl) : !!d.hasImage
   if (!hasUrl) return ['photo']

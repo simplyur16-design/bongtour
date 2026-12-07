@@ -400,3 +400,63 @@ describe('배포로 죽은 실행 행 이어 받기', () => {
     expect(isStaleRunRow({ lastStartedAt: new Date('2026-12-08T00:01:00Z'), lastFinishedAt: null }, new Date('2026-12-08T00:06:00Z'), start)).toBe(false)
   })
 })
+
+import { DAY_DISPLAY_EMPTY_PAREN_RE as EMPTY_PAREN_RE_1208, stripEmptyParensForDisplay } from '@/lib/register-standard'
+import { applyEmptyParenCleanupToDetailModel } from '@/lib/product-public-detail/empty-paren-render'
+// REGRESSION-FREEZE[empty-paren-display-1208]: 사장님 2026-12-08 01:24 「빈 괄호는 화면 표시 코드에서 지우게 해」
+describe('빈 괄호 화면 표시 정리 (empty-paren-display-1208)', () => {
+  it('일치: 저장된 빈 괄호는 지우고 앞뒤 공백을 정리한다 (프라하 DAY 1)', () => {
+    expect(stripEmptyParensForDisplay('브로츠와프 공항 도착 ( ) - 중세 시장 리넥광장(구 시장관장)')).toBe(
+      '브로츠와프 공항 도착 - 중세 시장 리넥광장(구 시장관장)',
+    )
+    expect(stripEmptyParensForDisplay('공항 도착 ()')).toBe('공항 도착')
+    expect(stripEmptyParensForDisplay('공항 도착（　）, 호텔 이동')).toBe('공항 도착, 호텔 이동')
+    expect(stripEmptyParensForDisplay('( ) 시내 관광')).toBe('시내 관광')
+    expect(stripEmptyParensForDisplay('첫째 줄 ( )\n둘째 줄 (전용차량)')).toBe('첫째 줄\n둘째 줄 (전용차량)')
+  })
+
+  it('불일치: 내용 있는 괄호·빈 괄호 없는 문장은 한 글자도 바꾸지 않는다', () => {
+    const keep = [
+      '중세 시장 리넥광장(구 시장관장)',
+      '프라하 성 (약 2시간 소요)',
+      '호텔 조식 후  이동',
+      '  들여쓰기 있는 줄',
+      '(자유일정) 시내',
+      '',
+    ]
+    for (const s of keep) expect(stripEmptyParensForDisplay(s)).toBe(s)
+  })
+
+  it('정리 결과는 공통 검사(빈 괄호 0)를 통과하고 정상 괄호는 남는다', () => {
+    const out = stripEmptyParensForDisplay('브로츠와프 공항 도착 ( ) - 중세 시장 리넥광장(구 시장관장)')
+    expect(EMPTY_PAREN_RE_1208.test(out)).toBe(false)
+    expect(out).toContain('(구 시장관장)')
+  })
+
+  it('화면 모델: schedule 장소줄·제목·설명만 정리하고 원본 모델·가격은 그대로 둔다', () => {
+    const model = {
+      variant: 'package',
+      viewProduct: {
+        id: 'p1',
+        priceFrom: 2290000,
+        schedule: [
+          { day: 1, routeText: '브로츠와프 공항 도착 ( ) - 중세 시장 리넥광장(구 시장관장)', title: '여정 시작', description: '설명 ( ) 끝' },
+          { day: 2, routeText: '프라하 성 (약 2시간 소요)', title: '프라하', description: '정상' },
+        ],
+      },
+    } as unknown as Parameters<typeof applyEmptyParenCleanupToDetailModel>[0]
+    const before = JSON.stringify(model)
+    const out = applyEmptyParenCleanupToDetailModel(model) as unknown as {
+      viewProduct: { priceFrom: number; schedule: Array<{ routeText: string; title: string; description: string }> }
+    }
+    expect(JSON.stringify(model)).toBe(before)
+    expect(out.viewProduct.schedule[0].routeText).toBe('브로츠와프 공항 도착 - 중세 시장 리넥광장(구 시장관장)')
+    expect(out.viewProduct.schedule[0].description).toBe('설명 끝')
+    expect(out.viewProduct.schedule[1]).toBe((model as unknown as { viewProduct: { schedule: unknown[] } }).viewProduct.schedule[1])
+    expect(out.viewProduct.priceFrom).toBe(2290000)
+    const clean = { variant: 'package', viewProduct: { schedule: [{ routeText: '정상 (괄호)' }] } } as unknown as Parameters<
+      typeof applyEmptyParenCleanupToDetailModel
+    >[0]
+    expect(applyEmptyParenCleanupToDetailModel(clean)).toBe(clean)
+  })
+})
