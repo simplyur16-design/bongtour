@@ -775,8 +775,7 @@ export function ItineraryView({
                               {act.transportMode && act.transportDuration && (
                                 <span className="inline-flex items-center gap-1"><Route size={14} /> {act.transportMode} {act.transportDuration}</span>
                               )}
-                              {act.estimatedCostKrw > 0 && <span className="font-semibold fit-tx-price">₩{act.estimatedCostKrw.toLocaleString()}</span>}
-                              {act.estimatedCostNote && <span className="text-xs text-[#B4B2A9]">{act.estimatedCostNote}</span>}
+                              {/* REGRESSION-FREEZE[fit-hide-estimated-cost-1207]: 사장님 2026-12-07 23:1x "Gemini 추정 금액 숨겨" — AI 추정 원화 금액·추정 안내문은 화면에 그리지 않는다(DB 값은 그대로 둠) — manifest */}
                             </div>
                           </div>
                         </div>

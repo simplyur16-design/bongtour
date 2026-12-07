@@ -19,11 +19,7 @@ function formatActivityLine(act: {
   const desc = String(act.description ?? '').trim()
   if (title) parts.push(title)
   if (desc && desc !== title) parts.push(desc)
-  const cost =
-    act.estimatedCostKrw != null && act.estimatedCostKrw > 0
-      ? `약 ${act.estimatedCostKrw.toLocaleString('ko-KR')}원`
-      : String(act.estimatedCostNote ?? '').trim()
-  if (cost) parts.push(cost)
+  // 사장님 2026-12-07 '추정 금액 숨겨' — Gemini 추정 원화 금액·안내문은 일차 문구에 넣지 않는다(fit-hide-estimated-cost-1207)
   const transport = [act.transportMode, act.transportDuration].map((x) => String(x ?? '').trim()).filter(Boolean)
   if (transport.length) parts.push(transport.join(' '))
   return parts.join(' · ')
