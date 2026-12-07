@@ -33091,6 +33091,30 @@
       ]
     },
     {
+      "id": "free-day-package-recommend-script-1207",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "패키지 자유일정 일차 추천일정 생성 스크립트: 자유일정으로 감지된 일차 중 빈 것·형식 미달만 대상, 쓰기 전 일정 백업, 형식 검사 통과분만 저장, 429·결제·한도 오류 시 즉시 멈춤, 상품당 Gemini 1회, DELETE 없음",
+      "checks": [
+        {
+          "file": "scripts/gen-package-free-day-recommend-1207.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[free-day-package-recommend-script-1207]",
+            "detectFreeDay(",
+            "checkBongtourFreeDayFormat(",
+            "STOP_RE",
+            "backup.push("
+          ],
+          "mustNotInclude": [
+            ".delete(",
+            "deleteMany("
+          ]
+        }
+      ]
+    },
+    {
       "id": "free-day-recommend-format-1207",
       "tier": [
         "prebuild",
