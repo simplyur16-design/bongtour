@@ -85,7 +85,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const result = await runSeasonCurationJob(new Date(), { force })
+    const result = await runSeasonCurationJob(new Date(), { force, bypassLedger: true })
     if (!result.ok) {
       return NextResponse.json(
         {

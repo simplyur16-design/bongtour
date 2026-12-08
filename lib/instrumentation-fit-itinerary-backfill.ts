@@ -80,7 +80,7 @@ async function runFitItineraryBackfillOnBoot(): Promise<void> {
       select: { id: true, slug: true, rawMeta: true, registrationStatus: true },
       orderBy: { createdAt: 'asc' },
       take: BACKFILL_TAKE * 3,
-    }).then((rows) => rows.filter((r) => isFitItineraryBackfillStatus(r.registrationStatus) && !itineraryGenerationAttemptsExhausted(r.rawMeta)).slice(0, BACKFILL_TAKE))
+    }).then((rows) => rows.filter((r) => isFitItineraryBackfillStatus(r.registrationStatus) && !itineraryGenerationAttemptsExhausted(r.rawMeta)))
 
     if (targets.length === 0) {
       console.log('[fit-itinerary-backfill] no targets')
@@ -93,8 +93,14 @@ async function runFitItineraryBackfillOnBoot(): Promise<void> {
     let fail = 0
     let skip = 0
 
+    // 장부로 건너뛴 상품(같은 입력을 최근에 불러 검사에 걸림·오류·결제 멈춤)은 호출이 없었으므로 시간당 상한(BACKFILL_TAKE)에 넣지 않고 다음 상품으로 넘어간다
+    // — 앞쪽의 같은 실패 상품들이 매시간 자리를 차지해 뒤 상품이 굶던 것을 막는다(gemini-ledger-1208)
+    let attempted = 0
     for (const target of targets) {
+      if (attempted >= BACKFILL_TAKE) break
       const result = await generateFitItineraryForProduct(target.id)
+      const ledgerSkipped = !result.success && String((result as { detail?: unknown }).detail ?? '').startsWith('ledger:')
+      if (!ledgerSkipped) attempted++
       const label = target.slug ?? target.id
       if (result.success) {
         ok++
@@ -109,7 +115,7 @@ async function runFitItineraryBackfillOnBoot(): Promise<void> {
           result.error instanceof Error ? result.error.message : result.error,
         )
       }
-      await new Promise((r) => setTimeout(r, INTER_MS))
+      if (!ledgerSkipped) await new Promise((r) => setTimeout(r, INTER_MS))
     }
 
     console.log(`[fit-itinerary-backfill] done ok=${ok} fail=${fail} skip=${skip}`)

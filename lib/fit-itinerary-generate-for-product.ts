@@ -3,6 +3,7 @@
  * 자유여행(air-hotel / 레거시 airtel) 전용 — 등록 hook·backfill cron SSOT.
  * REGRESSION-FREEZE[fit-itinerary-gemini-route-keyword]: 예시 일정에서 동선·attraction 키워드 — manifest
  */
+import { classifyGeminiError, describeLedgerSkip, ledgerCheck, ledgerRecord, type LedgerCtx } from '@/lib/gemini-call-ledger'
 import { randomBytes } from 'node:crypto'
 import { isAirHotelFitItineraryProduct } from '@/lib/air-hotel-product-ssot'
 import { prisma } from '@/lib/prisma'
@@ -503,6 +504,9 @@ function errMsg(e: unknown): string {
   return (e instanceof Error ? e.message : String(e ?? '')).replace(/key=[^&\s]+/gi, 'key=[redacted]').slice(0, 240)
 }
 
+/** 프롬프트·검사 규칙(buildAirtelPrompt·validation)을 바꾸면 올린다(gemini-ledger-1208) */
+const FIT_ITINERARY_LEDGER_VERSION = 'v1'
+
 /** 상품당 Gemini 1회 — 재호출 없음(사장님 2026-12-07 22:2x: 형식·검사에 걸리면 저장하지 않고 빈 칸, 다음 정기 백필이 판단) */
 const FIT_ITINERARY_GENERATE_ATTEMPTS = 1
 
@@ -586,6 +590,15 @@ export async function generateFitItineraryForProduct(
 
   const prompt = buildAirtelPrompt(promptInput)
   let last: GenerateFitItineraryResult = { success: false, reason: 'gemini_failed' }
+  // 같은 프롬프트(같은 상품 입력)로 이미 불러 검사에 걸렸거나 저장했으면 다시 부르지 않는다(매시 백필·재시작·일차 글 prepare 가 같은 상품을 반복해 부르던 것) — gemini-ledger-1208
+  // 건너뛰면 실패 횟수(rawMeta attempts)도 올리지 않는다(호출이 없었으므로).
+  // applied 는 남기지 않는다: 성공하면 master 가 생겨 already_exists 로 막히고, 관리자가 master 를 지우고 다시 만들 때 장부가 막으면 안 된다
+  const lctx: LedgerCtx = { kind: 'fit-itinerary', model: fitItineraryModelName(), promptVersion: FIT_ITINERARY_LEDGER_VERSION, input: prompt }
+  const skip = await ledgerCheck(lctx)
+  if (skip.skip) {
+    console.log(describeLedgerSkip('fit-itinerary', skip))
+    return { success: false, reason: 'gemini_failed', detail: `ledger:${skip.reason}` }
+  }
   // 실패하면 한 번 더 부른다. 그래도 안 되면 저장하지 않고 사유를 rawMeta 에 남긴다(매시간 백필이 다시 시도).
   for (let attempt = 1; attempt <= FIT_ITINERARY_GENERATE_ATTEMPTS; attempt++) {
     try {
@@ -598,6 +611,7 @@ export async function generateFitItineraryForProduct(
         return res
       }
       last = res
+      if (res.reason === 'validation_failed') await ledgerRecord(lctx, 'rejected')
       if (res.reason === 'already_exists' || res.reason === 'not_airtel' || res.reason === 'db_failed') break
       console.warn(
         `[fit-itinerary-generate] attempt ${attempt} failed productId=${productId} reason=${res.reason} ${res.detail ?? ''}`,
@@ -605,6 +619,8 @@ export async function generateFitItineraryForProduct(
     } catch (error) {
       console.error(`[fit-itinerary-generate] gemini_failed productId=${productId} attempt=${attempt}`, error)
       last = { success: false, reason: 'gemini_failed', error, detail: errMsg(error) }
+      // 429·결제 오류는 모든 호출을 잠시 멈추고, 그 밖의 오류(JSON 잘림·타임아웃)는 같은 입력을 짧게만 막는다
+      await ledgerRecord(lctx, classifyGeminiError(error))
     }
   }
   if (last.reason !== 'already_exists') {

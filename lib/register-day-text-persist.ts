@@ -5,11 +5,13 @@
  */
 import type { PrismaClient } from '@prisma/client'
 import { isAirHotelFitItineraryProduct } from '@/lib/air-hotel-product-ssot'
+import { describeLedgerSkip, ledgerCheck, ledgerRecord, type LedgerCtx, type LedgerDeps } from '@/lib/gemini-call-ledger'
 import {
   applyDayTextsToSchedule,
   generateRegisterDayTexts,
   type DayTextGenerate,
   type DayTextGenerateOutcome,
+  type DayTextLedgerGate,
   type DayTextProduct,
   type DayTextScheduleRow,
 } from '@/lib/register-day-text-gemini'
@@ -36,7 +38,7 @@ export async function runRegisterDayTextsForProduct(
   db: Db,
   productId: string,
   generate: DayTextGenerate,
-  opts: { dryRun?: boolean; skipDay?: (day: number) => boolean; forceDay?: (day: number) => boolean } = {},
+  opts: { dryRun?: boolean; skipDay?: (day: number) => boolean; forceDay?: (day: number) => boolean; gate?: DayTextLedgerGate | null } = {},
 ): Promise<DayTextRunResult> {
   const p = await db.product.findUnique({
     where: { id: productId },
@@ -78,7 +80,9 @@ export async function runRegisterDayTextsForProduct(
     const t = planDayTextTargets(input)
     return { ...base, status: 'dry_run', surface, targetDays: t.length, before: t.map((x) => ({ day: x.day, text: String(rows.find((r, i) => (Number(r.day) || i + 1) === x.day)?.description ?? '') })) }
   }
-  const out = await generateRegisterDayTexts(input, generate, { skipDay: opts.skipDay, forceDay: opts.forceDay })
+  // 실제 Gemini 호출 함수로 부를 때만 장부를 쓴다(테스트의 모의 generate 는 그대로). 명시적으로 gate 를 넘기면 그것을 쓴다(null 이면 장부 끔)
+  const gate = opts.gate !== undefined ? opts.gate ?? undefined : generate === geminiDayTextGenerate ? defaultDayTextLedgerGate() : undefined
+  const out = await generateRegisterDayTexts(input, generate, { skipDay: opts.skipDay, forceDay: opts.forceDay, gate })
   if (out.status !== 'generated') return { ...base, status: out.status, surface, targetDays: out.targets.length, reason: 'reason' in out ? out.reason : undefined }
   const before = out.targets.map((x) => ({ day: x.day, text: String(rows.find((r, i) => (Number(r.day) || i + 1) === x.day)?.description ?? '') }))
   const failedDays = out.results.filter((r) => !r.ok).map((r) => r.day)
@@ -96,6 +100,23 @@ export async function runRegisterDayTextsForProduct(
   const { schedule: next, changedDays } = applyDayTextsToSchedule(schedule, out.results)
   if (changedDays.length) await db.product.update({ where: { id: productId }, data: { schedule: JSON.stringify(next) } })
   return { ...base, status: 'generated', surface, targetDays: out.targets.length, written: changedDays, failedDays, failures, stopReason: out.stopReason, before }
+}
+
+/** 일차 글 프롬프트·검사 규칙(register-day-text-gemini)을 바꾸면 올린다 — 장부 무효화 */
+export const DAY_TEXT_LEDGER_PROMPT_VERSION = 'v1'
+
+/** 일차 글 호출 장부(gemini-ledger-1208): 같은 프롬프트로 이미 저장했거나 검사에 걸린 입력은 다시 부르지 않는다 */
+export function defaultDayTextLedgerGate(deps?: LedgerDeps): DayTextLedgerGate {
+  const ctx = (prompt: string): LedgerCtx => ({ kind: 'day-text', model: process.env.GEMINI_MODEL?.trim() || 'default', promptVersion: DAY_TEXT_LEDGER_PROMPT_VERSION, input: prompt, ttl: { applied: 3_600_000 } })
+  return {
+    check: async (prompt) => {
+      const d = await ledgerCheck(ctx(prompt), deps)
+      if (!d.skip) return null
+      console.log(describeLedgerSkip('day-text', d))
+      return `ledger:${d.reason}`
+    },
+    record: (prompt, outcome) => ledgerRecord(ctx(prompt), outcome, deps),
+  }
 }
 
 /** 실제 Gemini 호출 하나(키는 환경변수 — gemini-client). 응답 문자열만 돌려준다 */

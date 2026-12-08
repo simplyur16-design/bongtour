@@ -15,7 +15,7 @@ async function main() {
   const before = await getCurrentCycle(now)
   console.log('[run-season-curation] active cycle before:', before?.id ?? '(none)')
 
-  const result = await runSeasonCurationJob(now, { force })
+  const result = await runSeasonCurationJob(now, { force, bypassLedger: true })
   console.log('[run-season-curation] job:', {
     ok: result.ok,
     rotated: result.rotated,

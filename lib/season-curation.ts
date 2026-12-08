@@ -18,6 +18,7 @@ import {
 } from '@/lib/season-hero-city-keys'
 import { resolveSeasonCurationSubline } from '@/lib/season-curation-subline'
 import { shouldSkipDbAtBuild } from '@/lib/build-time-db'
+import { classifyGeminiError, describeLedgerSkip, ledgerCheck, ledgerRecord, type LedgerCtx, type LedgerDeps } from '@/lib/gemini-call-ledger'
 
 const SEASON_MODEL = process.env.GEMINI_SEASON_CURATION_MODEL?.trim() || getModelName()
 
@@ -180,6 +181,7 @@ export function getKstMonthlySeasonWindowForOffset(
 export async function ensureSeasonDestinationCyclesForMonthOffsets(
   offsets: number[],
   now = new Date(),
+  opts: { bypassLedger?: boolean; ledger?: LedgerDeps } = {},
 ): Promise<void> {
   // offset 0 = 당월(현재 사이클) — 월 전환 후 기동 시드 실패 시 빈 히어로 방지
   // REGRESSION-FREEZE[admin-empty-json-response]: ensure offset 0 current month — manifest
@@ -192,7 +194,7 @@ export async function ensureSeasonDestinationCyclesForMonthOffsets(
     })
     if (existing) continue
     try {
-      await generateNewCycle({ startDate, endDate })
+      await generateNewCycleWithLedger({ startDate, endDate }, opts)
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
       console.error(`[season-curation] ahead seed offset=+${offset}`, msg)
@@ -319,6 +321,41 @@ export type GenerateNewCycleInput = {
   endDate: Date
   /** 예약: D3-B에서 동일 호출 경로 확장 시 사용 */
   force?: boolean
+}
+
+/** 사이클 생성 호출 장부 버전 — 프롬프트·검사 규칙을 바꾸면 올린다(gemini-ledger-1208) */
+export const SEASON_CYCLE_LEDGER_VERSION = 'v1'
+/** 실패한 사이클 창은 이 시간 안에는 다시 부르지 않는다(재시작마다 같은 달을 다시 부르던 것: 배포가 하루 20번 넘음) */
+export const SEASON_CYCLE_FAILED_COOLDOWN_MS = 6 * 3_600_000
+
+/**
+ * generateNewCycle 를 장부로 감싼다. 같은 달 창(startDate)이 최근에 실패했으면 Gemini 를 부르지 않고 던진다.
+ * 성공하면 사이클 행이 생겨 호출부가 이미 건너뛰므로 성공 기록은 필요 없다(남기지 않음).
+ * bypassLedger: 관리자가 직접 다시 생성할 때(버튼·스크립트)만 true.
+ */
+export async function generateNewCycleWithLedger(
+  input: GenerateNewCycleInput,
+  opts: { bypassLedger?: boolean; ledger?: LedgerDeps } = {},
+): Promise<SeasonalDestinationCuration> {
+  const ctx: LedgerCtx = {
+    kind: 'season-cycle',
+    model: 'season',
+    promptVersion: SEASON_CYCLE_LEDGER_VERSION,
+    input: `${input.startDate.toISOString()}|${input.endDate.toISOString()}`,
+    ttl: { failed: SEASON_CYCLE_FAILED_COOLDOWN_MS, applied: 0 },
+    force: opts.bypassLedger,
+  }
+  const d = await ledgerCheck(ctx, opts.ledger)
+  if (d.skip) {
+    console.log(describeLedgerSkip('season-cycle', d))
+    throw new Error(`season-cycle ledger skip (${d.reason}, ${Math.round(d.ageMs / 60_000)}분 전 기록)`)
+  }
+  try {
+    return await generateNewCycle(input)
+  } catch (e) {
+    await ledgerRecord(ctx, classifyGeminiError(e), opts.ledger)
+    throw e
+  }
 }
 
 export async function generateNewCycle(input: GenerateNewCycleInput): Promise<SeasonalDestinationCuration> {
@@ -460,7 +497,7 @@ export async function generateNewCycle(input: GenerateNewCycleInput): Promise<Se
 
 export async function rotateCycleIfDue(
   now = new Date(),
-  opts?: { force?: boolean },
+  opts?: { force?: boolean; bypassLedger?: boolean; ledger?: LedgerDeps },
 ): Promise<{ rotated: boolean; cycle: SeasonalDestinationCuration | null; message?: string }> {
   const force = Boolean(opts?.force)
 
@@ -481,7 +518,7 @@ export async function rotateCycleIfDue(
 
   const { startDate, endDate } = getKstMonthlySeasonWindow(now)
   try {
-    const cycle = await generateNewCycle({ startDate, endDate, force })
+    const cycle = await generateNewCycleWithLedger({ startDate, endDate, force }, { bypassLedger: opts?.bypassLedger, ledger: opts?.ledger })
     return { rotated: true, cycle }
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e)

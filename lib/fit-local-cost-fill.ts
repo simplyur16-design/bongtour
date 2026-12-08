@@ -11,6 +11,7 @@ import type { PrismaClient } from '@prisma/client'
 import { composeLocalCostNote, isValidLocalCost, type LocalCost } from '@/lib/fit-local-cost'
 import { DAY_TEXT_STOP_RE } from '@/lib/register-day-text-gemini'
 import { reclaimStaleRun } from '@/lib/scraper-state-stale-reclaim'
+import { classifyGeminiError, describeLedgerSkip, ledgerCheck, ledgerRecord, type LedgerCtx, type LedgerDeps } from '@/lib/gemini-call-ledger'
 
 export type CostActivity = { id: string; title: string; category: string; location: string | null; description: string | null; estimatedCostKrw: number | null; estimatedCostNote: string | null }
 export type CostProduct = { productId: string; title: string; country: string | null; city: string | null; days: Array<{ dayNumber: number; title: string; activities: CostActivity[] }> }
@@ -51,19 +52,33 @@ export function parseLocalCostResponse(text: string, ids: readonly string[]): Ma
   return out
 }
 
-export type CostRow = { productId: string; status: 'written' | 'no_grounding' | 'no_activities' | 'error' | 'stopped' | 'dry_run'; activities: number; confirmed: number; blank: number; krwCleared?: number; reason?: string }
+export type CostRow = { productId: string; status: 'written' | 'no_grounding' | 'no_activities' | 'error' | 'stopped' | 'dry_run' | 'skipped_ledger'; activities: number; confirmed: number; blank: number; krwCleared?: number; reason?: string }
 export type CostFillReport = { products: number; ran: number; activities: number; confirmed: number; blank: number; krwCleared: number; stopped: string | null; groundingCheck: 'ok' | 'failed' | 'not_run'; rows: CostRow[] }
 
 type Db = Pick<PrismaClient, 'fitItineraryActivity' | '$transaction'>
 
+/** 프롬프트·검사 규칙을 바꾸면 올린다(장부 무효화). 모델은 gemini-client 가 정하므로 장부에는 'grounded' 표식만 */
+export const LOCAL_COST_PROMPT_VERSION = 'v1'
+
 /** 한 상품: 그라운딩 생성 → 대상 활동 전부 원화 칸 비우고, 확인된 금액만 메모 칸에 넣기(트랜잭션) */
-export async function fillLocalCostForProduct(db: Db, p: CostProduct, generate: GroundedGenerate, opts: { dryRun?: boolean; backup?: (id: string, data: unknown) => Promise<unknown> } = {}): Promise<CostRow & { costs?: Map<string, LocalCost> }> {
+export async function fillLocalCostForProduct(db: Db, p: CostProduct, generate: GroundedGenerate, opts: { dryRun?: boolean; backup?: (id: string, data: unknown) => Promise<unknown>; ledger?: LedgerDeps; forceLedger?: boolean } = {}): Promise<CostRow & { costs?: Map<string, LocalCost> }> {
   const acts = p.days.flatMap((d) => d.activities)
   if (!acts.length) return { productId: p.productId, status: 'no_activities', activities: 0, confirmed: 0, blank: 0 }
   let res: { text: string; grounded: boolean }
+  // 같은 활동 목록(프롬프트)으로 이미 확인해 쓴 상품은 다시 검색 그라운딩 호출을 하지 않는다(재시작·재요청마다 전체를 다시 부르던 것) — gemini-ledger-1208
+  const prompt = buildLocalCostPrompt(p)
+  const lctx: LedgerCtx = { kind: 'fit-local-cost', model: 'grounded', promptVersion: LOCAL_COST_PROMPT_VERSION, input: prompt, force: opts.forceLedger }
+  if (!opts.dryRun) {
+    const d = await ledgerCheck(lctx, opts.ledger)
+    if (d.skip) {
+      console.log(describeLedgerSkip('fit-local-cost', d))
+      return { productId: p.productId, status: 'skipped_ledger', activities: acts.length, confirmed: 0, blank: 0, reason: `ledger:${d.reason}` }
+    }
+  }
   try {
-    res = await generate(buildLocalCostPrompt(p))
+    res = await generate(prompt)
   } catch (e) {
+    if (!opts.dryRun) await ledgerRecord(lctx, classifyGeminiError(e), opts.ledger)
     const msg = e instanceof Error ? e.message : String(e)
     if (DAY_TEXT_STOP_RE.test(msg)) return { productId: p.productId, status: 'stopped', activities: acts.length, confirmed: 0, blank: acts.length, reason: msg.slice(0, 200) }
     return { productId: p.productId, status: 'error', activities: acts.length, confirmed: 0, blank: acts.length, reason: msg.slice(0, 200) }
@@ -79,6 +94,8 @@ export async function fillLocalCostForProduct(db: Db, p: CostProduct, generate: 
   if (updates.length) {
     await db.$transaction(updates.map(({ a, note }) => db.fitItineraryActivity.update({ where: { id: a.id }, data: { estimatedCostKrw: null, estimatedCostNote: note } })))
   }
+  // 저장까지 끝난 뒤에 장부에 남긴다(쓰기가 실패하면 다음 실행이 다시 시도할 수 있게). 그라운딩 없음은 짧게만 막는다(rejected)
+  await ledgerRecord(lctx, res.grounded ? 'applied' : 'rejected', opts.ledger)
   return { ...row, costs }
 }
 
@@ -101,7 +118,7 @@ export async function fillLocalCosts(
   db: Db,
   products: readonly CostProduct[],
   generate: GroundedGenerate,
-  opts: { concurrency?: number; dryRun?: boolean; backup?: (id: string, data: unknown) => Promise<unknown>; afterWrite?: (id: string) => Promise<unknown>; onProgress?: (r: CostFillReport) => Promise<unknown> } = {},
+  opts: { concurrency?: number; dryRun?: boolean; backup?: (id: string, data: unknown) => Promise<unknown>; afterWrite?: (id: string) => Promise<unknown>; onProgress?: (r: CostFillReport) => Promise<unknown>; ledger?: LedgerDeps; forceLedger?: boolean } = {},
 ): Promise<CostFillReport> {
   const rows: CostRow[] = []
   let stopped: string | null = null
@@ -120,7 +137,7 @@ export async function fillLocalCosts(
   const withActs = products.filter((p) => p.days.some((d) => d.activities.length))
   let next = 0
   const one = async (p: CostProduct) => {
-    const r = await fillLocalCostForProduct(db, p, generate, { dryRun: opts.dryRun, backup: opts.backup })
+    const r = await fillLocalCostForProduct(db, p, generate, { dryRun: opts.dryRun, backup: opts.backup, ledger: opts.ledger, forceLedger: opts.forceLedger })
     const row: CostRow = { productId: r.productId, status: r.status, activities: r.activities, confirmed: r.confirmed, blank: r.blank, krwCleared: r.krwCleared, reason: r.reason }
     rows.push(row)
     if (row.status === 'stopped') stopped = row.reason ?? 'stopped'
@@ -129,8 +146,10 @@ export async function fillLocalCosts(
     return row
   }
   // 그라운딩 확인: 첫 상품. 오류·그라운딩 없음이면 멈춘다(이 상품은 원화 칸만 비워짐 — 금액 0)
-  if (withActs.length) {
+  // 장부로 건너뛴 상품(이미 확인해 쓴 것)은 호출이 없으니 확인 대상이 아니다 — 처음 실제 호출한 상품이 확인 상품
+  while (withActs.length && next < withActs.length && groundingCheck === 'not_run') {
     const first = await one(withActs[next++])
+    if (first.status === 'skipped_ledger') continue
     if (first.status === 'written' || first.status === 'dry_run') groundingCheck = 'ok'
     else {
       groundingCheck = 'failed'
@@ -167,6 +186,8 @@ export async function tickLocalCostFill1208(prisma: PrismaClient): Promise<{ ran
   if (!(process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY ?? '').trim()) return { ran: false, why: 'no_key' }
   const now = new Date()
   const prev = await prisma.scraperSupplierState.findUnique({ where: { supplierKey: K.runKey } })
+  // 새 요청(처음·다시 요청)이면 장부를 건너뛰고 전체를 다시 확인한다. 배포로 죽은 실행을 이어 받는 경우만 장부로 이미 쓴 상품을 건너뛴다(gemini-ledger-1208)
+  let freshRequest = true
   if (!prev) {
     try {
       await prisma.scraperSupplierState.create({ data: { supplierKey: K.runKey, lastStartedAt: now } })
@@ -178,7 +199,10 @@ export async function tickLocalCostFill1208(prisma: PrismaClient): Promise<{ ran
       where: { supplierKey: K.runKey, lastFinishedAt: { not: null }, lastStartedAt: { lt: req.lastStartedAt } },
       data: { lastStartedAt: now, lastFinishedAt: null },
     })
-    if (c.count !== 1 && !(await reclaimStaleRun(prisma, K.runKey, prev, now))) return { ran: false, why: 'already_claimed' }
+    if (c.count !== 1) {
+      if (!(await reclaimStaleRun(prisma, K.runKey, prev, now))) return { ran: false, why: 'already_claimed' }
+      freshRequest = false
+    }
   }
   const { uploadStorageObjectPrivate } = await import('@/lib/object-storage')
   const { rebuildProductPublicDetailPayload } = await import('@/lib/product-public-detail/persist-payload')
@@ -189,6 +213,7 @@ export async function tickLocalCostFill1208(prisma: PrismaClient): Promise<{ ran
     const products = await loadCostProducts(prisma)
     const report = await fillLocalCosts(prisma, products, geminiGroundedGenerate, {
       concurrency: 2,
+      forceLedger: freshRequest,
       backup: (id, data) => put(`backup/${id}.json`, data),
       afterWrite: (id) => rebuildProductPublicDetailPayload(id),
       onProgress: (r) => put('report.json', { ...r, finished: false }),

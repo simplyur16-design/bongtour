@@ -55,10 +55,21 @@ export type DayTextGenerateOutcome =
   | { status: 'skipped_domestic'; targets: [] }
   | { status: 'stopped'; targets: DayTextTarget[]; reason: string }
   | { status: 'failed'; targets: DayTextTarget[]; reason: string }
+  /** 같은 프롬프트(같은 입력)로 이미 부른 기록이 장부에 있어 Gemini 를 부르지 않음(gemini-ledger-1208) */
+  | { status: 'skipped_ledger'; targets: DayTextTarget[]; reason: string }
   | { status: 'generated'; targets: DayTextTarget[]; results: DayTextResult[]; stopReason?: string }
 
 /** 상품당 Gemini 호출 하나(문자열 프롬프트 → 문자열 응답). 테스트는 모의 함수를 넣는다 */
 export type DayTextGenerate = (prompt: string) => Promise<string>
+
+/**
+ * 같은 입력 재호출 방지 장부(gemini-ledger-1208). 첫 프롬프트에만 적용한다 — 교정 프롬프트는 앞서 쓴 글이 들어 있어 매번 다르다.
+ * check: 이미 부른 기록이 유효하면 이유를 돌려준다(부르지 않음). record: 이번 결과(통과·걸림·오류)를 남긴다.
+ */
+export type DayTextLedgerGate = {
+  check: (prompt: string) => Promise<string | null>
+  record: (prompt: string, outcome: 'applied' | 'rejected' | 'failed' | 'breaker') => Promise<void>
+}
 
 export const DAY_TEXT_STOP_RE = /429|quota|billing|resource[_ ]?exhausted|rate.?limit|payment|exceeded/i
 
@@ -317,16 +328,23 @@ function evaluate(targets: DayTextTarget[], got: Map<number, string>): DayTextRe
 export async function generateRegisterDayTexts(
   p: DayTextProduct,
   generate: DayTextGenerate,
-  opts: { skipDay?: (day: number) => boolean; forceDay?: (day: number) => boolean; correct?: boolean } = {},
+  opts: { skipDay?: (day: number) => boolean; forceDay?: (day: number) => boolean; correct?: boolean; gate?: DayTextLedgerGate } = {},
 ): Promise<DayTextGenerateOutcome> {
   if (String(p.travelScope ?? '').toLowerCase() === 'domestic') return { status: 'skipped_domestic', targets: [] }
   const targets = planDayTextTargets(p, { forceDay: opts.forceDay }).filter((t) => !opts.skipDay?.(t.day))
   if (!targets.length) return { status: 'nothing_to_do', targets: [] }
+  const firstPrompt = buildDayTextPrompt(p, targets)
+  // 같은 프롬프트가 이미 검사에 걸려 저장 못 했거나(쿨다운) 이미 통과해 저장한 입력이면 다시 부르지 않는다. 강제(forceDay)·장부 없음이면 그대로 부른다
+  if (opts.gate && !opts.forceDay) {
+    const why = await opts.gate.check(firstPrompt)
+    if (why) return { status: 'skipped_ledger', targets, reason: why }
+  }
   let raw: string
   try {
-    raw = await generate(buildDayTextPrompt(p, targets))
+    raw = await generate(firstPrompt)
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
+    if (opts.gate) await opts.gate.record(firstPrompt, DAY_TEXT_STOP_RE.test(msg) ? 'breaker' : 'failed').catch(() => undefined)
     if (DAY_TEXT_STOP_RE.test(msg)) return { status: 'stopped', targets, reason: msg.slice(0, 200) }
     return { status: 'failed', targets, reason: msg.slice(0, 200) }
   }
@@ -346,9 +364,14 @@ export async function generateRegisterDayTexts(
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
       // 교정 호출이 실패해도 첫 응답에서 통과한 글은 저장한다. 429·결제·한도면 호출부가 이후 상품을 멈춘다
-      if (DAY_TEXT_STOP_RE.test(msg)) return { status: 'generated', targets, results, stopReason: msg.slice(0, 200) }
+      if (DAY_TEXT_STOP_RE.test(msg)) {
+        if (opts.gate) await opts.gate.record(firstPrompt, 'breaker').catch(() => undefined)
+        return { status: 'generated', targets, results, stopReason: msg.slice(0, 200) }
+      }
     }
   }
+  // 대상 일차가 하나라도 검사에 걸려 저장 못 하면 이 입력은 rejected(쿨다운), 모두 통과하면 applied
+  if (opts.gate) await opts.gate.record(firstPrompt, results.every((r) => r.ok) ? 'applied' : 'rejected').catch(() => undefined)
   return { status: 'generated', targets, results }
 }
 

@@ -16,12 +16,12 @@ export type RunSeasonCurationJobResult = {
 
 export async function runSeasonCurationJob(
   now = new Date(),
-  opts?: { force?: boolean },
+  opts?: { force?: boolean; bypassLedger?: boolean },
 ): Promise<RunSeasonCurationJobResult> {
-  const result = await rotateCycleIfDue(now, { force: Boolean(opts?.force) })
+  const result = await rotateCycleIfDue(now, { force: Boolean(opts?.force), bypassLedger: opts?.bypassLedger })
   if (result.message && !result.cycle) {
     return { ok: false, rotated: result.rotated, cycle: null, message: result.message }
   }
-  await ensureSeasonDestinationCyclesForMonthOffsets([0, 1, 2, 3], now)
+  await ensureSeasonDestinationCyclesForMonthOffsets([0, 1, 2, 3], now, { bypassLedger: opts?.bypassLedger })
   return { ok: true, rotated: result.rotated, cycle: result.cycle, message: result.message }
 }

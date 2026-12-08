@@ -7,6 +7,7 @@
  * REGRESSION-FREEZE[gemini-client-client-bundle]: fs·client import 금지 — manifest
  */
 import { GoogleGenerativeAI } from '@google/generative-ai'
+import { guardGeminiModel } from '@/lib/gemini-call-guard'
 
 const DEBUG = '[Bong투어-DEBUG]'
 
@@ -58,7 +59,16 @@ export function getGenAI(): InstanceType<typeof GoogleGenerativeAI> {
     if (process.env.NODE_ENV !== 'production') {
       console.log(`${DEBUG} GoogleGenerativeAI 생성자 호출 직전 (정상 로드 확인됨)`)
     }
-    _genAI = new GoogleGenerativeAI(getGeminiApiKey())
+    const client = new GoogleGenerativeAI(getGeminiApiKey())
+    // 모든 호출 지점이 이 클라이언트를 거친다 — 호출 한 줄 로그([gemini-call]) + 결제·한도 오류 때 잠시 멈춤(gemini-call-guard, 1208)
+    if (typeof client.getGenerativeModel === 'function') {
+      const origGet = client.getGenerativeModel.bind(client)
+      client.getGenerativeModel = ((params: Parameters<typeof origGet>[0], reqOpts?: Parameters<typeof origGet>[1]) => {
+        const model = origGet(params, reqOpts)
+        return model && typeof model.generateContent === 'function' ? guardGeminiModel(model, String(params?.model ?? '')) : model
+      }) as typeof client.getGenerativeModel
+    }
+    _genAI = client
   }
   return _genAI
 }

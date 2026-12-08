@@ -10,6 +10,7 @@ import {
   type BongtourFreeDayPostcheckIssue,
 } from '@/lib/bongtour-free-day-postcheck'
 import { getGenAI, getModelName, geminiTimeoutOpts } from '@/lib/gemini-client'
+import { describeLedgerSkip, withGeminiLedger, type LedgerDeps } from '@/lib/gemini-call-ledger'
 import { parseLlmJsonObject } from '@/lib/llm-json-extract'
 import { classifyModetourScheduleCardDayKind, isModetourDomesticHubToken } from '@/lib/modetour-schedule-image-keyword'
 import { mapDestination } from '@/lib/pexels-keyword'
@@ -511,6 +512,10 @@ export function rejectGeminiFreeLeisureDaysFailingPostcheck(
   return { kept, rejected }
 }
 
+/** 프롬프트·사후 검사 규칙을 바꾸면 올린다(gemini-ledger-1208) */
+const KEYWORD_FILL_LEDGER_VERSION = 'v1'
+// applied 는 건너뛰지 않는다(ttl 0): 반영된 결과는 일정 칸에 저장돼 다음 프롬프트가 달라지고, 저장되지 않은 채 건너뛰면 키워드가 빠진다. 걸림(rejected)·오류(failed)·한도(breaker)만 막는다
+
 async function fillFreeLeisureDaysWithGemini<
   T extends RegisterScheduleImageKeywordApplyRow,
 >(
@@ -520,6 +525,8 @@ async function fillFreeLeisureDaysWithGemini<
     productDestination?: string | null
     productTitle?: string | null
     logLabel?: string
+    /** 테스트용 장부 주입(기본: 프로세스 메모리 + ScraperSupplierState) */
+    ledger?: LedgerDeps
   },
 ): Promise<T[]> {
   const daysToFill = scheduleFreeLeisureDaysMissingImageKeyword(rows, opts.productTitle)
@@ -534,14 +541,28 @@ async function fillFreeLeisureDaysWithGemini<
       productTitle: opts.productTitle ?? null,
       daysToFill,
     })
-    const result = await model.generateContent(
-      { contents: [{ role: 'user', parts: [{ text: prompt }] }] },
-      geminiTimeoutOpts(GEMINI_FILL_TIMEOUT_MS),
+    // 같은 프롬프트(같은 일정·같은 대상 일차)를 이미 불러 사후 검사에 걸렸거나 반영했으면 다시 부르지 않는다 — gemini-ledger-1208
+    const lctx = { kind: 'kw-free-leisure', model: getModelName(), promptVersion: KEYWORD_FILL_LEDGER_VERSION, input: prompt, ttl: { applied: 0 } }
+    const run = await withGeminiLedger(
+      lctx,
+      async () => {
+        const result = await model.generateContent(
+          { contents: [{ role: 'user', parts: [{ text: prompt }] }] },
+          geminiTimeoutOpts(GEMINI_FILL_TIMEOUT_MS),
+        )
+        const text = result.response.text()
+        const parsed = parseLlmJsonObject<{ schedule?: unknown }>(text, { logLabel })
+        const parsedByDay = parseGeminiFreeLeisureRows(parsed.schedule)
+        return rejectGeminiFreeLeisureDaysFailingPostcheck(parsedByDay)
+      },
+      (r) => (r.kept.size > 0 && r.rejected.length === 0 ? 'applied' : 'rejected'),
+      opts.ledger,
     )
-    const text = result.response.text()
-    const parsed = parseLlmJsonObject<{ schedule?: unknown }>(text, { logLabel })
-    const parsedByDay = parseGeminiFreeLeisureRows(parsed.schedule)
-    const { kept: byDay, rejected } = rejectGeminiFreeLeisureDaysFailingPostcheck(parsedByDay)
+    if (run.skipped) {
+      console.log(describeLedgerSkip(logLabel, run))
+      return rows
+    }
+    const { kept: byDay, rejected } = run.value
     if (rejected.length) {
       console.warn(
         `[${logLabel}] free-leisure postcheck rejected (not saved, needs regeneration/review)`,
@@ -634,6 +655,8 @@ export async function fillRegisterScheduleImageKeywordsWithGeminiIfNeeded<
     productDestination?: string | null
     productTitle?: string | null
     logLabel?: string
+    /** 테스트용 장부 주입(기본: 프로세스 메모리 + ScraperSupplierState) */
+    ledger?: LedgerDeps
   },
 ): Promise<T[]> {
   if (!rows.length) return rows
@@ -654,13 +677,26 @@ export async function fillRegisterScheduleImageKeywordsWithGeminiIfNeeded<
       productTitle: opts.productTitle ?? null,
       daysToFill,
     })
-    const result = await model.generateContent(
-      { contents: [{ role: 'user', parts: [{ text: prompt }] }] },
-      geminiTimeoutOpts(GEMINI_FILL_TIMEOUT_MS),
+    const lctx = { kind: 'kw-sight', model: getModelName(), promptVersion: KEYWORD_FILL_LEDGER_VERSION, input: prompt, ttl: { applied: 0 } }
+    const run = await withGeminiLedger(
+      lctx,
+      async () => {
+        const result = await model.generateContent(
+          { contents: [{ role: 'user', parts: [{ text: prompt }] }] },
+          geminiTimeoutOpts(GEMINI_FILL_TIMEOUT_MS),
+        )
+        const text = result.response.text()
+        const parsed = parseLlmJsonObject<{ schedule?: unknown }>(text, { logLabel })
+        return parseGeminiScheduleKeywordRows(parsed.schedule)
+      },
+      (r) => (r.size > 0 ? 'applied' : 'rejected'),
+      opts.ledger,
     )
-    const text = result.response.text()
-    const parsed = parseLlmJsonObject<{ schedule?: unknown }>(text, { logLabel })
-    const byDay = parseGeminiScheduleKeywordRows(parsed.schedule)
+    if (run.skipped) {
+      console.log(describeLedgerSkip(logLabel, run))
+      return afterFree
+    }
+    const byDay = run.value
     if (!byDay.size) return afterFree
 
     const merged = afterFree.map((row) => {

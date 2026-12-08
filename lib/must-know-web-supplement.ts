@@ -3,6 +3,7 @@
  * API 미지원·실패 시 빈 결과 → 호출부에서 원문만 유지.
  */
 import { getModelName } from '@/lib/gemini-client'
+import { guardGeminiRest } from '@/lib/gemini-call-guard'
 
 const apiKey = process.env.GEMINI_API_KEY ?? ''
 
@@ -66,15 +67,18 @@ Return ONLY a JSON array (no markdown) of 0-4 objects: [{"category":"입국/비�
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`
 
   try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        tools: [{ googleSearch: {} }],
-        generationConfig: { temperature: 0, maxOutputTokens: 2048 },
+    // 호출 한 줄 로그 + 결제·한도 오류 때 잠시 멈춤(gemini-call-guard, 1208)
+    const res = await guardGeminiRest({ model, head: prompt.replace(/\s+/g, ' ').trim().slice(0, 24), chars: prompt.length }, () =>
+      fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          tools: [{ googleSearch: {} }],
+          generationConfig: { temperature: 0, maxOutputTokens: 2048 },
+        }),
       }),
-    })
+    )
     if (!res.ok) return { items: [], noticeRaw: null }
     const data = (await res.json()) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>

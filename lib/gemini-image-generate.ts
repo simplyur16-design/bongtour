@@ -11,6 +11,7 @@ import {
   IMAGEN_SINGLE_LANDMARK_STYLE_SUFFIX,
   ITINERARY_DAY_HERO_REGENERATE_PROMPT_EN,
 } from '@/lib/image-style'
+import { guardGeminiRest } from '@/lib/gemini-call-guard'
 
 const API_KEY = (process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY ?? '').trim()
 
@@ -101,15 +102,18 @@ async function generateViaFlashImage(
     parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } })
   }
   parts.push({ text: fullPrompt })
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts }],
-      generationConfig,
+  // 호출 한 줄 로그 + 결제·한도 오류 때 잠시 멈춤(gemini-call-guard, 1208) — 모델 대체 순서를 돌며 같은 오류로 계속 부르던 것을 막는다
+  const res = await guardGeminiRest({ model, head: fullPrompt.replace(/\s+/g, ' ').trim().slice(0, 24), chars: fullPrompt.length }, () =>
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts }],
+        generationConfig,
+      }),
+      signal: AbortSignal.timeout(90_000),
     }),
-    signal: AbortSignal.timeout(90_000),
-  })
+  )
   const text = await res.text()
   if (!res.ok) {
     let detail = text.slice(0, 800)
