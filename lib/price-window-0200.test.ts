@@ -6,6 +6,7 @@ import {
   PRICE_WINDOW_GAP_BY_SUPPLIER,
   PRICE_WINDOW_HOURLY_CAP_BY_SUPPLIER,
   PRICE_WINDOW_LIMIT_BY_SUPPLIER,
+  PRICE_WINDOW_NETWORK_COOLDOWN_MS,
   PRICE_WINDOW_SUPPLIER_ORDER,
   PRICE_WINDOW_WAIT_MAX_MS,
   runPriceWindow,
@@ -66,6 +67,10 @@ describe('02시 정기 가격 창', () => {
     expect(src).not.toMatch(/(new Date|Date\.parse)\(\s*['"`]2026/)
     expect(src).toContain("PRICE_WINDOW_TIMEZONE = 'Asia/Seoul'")
     expect(readFileSync('lib/instrumentation-hanjintour-sweep-cron.ts', 'utf8')).toContain('30 10 * * *')
+  })
+
+  it('연결 실패 쿨다운은 30~60분', () => {
+    expect(PRICE_WINDOW_NETWORK_COOLDOWN_MS).toEqual({ minMs: 30 * 60_000, maxMs: 60 * 60_000 })
   })
 
   it('승인 간격·시간당 상한 표', () => {
@@ -173,13 +178,12 @@ describe('02시 정기 가격 창', () => {
     expect(globalThis.fetch).toBe(before)
   })
 
-  it('빈 응답·5xx·연결 실패도 같은 공급사만 즉시 멈춘다', async () => {
-    for (const mode of ['empty', '503', 'conn'] as const) {
+  it('빈 응답·5xx도 같은 공급사만 즉시 멈춘다', async () => {
+    for (const mode of ['empty', '503'] as const) {
       const sent: string[] = []
       const fetchImpl: typeof fetch = async (input) => {
         sent.push(String(input))
         if (String(input).includes('hanatour')) {
-          if (mode === 'conn') throw new Error('ECONNRESET')
           return mode === 'empty' ? new Response('', { status: 200 }) : new Response('x', { status: 503 })
         }
         return new Response('{"ok":1}', { status: 200 })
@@ -196,6 +200,105 @@ describe('02시 정기 가격 창', () => {
       expect(r.ran && r.suppliers[0]!.status, mode).toBe('stopped')
       expect(r.ran && r.suppliers[1]!.status, mode).toBe('done')
     }
+  })
+
+  describe('연결 실패(network_error): 6시간 정지·문자 없이 쿨다운 뒤 같은 날 남은 상품 이어서', () => {
+    const resetErr = () => Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('x'), { code: 'ECONNRESET' }) })
+
+    it('1번 끊겨도 30~60초 뒤 같은 요청을 1번 다시 보내 성공하면 멈추지 않는다(추가 요청은 그 1건뿐)', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const sent: string[] = []
+      const sleeps: number[] = []
+      let failedOnce = false
+      const fetchImpl: typeof fetch = async (input) => {
+        sent.push(String(input))
+        if (String(input) === URL_BY_SUPPLIER.verygoodtour && !failedOnce) {
+          failedOnce = true
+          throw resetErr()
+        }
+        return new Response('{"ok":1}', { status: 200 })
+      }
+      const { prisma } = fakePrisma()
+      const r = await runPriceWindow(prisma, { sweeps: sweepsCalling([]), fetchImpl, sleep: async (ms) => void sleeps.push(ms), random: () => 0 })
+      expect(sent.filter((u) => u === URL_BY_SUPPLIER.verygoodtour)).toHaveLength(2)
+      expect(sleeps).toContain(30_000)
+      expect(r.ran && r.suppliers.every((s) => s.status === 'done')).toBe(true)
+    })
+
+    it('2번 연속 실패하면 그 공급사만 멈추고, 나머지를 마친 뒤 30~60분 쿨다운 → 남은 한도만큼 이어서(공급사당 1회, 6h 정지·문자 없음)', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      vi.spyOn(console, 'log').mockImplementation(() => {})
+      const order: string[] = []
+      const sleeps: number[] = []
+      let down = true
+      const fetchImpl: typeof fetch = async (input) => {
+        order.push(String(input))
+        if (String(input).includes('verygoodtour') && down) throw resetErr()
+        return new Response('{"ok":1}', { status: 200 })
+      }
+      const limits: Array<{ s: string; limit: number }> = []
+      const sweeps = sweepsCalling([])
+      const mk = (s: 'verygoodtour') => async (_p: unknown, o: { limit: number }) => {
+        limits.push({ s, limit: o.limit })
+        await globalThis.fetch(URL_BY_SUPPLIER[s]!).catch(() => undefined)
+        return { processed: limits.length === 1 ? 3 : 1 }
+      }
+      sweeps.verygoodtour = mk('verygoodtour') as never
+      const sleep = async (ms: number) => {
+        sleeps.push(ms)
+        if (ms >= 29 * 60 * 1000) down = false // 쿨다운이 끝나면 연결 복구
+      }
+      const { prisma } = fakePrisma()
+      const r = await runPriceWindow(prisma, { sweeps, fetchImpl, sleep, random: () => 0 })
+      // 첫 회차: 요청 2번(원 요청 + 재시도 1번) 뒤 멈춤. 이어서 회차: 쿨다운(random 0 → 30분) 뒤 한도 30−3=27.
+      expect(limits).toEqual([
+        { s: 'verygoodtour', limit: PRICE_WINDOW_LIMIT_BY_SUPPLIER.verygoodtour },
+        { s: 'verygoodtour', limit: PRICE_WINDOW_LIMIT_BY_SUPPLIER.verygoodtour - 3 },
+      ])
+      expect(sleeps.some((ms) => ms > 29 * 60 * 1000 && ms <= 30 * 60 * 1000)).toBe(true) // 쿨다운 30분(random 0) − 이미 지난 실제 시간
+      const vg = r.ran && r.suppliers.find((s) => s.supplier === 'verygoodtour')
+      expect(vg).toMatchObject({ status: 'done', resumed: true, stopReason: null })
+      // 나머지 공급사는 쿨다운을 기다리지 않고 먼저 끝났다(참좋은 이어서 수집은 마지막 회차)
+      const lastVg = order.map((u, i) => (u.includes('verygoodtour') ? i : -1)).filter((i) => i >= 0)
+      expect(order.findIndex((u) => u.includes('kyowontour'))).toBeLessThan(lastVg.at(-1)!)
+      expect(r.ran && r.suppliers.filter((s) => s.status === 'done')).toHaveLength(7)
+    })
+
+    it('이어서 해도 또 끊기면 그날은 거기서 끝(재시도 폭주 없음)', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      vi.spyOn(console, 'log').mockImplementation(() => {})
+      const sent: string[] = []
+      const fetchImpl: typeof fetch = async (input) => {
+        sent.push(String(input))
+        if (String(input).includes('kyowontour')) throw resetErr()
+        return new Response('{"ok":1}', { status: 200 })
+      }
+      const sweeps = sweepsCalling([])
+      sweeps.kyowontour = (async () => {
+        await globalThis.fetch(URL_BY_SUPPLIER.kyowontour!).catch(() => undefined)
+        return { processed: 1 }
+      }) as never
+      const { prisma } = fakePrisma()
+      const r = await runPriceWindow(prisma, { sweeps, fetchImpl, sleep: async () => {}, random: () => 0 })
+      // 처음 2번(원+재시도) + 이어서 2번(원+재시도) = 4번이 상한
+      expect(sent.filter((u) => u.includes('kyowontour'))).toHaveLength(4)
+      expect(r.ran && r.suppliers.find((s) => s.supplier === 'kyowontour')).toMatchObject({ status: 'stopped', stopReason: 'network_error', resumed: true })
+    })
+
+    it('403 멈춤은 이어서 수집하지 않는다(6시간 정지·문자 경로 유지)', async () => {
+      vi.spyOn(console, 'log').mockImplementation(() => {})
+      const sent: string[] = []
+      const sleeps: number[] = []
+      const fetchImpl: typeof fetch = async (input) => {
+        sent.push(String(input))
+        return String(input).includes('ybtour') ? new Response('no', { status: 403 }) : new Response('{"ok":1}', { status: 200 })
+      }
+      const { prisma } = fakePrisma()
+      const r = await runPriceWindow(prisma, { sweeps: sweepsCalling([]), fetchImpl, sleep: async (ms) => void sleeps.push(ms), random: () => 0 })
+      expect(sent.filter((u) => u.includes('ybtour'))).toHaveLength(1)
+      expect(sleeps.some((ms) => ms >= 29 * 60 * 1000)).toBe(false)
+      expect(r.ran && r.suppliers.find((s) => s.supplier === 'ybtour')).toMatchObject({ status: 'stopped', stopReason: 'http_403' })
+    })
   })
 
   it('창이 도는 동안 다른 정기 작업은 건너뛰고(active, 붙잡기는 active-1206.test.ts 가드 시험과 같은 장치), 끝나면 풀린다', async () => {

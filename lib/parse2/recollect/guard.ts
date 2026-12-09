@@ -5,6 +5,9 @@
  * - 요청 사이 4~8초(무작위) 대기.
  * - User-Agent 고정 1종(돌려쓰기 없음). 다른 헤더 위장·IP 변경 없음.
  * - 403·429·5xx·빈 응답이 1번 오면 즉시 멈춤: 그 뒤 공급사 요청은 네트워크로 보내지 않고 던진다(재시도 없음).
+ * - 일시 연결 오류(시간 초과·ECONNRESET·UND_ERR_SOCKET 등, 봉실장 12/9 16:34): 30~60초(무작위) 쉬고 같은 요청을 딱 1번만 다시 보낸다.
+ *   2번 연속 실패하면 network_error 로 멈춘다(403·429·5xx·빈 응답은 재시도 없이 지금처럼 즉시). 요청마다 30초 시간 초과.
+ *   network_error 멈춤은 '거절'이 아니라 연결 문제라 resumeSupplier() 로 풀 수 있다(02시 창이 30~60분 쿨다운 뒤 이어서 수집).
  * - HTTP 하드 상한(RECOLLECT_HTTP_HARD_CAP)에 닿으면 멈춤.
  * - 응답 원문은 메모리에 모았다가 작업 단위로 NCloud 에 저장한다(run-1206.ts).
  */
@@ -20,6 +23,12 @@ export const RECOLLECT_FIXED_USER_AGENT =
 
 const SUPPLIER_HOST_RE =
   /(^|\.)(hanjintravel\.com|hanatour\.com|modetour\.com|ybtour\.co\.kr|verygoodtour\.com|lottetour\.com|kyowontour\.com)$/i
+
+/** 요청 1건 시간 초과(헤더·본문 포함) */
+export const RECOLLECT_FETCH_TIMEOUT_MS = 30_000
+/** 일시 연결 오류 재시도 전 대기 30~60초(무작위) — 재시도는 같은 요청 1번뿐 */
+export const RECOLLECT_TRANSIENT_RETRY_WAIT_MIN_MS = 30_000
+export const RECOLLECT_TRANSIENT_RETRY_WAIT_MAX_MS = 60_000
 
 /** 공급사 코드(targets 의 supplier) ↔ 호스트 */
 const SUPPLIER_BY_DOMAIN: Record<string, string> = {
@@ -89,6 +98,21 @@ export function describeRecollectFetchError(e: unknown): RecollectStopDetail {
   const cause = c != null ? describeOne(c) : undefined
   const stage = recollectStageOfCode(cause?.code ?? top.code)
   return { ...top, stage, ...(cause && Object.keys(cause).length > 0 ? { cause } : {}) }
+}
+
+const TRANSIENT_CODE_RE =
+  /^(ECONNRESET|ECONNREFUSED|ECONNABORTED|ETIMEDOUT|EAI_AGAIN|EPIPE|ENETUNREACH|EHOSTUNREACH|UND_ERR_SOCKET|UND_ERR_CLOSED|UND_ERR_CONNECT_TIMEOUT|UND_ERR_HEADERS_TIMEOUT|UND_ERR_BODY_TIMEOUT|ERR_STREAM_PREMATURE_CLOSE)$/
+const TRANSIENT_NAME_RE = /^(TimeoutError|AbortError|ConnectTimeoutError|HeadersTimeoutError|BodyTimeoutError|SocketError)$/
+
+/**
+ * 한 번 더 시도해 볼 만한 일시 연결 오류인지. 오류 code(본체·cause)와 name(TimeoutError·AbortError 등)만 본다.
+ * 코드를 모르는 오류·DNS 없음(ENOTFOUND)·TLS 오류는 일시 오류로 보지 않는다(재시도 없이 바로 멈춤 — 지어내지 않는다).
+ */
+export function isTransientRecollectFetchError(e: unknown): boolean {
+  const d = describeRecollectFetchError(e)
+  const codes = [d.code, d.cause?.code]
+  const names = [d.name, d.cause?.name]
+  return codes.some((c) => c != null && TRANSIENT_CODE_RE.test(c)) || names.some((n) => n != null && TRANSIENT_NAME_RE.test(n))
 }
 
 /**
@@ -219,20 +243,49 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
     headers.set('User-Agent', RECOLLECT_FIXED_USER_AGENT)
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
-    let res: Response
-    try {
-      res = await deps.fetchImpl(input, { ...init, headers })
-    } catch (e) {
-      lastEndMs = now().getTime()
-      return stop('network_error', url, describeRecollectFetchError(e))
-    } finally {
-      lastEndMs = now().getTime()
+    // 요청 1건 30초 시간 초과(호출자가 준 signal 이 있으면 함께 건다)
+    const withTimeout = (): RequestInit => {
+      const t = AbortSignal.timeout(RECOLLECT_FETCH_TIMEOUT_MS)
+      return { ...init, headers, signal: init?.signal ? AbortSignal.any([init.signal, t]) : t }
+    }
+    const firstSeq = calls // 멈춘 요청 기록의 순번은 처음 보낸 요청 기준(재시도는 같은 요청)
+    let res!: Response
+    let body = ''
+    let failure: { e: unknown } | null = null
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      failure = null
+      try {
+        res = await deps.fetchImpl(input, withTimeout())
+        // 403·429·5xx 는 본문을 읽지 않고 아래에서 즉시 멈춘다
+        if (res.status !== 403 && res.status !== 429 && res.status < 500) body = await res.text()
+      } catch (e) {
+        failure = { e }
+      } finally {
+        lastEndMs = now().getTime()
+      }
+      if (!failure) break
+      const detail = describeRecollectFetchError(failure.e)
+      // 같은 요청 1번만 다시: 일시 오류이고, 호출자가 직접 취소한 게 아니고, 아직 재시도 전일 때
+      if (attempt === 2 || init?.signal?.aborted || !isTransientRecollectFetchError(failure.e)) break
+      const wait =
+        RECOLLECT_TRANSIENT_RETRY_WAIT_MIN_MS +
+        Math.floor(random() * (RECOLLECT_TRANSIENT_RETRY_WAIT_MAX_MS - RECOLLECT_TRANSIENT_RETRY_WAIT_MIN_MS + 1))
+      console.warn('[recollect-guard] transient-retry', { supplier: sup, path: recollectEndpointPath(url), attempt, waitMs: wait, ...detail })
+      await sleep(wait)
+      await waitHourly(sup)
+      calls += 1
+      callsBySupplier.set(sup, (callsBySupplier.get(sup) ?? 0) + 1)
+      if (deps.hourlyCapBySupplier?.[sup]) sentAtBySupplier.set(sup, [...(sentAtBySupplier.get(sup) ?? []), now().getTime()])
+    }
+    if (failure) {
+      const detail = describeRecollectFetchError(failure.e)
+      console.warn('[recollect-guard] network_error-stop', { supplier: sup, path: recollectEndpointPath(url), seq: calls, ...detail })
+      return stop('network_error', url, detail, { seq: firstSeq, path: recollectEndpointPath(url), at: now().toISOString() })
     }
     const at = now().toISOString()
     if (res.status === 403) return (log.push({ url, status: 403, at }), stop('http_403', url))
     if (res.status === 429) return (log.push({ url, status: 429, at }), stop('http_429', url))
     if (res.status >= 500) return (log.push({ url, status: res.status, at }), stop('http_5xx', url))
-    const body = await res.text()
     log.push({ url, status: res.status, at })
     if (res.ok && !body.trim()) return stop('empty_body', url)
     captured.push({ url, method, status: res.status, at, body })
@@ -263,6 +316,17 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
     stopped: () => stopped,
     /** 이 공급사가 막혔는지(stopScope 'all' 이면 전체 정지 여부와 같음) */
     stoppedFor: (supplier: string) => (perSupplier ? stoppedBySupplier.get(supplier) ?? null : stopped),
+    /**
+     * 연결 문제(network_error)로 멈춘 공급사만 다시 풀어 같은 날 남은 상품을 이어 받게 한다(02시 창이 30~60분 쿨다운 뒤 호출).
+     * 403·429·5xx·빈 응답·http_cap 으로 멈춘 공급사는 풀지 않는다(false). 요청 수·시간당 기록은 그대로 이어진다.
+     */
+    resumeSupplier: (supplier: string): boolean => {
+      const rec = stoppedBySupplier.get(supplier)
+      if (!rec || rec.reason !== 'network_error') return false
+      stoppedBySupplier.delete(supplier)
+      if (stopped && stopped.reason === 'network_error' && (recollectSupplierOfUrl(stopped.url) ?? '') === supplier) stopped = null
+      return true
+    },
     /** 막힌 공급사별 정지 사유 */
     stops: () => Object.fromEntries(stoppedBySupplier),
     log: () => [...log],

@@ -12,7 +12,9 @@
  *  - 공급사별 하루 상품 수·요청 예산 상한(HUMANLIKE_DAILY_*) — 닿으면 남은 상품은 다음 날(due 는 오래된 순)
  *  - 시간당 상한 180 — 닿으면 멈추지 않고 기다린다
  *  - 창 안 브라우저(E2E) 폴백 없음, 월·상세 요청은 상품당 꼭 필요한 것만(하나·참좋은은 아는 출발이 있는 달+다음 달)
- *  - 403·429·5xx·빈 응답·연결 실패 한 번이면 그 공급사는 즉시 멈춤(재시도 없음), 다음 공급사는 계속(stopScope 'supplier')
+ *  - 403·429·5xx·빈 응답 한 번이면 그 공급사는 즉시 멈춤(재시도 없음), 다음 공급사는 계속(stopScope 'supplier'). 6시간 일시정지·문자는 이 막힘 신호에만.
+ *  - 연결 실패(시간 초과·ECONNRESET 등)는 가드가 30~60초 뒤 같은 요청을 1번만 다시 보내고, 2번 연속 실패하면 그 공급사를 멈춘다.
+ *    이 멈춤은 거절이 아니라 6시간 정지·문자 없이, 나머지 공급사를 마친 뒤 30~60분 쿨다운을 채우고 같은 날 남은 상품을 이어서 수집한다(공급사당 1회).
  *  - 창이 도는 동안 다른 정기 작업(판매정책 5분·야간 신규수집·힐·한진 10:30)은 active-1206 표시로 건너뛰고,
  *    이미 돌던 작업의 공급사 요청은 창이 끝날 때까지 붙잡아 같은 공급사에 동시에 두 요청이 나가지 않는다.
  *
@@ -93,6 +95,9 @@ export const PRICE_WINDOW_WAIT_STEP_MS = 5 * 60 * 1000
  */
 export const PRICE_WINDOW_DUE_SLACK_MS = 6 * 60 * 60 * 1000
 
+/** 연결 실패(network_error)로 멈춘 공급사의 쿨다운 30~60분(무작위) — 끝나면 같은 날 남은 상품을 이어서 수집(공급사당 1회) */
+export const PRICE_WINDOW_NETWORK_COOLDOWN_MS = { minMs: 30 * 60 * 1000, maxMs: 60 * 60 * 1000 } as const
+
 export type PriceWindowSweepFn = (prisma: PrismaClient, opts: { limit: number }) => Promise<unknown>
 export type PriceWindowSweeps = Record<PriceWindowSupplier, PriceWindowSweepFn>
 
@@ -104,6 +109,8 @@ export type PriceWindowSupplierReport = {
   httpCalls: number
   result: unknown
   error: string | null
+  /** 연결 실패 쿨다운 뒤 이어서 수집한 공급사(httpCalls·result 는 이어 받은 회차 기준, 처음 회차 호출 수는 httpCalls 에 더함) */
+  resumed?: boolean
 }
 
 export type PriceWindowReport =
@@ -149,6 +156,8 @@ export type RunPriceWindowDeps = {
   now?: () => Date
   limit?: number
 }
+
+type PendingResume = { supplier: PriceWindowSupplier; processed: number; stoppedAtMs: number; index: number }
 
 /**
  * 창 1회 실행. 다른 재수집·정기 가격 창이 돌고 있으면 최대 3시간(5분 간격 확인) 기다렸다가 시작하고,
@@ -200,6 +209,8 @@ export async function runPriceWindow(
     const prevGlobal = globalThis.fetch
     if (swap) globalThis.fetch = guard.fetch
     const suppliers: PriceWindowSupplierReport[] = []
+    const pendingResume: PendingResume[] = []
+    const random = deps.random ?? Math.random
     try {
       await runAsRecollect1206Owner(() =>
         runInPriceWindowHumanlike(guard, () =>
@@ -231,7 +242,44 @@ export async function runPriceWindow(
               result,
               error,
             })
+            // 연결 실패 멈춤은 거절이 아니다 — 처리한 상품 수를 알 때만 쿨다운 뒤 이어서 수집 대상으로 올린다
+            const processedNow = (result as { processed?: unknown } | null)?.processed
+            if (stop?.reason === 'network_error' && typeof processedNow === 'number') {
+              pendingResume.push({ supplier, processed: processedNow, stoppedAtMs: now().getTime(), index: suppliers.length - 1 })
+            }
             console.log('[price-window-0200]', supplier, stop ? `stopped:${stop.reason}` : screenStopReason ? `stopped:${screenStopReason}` : error ? 'error' : 'done')
+          }
+          // 연결 실패로 멈춘 공급사: 30~60분 쿨다운을 채운 뒤 같은 날 남은 상품(하루 상한 − 이미 처리한 수)만 이어서 수집. 공급사당 1회.
+          for (const p of pendingResume) {
+            const remaining = PRICE_WINDOW_LIMIT_BY_SUPPLIER[p.supplier] - p.processed
+            if (remaining <= 0) continue
+            const cd = PRICE_WINDOW_NETWORK_COOLDOWN_MS
+            const cooldown = cd.minMs + Math.floor(random() * (cd.maxMs - cd.minMs + 1))
+            const wait = Math.max(0, cooldown - (now().getTime() - p.stoppedAtMs))
+            console.log('[price-window-0200]', p.supplier, `network cooldown ${Math.round(wait / 60000)}분 후 이어서(남은 한도 ${remaining})`)
+            if (wait > 0) await sleep(wait)
+            if (!guard.resumeSupplier(p.supplier)) continue
+            await touch(false).catch(() => undefined)
+            const before = guard.callCount()
+            const prev = suppliers[p.index]!
+            let result: unknown = null
+            let error: string | null = null
+            try {
+              result = await sweeps[p.supplier](prisma, { limit: deps.limit ?? remaining })
+            } catch (e) {
+              error = e instanceof Error ? e.message.slice(0, 300) : String(e).slice(0, 300)
+            }
+            const stop = guard.stoppedFor(p.supplier)
+            suppliers[p.index] = {
+              supplier: p.supplier,
+              status: stop ? 'stopped' : error ? 'error' : 'done',
+              stopReason: stop?.reason ?? null,
+              httpCalls: prev.httpCalls + (guard.callCount() - before),
+              result,
+              error,
+              resumed: true,
+            }
+            console.log('[price-window-0200]', p.supplier, 'resumed', stop ? `stopped:${stop.reason}` : error ? 'error' : 'done')
           }
         }),
         ),
