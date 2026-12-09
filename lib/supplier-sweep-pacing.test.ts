@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { RecollectHardStopError } from '@/lib/parse2/recollect/guard'
 import {
   clearSupplierSweepPause,
   createSupplierSweepPacer,
   getSupplierSweepPause,
+  isRecollectNetworkError,
   isSupplierRefusalError,
 } from './supplier-sweep-pacing'
 
@@ -101,5 +103,47 @@ describe('createSupplierSweepPacer', () => {
     expect(await p.beforeProduct()).toBe(false)
     expect(alert).toHaveBeenCalledTimes(1)
     clearSupplierSweepPause('hanatour')
+  })
+})
+
+
+describe('연결 문제(network_error)는 거절이 아니다 — 6시간 정지·문자 없음', () => {
+  const netStop = () =>
+    new RecollectHardStopError('network_error', 'https://www.verygoodtour.com/x', { name: 'TypeError', stage: 'response_wait', cause: { code: 'ECONNRESET' } }, { seq: 3, path: 'www.verygoodtour.com/x', at: '2026-12-08T17:00:00.000Z' })
+
+  it('판정: network_error 는 거절 아님, 403·429·5xx·빈 응답 정지는 거절', () => {
+    expect(isRecollectNetworkError(netStop())).toBe(true)
+    expect(isSupplierRefusalError(netStop())).toBe(false)
+    for (const r of ['http_403', 'http_429', 'http_5xx', 'empty_body'] as const) {
+      expect(isSupplierRefusalError(new RecollectHardStopError(r, 'https://x'))).toBe(true)
+    }
+  })
+
+  it('network_error 정지 오류는 일시정지·알림 없이 로그만(오류 code·단계 포함) 남기고 다음 상품은 계속', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const alert = vi.fn(async () => undefined)
+    const p = createSupplierSweepPacer('verygoodtour', { minDelayMs: 0, maxDelayMs: 0, alert, pauseMs: 60_000 })
+    for (let i = 0; i < 4; i++) {
+      expect(await p.beforeProduct()).toBe(true)
+      await p.onError(netStop())
+    }
+    expect(p.isPaused()).toBe(false)
+    expect(alert).not.toHaveBeenCalled()
+    expect(getSupplierSweepPause('verygoodtour')).toBeNull()
+    const logged = JSON.stringify(warn.mock.calls.at(-1))
+    expect(logged).toContain('ECONNRESET')
+    expect(logged).toContain('response_wait')
+    warn.mockRestore()
+  })
+
+  it('403 정지 오류는 지금처럼 즉시 일시정지 + 알림 1회', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const alert = vi.fn(async () => undefined)
+    const p = createSupplierSweepPacer('verygoodtour', { minDelayMs: 0, maxDelayMs: 0, alert, pauseMs: 60_000 })
+    await p.beforeProduct()
+    await p.onError(new RecollectHardStopError('http_403', 'https://www.verygoodtour.com/x'))
+    expect(p.isPaused()).toBe(true)
+    expect(alert).toHaveBeenCalledTimes(1)
+    expect(getSupplierSweepPause('verygoodtour')).not.toBeNull()
   })
 })

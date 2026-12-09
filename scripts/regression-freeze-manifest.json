@@ -29041,14 +29041,33 @@
         "prebuild",
         "ci"
       ],
-      "summary": "공급사 일일 sweep: 상품 간 딜레이 + 거절(403/429/captcha) 연속 시 루프 중단·프로세스 일시정지·운영 LMS 알림. 7 sweep 공통.",
+      "summary": "공급사 일일 sweep: 상품 간 딜레이 + 거절(403/429/captcha) 연속 시 루프 중단·프로세스 일시정지·운영 LMS 알림. 7 sweep 공통. 연결 오류(network_error)는 거절이 아님 — 가드가 30~60초 뒤 1회 재시도(30초 시간 초과), 2회 연속 실패 시 6시간 정지·문자 없이 30~60분 쿨다운 뒤 02시 창이 같은 날 남은 상품 이어서 수집(12/9).",
       "checks": [
         {
           "file": "lib/supplier-sweep-pacing.ts",
           "mustInclude": [
             "export function isSupplierRefusalError",
             "export function createSupplierSweepPacer",
-            "sendAdminOperationalLms"
+            "sendAdminOperationalLms",
+            "export function isRecollectNetworkError",
+            "network-error-skip"
+          ]
+        },
+        {
+          "file": "lib/parse2/recollect/guard.ts",
+          "mustInclude": [
+            "RECOLLECT_FETCH_TIMEOUT_MS = 30_000",
+            "AbortSignal.timeout(RECOLLECT_FETCH_TIMEOUT_MS)",
+            "export function isTransientRecollectFetchError",
+            "transient-retry",
+            "resumeSupplier"
+          ]
+        },
+        {
+          "file": "lib/price-window-0200.ts",
+          "mustInclude": [
+            "PRICE_WINDOW_NETWORK_COOLDOWN_MS",
+            "guard.resumeSupplier(p.supplier)"
           ]
         },
         {
@@ -29109,7 +29128,9 @@
         }
       ],
       "vitestSuites": [
-        "lib/supplier-sweep-pacing.test.ts"
+        "lib/supplier-sweep-pacing.test.ts",
+        "lib/parse2/recollect/guard.test.ts",
+        "lib/price-window-0200.test.ts"
       ]
     },
     {

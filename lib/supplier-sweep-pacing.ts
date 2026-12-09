@@ -6,11 +6,14 @@
  *  - 공급사 거절(403/429/503·captcha·access denied 등) 연속 N회(기본 2, env `SUPPLIER_SWEEP_REFUSAL_THRESHOLD`)
  *    → 해당 공급사 남은 루프 중단 + 프로세스 메모리 일시정지(기본 6h, env `SUPPLIER_SWEEP_PAUSE_MS`)
  *    → `sendAdminOperationalLms` 1회 알림 (`MASTER_INTEGRITY_ALERT_DRY_RUN` 준수).
+ *  - 연결 문제(가드 network_error: 시간 초과·ECONNRESET 등 재시도 1번 뒤에도 실패)는 '거절'이 아니다 — 6시간 일시정지·문자 없음.
+ *    그 상품만 건너뛰고(로그에 오류 code·단계), 02시 창이 30~60분 쿨다운 뒤 같은 날 남은 상품을 이어서 수집한다(lib/price-window-0200.ts).
  *  - DB 스키마 변경 없음: 일시정지 상태는 단일 인스턴스(현 Railway) 프로세스 메모리. 재시작 시 해제.
  *  - 신규 등록 상품도 동일 sweep 루프를 타므로 자동 적용.
  */
 
 import { priceWindowProductGapMs, priceWindowShouldStopSupplier } from '@/lib/price-window-humanlike'
+import type { RecollectHardStopError } from '@/lib/parse2/recollect/guard'
 
 export type SupplierSweepPacerOptions = {
   minDelayMs?: number
@@ -54,7 +57,8 @@ export function isSupplierRefusalError(err: unknown): boolean {
   const anyErr = err as { status?: unknown; statusCode?: unknown; response?: { status?: unknown } }
   const status = Number(anyErr.status ?? anyErr.statusCode ?? anyErr.response?.status)
   if (status === 403 || status === 429 || status === 503) return true
-  if (isRecollectHardStopError(err)) return true
+  // 연결 문제(network_error)는 거절이 아니다 — 6시간 정지·문자는 403·429·5xx·빈 응답 등 막힘 신호에만
+  if (isRecollectHardStopError(err)) return !isRecollectNetworkError(err)
   const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err)
   return REFUSAL_PATTERNS.some((re) => re.test(msg))
 }
@@ -65,6 +69,11 @@ export function isSupplierRefusalError(err: unknown): boolean {
  */
 export function isRecollectHardStopError(err: unknown): boolean {
   return err instanceof Error && err.name === 'RecollectHardStopError'
+}
+
+/** 가드가 연결 실패(재시도 1번 뒤에도 실패)로 던진 정지 오류 */
+export function isRecollectNetworkError(err: unknown): boolean {
+  return isRecollectHardStopError(err) && (err as RecollectHardStopError).reason === 'network_error'
 }
 
 const pausedUntilBySupplier = new Map<string, { until: number; reason: string }>()
@@ -149,6 +158,20 @@ export function createSupplierSweepPacer(
     },
     async onError(err) {
       erroredSinceLast = true
+      if (isRecollectNetworkError(err)) {
+        // 일시 연결 오류: 이 상품만 건너뛰고 일시정지·문자 없음. 오류 code·단계를 로그에 남긴다.
+        const e = err as RecollectHardStopError
+        console.warn('[supplier-sweep-pacing] network-error-skip', {
+          supplierKey,
+          reason: e.reason,
+          name: e.detail?.name ?? null,
+          code: e.detail?.code ?? e.detail?.cause?.code ?? null,
+          stage: e.detail?.stage ?? 'unknown',
+          path: e.info?.path ?? null,
+        })
+        consecutiveRefusals = 0
+        return
+      }
       if (!isSupplierRefusalError(err)) {
         consecutiveRefusals = 0
         return
