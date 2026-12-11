@@ -33,6 +33,8 @@ async function tickSupplier7FillCron() {
     if (r.ran) console.log('[supplier7-fill-cron] done', { prefix: r.prefix, products: r.products, errors: r.errors })
     // 출발공항 칸 채우기(사장님 2026-12-11 19:24) — 자기 요청 행 `departure-airport-fill-1211:request` 이 있을 때만(배포만으로는 안 돈다)
     await tickDepartureAirportFillCron(prisma)
+    // 출발공항 충돌 5개 → 항공편 기준 인천(사장님 2026-12-11 22:18) — 자기 요청 행이 있을 때만 한 번
+    await tickDepartureAirportIncheon5Cron(prisma)
   } catch (e) {
     console.error('[supplier7-fill-cron] error', e instanceof Error ? e.message : String(e))
   } finally {
@@ -47,5 +49,15 @@ async function tickDepartureAirportFillCron(prisma: import('@prisma/client').Pri
     if (d.ran) console.log('[departure-airport-fill-1211] done', { prefix: d.prefix, products: d.products, errors: d.errors })
   } catch (e) {
     console.error('[departure-airport-fill-1211] error', e instanceof Error ? e.message : String(e))
+  }
+}
+
+async function tickDepartureAirportIncheon5Cron(prisma: import('@prisma/client').PrismaClient) {
+  try {
+    const { tickDepartureAirportIncheon5 } = await import('@/lib/departure-airport-incheon5-1211-tick')
+    const d = await tickDepartureAirportIncheon5(prisma)
+    if (d.ran) console.log('[departure-airport-incheon5-1211] done', { prefix: d.prefix, status: d.result.status, written: d.result.written })
+  } catch (e) {
+    console.error('[departure-airport-incheon5-1211] error', e instanceof Error ? e.message : String(e))
   }
 }
