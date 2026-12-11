@@ -8,7 +8,7 @@
  *  4) 쓰기 전 상품별 백업, 상품당 원자적 쓰기(일정 JSON 은 읽은 값과 같을 때만), 쓴 뒤 다시 읽어 확인. 가격·title·스키마·DELETE·캐시 비우기 0.
  * REGRESSION-FREEZE[register-supplier7-fill-1208]: 서버 공통 채우기 — 빈 칸만·공급사 요청 0·백업 후 쓰기·삭제 0 — manifest
  */
-import { buildRegisterParse2Geo, departureFieldsFromParse2 } from '@/lib/register-parse2-geo'
+import { alignLocalDepartureTagsToAirport, buildRegisterParse2Geo, departureFieldsFromParse2 } from '@/lib/register-parse2-geo'
 import type { RawCell } from '@/lib/parse2/common/departure-raw'
 import type { StoredItineraryDay } from '@/lib/parse2/common/stored'
 import { isAirHotelFitItineraryProduct } from '@/lib/air-hotel-product-ssot'
@@ -116,6 +116,11 @@ export type Blanks = {
   dayHotel: number[]
   dayMeal: number[]
   departureAirport: boolean
+  /**
+   * 라벨만 빈 칸 — 지방출발 태그나 출발일 행 공항은 있는데 departureAirportLabel 이 비어 있음(departure-airport-selfheal-fix-1211).
+   * departureAirport(세 칸 모두 빈 칸)와 따로 둔다: 기존 판정은 그대로.
+   */
+  departureAirportLabel: boolean
   airline: boolean
   included: boolean
   excluded: boolean
@@ -141,6 +146,7 @@ export function blankCells(p: FillProduct): Blanks {
     dayHotel,
     dayMeal,
     departureAirport: !(p.localDepartureTag?.length ?? 0) && !has(p.departureAirportLabel) && !p.departures.some((d) => has(d.outboundDepartureAirport)),
+    departureAirportLabel: !has(p.departureAirportLabel) && ((p.localDepartureTag?.length ?? 0) > 0 || p.departures.some((d) => has(d.outboundDepartureAirport))),
     airline: !has(p.airline),
     included: !has(p.includedText),
     excluded: !has(p.excludedText),
@@ -259,6 +265,13 @@ export function planFill(p: FillProduct, raw: RawContent | null, rawState: RawSt
     const r = planDepartureAirport(p, raw)
     if (r.patch) Object.assign(plan.product, r.patch)
     else miss('departureAirport', r.reason)
+  } else if (b.departureAirportLabel) {
+    // REGRESSION-FREEZE[departure-airport-selfheal-fix-1211]: 태그·출발일 행만 있고 라벨이 빈 상품도 원문 공항으로 라벨을 채우고 태그를 그 값에 맞춘다 — manifest
+    const r = planDepartureAirport(p, raw)
+    if (r.patch) {
+      plan.product.departureAirportLabel = r.patch.departureAirportLabel
+      plan.product.localDepartureTag = alignLocalDepartureTagsToAirport(r.patch.departureAirportLabel, p.localDepartureTag ?? [])
+    } else miss('departureAirport', r.reason)
   }
   const rp = raw?.product ?? {}
   if (b.included) (rp.includedText ? (plan.product.includedText = rp.includedText) : miss('included', rawReason))
@@ -348,6 +361,11 @@ export function buildWriteData(fresh: FillProduct, plan: FillPlan, source: strin
     data.departureAirportLabel = pp.departureAirportLabel
     if (pp.localDepartureTag?.length) data.localDepartureTag = pp.localDepartureTag
     cells.push('departureAirport')
+  } else if (blankCells(fresh).departureAirportLabel && pp.departureAirportLabel && pp.localDepartureTag) {
+    // 라벨만 빈 칸: 원문 공항 라벨 + 그 값에 맞춘 태그(인천·김포 → 태그 없음, 지방 → 그 지방 태그)
+    data.departureAirportLabel = pp.departureAirportLabel
+    data.localDepartureTag = pp.localDepartureTag
+    cells.push('departureAirportLabel')
   }
   const ap = applyDayPatches(fresh.schedule, plan.days, source)
   if (ap.json) {
@@ -460,7 +478,7 @@ export async function processSupplier7Product(
       }
     }
   }
-  const anyBlank = before.airline || before.departureAirport || before.included || before.excluded || before.hotelSummary || before.dayItems.length || before.dayHotel.length || before.dayMeal.length
+  const anyBlank = before.airline || before.departureAirport || before.departureAirportLabel || before.included || before.excluded || before.hotelSummary || before.dayItems.length || before.dayHotel.length || before.dayMeal.length
   if (!anyBlank) return finish({ rawState, after: before, filledCells: [], notFilled: [], status: 'no_blank', cacheStale: false }, p)
   const plan = planFill(p, raw, rawState, deps.now())
   const preview = buildWriteData(p, plan, raw?.source ?? sup)
