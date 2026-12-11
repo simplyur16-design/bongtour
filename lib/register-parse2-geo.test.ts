@@ -212,7 +212,31 @@ describe('buildRegisterParse2Geo + planParse2Geo', () => {
       schedule: sched([['인천 - 파리', '인천 - 파리', '파리 도착'], ['파리', '파리', '관광'], ['귀국', '파리 - 인천', '귀국']]),
       departureResolverArgs: { manualLocalDepartureTags: ['busan'], inferHaystack: '', factFlights: [], explicitSignals: null },
     })
-    expect(departureFieldsFromParse2(geo)).toMatchObject({ localDepartureTag: ['busan'], departureAirportLabel: null })
+    // departure-airport-fill-1211: 원문에서 읽은 공항은 라벨 칸에도 남긴다(지방출발 구분은 태그 그대로)
+    expect(departureFieldsFromParse2(geo)).toMatchObject({ localDepartureTag: ['busan'], departureAirportLabel: 'busan' })
+  })
+
+  it('출발공항(departure-airport-fill-1211): 원문에 인천·김포가 적혀 있으면 라벨에 incheon·gimpo, 태그는 비움(메인). 표기 없으면 쓰지 않는다', () => {
+    const one = (dep: string) =>
+      departureFieldsFromParse2(
+        buildRegisterParse2Geo({
+          originSource: 'kyowontour',
+          title: '파리 3일',
+          schedule: sched([['파리', '파리', '관광'], ['파리', '파리', '관광'], ['귀국', '파리', '귀국']]),
+          departureAirports: [dep],
+        }),
+      )
+    expect(one('인천국제공항')).toEqual({ localDepartureTag: [], departureAirportLabel: 'incheon' })
+    expect(one('GMP')).toEqual({ localDepartureTag: [], departureAirportLabel: 'gimpo' })
+    expect(one('김해국제공항')).toEqual({ localDepartureTag: ['busan'], departureAirportLabel: 'busan' })
+    // 기본 규칙(한국 공항 표기 없음, 항공편 단서만) → 인천으로 짐작해 쓰지 않음
+    const def = buildRegisterParse2Geo({
+      originSource: 'kyowontour',
+      title: '파리 3일',
+      airline: '대한항공',
+      schedule: sched([['파리', '파리', '관광'], ['파리', '파리', '관광'], ['귀국', '파리', '귀국']]),
+    })
+    expect(departureFieldsFromParse2(def)).toEqual({})
   })
 })
 

@@ -85,7 +85,7 @@ export type RawDay = { day: number; items?: RawItem[]; hotelText?: string; break
 /** 저장 원문(NCloud) 한 개를 공통 모양으로 바꾼 값 — 공급사별 변환은 lib/register-supplier7-raw.ts */
 export type RawContent = {
   source: string
-  product: Partial<{ duration: string; includedText: string; excludedText: string; hotelSummaryRaw: string; shoppingCount: number; shoppingItems: string; airline: string }>
+  product: Partial<{ duration: string; includedText: string; excludedText: string; hotelSummaryRaw: string; shoppingCount: number; shoppingItems: string; airline: string; outboundDepartureAirport: string }>
   days: RawDay[]
 }
 /** none: NCloud 에 이 상품 원문 없음 / no_adapter: 원문은 있으나 이 공급사 변환기가 아직 없음 / bad_shape: 원문이 기대 모양이 아님 / ok */
@@ -214,8 +214,12 @@ function departureRawCells(p: FillProduct): RawCell[] {
   return cells
 }
 
-/** 출발공항 — 새 파서 출력만. 기본 규칙(인천)은 칸에 쓰지 않는다(기존 규칙) */
-export function planDepartureAirport(p: FillProduct): { patch: Pick<ProductPatch, 'departureAirportLabel' | 'localDepartureTag'> | null; reason: FillReason } {
+/**
+ * 출발공항 — 새 파서 출력만. 기본 규칙(인천)은 칸에 쓰지 않는다(기존 규칙).
+ * departure-airport-fill-1211: NCloud 저장 원문의 가는편 출발공항(raw.product.outboundDepartureAirport)도 원문 칸으로 넘기고,
+ * 원문에 적힌 인천·김포도 라벨로 채운다(태그는 지방출발일 때만).
+ */
+export function planDepartureAirport(p: FillProduct, raw: RawContent | null = null): { patch: Pick<ProductPatch, 'departureAirportLabel' | 'localDepartureTag'> | null; reason: FillReason; basis?: string } {
   const meta = jsonObj(p.rawMeta)
   const ss = (meta?.structuredSignals ?? null) as never
   const idays: StoredItineraryDay[] = p.itineraryDays.map((d) => ({ day: d.day, summary: d.summaryTextRaw ?? null, city: d.city ?? null, hotel: d.hotelText ?? null }))
@@ -230,13 +234,14 @@ export function planDepartureAirport(p: FillProduct): { patch: Pick<ProductPatch
     idays,
     ss,
     departureAirports: p.departures.map((d) => d.outboundDepartureAirport ?? null),
-    rawCells: departureRawCells(p),
+    rawCells: [...departureRawCells(p), ...(has(raw?.product.outboundDepartureAirport) ? [{ cell: `NCloud.${raw!.source}.outboundDepartureAirport`, text: raw!.product.outboundDepartureAirport! }] : [])],
   })
   const f = departureFieldsFromParse2(geo)
-  if (f.departureAirportLabel && f.localDepartureTag) return { patch: { departureAirportLabel: f.departureAirportLabel, localDepartureTag: f.localDepartureTag }, reason: 'NOT_IN_RAW' }
   const da = geo.departureAirport
-  if (hasValue(da) && da.value.kind === 'default-rule') return { patch: null, reason: 'DEFAULT_INCHEON_NOT_STORED' }
-  return { patch: null, reason: 'NOT_IN_RAW' }
+  const basis = hasValue(da) ? da.value.basis : undefined
+  if (f.departureAirportLabel) return { patch: { departureAirportLabel: f.departureAirportLabel, ...(f.localDepartureTag?.length ? { localDepartureTag: f.localDepartureTag } : {}) }, reason: 'NOT_IN_RAW', basis }
+  if (hasValue(da) && da.value.kind === 'default-rule') return { patch: null, reason: 'DEFAULT_INCHEON_NOT_STORED', basis }
+  return { patch: null, reason: 'NOT_IN_RAW', basis }
 }
 
 export function planFill(p: FillProduct, raw: RawContent | null, rawState: RawState, now: Date): FillPlan {
@@ -251,7 +256,7 @@ export function planFill(p: FillProduct, raw: RawContent | null, rawState: RawSt
     else miss('airline', rawState === 'ok' ? 'NOT_IN_RAW' : 'NO_STORED_RAW')
   }
   if (b.departureAirport) {
-    const r = planDepartureAirport(p)
+    const r = planDepartureAirport(p, raw)
     if (r.patch) Object.assign(plan.product, r.patch)
     else miss('departureAirport', r.reason)
   }
@@ -339,9 +344,9 @@ export function buildWriteData(fresh: FillProduct, plan: FillPlan, source: strin
   put('duration', !has(fresh.duration), 'duration')
   put('shoppingCount', fresh.shoppingCount == null, 'shopping')
   put('shoppingItems', !has(fresh.shoppingItems), 'shopping')
-  if (blankCells(fresh).departureAirport && pp.departureAirportLabel && pp.localDepartureTag?.length) {
+  if (blankCells(fresh).departureAirport && pp.departureAirportLabel) {
     data.departureAirportLabel = pp.departureAirportLabel
-    data.localDepartureTag = pp.localDepartureTag
+    if (pp.localDepartureTag?.length) data.localDepartureTag = pp.localDepartureTag
     cells.push('departureAirport')
   }
   const ap = applyDayPatches(fresh.schedule, plan.days, source)

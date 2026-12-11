@@ -193,13 +193,22 @@ export function listingWriteFieldsKeepExisting(
   return out
 }
 
-/** 출발공항 칸 — 새 파서가 값을 낸 경우만 */
+/** 출발공항 라벨로 저장하는 공항(원문에서 직접 읽은 경우만). 지방출발 구분은 여전히 localDepartureTag(busan·cheongju·daegu·jeju)만 본다 */
+export const DEPARTURE_AIRPORT_LABEL_KEYS: ReadonlySet<string> = new Set(['incheon', 'gimpo', 'busan', 'cheongju', 'daegu', 'jeju'])
+
+/**
+ * 출발공항 칸 — 새 파서가 값을 낸 경우만.
+ * departure-airport-fill-1211(사장님 2026-12-11 19:24 「출발공항 칸 먼저 채우고」): 저장 원문에 공항이 적혀 있으면(인천·김포 포함)
+ * 그 공항 키를 departureAirportLabel 에 남긴다. 등록·자가힐링·7곳 채우기·출발공항 채우기 작업이 모두 이 함수 하나를 쓴다.
+ * 기본 규칙(원문에 한국 공항 표기 없음)은 여전히 저장하지 않는다 — 인천으로 짐작해 쓰지 않는다.
+ */
 export function departureFieldsFromParse2(geo: Parse2Geo): { localDepartureTag?: string[]; departureAirportLabel?: string | null } {
   if (!hasValue(geo.departureAirport)) return {}
   const d = geo.departureAirport.value
   // 기본 규칙(원문에 한국 공항 표기 없음 → 인천 메인)은 저장하지 않는다 — 기존 값을 지우지 않고, 컬럼 기본값이 이미 같은 뜻이다
   if (d.kind === 'default-rule') return {}
-  return { localDepartureTag: [...d.localDepartureTag], departureAirportLabel: d.label }
+  const label = d.label ?? (DEPARTURE_AIRPORT_LABEL_KEYS.has(d.airport) ? d.airport : null)
+  return { localDepartureTag: [...d.localDepartureTag], departureAirportLabel: label }
 }
 
 /** Product 에 spread 하기 전, 빈(null) 칸을 뺀다 — 새 파서가 못 정한 칸을 기존 값 위에 쓰지 않는다 */
