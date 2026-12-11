@@ -5,9 +5,10 @@ on:
   push:
     branches: [ main, master ]
 
+# PR 은 마지막 커밋만 돌린다(앞선 실행 취소). main push 는 취소하지 않는다.
 concurrency:
-  group: security-checks-${{ github.ref }}
-  cancel-in-progress: true
+  group: security-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   public-leak-guard:
