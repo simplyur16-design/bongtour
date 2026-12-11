@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 
-import { getApiBaseUrl, type SimplyurLocale } from '@/src/constants/simplyur';
+import { getApiBaseUrl, toServerLocale, type SimplyurLocale } from '@/src/constants/simplyur';
 import { simplyurInAppCheckoutHref } from '@/src/lib/checkout-webview-nav';
 
 export type PlanProduct = {
@@ -37,7 +37,7 @@ export type CountryPack = {
 };
 
 export async function fetchKoreaPlans(locale: SimplyurLocale): Promise<CountryPack | null> {
-  const url = `${getApiBaseUrl()}/api/simplyur/products/by-country?codes=kr&locale=${locale}&cv=2`;
+  const url = `${getApiBaseUrl()}/api/simplyur/products/by-country?codes=kr&locale=${toServerLocale(locale)}&cv=2`;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`API ${res.status}`);
   const json = (await res.json()) as { pack?: CountryPack };
@@ -48,7 +48,7 @@ export async function fetchKoreaProduct(
   optionApiId: string,
   locale: SimplyurLocale,
 ): Promise<PlanProduct | null> {
-  const url = `${getApiBaseUrl()}/api/simplyur/products/${encodeURIComponent(optionApiId)}?locale=${locale}`;
+  const url = `${getApiBaseUrl()}/api/simplyur/products/${encodeURIComponent(optionApiId)}?locale=${toServerLocale(locale)}`;
   const res = await fetch(url);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`API ${res.status}`);
@@ -65,7 +65,7 @@ export function simplyurWebCheckoutUrl(
   const q = new URLSearchParams({ optionApiId });
   const email = (buyerEmail ?? '').trim();
   if (email.includes('@')) q.set('buyerEmail', email.slice(0, 254));
-  return `${base}/simplyur/${locale}/checkout?${q.toString()}`;
+  return `${base}/simplyur/${toServerLocale(locale)}/checkout?${q.toString()}`;
 }
 
 /**

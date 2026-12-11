@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { requestPasswordReset } from '@/src/api/auth';
 import { LOGIN_1B } from '@/src/constants/login-design';
+import { toServerLocale } from '@/src/constants/simplyur';
 import { fp } from '@/src/constants/typography';
 import { useI18n } from '@/src/i18n/I18nContext';
 
@@ -26,7 +27,7 @@ export default function SignInForgotScreen() {
   async function onSubmit() {
     setBusy(true);
     try {
-      await requestPasswordReset({ email, locale });
+      await requestPasswordReset({ email, locale: toServerLocale(locale) });
     } catch {
       // generic success
     } finally {

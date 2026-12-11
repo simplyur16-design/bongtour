@@ -1,0 +1,1824 @@
+{
+  "schema": "simplyur-esim-faq/1",
+  "version": "2026-12-11-draft3",
+  "product": "Simplyur eSIM (외국인용 한국 eSIM)",
+  "locales": [
+    "ko",
+    "en",
+    "ja",
+    "zh",
+    "zh-TW",
+    "vi",
+    "fr",
+    "es"
+  ],
+  "localeNames": {
+    "ko": "한국어",
+    "en": "English",
+    "ja": "日本語",
+    "zh": "简体中文",
+    "zh-TW": "繁體中文",
+    "vi": "Tiếng Việt",
+    "fr": "Français",
+    "es": "Español"
+  },
+  "botName": {
+    "ko": "도우미",
+    "en": "Simplyur Helper",
+    "ja": "Simplyurヘルパー",
+    "zh": "Simplyur 小助手",
+    "zh-TW": "Simplyur 小幫手",
+    "vi": "Trợ lý Simplyur",
+    "fr": "Assistant Simplyur",
+    "es": "Asistente Simplyur"
+  },
+  "support": {
+    "labelByLocale": {
+      "ko": "고객센터 연결링크",
+      "en": "Customer Center link",
+      "ja": "カスタマーセンター連絡リンク",
+      "zh": "客服中心联系链接",
+      "zh-TW": "客服中心聯絡連結",
+      "vi": "Liên kết Trung tâm khách hàng",
+      "fr": "Lien vers le service client",
+      "es": "Enlace al servicio de atención al cliente"
+    },
+    "hoursByLocale": {
+      "ko": "평일 09:00–18:00(KST) · 영어 가능",
+      "en": "Mon–Fri, KST 09:00–18:00 · English OK",
+      "ja": "平日 09:00–18:00(韓国時間)",
+      "zh": "韩国时间工作日 09:00–18:00",
+      "zh-TW": "韓國時間平日 09:00–18:00",
+      "vi": "T2–T6, 09:00–18:00 (giờ Hàn Quốc)",
+      "fr": "du lundi au vendredi, 9 h–18 h (heure coréenne) · assistance en anglais",
+      "es": "de lunes a viernes, 9:00–18:00 (hora de Corea) · atención en inglés"
+    },
+    "target": "BRAND.supportContactUrl",
+    "showSupplierName": false
+  },
+  "hotspotWording": {
+    "ko": "핫스팟 사용 가능(통신사 정책에 따라 제한될 수 있음)",
+    "en": "Hotspot works (may be limited by carrier policy)",
+    "ja": "テザリング利用可(通信キャリアの方針により制限される場合があります)",
+    "zh": "可开启热点(视运营商政策,可能会受到限制)",
+    "zh-TW": "可開啟熱點(依電信業者政策,可能會受到限制)",
+    "vi": "Có thể phát hotspot (có thể bị hạn chế theo chính sách của nhà mạng)",
+    "fr": "Partage de connexion possible (peut être limité selon la politique de l’opérateur)",
+    "es": "Puedes compartir datos (puede estar limitado según la política del operador)"
+  },
+  "ui": {
+    "welcome": {
+      "ko": "안녕하세요! eSIM 설치부터 사용까지 도와드릴게요. 궁금한 걸 골라 주세요.",
+      "en": "Hi! I can help with everything from installing your eSIM to using it in Korea. What do you need?",
+      "ja": "こんにちは!eSIMの設定から韓国での使い方まで、お手伝いします。知りたいことを選んでください。",
+      "zh": "你好!从安装 eSIM 到在韩国使用,我都可以帮你。请选择你想了解的问题。",
+      "zh-TW": "你好!從安裝 eSIM 到在韓國使用,我都能幫你。請選擇你想了解的問題。",
+      "vi": "Xin chào! Mình giúp bạn từ cài eSIM đến dùng ở Hàn Quốc. Bạn cần hỏi gì nào?",
+      "fr": "Bonjour ! Je vous accompagne de l’installation de votre eSIM jusqu’à son utilisation en Corée. Que voulez-vous savoir ?",
+      "es": "¡Hola! Te ayudo con todo, desde instalar tu eSIM hasta usarla en Corea. ¿En qué te puedo ayudar?"
+    },
+    "ask_more": {
+      "ko": "해결됐나요?",
+      "en": "Did that solve it?",
+      "ja": "解決しましたか?",
+      "zh": "问题解决了吗?",
+      "zh-TW": "問題解決了嗎?",
+      "vi": "Vấn đề đã được giải quyết chưa?",
+      "fr": "C’est réglé ?",
+      "es": "¿Se ha solucionado?"
+    },
+    "btn_resolved": {
+      "ko": "해결됐어요",
+      "en": "Yes, fixed",
+      "ja": "解決しました",
+      "zh": "解决了",
+      "zh-TW": "解決了",
+      "vi": "Đã xong",
+      "fr": "Oui, c’est bon",
+      "es": "Sí, ya funciona"
+    },
+    "btn_unresolved": {
+      "ko": "아직 안 돼요",
+      "en": "Not yet",
+      "ja": "まだ直りません",
+      "zh": "还没解决",
+      "zh-TW": "還沒解決",
+      "vi": "Vẫn chưa được",
+      "fr": "Pas encore",
+      "es": "Todavía no"
+    },
+    "btn_back_menu": {
+      "ko": "처음 메뉴로",
+      "en": "Back to menu",
+      "ja": "最初のメニューへ",
+      "zh": "回到主菜单",
+      "zh-TW": "回到主選單",
+      "vi": "Về menu chính",
+      "fr": "Retour au menu",
+      "es": "Volver al menú"
+    },
+    "thanks": {
+      "ko": "다행이에요! 즐거운 한국 여행 되세요.",
+      "en": "Great! Enjoy your trip in Korea.",
+      "ja": "よかったです!韓国旅行を楽しんでくださいね。",
+      "zh": "太好了!祝你在韩国玩得开心。",
+      "zh-TW": "太好了!祝你在韓國玩得開心。",
+      "vi": "Tuyệt quá! Chúc bạn có chuyến đi Hàn Quốc vui vẻ.",
+      "fr": "Parfait ! Bon séjour en Corée.",
+      "es": "¡Genial! Que disfrutes de tu viaje por Corea."
+    },
+    "fallback": {
+      "ko": "여기서 해결이 어려우면 고객센터가 직접 확인해 드려요. 주문번호와 휴대폰 모델을 함께 알려 주세요.",
+      "en": "If this didn't sort it out, our Customer Center can check your case directly. Please include your order number and phone model.",
+      "ja": "こちらで解決しない場合は、カスタマーセンターが直接確認します。注文番号とスマートフォンの機種をお知らせください。",
+      "zh": "如果这里没能解决,客服中心会为你直接查看。请提供订单号和手机型号。",
+      "zh-TW": "如果這裡沒能解決,客服中心會為你直接查看。請提供訂單號和手機型號。",
+      "vi": "Nếu vẫn chưa xử lý được, Trung tâm khách hàng sẽ kiểm tra trực tiếp cho bạn. Hãy gửi kèm mã đơn và dòng điện thoại nhé.",
+      "fr": "Si le problème persiste, notre service client peut vérifier votre cas directement. Indiquez votre numéro de commande et le modèle de votre téléphone.",
+      "es": "Si aún no se ha resuelto, nuestro servicio de atención al cliente puede revisar tu caso directamente. Indica tu número de pedido y el modelo de tu móvil."
+    },
+    "platform_ask": {
+      "ko": "어떤 휴대폰이세요?",
+      "en": "Which phone do you have?",
+      "ja": "お使いの端末は?",
+      "zh": "你用的是哪种手机?",
+      "zh-TW": "你用的是哪種手機?",
+      "vi": "Bạn đang dùng điện thoại nào?",
+      "fr": "Quel téléphone utilisez-vous ?",
+      "es": "¿Qué móvil tienes?"
+    },
+    "platform_iphone": {
+      "ko": "아이폰",
+      "en": "iPhone",
+      "ja": "iPhone",
+      "zh": "iPhone",
+      "zh-TW": "iPhone",
+      "vi": "iPhone",
+      "fr": "iPhone",
+      "es": "iPhone"
+    },
+    "platform_android": {
+      "ko": "갤럭시·안드로이드",
+      "en": "Galaxy / Android",
+      "ja": "Galaxy・Android",
+      "zh": "Galaxy / 安卓",
+      "zh-TW": "Galaxy / 安卓",
+      "vi": "Galaxy / Android",
+      "fr": "Galaxy / Android",
+      "es": "Galaxy / Android"
+    },
+    "open_devices": {
+      "ko": "지원 기기 보기",
+      "en": "See compatible devices",
+      "ja": "対応端末を見る",
+      "zh": "查看支持的机型",
+      "zh-TW": "查看支援的機型",
+      "vi": "Xem thiết bị tương thích",
+      "fr": "Voir les appareils compatibles",
+      "es": "Ver móviles compatibles"
+    },
+    "open_myesim": {
+      "ko": "내 eSIM 열기",
+      "en": "Open My eSIM",
+      "ja": "マイeSIMを開く",
+      "zh": "打开“我的 eSIM”",
+      "zh-TW": "開啟「我的 eSIM」",
+      "vi": "Mở eSIM của tôi",
+      "fr": "Ouvrir Mon eSIM",
+      "es": "Abrir Mi eSIM"
+    },
+    "open_guide": {
+      "ko": "설치 가이드 열기",
+      "en": "Open install guide",
+      "ja": "インストールガイドを開く",
+      "zh": "打开安装指南",
+      "zh-TW": "開啟安裝指南",
+      "vi": "Mở hướng dẫn cài đặt",
+      "fr": "Ouvrir le guide d’installation",
+      "es": "Abrir la guía de instalación"
+    },
+    "open_plans": {
+      "ko": "요금제 보기",
+      "en": "Find my eSIM",
+      "ja": "プランを見る",
+      "zh": "查看套餐",
+      "zh-TW": "查看方案",
+      "vi": "Xem các gói",
+      "fr": "Voir les forfaits",
+      "es": "Ver planes"
+    }
+  },
+  "menu": [
+    {
+      "id": "install",
+      "icon": "qr",
+      "label": {
+        "ko": "설치 방법",
+        "en": "How to install",
+        "ja": "設定方法",
+        "zh": "怎么安装",
+        "zh-TW": "怎麼安裝",
+        "vi": "Cách cài đặt",
+        "fr": "Installer l’eSIM",
+        "es": "Cómo instalarla"
+      }
+    },
+    {
+      "id": "activate",
+      "icon": "signal",
+      "label": {
+        "ko": "언제부터 쓰나요",
+        "en": "When does it start?",
+        "ja": "いつから使える?",
+        "zh": "什么时候开始计时",
+        "zh-TW": "什麼時候開始計時",
+        "vi": "Khi nào bắt đầu tính",
+        "fr": "Quand le forfait démarre-t-il ?",
+        "es": "¿Cuándo empieza a contar?"
+      }
+    },
+    {
+      "id": "nodata",
+      "icon": "help",
+      "label": {
+        "ko": "데이터가 안 돼요",
+        "en": "No data / no signal",
+        "ja": "通信できない",
+        "zh": "上不了网",
+        "zh-TW": "上不了網",
+        "vi": "Không có mạng",
+        "fr": "Pas de données / pas de réseau",
+        "es": "No tengo datos / no hay señal"
+      }
+    },
+    {
+      "id": "hotspot",
+      "icon": "wifi",
+      "label": {
+        "ko": "핫스팟",
+        "en": "Hotspot",
+        "ja": "テザリング",
+        "zh": "热点",
+        "zh-TW": "熱點",
+        "vi": "Phát hotspot",
+        "fr": "Partage de connexion",
+        "es": "Compartir datos"
+      }
+    },
+    {
+      "id": "device",
+      "icon": "phone",
+      "label": {
+        "ko": "내 폰도 되나요",
+        "en": "Is my phone supported?",
+        "ja": "対応端末",
+        "zh": "我的手机支持吗",
+        "zh-TW": "我的手機支援嗎",
+        "vi": "Máy tôi dùng được không",
+        "fr": "Mon téléphone est-il compatible ?",
+        "es": "¿Mi móvil es compatible?"
+      }
+    },
+    {
+      "id": "usage",
+      "icon": "signal",
+      "label": {
+        "ko": "사용량 확인",
+        "en": "Check my usage",
+        "ja": "利用量の確認",
+        "zh": "查看用量",
+        "zh-TW": "查看用量",
+        "vi": "Xem dung lượng đã dùng",
+        "fr": "Voir ma consommation",
+        "es": "Ver mi consumo"
+      }
+    },
+    {
+      "id": "refund",
+      "icon": "refund",
+      "label": {
+        "ko": "환불",
+        "en": "Refunds",
+        "ja": "返金",
+        "zh": "退款",
+        "zh-TW": "退款",
+        "vi": "Hoàn tiền",
+        "fr": "Remboursement",
+        "es": "Reembolsos"
+      }
+    },
+    {
+      "id": "order",
+      "icon": "mail",
+      "label": {
+        "ko": "주문·QR 찾기",
+        "en": "Find my order / QR",
+        "ja": "注文・QRを探す",
+        "zh": "找订单 / 二维码",
+        "zh-TW": "找訂單 / QR 碼",
+        "vi": "Tìm đơn / mã QR",
+        "fr": "Retrouver ma commande / mon QR",
+        "es": "Encontrar mi pedido / QR"
+      }
+    },
+    {
+      "id": "more",
+      "icon": "chat",
+      "label": {
+        "ko": "그 밖의 질문",
+        "en": "Other questions",
+        "ja": "その他の質問",
+        "zh": "其他问题",
+        "zh-TW": "其他問題",
+        "vi": "Câu hỏi khác",
+        "fr": "Autres questions",
+        "es": "Otras preguntas"
+      }
+    }
+  ],
+  "flow": {
+    "entry": "menu",
+    "nodes": {
+      "menu": {
+        "type": "menu",
+        "buttons": [
+          "install",
+          "activate",
+          "nodata",
+          "hotspot",
+          "device",
+          "usage",
+          "refund",
+          "order",
+          "more"
+        ]
+      },
+      "install": {
+        "type": "platform_pick",
+        "iphone": "install_iphone",
+        "android": "install_android",
+        "extra": [
+          "install_fail"
+        ]
+      },
+      "nodata": {
+        "type": "platform_pick",
+        "iphone": "nodata_iphone",
+        "android": "nodata_android"
+      },
+      "more": {
+        "type": "submenu",
+        "buttons": [
+          "dual_sim",
+          "remove",
+          "outside_korea",
+          "change_device",
+          "topup"
+        ]
+      },
+      "after_answer": {
+        "type": "ask_resolved",
+        "yes": "thanks",
+        "no": "fallback",
+        "also": [
+          "back_menu"
+        ]
+      },
+      "fallback": {
+        "type": "support_link",
+        "target": "BRAND.supportContactUrl",
+        "label_only": true
+      }
+    },
+    "direct_leaf": [
+      "activate",
+      "hotspot",
+      "device",
+      "usage",
+      "refund",
+      "order"
+    ]
+  },
+  "intents": [
+    {
+      "id": "install_iphone",
+      "parent": "install",
+      "platform": "iphone",
+      "expression": "guide",
+      "icon": "qr",
+      "actions": [
+        "open_guide"
+      ],
+      "text": {
+        "ko": {
+          "label": "아이폰에 설치",
+          "intro": "아이폰은 이렇게 설치해요. 와이파이에 연결한 상태에서 해 주세요.",
+          "steps": [
+            "설정 → 셀룰러 → eSIM 추가(‘셀룰러 요금제 추가’로 보이기도 해요) → QR 코드 사용을 누르세요.",
+            "주문 메일이나 내 eSIM의 QR을 스캔하세요. 사진 앱에 저장한 QR은 읽히지 않으니, 다른 화면이나 일행 폰에 띄워 놓고 스캔하세요.",
+            "계속 → 완료를 누르면 설치 끝이에요."
+          ],
+          "note": "카메라를 쓸 수 없으면 ‘세부사항 직접 입력’을 눌러 주문 메일이나 내 eSIM에 있는 SM-DP+ 주소와 활성화 코드를 입력하세요."
+        },
+        "en": {
+          "label": "Install on iPhone",
+          "intro": "Here's how to install on an iPhone. Please do it while connected to Wi-Fi.",
+          "steps": [
+            "Go to Settings → Cellular → Add eSIM (on some iPhones it says “Add Cellular Plan”) → Use QR Code.",
+            "Scan the QR from your order email or My eSIM. A QR saved in Photos won't scan, so open it on another screen or a travel partner's phone.",
+            "Tap Continue, then Done. That's it."
+          ],
+          "note": "No camera handy? Tap “Enter Details Manually” and type in the SM-DP+ address and activation code shown in your order email or My eSIM."
+        },
+        "ja": {
+          "label": "iPhoneでの設定",
+          "intro": "iPhoneでの設定手順です。Wi‑Fiにつないだ状態で行ってください。",
+          "steps": [
+            "設定 → モバイル通信 → eSIMを追加(「モバイル通信プランを追加」と表示される場合もあります)→ QRコードを使用 をタップします。",
+            "注文メールまたはマイeSIMのQRコードを読み取ります。写真アプリに保存したQRは読み取れないので、別の画面か同行者のスマホに表示してください。",
+            "「続ける」→「完了」をタップすれば設定完了です。"
+          ],
+          "note": "カメラが使えない場合は「詳細を手動で入力」から、注文メールまたはマイeSIMに記載のSM-DP+アドレスとアクティベーションコードを入力できます。"
+        },
+        "zh": {
+          "label": "iPhone 安装",
+          "intro": "iPhone 的安装步骤如下,请在连着 Wi-Fi 的状态下操作。",
+          "steps": [
+            "打开 设置 → 蜂窝网络 → 添加 eSIM(有的机型显示为“添加蜂窝号码套餐”)→ 使用二维码。",
+            "扫描订单邮件或“我的 eSIM”里的二维码。保存在相册里的二维码扫不了,请在另一块屏幕或同行人的手机上打开再扫。",
+            "点“继续”,再点“完成”,安装就好了。"
+          ],
+          "note": "不方便用相机的话,点“手动输入详细信息”,填入订单邮件或“我的 eSIM”里的 SM-DP+ 地址和激活码即可。"
+        },
+        "zh-TW": {
+          "label": "iPhone 安裝",
+          "intro": "iPhone 的安裝步驟如下,請在連著 Wi-Fi 的狀態下操作。",
+          "steps": [
+            "打開 設定 → 行動服務 → 加入 eSIM(有些機型會顯示「加入行動方案」)→ 使用 QR 碼。",
+            "掃描訂單郵件或「我的 eSIM」裡的 QR 碼。存在相簿裡的 QR 碼掃不了,請在另一個螢幕或同行朋友的手機上打開再掃。",
+            "點「繼續」,再點「完成」,安裝就好了。"
+          ],
+          "note": "不方便用相機的話,點「手動輸入詳細資料」,填入訂單郵件或「我的 eSIM」裡的 SM-DP+ 位址和啟用碼即可。"
+        },
+        "vi": {
+          "label": "Cài trên iPhone",
+          "intro": "Đây là cách cài trên iPhone. Bạn nhớ kết nối Wi-Fi trước khi làm nhé.",
+          "steps": [
+            "Vào Cài đặt → Di động → Thêm eSIM (có máy hiện là “Thêm gói cước di động”) → Dùng mã QR.",
+            "Quét mã QR trong email đơn hàng hoặc mục eSIM của tôi. Mã QR lưu trong Ảnh sẽ không quét được, hãy mở trên màn hình khác hoặc điện thoại của bạn đồng hành.",
+            "Nhấn Tiếp tục rồi Xong là cài đặt hoàn tất."
+          ],
+          "note": "Không dùng được camera? Chọn “Nhập thông tin theo cách thủ công” rồi nhập địa chỉ SM-DP+ và mã kích hoạt có trong email đơn hàng hoặc mục eSIM của tôi."
+        },
+        "fr": {
+          "label": "Installer sur iPhone",
+          "intro": "Voici comment installer l’eSIM sur iPhone. Faites-le en étant connecté au Wi-Fi.",
+          "steps": [
+            "Allez dans Réglages → Données cellulaires → Ajouter un eSIM (parfois affiché « Ajouter un forfait cellulaire ») → Utiliser un code QR.",
+            "Scannez le QR de votre e-mail de commande ou de Mon eSIM. Un QR enregistré dans Photos ne peut pas être scanné : affichez-le sur un autre écran ou sur le téléphone d’un proche.",
+            "Touchez Continuer, puis OK. C’est terminé."
+          ],
+          "note": "Pas de caméra disponible ? Touchez « Saisir les informations manuellement » et entrez l’adresse SM-DP+ et le code d’activation indiqués dans votre e-mail de commande ou dans Mon eSIM."
+        },
+        "es": {
+          "label": "Instalar en iPhone",
+          "intro": "Así se instala en un iPhone. Hazlo con el Wi-Fi conectado.",
+          "steps": [
+            "Ve a Ajustes → Datos móviles → Añadir eSIM (en algunos iPhone aparece como «Añadir plan de datos móviles») → Usar código QR.",
+            "Escanea el QR del correo de tu pedido o de Mi eSIM. Un QR guardado en Fotos no se puede escanear, así que ábrelo en otra pantalla o en el móvil de quien viaje contigo.",
+            "Toca Continuar y luego OK. ¡Listo!"
+          ],
+          "note": "¿No puedes usar la cámara? Toca «Introducir datos manualmente» y escribe la dirección SM-DP+ y el código de activación que aparecen en el correo de tu pedido o en Mi eSIM."
+        }
+      }
+    },
+    {
+      "id": "install_android",
+      "parent": "install",
+      "platform": "android",
+      "expression": "guide",
+      "icon": "qr",
+      "actions": [
+        "open_guide"
+      ],
+      "text": {
+        "ko": {
+          "label": "갤럭시·안드로이드에 설치",
+          "intro": "갤럭시·안드로이드는 이렇게 설치해요. 통화 중이 아닌지 확인하고 와이파이에 연결해 주세요.",
+          "steps": [
+            "설정 → 연결 → SIM 관리자 → eSIM 추가를 누르세요(픽셀은 설정 → 네트워크 및 인터넷 → SIM).",
+            "‘QR 코드 스캔’을 눌러 주문 메일이나 내 eSIM의 QR을 스캔하세요.",
+            "추가를 누르면 설치가 끝나요."
+          ],
+          "note": "기종마다 메뉴 이름이 조금 달라도 휴대폰의 네트워크·SIM 설정 안에 있어요. 스캔이 안 되면 ‘활성화 코드 입력’으로 직접 넣을 수 있어요."
+        },
+        "en": {
+          "label": "Install on Galaxy / Android",
+          "intro": "Here's how to install on Galaxy or Android. Make sure you're not on a call and you're on Wi-Fi.",
+          "steps": [
+            "Go to Settings → Connections → SIM manager → Add eSIM (on Pixel: Settings → Network & internet → SIMs).",
+            "Choose “Scan QR code” and scan the QR from your order email or My eSIM.",
+            "Tap Add to finish."
+          ],
+          "note": "Menu names vary a little by brand, but it's always under your phone's network or SIM settings. If scanning fails, choose “Enter activation code” instead."
+        },
+        "ja": {
+          "label": "Galaxy・Androidでの設定",
+          "intro": "Galaxy・Androidでの設定手順です。通話中でないこと、Wi‑Fiにつながっていることを確認してください。",
+          "steps": [
+            "設定 → 接続 → SIMマネージャー → eSIMを追加 をタップします(Pixelは 設定 → ネットワークとインターネット → SIM)。",
+            "「QRコードをスキャン」を選び、注文メールまたはマイeSIMのQRを読み取ります。",
+            "「追加」をタップすれば完了です。"
+          ],
+          "note": "メーカーによりメニュー名は少し違いますが、ネットワーク/SIMの設定内にあります。読み取れない場合は「アクティベーションコードを入力」から手入力できます。"
+        },
+        "zh": {
+          "label": "Galaxy / 安卓安装",
+          "intro": "Galaxy / 安卓的安装步骤如下。请确认没有在通话,并连着 Wi-Fi。",
+          "steps": [
+            "打开 设置 → 连接 → SIM卡管理器 → 添加 eSIM(Pixel 是 设置 → 网络和互联网 → SIM 卡)。",
+            "选择“扫描二维码”,扫描订单邮件或“我的 eSIM”里的二维码。",
+            "点“添加”就完成了。"
+          ],
+          "note": "不同品牌的菜单名称略有差别,但都在手机的网络或 SIM 设置里。扫不出来的话,选“输入激活码”手动填写。"
+        },
+        "zh-TW": {
+          "label": "Galaxy / 安卓安裝",
+          "intro": "Galaxy / 安卓的安裝步驟如下。請確認沒有在通話,並連著 Wi-Fi。",
+          "steps": [
+            "打開 設定 → 連線 → SIM 卡管理員 → 新增 eSIM(Pixel 是 設定 → 網路和網際網路 → SIM 卡)。",
+            "選擇「掃描 QR 碼」,掃描訂單郵件或「我的 eSIM」裡的 QR 碼。",
+            "點「新增」就完成了。"
+          ],
+          "note": "不同品牌的選單名稱略有差別,但都在手機的網路或 SIM 設定裡。掃不出來的話,選「輸入啟用碼」手動填寫。"
+        },
+        "vi": {
+          "label": "Cài trên Galaxy / Android",
+          "intro": "Đây là cách cài trên Galaxy hoặc Android. Hãy chắc là bạn không đang gọi điện và đã kết nối Wi-Fi.",
+          "steps": [
+            "Vào Cài đặt → Kết nối → Trình quản lý SIM → Thêm eSIM (Pixel: Cài đặt → Mạng & internet → SIM).",
+            "Chọn “Quét mã QR” rồi quét mã QR trong email đơn hàng hoặc mục eSIM của tôi.",
+            "Nhấn Thêm là xong."
+          ],
+          "note": "Tên menu có thể khác đôi chút tùy hãng, nhưng luôn nằm trong phần cài đặt mạng/SIM. Quét không được thì chọn “Nhập mã kích hoạt” để nhập tay."
+        },
+        "fr": {
+          "label": "Installer sur Galaxy / Android",
+          "intro": "Voici comment installer l’eSIM sur Galaxy ou Android. Assurez-vous de ne pas être en appel et d’être connecté au Wi-Fi.",
+          "steps": [
+            "Allez dans Paramètres → Connexions → Gestionnaire de cartes SIM → Ajouter un eSIM (sur Pixel : Paramètres → Réseau et Internet → SIM).",
+            "Choisissez « Scanner le code QR » et scannez le QR de votre e-mail de commande ou de Mon eSIM.",
+            "Touchez Ajouter pour terminer."
+          ],
+          "note": "Les noms des menus varient un peu selon la marque, mais c’est toujours dans les réglages réseau ou SIM du téléphone. Si le scan ne marche pas, choisissez plutôt « Saisir le code d’activation »."
+        },
+        "es": {
+          "label": "Instalar en Galaxy / Android",
+          "intro": "Así se instala en Galaxy o Android. Asegúrate de no estar en una llamada y de tener el Wi-Fi conectado.",
+          "steps": [
+            "Ve a Ajustes → Conexiones → Administrador de tarjetas SIM → Añadir eSIM (en Pixel: Ajustes → Redes e Internet → SIMs).",
+            "Elige «Escanear código QR» y escanea el QR del correo de tu pedido o de Mi eSIM.",
+            "Toca Añadir para terminar."
+          ],
+          "note": "Los nombres de los menús cambian un poco según la marca, pero siempre está en los ajustes de red o SIM del móvil. Si no se escanea, elige «Introducir código de activación»."
+        }
+      }
+    },
+    {
+      "id": "install_fail",
+      "parent": "install",
+      "expression": "think",
+      "icon": "help",
+      "actions": [
+        "open_guide"
+      ],
+      "text": {
+        "ko": {
+          "label": "설치가 안 돼요 / QR이 안 읽혀요",
+          "intro": "설치가 막힐 땐 아래 순서로 해 보세요.",
+          "steps": [
+            "와이파이가 안정적인지 확인하세요. 연결이 불안정하면 다른 와이파이로 바꿔 다시 해 보세요.",
+            "통화를 끝내고 휴대폰을 한 번 재시작하세요.",
+            "아이폰은 사진 앱의 QR이 읽히지 않아요. 다른 화면에 QR을 띄워 스캔하세요.",
+            "QR이 안 읽히면 수동 입력을 쓰세요. 아이폰은 ‘세부사항 직접 입력’, 갤럭시는 ‘활성화 코드 입력’이에요. 주소와 코드를 복사해 붙여 넣고 앞뒤 공백은 지우세요.",
+            "‘활성화 중…’이 오래 계속되면 네트워크 설정 재설정(갤럭시는 ‘모바일 네트워크 설정 초기화’)을 해 보세요. 아이폰은 저장된 와이파이 정보도 함께 지워져요."
+          ],
+          "note": "설치 도중 끊겼다면 먼저 설정에서 eSIM 회선이 이미 추가됐는지 확인하세요. 이미 추가돼 있으면 QR을 다시 스캔하지 말고, 추가돼 있지 않은데도 계속 안 되면 고객센터에 문의해 주세요."
+        },
+        "en": {
+          "label": "Install failed / QR won't scan",
+          "intro": "If the install gets stuck, try these in order.",
+          "steps": [
+            "Check that your Wi-Fi is stable. If the connection is shaky, switch to another Wi-Fi network and try again.",
+            "End any call and restart your phone once.",
+            "On iPhone, a QR saved in Photos won't scan. Show the QR on another screen and scan that.",
+            "If the QR still won't read, use manual entry: “Enter Details Manually” on iPhone, “Enter activation code” on Galaxy. Copy and paste the address and code, and delete any spaces at the start or end.",
+            "If it's stuck on “Activating…”, try Reset Network Settings (on Galaxy: “Reset mobile network settings”). On iPhone, this also erases saved Wi-Fi networks."
+          ],
+          "note": "If setup was interrupted, first check in Settings whether the eSIM line was already added. If it was, don't scan the QR again. If it wasn't and it still won't work, please contact the Customer Center."
+        },
+        "ja": {
+          "label": "設定できない/QRが読み取れない",
+          "intro": "設定が進まないときは、次の順番で試してみてください。",
+          "steps": [
+            "Wi‑Fiが安定しているか確認します。つながりが不安定なときは、別のWi‑Fiに切り替えてやり直してください。",
+            "通話を終了して、スマホを一度再起動します。",
+            "iPhoneは写真アプリ内のQRを読み取れません。別の画面にQRを表示して読み取ってください。",
+            "それでも読み取れないときは手動入力を使います。iPhoneは「詳細を手動で入力」、Galaxyは「アクティベーションコードを入力」です。アドレスとコードはコピー&ペーストし、前後の空白は消してください。",
+            "「アクティベート中…」のまま進まないときは、ネットワーク設定のリセット(Galaxyは「モバイルネットワーク設定をリセット」)を試します。iPhoneでは保存済みのWi‑Fi情報も一緒に消えます。"
+          ],
+          "note": "途中で中断した場合は、まず設定でeSIM回線がすでに追加されていないか確認してください。追加されていればQRを読み取り直さないでください。追加されていないのにうまくいかない場合は、カスタマーセンターへご相談ください。"
+        },
+        "zh": {
+          "label": "安装失败 / 二维码扫不出来",
+          "intro": "安装卡住的话,请按下面的顺序试一试。",
+          "steps": [
+            "确认 Wi-Fi 是否稳定。连接不稳定的话,换一个 Wi-Fi 再试一次。",
+            "结束通话,把手机重启一次。",
+            "iPhone 扫不了相册里的二维码,请在另一块屏幕上显示二维码再扫。",
+            "二维码还是读不出来,就用手动输入:iPhone 选“手动输入详细信息”,Galaxy 选“输入激活码”。地址和激活码请复制粘贴,并删掉前后的空格。",
+            "如果一直停在“正在激活…”,可以试试重置网络设置(Galaxy 为“重置移动网络设置”)。iPhone 上已保存的 Wi-Fi 信息也会一起被清除。"
+          ],
+          "note": "如果安装中途断了,请先在设置里看看 eSIM 线路是不是已经添加上了。已经添加的话,就不要再扫二维码;没添加却还是装不上,请联系客服中心。"
+        },
+        "zh-TW": {
+          "label": "安裝失敗 / QR 碼掃不出來",
+          "intro": "安裝卡住的話,請依下面的順序試試看。",
+          "steps": [
+            "確認 Wi-Fi 是否穩定。連線不穩定的話,換一個 Wi-Fi 再試一次。",
+            "結束通話,把手機重新開機一次。",
+            "iPhone 掃不了相簿裡的 QR 碼,請在另一個螢幕上顯示 QR 碼再掃。",
+            "QR 碼還是讀不出來,就改用手動輸入:iPhone 選「手動輸入詳細資料」,Galaxy 選「輸入啟用碼」。位址和啟用碼請複製貼上,並刪掉前後的空格。",
+            "如果一直停在「正在啟用…」,可以試試重置網路設定(Galaxy 為「重設行動網路設定」)。iPhone 上已儲存的 Wi-Fi 資訊也會一起被清除。"
+          ],
+          "note": "如果安裝中途斷了,請先到設定裡看看 eSIM 線路是不是已經加入了。已經加入的話,就不要再掃 QR 碼;沒加入卻還是裝不上,請聯絡客服中心。"
+        },
+        "vi": {
+          "label": "Cài không được / không quét được QR",
+          "intro": "Nếu bị kẹt khi cài, bạn thử lần lượt các bước sau nhé.",
+          "steps": [
+            "Kiểm tra Wi-Fi có ổn định không. Nếu kết nối chập chờn, hãy đổi sang mạng Wi-Fi khác rồi thử lại.",
+            "Kết thúc cuộc gọi (nếu có) và khởi động lại điện thoại một lần.",
+            "iPhone không quét được mã QR lưu trong Ảnh. Hãy mở mã QR trên màn hình khác rồi quét.",
+            "Vẫn không quét được thì nhập tay: iPhone chọn “Nhập thông tin theo cách thủ công”, Galaxy chọn “Nhập mã kích hoạt”. Hãy sao chép rồi dán địa chỉ và mã, nhớ xóa khoảng trắng ở đầu và cuối.",
+            "Nếu cứ hiện “Đang kích hoạt…” quá lâu, hãy thử đặt lại cài đặt mạng (trên Galaxy là “Đặt lại cài đặt mạng di động”). Trên iPhone, các mạng Wi-Fi đã lưu cũng sẽ bị xóa."
+          ],
+          "note": "Nếu đang cài thì bị gián đoạn, trước hết hãy vào Cài đặt xem dòng eSIM đã được thêm chưa. Nếu đã có thì đừng quét lại mã QR. Nếu chưa có mà vẫn không cài được, hãy liên hệ Trung tâm khách hàng."
+        },
+        "fr": {
+          "label": "L’installation échoue / le QR ne se scanne pas",
+          "intro": "Si l’installation bloque, essayez ces étapes dans l’ordre.",
+          "steps": [
+            "Vérifiez que votre Wi-Fi est stable. Si la connexion est instable, passez sur un autre réseau Wi-Fi et réessayez.",
+            "Raccrochez si vous êtes en appel et redémarrez votre téléphone une fois.",
+            "Sur iPhone, un QR enregistré dans Photos ne peut pas être scanné. Affichez le QR sur un autre écran et scannez-le.",
+            "Si le QR ne passe toujours pas, utilisez la saisie manuelle : « Saisir les informations manuellement » sur iPhone, « Saisir le code d’activation » sur Galaxy. Copiez-collez l’adresse et le code, en supprimant les espaces au début et à la fin.",
+            "Si l’écran reste sur « Activation… », essayez de réinitialiser les réglages réseau (sur Galaxy : « Réinitialiser les paramètres du réseau mobile »). Sur iPhone, les réseaux Wi-Fi enregistrés sont aussi effacés."
+          ],
+          "note": "Si l’installation a été interrompue, vérifiez d’abord dans les réglages si la ligne eSIM a déjà été ajoutée. Si c’est le cas, ne scannez pas à nouveau le QR. Si elle n’apparaît pas et que ça ne marche toujours pas, contactez le service client."
+        },
+        "es": {
+          "label": "No se instala / el QR no se lee",
+          "intro": "Si la instalación se atasca, prueba esto en orden.",
+          "steps": [
+            "Comprueba que el Wi-Fi sea estable. Si la conexión va mal, cambia a otra red Wi-Fi y vuelve a intentarlo.",
+            "Cuelga si estás en una llamada y reinicia el móvil una vez.",
+            "En iPhone, un QR guardado en Fotos no se puede escanear. Muestra el QR en otra pantalla y escanéalo desde ahí.",
+            "Si el QR sigue sin leerse, usa la opción manual: «Introducir datos manualmente» en iPhone o «Introducir código de activación» en Galaxy. Copia y pega la dirección y el código, y borra los espacios del principio y del final.",
+            "Si se queda en «Activando…», prueba a restablecer los ajustes de red (en Galaxy: «Restablecer ajustes de red móvil»). En iPhone también se borran las redes Wi-Fi guardadas."
+          ],
+          "note": "Si la instalación se cortó, mira primero en Ajustes si la línea eSIM ya se añadió. Si ya está, no vuelvas a escanear el QR. Si no aparece y sigue sin funcionar, escribe al servicio de atención al cliente."
+        }
+      }
+    },
+    {
+      "id": "activate",
+      "parent": null,
+      "expression": "guide",
+      "icon": "signal",
+      "actions": [],
+      "text": {
+        "ko": {
+          "label": "언제부터 쓰나요",
+          "intro": "대부분의 요금제는 설치한 날이 아니라, 한국에서 처음 네트워크에 연결된 때부터 사용 기간이 계산돼요. 정확한 기준은 주문 메일에서 확인해 주세요.",
+          "steps": [
+            "출국 전에 미리 설치해 두어도 돼요. 한국에 도착하기 전까지는 eSIM 회선을 켜지 마세요.",
+            "한국에 도착하면 eSIM 회선을 켜고, 모바일 데이터 회선으로 선택하세요.",
+            "데이터 로밍은 요금제에 따라 달라요. 로밍망 요금제는 eSIM 회선의 ‘데이터 로밍’을 켜고, 로컬망 요금제는 꺼 두세요. 어느 쪽인지는 주문 메일에서 확인할 수 있어요."
+          ],
+          "note": "주문 메일의 QR은 여행이 끝날 때까지 보관해 두세요."
+        },
+        "en": {
+          "label": "When does my plan start?",
+          "intro": "For most plans, validity starts the first time you connect to a network in Korea, not on the day you install. Check your order email for the exact rule.",
+          "steps": [
+            "You can install before you leave home. Just don't turn the eSIM line on until you land in Korea.",
+            "Once you land, turn the eSIM line on and select it for mobile data.",
+            "Data Roaming depends on your plan: on a roaming-network plan, turn Data Roaming on for the eSIM line; on a local-network plan, leave it off. Your order email shows which one you have."
+          ],
+          "note": "Keep your order email with the QR until your trip is over."
+        },
+        "ja": {
+          "label": "いつから使える?",
+          "intro": "多くのプランでは、利用期間は設定した日ではなく、韓国で初めてネットワークにつながった時点から数えます。正確な基準は注文メールでご確認ください。",
+          "steps": [
+            "出発前に設定しておいて大丈夫です。韓国に着くまでは、eSIM回線をONにしないでください。",
+            "韓国に着いたら、eSIM回線をONにして、モバイルデータ通信の回線に選びます。",
+            "データローミングはプランによって異なります。ローミング回線プランはeSIM回線の「データローミング」をONに、現地回線プランはOFFのままにしてください。どちらかは注文メールで確認できます。"
+          ],
+          "note": "注文メールのQRは、旅行が終わるまで保管しておいてください。"
+        },
+        "zh": {
+          "label": "什么时候开始计时",
+          "intro": "大多数套餐的使用天数不是从安装那天算起,而是从你在韩国第一次连上网络时开始。具体规则请以订单邮件为准。",
+          "steps": [
+            "出发前就可以先装好。到韩国之前,请先不要打开 eSIM 线路。",
+            "到了韩国,打开 eSIM 线路,并把它选为蜂窝数据使用的线路。",
+            "数据漫游要看套餐:漫游网络套餐请在 eSIM 线路上打开“数据漫游”,本地网络套餐请保持关闭。属于哪一种,可以在订单邮件里查看。"
+          ],
+          "note": "订单邮件里的二维码请保留到旅行结束。"
+        },
+        "zh-TW": {
+          "label": "什麼時候開始計時",
+          "intro": "大多數方案的使用天數不是從安裝那天算起,而是從你在韓國第一次連上網路時開始。確切規則請以訂單郵件為準。",
+          "steps": [
+            "出發前就可以先裝好。到韓國之前,請先不要開啟 eSIM 線路。",
+            "到了韓國,開啟 eSIM 線路,並把它選為行動數據使用的線路。",
+            "數據漫遊要看方案:漫遊網路方案請在 eSIM 線路上開啟「數據漫遊」,本地網路方案請保持關閉。屬於哪一種,可以在訂單郵件裡查看。"
+          ],
+          "note": "訂單郵件裡的 QR 碼請保留到旅行結束。"
+        },
+        "vi": {
+          "label": "Khi nào bắt đầu tính thời hạn?",
+          "intro": "Với hầu hết các gói, thời hạn được tính từ lần đầu bạn kết nối mạng ở Hàn Quốc, không phải từ ngày cài đặt. Hãy xem email đơn hàng để biết chính xác.",
+          "steps": [
+            "Bạn có thể cài trước khi rời nhà. Chỉ cần chưa bật dòng eSIM cho đến khi đến Hàn Quốc.",
+            "Đến nơi, hãy bật dòng eSIM và chọn nó làm đường truyền dữ liệu di động.",
+            "Chuyển vùng dữ liệu tùy theo gói: gói dùng mạng chuyển vùng thì bật “Chuyển vùng dữ liệu” cho dòng eSIM, gói dùng mạng nội địa thì để tắt. Bạn xem mình dùng loại nào trong email đơn hàng."
+          ],
+          "note": "Hãy giữ email đơn hàng có mã QR cho đến khi kết thúc chuyến đi."
+        },
+        "fr": {
+          "label": "Quand mon forfait démarre-t-il ?",
+          "intro": "Pour la plupart des forfaits, la durée de validité commence à la première connexion à un réseau en Corée, pas le jour de l’installation. Vérifiez la règle exacte dans votre e-mail de commande.",
+          "steps": [
+            "Vous pouvez installer l’eSIM avant de partir. N’activez simplement pas la ligne eSIM avant d’arriver en Corée.",
+            "À votre arrivée, activez la ligne eSIM et choisissez-la pour les données mobiles.",
+            "L’itinérance des données dépend de votre forfait : avec un forfait sur réseau en itinérance, activez Itinérance des données sur la ligne eSIM ; avec un forfait sur réseau local, laissez-la désactivée. Votre e-mail de commande indique de quel type il s’agit."
+          ],
+          "note": "Gardez l’e-mail de commande avec le QR jusqu’à la fin de votre voyage."
+        },
+        "es": {
+          "label": "¿Cuándo empieza mi plan?",
+          "intro": "En la mayoría de los planes, la validez empieza a contar la primera vez que te conectas a una red en Corea, no el día que lo instalas. Consulta la regla exacta en el correo de tu pedido.",
+          "steps": [
+            "Puedes instalarla antes de salir de viaje. Eso sí, no actives la línea eSIM hasta llegar a Corea.",
+            "Cuando aterrices, activa la línea eSIM y elígela para los datos móviles.",
+            "La itinerancia de datos depende de tu plan: si es un plan de red en itinerancia, activa Itinerancia de datos en la línea eSIM; si es un plan de red local, déjala desactivada. En el correo de tu pedido verás cuál tienes."
+          ],
+          "note": "Guarda el correo del pedido con el QR hasta que termine tu viaje."
+        }
+      }
+    },
+    {
+      "id": "nodata_iphone",
+      "parent": "nodata",
+      "platform": "iphone",
+      "expression": "think",
+      "icon": "help",
+      "actions": [],
+      "text": {
+        "ko": {
+          "label": "아이폰에서 데이터가 안 돼요",
+          "intro": "하나씩 확인해 볼게요. 한 단계 끝날 때마다 연결되는지 봐 주세요.",
+          "steps": [
+            "설정 → 셀룰러에서 eSIM 회선이 켜져 있는지 확인하세요.",
+            "‘셀룰러 데이터’를 eSIM 회선으로 고르세요.",
+            "로밍망 요금제라면 eSIM 회선을 눌러 ‘데이터 로밍’을 켜세요. 로컬망 요금제는 꺼 두는 게 기본이지만, 연결이 불안정하면 켜 보세요.",
+            "‘셀룰러 데이터 전환 허용’은 끄세요. 켜 두면 내 번호 회선의 데이터로 넘어갈 수 있어요.",
+            "비행기 모드를 10초 켰다가 끄고, 그래도 안 되면 휴대폰을 재시작하세요.",
+            "설정 → 셀룰러 → eSIM 회선 → 네트워크 선택에서 ‘자동’을 끄고 잡히는 한국 통신망을 직접 골라 보세요.",
+            "몇 분 기다려도 안 되면 설정 → 일반 → 전송 또는 iPhone 재설정 → 재설정 → 네트워크 설정 재설정을 해 보세요. 저장된 와이파이 정보가 지워질 수 있어요."
+          ],
+          "note": "한국에 도착한 직후에는 연결까지 몇 분 걸릴 수 있어요."
+        },
+        "en": {
+          "label": "No data on iPhone",
+          "intro": "Let's check one thing at a time. After each step, see whether you're connected.",
+          "steps": [
+            "In Settings → Cellular, make sure the eSIM line is on.",
+            "Set “Cellular Data” to the eSIM line.",
+            "On a roaming-network plan, tap the eSIM line and turn on Data Roaming. On a local-network plan it's normally off, but try turning it on if the connection is unstable.",
+            "Turn off “Allow Cellular Data Switching”. If it's on, your phone can slip back to your home line's data.",
+            "Turn Airplane Mode on for 10 seconds, then off. If that doesn't help, restart your phone.",
+            "Under Settings → Cellular → your eSIM line → Network Selection, turn off Automatic and pick a Korean network by hand.",
+            "Still nothing after a few minutes? Try Settings → General → Transfer or Reset iPhone → Reset → Reset Network Settings. Saved Wi-Fi networks may be cleared."
+          ],
+          "note": "Right after landing, it can take a few minutes to connect."
+        },
+        "ja": {
+          "label": "iPhoneで通信できない",
+          "intro": "ひとつずつ確認していきましょう。各ステップのあとで、つながるか見てください。",
+          "steps": [
+            "設定 → モバイル通信で、eSIM回線がONになっているか確認します。",
+            "「モバイルデータ通信」をeSIM回線に設定します。",
+            "ローミング回線プランなら、eSIM回線をタップして「データローミング」をONにします。現地回線プランは基本OFFですが、つながりが不安定ならONにしてみてください。",
+            "「モバイルデータ通信の切り替えを許可」はOFFにします。ONだと、ふだんの回線のデータに切り替わることがあります。",
+            "機内モードを10秒ONにしてからOFFにします。それでもだめならスマホを再起動します。",
+            "設定 → モバイル通信 → eSIM回線 → ネットワーク選択で「自動」をOFFにし、つながる韓国のネットワークを手動で選びます。",
+            "数分待ってもだめなら、設定 → 一般 → 転送またはiPhoneをリセット → リセット → ネットワーク設定をリセット を試します。保存済みのWi‑Fi情報が消えることがあります。"
+          ],
+          "note": "韓国に着いた直後は、つながるまで数分かかることがあります。"
+        },
+        "zh": {
+          "label": "iPhone 上不了网",
+          "intro": "我们一步一步来检查,每做完一步,请看看能不能连上。",
+          "steps": [
+            "打开 设置 → 蜂窝网络,确认 eSIM 线路是开着的。",
+            "把“蜂窝数据”选成 eSIM 线路。",
+            "如果是漫游网络套餐,点进 eSIM 线路,打开“数据漫游”。本地网络套餐默认保持关闭,但连接不稳定时可以打开试试。",
+            "关闭“允许蜂窝数据切换”。开着的话,手机可能悄悄切回你本来号码的流量。",
+            "开启飞行模式 10 秒再关闭;还不行就重启手机。",
+            "进入 设置 → 蜂窝网络 → eSIM 线路 → 网络选择,关掉“自动”,手动选一个能搜到的韩国网络。",
+            "等几分钟还是不行,就试试 设置 → 通用 → 传输或还原 iPhone → 还原 → 还原网络设置。已保存的 Wi-Fi 信息可能会被清除。"
+          ],
+          "note": "刚落地时,可能需要几分钟才能连上。"
+        },
+        "zh-TW": {
+          "label": "iPhone 上不了網",
+          "intro": "我們一步一步來檢查,每做完一步,請看看能不能連上。",
+          "steps": [
+            "打開 設定 → 行動服務,確認 eSIM 線路是開著的。",
+            "把「行動數據」選成 eSIM 線路。",
+            "如果是漫遊網路方案,點進 eSIM 線路,開啟「數據漫遊」。本地網路方案預設保持關閉,但連線不穩時可以開啟試試。",
+            "關閉「允許行動數據切換」。開著的話,手機可能悄悄切回你原本號碼的流量。",
+            "開啟飛航模式 10 秒再關閉;還是不行就重新開機。",
+            "進入 設定 → 行動服務 → eSIM 線路 → 網路選擇,關掉「自動」,手動選一個能搜尋到的韓國網路。",
+            "等幾分鐘還是不行,就試試 設定 → 一般 → 移轉或重置 iPhone → 重置 → 重置網路設定。已儲存的 Wi-Fi 資訊可能會被清除。"
+          ],
+          "note": "剛落地時,可能需要幾分鐘才能連上。"
+        },
+        "vi": {
+          "label": "iPhone không có mạng",
+          "intro": "Mình sẽ kiểm tra từng bước. Sau mỗi bước, bạn xem đã kết nối được chưa nhé.",
+          "steps": [
+            "Vào Cài đặt → Di động, chắc chắn dòng eSIM đang bật.",
+            "Đặt “Dữ liệu di động” sang dòng eSIM.",
+            "Nếu là gói dùng mạng chuyển vùng, nhấn vào dòng eSIM và bật “Chuyển vùng dữ liệu”. Gói dùng mạng nội địa thường để tắt, nhưng nếu kết nối chập chờn thì hãy thử bật lên.",
+            "Tắt “Cho phép chuyển đổi dữ liệu di động”. Nếu bật, máy có thể tự quay về dữ liệu của số cũ.",
+            "Bật chế độ máy bay 10 giây rồi tắt. Chưa được thì khởi động lại điện thoại.",
+            "Vào Cài đặt → Di động → dòng eSIM → Chọn mạng, tắt “Tự động” rồi chọn thủ công một mạng Hàn Quốc bắt được sóng.",
+            "Chờ vài phút vẫn không được thì thử Cài đặt → Cài đặt chung → Chuyển hoặc đặt lại iPhone → Đặt lại → Đặt lại cài đặt mạng. Các mạng Wi-Fi đã lưu có thể bị xóa."
+          ],
+          "note": "Vừa hạ cánh có thể cần vài phút mới kết nối được."
+        },
+        "fr": {
+          "label": "Pas de données sur iPhone",
+          "intro": "Vérifions point par point. Après chaque étape, regardez si la connexion fonctionne.",
+          "steps": [
+            "Dans Réglages → Données cellulaires, vérifiez que la ligne eSIM est activée.",
+            "Réglez « Données cellulaires » sur la ligne eSIM.",
+            "Avec un forfait sur réseau en itinérance, touchez la ligne eSIM et activez Itinérance des données. Avec un forfait sur réseau local, elle reste normalement désactivée, mais activez-la si la connexion est instable.",
+            "Désactivez « Autoriser le changement de données cellulaires ». S’il est activé, le téléphone peut repasser sur les données de votre ligne habituelle.",
+            "Activez le mode Avion 10 secondes, puis désactivez-le. Si ça ne suffit pas, redémarrez le téléphone.",
+            "Dans Réglages → Données cellulaires → votre ligne eSIM → Sélection du réseau, désactivez Automatique et choisissez un réseau coréen manuellement.",
+            "Toujours rien après quelques minutes ? Essayez Réglages → Général → Transférer ou réinitialiser l’iPhone → Réinitialiser → Réinitialiser les réglages réseau. Les réseaux Wi-Fi enregistrés peuvent être effacés."
+          ],
+          "note": "Juste après l’atterrissage, la connexion peut prendre quelques minutes."
+        },
+        "es": {
+          "label": "No tengo datos en iPhone",
+          "intro": "Vamos a revisarlo paso a paso. Después de cada paso, comprueba si ya tienes conexión.",
+          "steps": [
+            "En Ajustes → Datos móviles, comprueba que la línea eSIM esté activada.",
+            "Pon «Datos móviles» en la línea eSIM.",
+            "Si tu plan es de red en itinerancia, toca la línea eSIM y activa Itinerancia de datos. En un plan de red local lo normal es dejarla desactivada, pero si la conexión falla, prueba a activarla.",
+            "Desactiva «Permitir cambio de datos móviles». Si está activado, el móvil puede volver a usar los datos de tu línea habitual.",
+            "Activa el modo avión 10 segundos y desactívalo. Si no funciona, reinicia el móvil.",
+            "En Ajustes → Datos móviles → tu línea eSIM → Selección de red, desactiva Automático y elige una red coreana a mano.",
+            "¿Sigue sin funcionar tras unos minutos? Prueba Ajustes → General → Transferir o restablecer el iPhone → Restablecer → Restablecer ajustes de red. Puede que se borren las redes Wi-Fi guardadas."
+          ],
+          "note": "Nada más aterrizar, la conexión puede tardar unos minutos."
+        }
+      }
+    },
+    {
+      "id": "nodata_android",
+      "parent": "nodata",
+      "platform": "android",
+      "expression": "think",
+      "icon": "help",
+      "actions": [],
+      "text": {
+        "ko": {
+          "label": "갤럭시·안드로이드에서 데이터가 안 돼요",
+          "intro": "하나씩 확인해 볼게요. 한 단계 끝날 때마다 연결되는지 봐 주세요.",
+          "steps": [
+            "설정 → 연결 → SIM 관리자에서 eSIM이 켜져 있는지 확인하세요.",
+            "SIM 관리자의 ‘모바일 데이터’를 eSIM으로 고르고 적용을 누르세요.",
+            "로밍망 요금제라면 설정 → 연결 → 모바일 네트워크에서 ‘데이터 로밍’을 켜세요. 로컬망 요금제는 꺼 두는 게 기본이지만, 연결이 불안정하면 켜 보세요.",
+            "‘데이터 전환’은 꺼 두세요. 켜 두면 내 번호 회선의 데이터로 넘어갈 수 있어요.",
+            "비행기 모드를 10초 켰다가 끄고, 그래도 안 되면 휴대폰을 재시작하세요.",
+            "설정 → 연결 → 모바일 네트워크 → 네트워크 운영자에서 ‘자동 선택’을 끄고 잡히는 한국 통신망을 직접 골라 보세요.",
+            "몇 분 기다려도 안 되면 설정 → 일반 → 초기화 → 모바일 네트워크 설정 초기화를 해 보세요(기종에 따라 ‘네트워크 설정 초기화’로 보일 수 있어요)."
+          ],
+          "note": "한국에 도착한 직후에는 연결까지 몇 분 걸릴 수 있어요. 메뉴 이름은 기종에 따라 조금 달라요."
+        },
+        "en": {
+          "label": "No data on Galaxy / Android",
+          "intro": "Let's check one thing at a time. After each step, see whether you're connected.",
+          "steps": [
+            "In Settings → Connections → SIM manager, make sure the eSIM is on.",
+            "Set “Mobile data” in SIM manager to the eSIM and tap Apply.",
+            "On a roaming-network plan, go to Settings → Connections → Mobile networks and turn on Data roaming. On a local-network plan it's normally off, but try turning it on if the connection is unstable.",
+            "Keep “Data switching” off. If it's on, your phone can slip back to your home line's data.",
+            "Turn Airplane Mode on for 10 seconds, then off. If that doesn't help, restart your phone.",
+            "Under Settings → Connections → Mobile networks → Network operators, turn off automatic selection and pick a Korean network by hand.",
+            "Still nothing after a few minutes? Try Settings → General management → Reset → Reset mobile network settings (on some models it's called “Reset network settings”)."
+          ],
+          "note": "Right after landing, it can take a few minutes to connect. Menu names vary a little by phone brand."
+        },
+        "ja": {
+          "label": "Galaxy・Androidで通信できない",
+          "intro": "ひとつずつ確認していきましょう。各ステップのあとで、つながるか見てください。",
+          "steps": [
+            "設定 → 接続 → SIMマネージャーで、eSIMがONになっているか確認します。",
+            "SIMマネージャーの「モバイルデータ」をeSIMに設定し、「適用」をタップします。",
+            "ローミング回線プランなら、設定 → 接続 → モバイルネットワークで「データローミング」をONにします。現地回線プランは基本OFFですが、つながりが不安定ならONにしてみてください。",
+            "「データの切り替え」はOFFのままにします。ONだと、ふだんの回線のデータに切り替わることがあります。",
+            "機内モードを10秒ONにしてからOFFにします。それでもだめならスマホを再起動します。",
+            "設定 → 接続 → モバイルネットワーク → ネットワークオペレーターで自動選択をOFFにし、つながる韓国のネットワークを手動で選びます。",
+            "数分待ってもだめなら、設定 → 一般管理 → リセット → モバイルネットワーク設定をリセット を試します(機種によっては「ネットワーク設定をリセット」と表示されます)。"
+          ],
+          "note": "韓国に着いた直後は、つながるまで数分かかることがあります。メニュー名は機種により少し異なります。"
+        },
+        "zh": {
+          "label": "Galaxy / 安卓上不了网",
+          "intro": "我们一步一步来检查,每做完一步,请看看能不能连上。",
+          "steps": [
+            "打开 设置 → 连接 → SIM卡管理器,确认 eSIM 是开着的。",
+            "在 SIM卡管理器里,把“移动数据”选成 eSIM,然后点“应用”。",
+            "如果是漫游网络套餐,打开 设置 → 连接 → 移动网络,开启“数据漫游”。本地网络套餐默认保持关闭,但连接不稳定时可以打开试试。",
+            "请保持“数据切换”关闭。开着的话,手机可能悄悄切回你本来号码的流量。",
+            "开启飞行模式 10 秒再关闭;还不行就重启手机。",
+            "进入 设置 → 连接 → 移动网络 → 网络运营商,关掉自动选择,手动选一个能搜到的韩国网络。",
+            "等几分钟还是不行,就试试 设置 → 常规管理 → 重置 → 重置移动网络设置(有的机型显示为“重置网络设置”)。"
+          ],
+          "note": "刚落地时,可能需要几分钟才能连上。不同品牌的菜单名称略有差别。"
+        },
+        "zh-TW": {
+          "label": "Galaxy / 安卓上不了網",
+          "intro": "我們一步一步來檢查,每做完一步,請看看能不能連上。",
+          "steps": [
+            "打開 設定 → 連線 → SIM 卡管理員,確認 eSIM 是開著的。",
+            "在 SIM 卡管理員裡,把「行動數據」選成 eSIM,然後點「套用」。",
+            "如果是漫遊網路方案,打開 設定 → 連線 → 行動網路,開啟「數據漫遊」。本地網路方案預設保持關閉,但連線不穩時可以開啟試試。",
+            "請保持「數據切換」關閉。開著的話,手機可能悄悄切回你原本號碼的流量。",
+            "開啟飛航模式 10 秒再關閉;還是不行就重新開機。",
+            "進入 設定 → 連線 → 行動網路 → 網路業者,關掉自動選擇,手動選一個能搜尋到的韓國網路。",
+            "等幾分鐘還是不行,就試試 設定 → 一般管理 → 重置 → 重設行動網路設定(有些機型會顯示「重置網路設定」)。"
+          ],
+          "note": "剛落地時,可能需要幾分鐘才能連上。不同品牌的選單名稱略有差別。"
+        },
+        "vi": {
+          "label": "Galaxy / Android không có mạng",
+          "intro": "Mình sẽ kiểm tra từng bước. Sau mỗi bước, bạn xem đã kết nối được chưa nhé.",
+          "steps": [
+            "Vào Cài đặt → Kết nối → Trình quản lý SIM, chắc chắn eSIM đang bật.",
+            "Trong Trình quản lý SIM, đặt “Dữ liệu di động” sang eSIM rồi nhấn Áp dụng.",
+            "Nếu là gói dùng mạng chuyển vùng, vào Cài đặt → Kết nối → Mạng di động và bật “Chuyển vùng dữ liệu”. Gói dùng mạng nội địa thường để tắt, nhưng nếu kết nối chập chờn thì hãy thử bật lên.",
+            "Giữ “Chuyển đổi dữ liệu” ở trạng thái tắt. Nếu bật, máy có thể tự quay về dữ liệu của số cũ.",
+            "Bật chế độ máy bay 10 giây rồi tắt. Chưa được thì khởi động lại điện thoại.",
+            "Vào Cài đặt → Kết nối → Mạng di động → Nhà mạng, tắt chọn tự động rồi chọn thủ công một mạng Hàn Quốc bắt được sóng.",
+            "Chờ vài phút vẫn không được thì thử Cài đặt → Quản lý chung → Đặt lại → Đặt lại cài đặt mạng di động (tùy máy có thể hiện là “Đặt lại cài đặt mạng”)."
+          ],
+          "note": "Vừa hạ cánh có thể cần vài phút mới kết nối được. Tên menu có thể khác đôi chút tùy hãng."
+        },
+        "fr": {
+          "label": "Pas de données sur Galaxy / Android",
+          "intro": "Vérifions point par point. Après chaque étape, regardez si la connexion fonctionne.",
+          "steps": [
+            "Dans Paramètres → Connexions → Gestionnaire de cartes SIM, vérifiez que l’eSIM est activée.",
+            "Dans le Gestionnaire de cartes SIM, réglez « Données mobiles » sur l’eSIM, puis touchez Appliquer.",
+            "Avec un forfait sur réseau en itinérance, allez dans Paramètres → Connexions → Réseaux mobiles et activez Itinérance des données. Avec un forfait sur réseau local, elle reste normalement désactivée, mais activez-la si la connexion est instable.",
+            "Laissez « Changement de données » désactivé. S’il est activé, le téléphone peut repasser sur les données de votre ligne habituelle.",
+            "Activez le mode Avion 10 secondes, puis désactivez-le. Si ça ne suffit pas, redémarrez le téléphone.",
+            "Dans Paramètres → Connexions → Réseaux mobiles → Opérateurs réseau, désactivez la sélection automatique et choisissez un réseau coréen manuellement.",
+            "Toujours rien après quelques minutes ? Essayez Paramètres → Gestion globale → Réinitialiser → Réinitialiser les paramètres du réseau mobile (selon le modèle : « Réinitialiser les paramètres réseau »)."
+          ],
+          "note": "Juste après l’atterrissage, la connexion peut prendre quelques minutes. Les noms des menus varient un peu selon la marque."
+        },
+        "es": {
+          "label": "No tengo datos en Galaxy / Android",
+          "intro": "Vamos a revisarlo paso a paso. Después de cada paso, comprueba si ya tienes conexión.",
+          "steps": [
+            "En Ajustes → Conexiones → Administrador de tarjetas SIM, comprueba que la eSIM esté activada.",
+            "En el Administrador de tarjetas SIM, pon «Datos móviles» en la eSIM y toca Aplicar.",
+            "Si tu plan es de red en itinerancia, ve a Ajustes → Conexiones → Redes móviles y activa Itinerancia de datos. En un plan de red local lo normal es dejarla desactivada, pero si la conexión falla, prueba a activarla.",
+            "Deja desactivado «Cambio de datos». Si está activado, el móvil puede volver a usar los datos de tu línea habitual.",
+            "Activa el modo avión 10 segundos y desactívalo. Si no funciona, reinicia el móvil.",
+            "En Ajustes → Conexiones → Redes móviles → Operadores de red, desactiva la selección automática y elige una red coreana a mano.",
+            "¿Sigue sin funcionar tras unos minutos? Prueba Ajustes → Administración general → Restablecer → Restablecer ajustes de red móvil (según el modelo, puede aparecer como «Restablecer ajustes de red»)."
+          ],
+          "note": "Nada más aterrizar, la conexión puede tardar unos minutos. Los nombres de los menús cambian un poco según la marca."
+        }
+      }
+    },
+    {
+      "id": "hotspot",
+      "parent": null,
+      "expression": "phone",
+      "icon": "wifi",
+      "actions": [],
+      "text": {
+        "ko": {
+          "label": "핫스팟",
+          "intro": "핫스팟 사용 가능(통신사 정책에 따라 제한될 수 있음). 휴대폰의 개인용 핫스팟을 켜서 노트북이나 일행 폰과 데이터를 나눠 쓸 수 있어요.",
+          "steps": [
+            "아이폰: 설정 → 개인용 핫스팟 → 다른 사람의 연결 허용을 켜세요.",
+            "갤럭시: 설정 → 연결 → 모바일 핫스팟 및 테더링에서 켜세요."
+          ]
+        },
+        "en": {
+          "label": "Hotspot",
+          "intro": "Hotspot works (may be limited by carrier policy). You can switch on your phone's personal hotspot to share data with a laptop or a travel partner's phone.",
+          "steps": [
+            "iPhone: Settings → Personal Hotspot → turn on Allow Others to Join.",
+            "Galaxy: Settings → Connections → Mobile Hotspot and Tethering."
+          ]
+        },
+        "ja": {
+          "label": "テザリング",
+          "intro": "テザリング利用可(通信キャリアの方針により制限される場合があります)。スマホのテザリングをONにすれば、パソコンや同行者のスマホとデータを共有できます。",
+          "steps": [
+            "iPhone:設定 → インターネット共有 →「ほかの人の接続を許可」をONにします。",
+            "Galaxy:設定 → 接続 → モバイルアクセスポイントとテザリング をONにします。"
+          ]
+        },
+        "zh": {
+          "label": "热点",
+          "intro": "可开启热点(视运营商政策,可能会受到限制)。打开手机的个人热点,就能和笔记本电脑或同行人的手机共享流量。",
+          "steps": [
+            "iPhone:设置 → 个人热点 → 打开“允许其他人加入”。",
+            "Galaxy:设置 → 连接 → 移动热点和网络共享,打开即可。"
+          ]
+        },
+        "zh-TW": {
+          "label": "熱點",
+          "intro": "可開啟熱點(依電信業者政策,可能會受到限制)。開啟手機的個人熱點,就能和筆電或同行朋友的手機共用流量。",
+          "steps": [
+            "iPhone:設定 → 個人熱點 → 開啟「允許其他人加入」。",
+            "Galaxy:設定 → 連線 → 行動熱點和網路共用,開啟即可。"
+          ]
+        },
+        "vi": {
+          "label": "Phát hotspot",
+          "intro": "Có thể phát hotspot (có thể bị hạn chế theo chính sách của nhà mạng). Bạn có thể bật điểm phát sóng cá nhân để chia sẻ dữ liệu cho laptop hoặc điện thoại của bạn đồng hành.",
+          "steps": [
+            "iPhone: Cài đặt → Điểm truy cập cá nhân → bật “Cho phép người khác kết nối”.",
+            "Galaxy: Cài đặt → Kết nối → Điểm phát sóng di động và chia sẻ kết nối."
+          ]
+        },
+        "fr": {
+          "label": "Partage de connexion",
+          "intro": "Partage de connexion possible (peut être limité selon la politique de l’opérateur). Activez le partage de connexion de votre téléphone pour partager les données avec un ordinateur portable ou le téléphone d’un proche.",
+          "steps": [
+            "iPhone : Réglages → Partage de connexion → activez Autoriser d’autres utilisateurs.",
+            "Galaxy : Paramètres → Connexions → Point d’accès mobile et modem."
+          ]
+        },
+        "es": {
+          "label": "Compartir datos",
+          "intro": "Puedes compartir datos (puede estar limitado según la política del operador). Activa la función de compartir Internet del móvil para dar datos a un portátil o al móvil de quien viaje contigo.",
+          "steps": [
+            "iPhone: Ajustes → Compartir Internet → activa Permitir a otros conectarse.",
+            "Galaxy: Ajustes → Conexiones → Zona Wi-Fi móvil y módem."
+          ]
+        }
+      }
+    },
+    {
+      "id": "device",
+      "parent": null,
+      "expression": "phone",
+      "icon": "phone",
+      "actions": [
+        "open_devices"
+      ],
+      "text": {
+        "ko": {
+          "label": "내 폰도 되나요",
+          "intro": "eSIM을 지원하고, 통신사 잠금이 풀려 있어야 해요.",
+          "steps": [
+            "아이폰은 XS·XS Max·XR 이후 모델, 안드로이드는 Galaxy S20 이후 모델과 Pixel 3 이후 모델 등 eSIM을 지원하는 기종에서 쓸 수 있어요. 같은 모델이라도 구매한 나라에 따라 eSIM이 없을 수 있어요(예: 중국 본토에서 산 아이폰은 대부분 eSIM 미지원).",
+            "전화 앱에서 *#06#을 눌러 보세요. EID 번호가 보이면 eSIM을 쓸 수 있는 폰이에요.",
+            "아이폰은 설정 → 셀룰러에, 갤럭시는 설정 → 연결 → SIM 관리자에 ‘eSIM 추가’가 있는지도 확인해 보세요."
+          ],
+          "note": "통신사 잠금이 걸린 폰은 eSIM을 추가할 수 없어요. 구매 전에 꼭 확인해 주세요."
+        },
+        "en": {
+          "label": "Is my phone supported?",
+          "intro": "Your phone needs to support eSIM and be carrier-unlocked.",
+          "steps": [
+            "It works on eSIM-capable phones such as iPhone XS, XS Max, XR and later, and on Android, Galaxy S20 and later or Pixel 3 and later. The same model may not have eSIM depending on the country it was bought in (for example, most iPhones bought in mainland China don't support eSIM).",
+            "Open the Phone app and dial *#06#. If you see an EID number, your phone supports eSIM.",
+            "You can also look for “Add eSIM” in Settings → Cellular on iPhone, or Settings → Connections → SIM manager on Galaxy."
+          ],
+          "note": "A carrier-locked phone can't add an eSIM, so please check before you buy."
+        },
+        "ja": {
+          "label": "自分のスマホは対応?",
+          "intro": "eSIMに対応していて、SIMロックが解除されている必要があります。",
+          "steps": [
+            "iPhoneはXS・XS Max・XR以降、AndroidはGalaxy S20以降やPixel 3以降など、eSIM対応の機種で使えます。同じモデルでも購入した国によってはeSIMがない場合があります(例:中国本土で購入したiPhoneの多くはeSIM非対応)。",
+            "電話アプリで *#06# をダイヤルしてみてください。EID番号が表示されれば、eSIM対応の端末です。",
+            "iPhoneは 設定 → モバイル通信、Galaxyは 設定 → 接続 → SIMマネージャー に「eSIMを追加」があるかも確認できます。"
+          ],
+          "note": "SIMロックがかかった端末にはeSIMを追加できません。購入前にご確認ください。"
+        },
+        "zh": {
+          "label": "我的手机支持吗",
+          "intro": "手机需要支持 eSIM,并且没有被运营商锁网。",
+          "steps": [
+            "iPhone XS、XS Max、XR 及之后的机型,以及安卓的 Galaxy S20 及之后、Pixel 3 及之后等支持 eSIM 的机型都可以用。同一款机型也可能因购买地区不同而没有 eSIM(例如在中国大陆购买的 iPhone 大多不支持 eSIM)。",
+            "打开电话应用拨 *#06#。能看到 EID 号码,就说明这部手机支持 eSIM。",
+            "也可以看看 iPhone 的 设置 → 蜂窝网络,或 Galaxy 的 设置 → 连接 → SIM卡管理器 里,有没有“添加 eSIM”。"
+          ],
+          "note": "被运营商锁网的手机无法添加 eSIM,购买前请务必确认。"
+        },
+        "zh-TW": {
+          "label": "我的手機支援嗎",
+          "intro": "手機需要支援 eSIM,而且沒有被電信業者鎖網。",
+          "steps": [
+            "iPhone XS、XS Max、XR 及之後的機型,以及安卓的 Galaxy S20 及之後、Pixel 3 及之後等支援 eSIM 的機型都可以用。同一款機型也可能因購買地區不同而沒有 eSIM(例如在中國大陸購買的 iPhone 大多不支援 eSIM)。",
+            "打開電話 App 撥 *#06#。能看到 EID 號碼,就代表這支手機支援 eSIM。",
+            "也可以看看 iPhone 的 設定 → 行動服務,或 Galaxy 的 設定 → 連線 → SIM 卡管理員 裡,有沒有「加入 eSIM」。"
+          ],
+          "note": "被電信業者鎖網的手機無法加入 eSIM,購買前請務必確認。"
+        },
+        "vi": {
+          "label": "Máy tôi dùng được không",
+          "intro": "Điện thoại cần hỗ trợ eSIM và không bị khóa nhà mạng.",
+          "steps": [
+            "Dùng được trên các máy hỗ trợ eSIM như iPhone XS, XS Max, XR trở lên, và Android như Galaxy S20 trở lên, Pixel 3 trở lên. Cùng một mẫu máy nhưng tùy nước mua có thể không có eSIM (ví dụ: phần lớn iPhone mua ở Trung Quốc đại lục không hỗ trợ eSIM).",
+            "Mở ứng dụng Điện thoại và bấm *#06#. Nếu thấy dãy số EID thì máy hỗ trợ eSIM.",
+            "Bạn cũng có thể xem có mục “Thêm eSIM” trong Cài đặt → Di động (iPhone) hoặc Cài đặt → Kết nối → Trình quản lý SIM (Galaxy) không."
+          ],
+          "note": "Máy bị khóa nhà mạng sẽ không thêm được eSIM, nên hãy kiểm tra trước khi mua."
+        },
+        "fr": {
+          "label": "Mon téléphone est-il compatible ?",
+          "intro": "Votre téléphone doit être compatible eSIM et désimlocké.",
+          "steps": [
+            "Elle fonctionne sur les téléphones compatibles eSIM, comme les iPhone XS, XS Max, XR et modèles suivants, et côté Android, les Galaxy S20 et plus récents ou les Pixel 3 et plus récents. Un même modèle peut ne pas avoir d’eSIM selon le pays d’achat (par exemple, la plupart des iPhone achetés en Chine continentale ne sont pas compatibles eSIM).",
+            "Ouvrez l’app Téléphone et composez *#06#. Si un numéro EID s’affiche, votre téléphone est compatible eSIM.",
+            "Vous pouvez aussi chercher « Ajouter un eSIM » dans Réglages → Données cellulaires sur iPhone, ou dans Paramètres → Connexions → Gestionnaire de cartes SIM sur Galaxy."
+          ],
+          "note": "Un téléphone verrouillé par un opérateur ne peut pas ajouter d’eSIM : vérifiez-le avant l’achat."
+        },
+        "es": {
+          "label": "¿Mi móvil es compatible?",
+          "intro": "Tu móvil tiene que ser compatible con eSIM y estar libre (sin bloqueo de operador).",
+          "steps": [
+            "Funciona en móviles compatibles con eSIM, como el iPhone XS, XS Max, XR y posteriores, y en Android, el Galaxy S20 y posteriores o el Pixel 3 y posteriores. Un mismo modelo puede no tener eSIM según el país donde se compró (por ejemplo, la mayoría de los iPhone comprados en China continental no admiten eSIM).",
+            "Abre la app Teléfono y marca *#06#. Si aparece un número EID, tu móvil admite eSIM.",
+            "También puedes buscar «Añadir eSIM» en Ajustes → Datos móviles en iPhone, o en Ajustes → Conexiones → Administrador de tarjetas SIM en Galaxy."
+          ],
+          "note": "Un móvil bloqueado por el operador no puede añadir una eSIM, así que compruébalo antes de comprar."
+        }
+      }
+    },
+    {
+      "id": "usage",
+      "parent": null,
+      "expression": "phone",
+      "icon": "signal",
+      "actions": [
+        "open_myesim"
+      ],
+      "text": {
+        "ko": {
+          "label": "사용량 확인",
+          "intro": "내 eSIM에서 남은 데이터와 사용량을 볼 수 있어요.",
+          "steps": [
+            "앱 아래쪽 ‘내 eSIM’ 탭을 여세요.",
+            "결제할 때 쓴 이메일(또는 같은 애플·구글 계정)로 로그인하세요.",
+            "주문을 눌러 ‘데이터 사용량’을 확인하세요."
+          ],
+          "note": "아이폰은 설정 → 셀룰러에서도 회선별 사용량을 볼 수 있어요."
+        },
+        "en": {
+          "label": "Check my usage",
+          "intro": "You can see your data usage in My eSIM.",
+          "steps": [
+            "Open the My eSIM tab at the bottom of the app.",
+            "Sign in with the email you used at checkout (or the same Apple or Google account).",
+            "Tap your order to see Data usage."
+          ],
+          "note": "On iPhone, Settings → Cellular also shows usage for each line."
+        },
+        "ja": {
+          "label": "利用量の確認",
+          "intro": "マイeSIMで、データの利用量を確認できます。",
+          "steps": [
+            "アプリ下部の「マイeSIM」タブを開きます。",
+            "購入時のメールアドレス(または同じAppleまたはGoogleアカウント)でログインします。",
+            "注文をタップすると「データ利用量」が表示されます。"
+          ],
+          "note": "iPhoneは 設定 → モバイル通信 でも、回線ごとの利用量を確認できます。"
+        },
+        "zh": {
+          "label": "查看用量",
+          "intro": "在“我的 eSIM”里可以看到已用流量。",
+          "steps": [
+            "打开应用底部的“我的 eSIM”标签。",
+            "用下单时的邮箱(或同一个 Apple / Google 账号)登录。",
+            "点进订单,就能看到“流量使用情况”。"
+          ],
+          "note": "iPhone 在 设置 → 蜂窝网络 里,也能看到每条线路的用量。"
+        },
+        "zh-TW": {
+          "label": "查看用量",
+          "intro": "在「我的 eSIM」裡可以看到已用流量。",
+          "steps": [
+            "打開 App 底部的「我的 eSIM」分頁。",
+            "用下單時的 Email(或同一個 Apple / Google 帳號)登入。",
+            "點進訂單,就能看到「流量使用情況」。"
+          ],
+          "note": "iPhone 在 設定 → 行動服務 裡,也能看到每條線路的用量。"
+        },
+        "vi": {
+          "label": "Xem dung lượng đã dùng",
+          "intro": "Bạn xem được dung lượng dữ liệu đã dùng trong mục eSIM của tôi.",
+          "steps": [
+            "Mở tab “eSIM của tôi” ở cuối ứng dụng.",
+            "Đăng nhập bằng email đã dùng khi thanh toán (hoặc cùng tài khoản Apple/Google).",
+            "Nhấn vào đơn hàng để xem “Dung lượng đã dùng”."
+          ],
+          "note": "Trên iPhone, mục Cài đặt → Di động cũng hiện dung lượng đã dùng của từng dòng."
+        },
+        "fr": {
+          "label": "Voir ma consommation",
+          "intro": "Vous pouvez suivre votre consommation de données dans Mon eSIM.",
+          "steps": [
+            "Ouvrez l’onglet Mon eSIM en bas de l’app.",
+            "Connectez-vous avec l’e-mail utilisé lors de l’achat (ou le même compte Apple ou Google).",
+            "Touchez votre commande pour voir la consommation de données."
+          ],
+          "note": "Sur iPhone, Réglages → Données cellulaires affiche aussi la consommation de chaque ligne."
+        },
+        "es": {
+          "label": "Ver mi consumo",
+          "intro": "Puedes ver cuántos datos llevas gastados en Mi eSIM.",
+          "steps": [
+            "Abre la pestaña Mi eSIM, abajo en la app.",
+            "Inicia sesión con el correo que usaste al pagar (o con la misma cuenta de Apple o Google).",
+            "Toca tu pedido para ver el consumo de datos."
+          ],
+          "note": "En iPhone, en Ajustes → Datos móviles también puedes ver el consumo de cada línea."
+        }
+      }
+    },
+    {
+      "id": "refund",
+      "parent": null,
+      "expression": "sorry",
+      "icon": "refund",
+      "actions": [
+        "open_myesim"
+      ],
+      "text": {
+        "ko": {
+          "label": "환불",
+          "intro": "환불은 eSIM을 쓰기 전이냐 후냐에 따라 달라요.",
+          "steps": [
+            "아직 쓰지 않았다면(QR을 등록하지 않았고 데이터도 쓰지 않음): 전액 환불돼요. ‘내 eSIM’에서 ‘미사용 eSIM 취소’를 누르거나 고객센터로 요청하세요.",
+            "등록했거나 데이터를 한 번이라도 썼다면: 환불되지 않아요.",
+            "상품 자체에 문제가 있다면: 전액 환불 또는 같은 상품으로 재발급해 드려요."
+          ],
+          "note": "디지털 상품이라 다른 상품으로 교환은 안 돼요(문제가 있을 때 같은 상품 재발급만 가능). 문의 시 주문번호와 휴대폰 모델을 알려 주세요."
+        },
+        "en": {
+          "label": "Refunds",
+          "intro": "Refunds depend on whether the eSIM has been used.",
+          "steps": [
+            "Not used yet (QR not registered and no data used): full refund. Tap “Cancel unused eSIM” in My eSIM, or ask the Customer Center.",
+            "Registered or any data used: not refundable.",
+            "If the product itself has a problem: full refund, or a re-issue of the same plan."
+          ],
+          "note": "As a digital product, it can't be exchanged for another plan (only re-issued if defective). When you contact us, please include your order number and phone model."
+        },
+        "ja": {
+          "label": "返金",
+          "intro": "返金できるかどうかは、eSIMを使用する前か後かで変わります。",
+          "steps": [
+            "まだ使っていない場合(QRを登録しておらず、データも使っていない):全額返金です。「マイeSIM」の「未使用eSIMをキャンセル」から、またはカスタマーセンターへご依頼ください。",
+            "登録済み、または一度でもデータを使った場合:返金はできません。",
+            "商品自体に不具合がある場合:全額返金、または同じプランの再発行をします。"
+          ],
+          "note": "デジタル商品のため、別のプランへの交換はできません(不具合時の同一プラン再発行のみ)。お問い合わせの際は、注文番号と端末の機種をお知らせください。"
+        },
+        "zh": {
+          "label": "退款",
+          "intro": "能不能退款,取决于 eSIM 是否已经使用。",
+          "steps": [
+            "还没使用(没有登记二维码,也没用过流量):可全额退款。在“我的 eSIM”里点“取消未使用的 eSIM”,或联系客服中心申请。",
+            "已经登记,或者用过任何流量:无法退款。",
+            "如果是商品本身有问题:全额退款,或重新发放同一套餐。"
+          ],
+          "note": "因为是数字商品,不能换成其他套餐(只有出现故障时可重新发放同一套餐)。联系我们时,请提供订单号和手机型号。"
+        },
+        "zh-TW": {
+          "label": "退款",
+          "intro": "能不能退款,取決於 eSIM 是否已經使用。",
+          "steps": [
+            "還沒使用(沒有登記 QR 碼,也沒用過流量):可全額退款。在「我的 eSIM」點「取消未使用的 eSIM」,或聯絡客服中心申請。",
+            "已經登記,或用過任何流量:無法退款。",
+            "如果是商品本身有問題:全額退款,或重新發放同一方案。"
+          ],
+          "note": "因為是數位商品,不能換成其他方案(只有出現故障時可重新發放同一方案)。聯絡我們時,請提供訂單號和手機型號。"
+        },
+        "vi": {
+          "label": "Hoàn tiền",
+          "intro": "Việc hoàn tiền phụ thuộc vào việc eSIM đã được dùng hay chưa.",
+          "steps": [
+            "Chưa dùng (chưa đăng ký mã QR và chưa dùng dữ liệu): hoàn tiền toàn bộ. Nhấn “Hủy eSIM chưa dùng” trong mục eSIM của tôi, hoặc nhờ Trung tâm khách hàng hỗ trợ.",
+            "Đã đăng ký hoặc đã dùng dù chỉ một chút dữ liệu: không thể hoàn tiền.",
+            "Nếu sản phẩm bị lỗi: hoàn tiền toàn bộ hoặc cấp lại đúng gói đó."
+          ],
+          "note": "Vì là sản phẩm số nên không thể đổi sang gói khác (chỉ cấp lại cùng gói khi bị lỗi). Khi liên hệ, hãy gửi kèm mã đơn và dòng điện thoại."
+        },
+        "fr": {
+          "label": "Remboursement",
+          "intro": "Le remboursement dépend de l’utilisation ou non de l’eSIM.",
+          "steps": [
+            "Pas encore utilisée (QR non enregistré et aucune donnée consommée) : remboursement intégral. Touchez « Annuler l’eSIM non utilisée » dans Mon eSIM, ou contactez le service client.",
+            "QR enregistré ou données déjà consommées : pas de remboursement.",
+            "Si le produit lui-même présente un problème : remboursement intégral, ou réémission du même forfait."
+          ],
+          "note": "Comme il s’agit d’un produit numérique, il ne peut pas être échangé contre un autre forfait (seule une réémission est possible en cas de défaut). En nous contactant, indiquez votre numéro de commande et le modèle de votre téléphone."
+        },
+        "es": {
+          "label": "Reembolsos",
+          "intro": "El reembolso depende de si ya has usado la eSIM.",
+          "steps": [
+            "Sin usar (QR sin registrar y sin datos consumidos): reembolso total. Toca «Cancelar eSIM sin usar» en Mi eSIM o escribe al servicio de atención al cliente.",
+            "Si el QR ya está registrado o has gastado algo de datos: no se puede reembolsar.",
+            "Si el problema es del propio producto: reembolso total o nueva emisión del mismo plan."
+          ],
+          "note": "Al ser un producto digital, no se puede cambiar por otro plan (solo se vuelve a emitir si tiene un defecto). Cuando nos escribas, indica tu número de pedido y el modelo de tu móvil."
+        }
+      }
+    },
+    {
+      "id": "order",
+      "parent": null,
+      "expression": "guide",
+      "icon": "mail",
+      "actions": [
+        "open_myesim"
+      ],
+      "text": {
+        "ko": {
+          "label": "주문·QR 찾기",
+          "intro": "결제하면 보통 몇 분 안에 QR이 메일로 와요.",
+          "steps": [
+            "받은편지함과 스팸함에서 주문 메일을 찾아 보세요. 결제할 때 적은 이메일 주소로 와요.",
+            "앱의 ‘내 eSIM’에서 같은 이메일(또는 애플·구글 계정)로 로그인하면 주문번호와 QR을 볼 수 있어요.",
+            "로그인 없이 결제했다면 주문 메일의 QR을 쓰시면 돼요."
+          ],
+          "note": "몇 분이 지나도 메일이 없으면 고객센터에 알려 주세요. 주문번호가 있으면 더 빨라요."
+        },
+        "en": {
+          "label": "Find my order / QR",
+          "intro": "After you pay, the QR usually reaches your email within a few minutes.",
+          "steps": [
+            "Check your inbox and spam folder for the order email. It goes to the address you entered at checkout.",
+            "In the app's My eSIM, sign in with the same email (or Apple or Google account) to see your order number and QR.",
+            "If you paid without signing in, use the QR in your order email."
+          ],
+          "note": "If nothing arrives after a few minutes, tell the Customer Center. Your order number helps us find it faster."
+        },
+        "ja": {
+          "label": "注文・QRを探す",
+          "intro": "お支払い後、QRコードは通常、数分以内にメールで届きます。",
+          "steps": [
+            "受信トレイと迷惑メールフォルダで、注文メールを探してください。購入時に入力したメールアドレス宛てに届きます。",
+            "アプリの「マイeSIM」で、同じメールアドレス(またはAppleまたはGoogleアカウント)でログインすると、注文番号とQRを確認できます。",
+            "ログインせずに購入した場合は、注文メールのQRをお使いください。"
+          ],
+          "note": "数分たってもメールが届かない場合は、カスタマーセンターにお知らせください。注文番号があるとスムーズです。"
+        },
+        "zh": {
+          "label": "找订单 / 二维码",
+          "intro": "付款后,二维码通常会在几分钟内发到你的邮箱。",
+          "steps": [
+            "请在收件箱和垃圾邮件里找订单邮件。邮件会发到你下单时填写的邮箱。",
+            "在应用的“我的 eSIM”里,用同一个邮箱(或 Apple / Google 账号)登录,就能看到订单号和二维码。",
+            "如果下单时没有登录,直接使用订单邮件里的二维码即可。"
+          ],
+          "note": "过了几分钟还没收到邮件,请告诉客服中心。提供订单号会更快。"
+        },
+        "zh-TW": {
+          "label": "找訂單 / QR 碼",
+          "intro": "付款後,QR 碼通常會在幾分鐘內寄到你的信箱。",
+          "steps": [
+            "請在收件匣和垃圾郵件裡找訂單郵件。郵件會寄到你下單時填寫的 Email。",
+            "在 App 的「我的 eSIM」裡,用同一個 Email(或 Apple / Google 帳號)登入,就能看到訂單號和 QR 碼。",
+            "如果下單時沒有登入,直接使用訂單郵件裡的 QR 碼即可。"
+          ],
+          "note": "過了幾分鐘還沒收到郵件,請告訴客服中心。提供訂單號會更快。"
+        },
+        "vi": {
+          "label": "Tìm đơn / mã QR",
+          "intro": "Sau khi thanh toán, mã QR thường được gửi qua email trong vài phút.",
+          "steps": [
+            "Hãy tìm email đơn hàng trong Hộp thư đến và cả mục Thư rác. Email được gửi đến địa chỉ bạn nhập lúc thanh toán.",
+            "Trong mục eSIM của tôi của ứng dụng, đăng nhập bằng cùng email (hoặc tài khoản Apple/Google) để xem mã đơn và mã QR.",
+            "Nếu bạn thanh toán mà không đăng nhập, hãy dùng mã QR trong email đơn hàng."
+          ],
+          "note": "Sau vài phút vẫn chưa thấy email thì hãy báo Trung tâm khách hàng. Có mã đơn sẽ nhanh hơn."
+        },
+        "fr": {
+          "label": "Retrouver ma commande / mon QR",
+          "intro": "Après le paiement, le QR arrive généralement par e-mail en quelques minutes.",
+          "steps": [
+            "Cherchez l’e-mail de commande dans votre boîte de réception et vos spams. Il est envoyé à l’adresse saisie lors de l’achat.",
+            "Dans Mon eSIM de l’app, connectez-vous avec le même e-mail (ou compte Apple ou Google) pour voir votre numéro de commande et votre QR.",
+            "Si vous avez payé sans vous connecter, utilisez le QR de votre e-mail de commande."
+          ],
+          "note": "Si rien n’arrive après quelques minutes, prévenez le service client. Avec votre numéro de commande, nous la retrouverons plus vite."
+        },
+        "es": {
+          "label": "Encontrar mi pedido / QR",
+          "intro": "Después de pagar, el QR suele llegar a tu correo en pocos minutos.",
+          "steps": [
+            "Busca el correo del pedido en la bandeja de entrada y en spam. Se envía a la dirección que pusiste al pagar.",
+            "En Mi eSIM, dentro de la app, inicia sesión con el mismo correo (o cuenta de Apple o Google) para ver tu número de pedido y el QR.",
+            "Si pagaste sin iniciar sesión, usa el QR del correo del pedido."
+          ],
+          "note": "Si no te llega nada en unos minutos, avisa al servicio de atención al cliente. Con tu número de pedido lo encontraremos antes."
+        }
+      }
+    },
+    {
+      "id": "dual_sim",
+      "parent": "more",
+      "expression": "guide",
+      "icon": "sim",
+      "actions": [],
+      "text": {
+        "ko": {
+          "label": "기존 유심·번호는 어떻게 되나요",
+          "intro": "기존 유심은 빼지 않아도 돼요. 두 회선이 동시에 켜져 있을 수 있어요.",
+          "steps": [
+            "전화와 문자는 원래 쓰던 회선으로 주고받을 수 있어요. 다만 가입한 통신사의 로밍 요금이 나올 수 있으니 미리 확인해 주세요.",
+            "데이터는 eSIM 회선으로 쓰도록 ‘셀룰러 데이터’(갤럭시는 ‘모바일 데이터’)를 eSIM으로 고르세요.",
+            "원래 회선의 데이터 요금이 나오지 않게 ‘셀룰러 데이터 전환 허용’(갤럭시는 ‘데이터 전환’)은 꺼 두세요."
+          ]
+        },
+        "en": {
+          "label": "What about my SIM and number?",
+          "intro": "You don't need to remove your physical SIM. Both lines can be on at the same time.",
+          "steps": [
+            "You can still make calls and send texts on your original line, but your home carrier may charge roaming fees, so check with them beforehand.",
+            "Set “Cellular Data” (“Mobile data” on Galaxy) to the eSIM so your data goes through it.",
+            "To avoid data charges on your original line, turn off “Allow Cellular Data Switching” (“Data switching” on Galaxy)."
+          ]
+        },
+        "ja": {
+          "label": "今のSIMや電話番号はどうなる?",
+          "intro": "今のSIMを抜く必要はありません。2つの回線を同時にONにできます。",
+          "steps": [
+            "通話とSMSは、これまでの回線でそのまま使えます。ただし、ご契約中のキャリアのローミング料金がかかる場合があるので、事前にご確認ください。",
+            "データ通信がeSIMを通るよう、「モバイルデータ通信」(Galaxyは「モバイルデータ」)をeSIMにします。",
+            "元の回線のデータ料金がかからないよう、「モバイルデータ通信の切り替えを許可」(Galaxyは「データの切り替え」)はOFFにしておいてください。"
+          ]
+        },
+        "zh": {
+          "label": "原来的 SIM 卡和号码怎么办",
+          "intro": "不需要拔掉原来的 SIM 卡,两条线路可以同时开着。",
+          "steps": [
+            "电话和短信仍可以用原来的号码收发。不过你原来的运营商可能会收取漫游费,请提前确认。",
+            "把“蜂窝数据”(Galaxy 是“移动数据”)选成 eSIM,流量就会走 eSIM。",
+            "为了不产生原来号码的流量费,请关闭“允许蜂窝数据切换”(Galaxy 为“数据切换”)。"
+          ]
+        },
+        "zh-TW": {
+          "label": "原本的 SIM 卡和號碼怎麼辦",
+          "intro": "不需要拔掉原本的 SIM 卡,兩條線路可以同時開著。",
+          "steps": [
+            "電話和簡訊仍可以用原本的號碼收發。不過你原本的電信業者可能會收取漫遊費,請事先確認。",
+            "把「行動數據」(Galaxy 是「行動數據」)選成 eSIM,流量就會走 eSIM。",
+            "為了不產生原本號碼的流量費,請關閉「允許行動數據切換」(Galaxy 為「數據切換」)。"
+          ]
+        },
+        "vi": {
+          "label": "SIM và số điện thoại cũ thì sao",
+          "intro": "Bạn không cần tháo SIM đang dùng. Hai dòng có thể cùng bật.",
+          "steps": [
+            "Bạn vẫn gọi điện và nhắn tin bằng dòng cũ được. Tuy nhiên nhà mạng của bạn có thể tính phí chuyển vùng, nên hãy kiểm tra trước nhé.",
+            "Đặt “Dữ liệu di động” sang eSIM để dữ liệu đi qua eSIM.",
+            "Để không bị tính phí dữ liệu của số cũ, hãy tắt “Cho phép chuyển đổi dữ liệu di động” (trên Galaxy là “Chuyển đổi dữ liệu”)."
+          ]
+        },
+        "fr": {
+          "label": "Et ma carte SIM, mon numéro ?",
+          "intro": "Inutile de retirer votre carte SIM physique. Les deux lignes peuvent rester actives en même temps.",
+          "steps": [
+            "Vous pouvez toujours appeler et envoyer des SMS avec votre ligne habituelle. Votre opérateur peut toutefois facturer des frais d’itinérance : renseignez-vous avant de partir.",
+            "Réglez « Données cellulaires » (« Données mobiles » sur Galaxy) sur l’eSIM pour que vos données passent par elle.",
+            "Pour éviter des frais de données sur votre ligne habituelle, désactivez « Autoriser le changement de données cellulaires » (« Changement de données » sur Galaxy)."
+          ]
+        },
+        "es": {
+          "label": "¿Y mi SIM y mi número?",
+          "intro": "No hace falta quitar tu SIM física. Las dos líneas pueden estar activas a la vez.",
+          "steps": [
+            "Puedes seguir llamando y enviando SMS con tu línea de siempre. Eso sí, tu operador puede cobrarte itinerancia, así que consúltalo antes.",
+            "Pon «Datos móviles» en la eSIM (en iPhone y en Galaxy) para que los datos vayan por ella.",
+            "Para que no te cobren datos en tu línea de siempre, desactiva «Permitir cambio de datos móviles» («Cambio de datos» en Galaxy)."
+          ]
+        }
+      }
+    },
+    {
+      "id": "remove",
+      "parent": "more",
+      "expression": "guide",
+      "icon": "trash",
+      "actions": [],
+      "text": {
+        "ko": {
+          "label": "여행 후 eSIM 삭제",
+          "intro": "여행이 완전히 끝난 뒤에 지우세요. 지운 eSIM은 다시 설치하지 못할 수 있어요.",
+          "steps": [
+            "아이폰: 설정 → 셀룰러 → 여행용 eSIM 회선 선택 → ‘플랜 삭제’(요금제가 하나뿐이면 ‘eSIM 삭제’).",
+            "갤럭시: 설정 → 연결 → SIM 관리자 → 여행용 eSIM 선택 → 삭제."
+          ],
+          "note": "연결에 문제가 있다면 지우기 전에 고객센터에 먼저 문의하세요."
+        },
+        "en": {
+          "label": "Remove the eSIM after my trip",
+          "intro": "Remove it only after your trip is fully over. A removed eSIM may not be reinstallable.",
+          "steps": [
+            "iPhone: Settings → Cellular → select your travel eSIM line → “Delete Plan” (or “Delete eSIM” if it's your only plan).",
+            "Galaxy: Settings → Connections → SIM manager → select your travel eSIM → Remove."
+          ],
+          "note": "If you're having connection problems, contact the Customer Center before removing it."
+        },
+        "ja": {
+          "label": "旅行後のeSIMの削除",
+          "intro": "旅行が完全に終わってから削除してください。削除したeSIMは再設定できない場合があります。",
+          "steps": [
+            "iPhone:設定 → モバイル通信 → 旅行用eSIMの回線を選択 →「プランを削除」(プランが1つだけなら「eSIMを削除」)。",
+            "Galaxy:設定 → 接続 → SIMマネージャー → 旅行用eSIMを選択 → 削除。"
+          ],
+          "note": "通信に問題があるときは、削除する前にカスタマーセンターにご相談ください。"
+        },
+        "zh": {
+          "label": "旅行结束后删除 eSIM",
+          "intro": "请等旅行完全结束后再删除。删除后的 eSIM 可能无法再次安装。",
+          "steps": [
+            "iPhone:设置 → 蜂窝网络 → 选择旅行用的 eSIM 线路 → “删除套餐”(只有一个套餐时为“删除 eSIM”)。",
+            "Galaxy:设置 → 连接 → SIM卡管理器 → 选择旅行用的 eSIM → 删除。"
+          ],
+          "note": "如果连接有问题,请先联系客服中心,再决定要不要删除。"
+        },
+        "zh-TW": {
+          "label": "旅行結束後刪除 eSIM",
+          "intro": "請等旅行完全結束後再刪除。刪除後的 eSIM 可能無法再次安裝。",
+          "steps": [
+            "iPhone:設定 → 行動服務 → 選擇旅遊用的 eSIM 線路 →「刪除方案」(只有一個方案時為「刪除 eSIM」)。",
+            "Galaxy:設定 → 連線 → SIM 卡管理員 → 選擇旅遊用的 eSIM → 移除。"
+          ],
+          "note": "如果連線有問題,請先聯絡客服中心,再決定要不要刪除。"
+        },
+        "vi": {
+          "label": "Xóa eSIM sau chuyến đi",
+          "intro": "Chỉ xóa khi chuyến đi đã kết thúc hẳn. eSIM đã xóa có thể không cài lại được.",
+          "steps": [
+            "iPhone: Cài đặt → Di động → chọn dòng eSIM du lịch → “Xóa gói cước” (nếu chỉ có một gói thì là “Xóa eSIM”).",
+            "Galaxy: Cài đặt → Kết nối → Trình quản lý SIM → chọn eSIM du lịch → Xóa."
+          ],
+          "note": "Nếu đang gặp lỗi kết nối, hãy liên hệ Trung tâm khách hàng trước khi xóa."
+        },
+        "fr": {
+          "label": "Supprimer l’eSIM après le voyage",
+          "intro": "Supprimez-la seulement une fois votre voyage complètement terminé. Une eSIM supprimée ne peut pas toujours être réinstallée.",
+          "steps": [
+            "iPhone : Réglages → Données cellulaires → choisissez la ligne eSIM de voyage → « Supprimer le forfait » (ou « Supprimer l’eSIM » si c’est votre seul forfait).",
+            "Galaxy : Paramètres → Connexions → Gestionnaire de cartes SIM → choisissez l’eSIM de voyage → Supprimer."
+          ],
+          "note": "En cas de problème de connexion, contactez le service client avant de la supprimer."
+        },
+        "es": {
+          "label": "Borrar la eSIM después del viaje",
+          "intro": "Bórrala solo cuando tu viaje haya terminado del todo. Puede que una eSIM borrada no se pueda volver a instalar.",
+          "steps": [
+            "iPhone: Ajustes → Datos móviles → elige la línea eSIM de viaje → «Eliminar plan» (o «Eliminar eSIM» si es tu único plan).",
+            "Galaxy: Ajustes → Conexiones → Administrador de tarjetas SIM → elige la eSIM de viaje → Eliminar."
+          ],
+          "note": "Si tienes problemas de conexión, escribe al servicio de atención al cliente antes de borrarla."
+        }
+      }
+    },
+    {
+      "id": "outside_korea",
+      "parent": "more",
+      "expression": "sorry",
+      "icon": "globe",
+      "actions": [],
+      "text": {
+        "ko": {
+          "label": "한국 밖에서도 쓸 수 있나요",
+          "intro": "아니요, Simplyur 요금제는 한국 안에서만 쓸 수 있어요.",
+          "note": "다른 나라에서 쓸 eSIM은 그 나라 상품을 따로 구매해야 해요."
+        },
+        "en": {
+          "label": "Can I use it outside Korea?",
+          "intro": "No. Simplyur plans work inside Korea only.",
+          "note": "For another country, you'd need a plan made for that country."
+        },
+        "ja": {
+          "label": "韓国の外でも使える?",
+          "intro": "いいえ。Simplyurのプランは韓国国内でのみ利用できます。",
+          "note": "ほかの国で使うには、その国向けのプランが別途必要です。"
+        },
+        "zh": {
+          "label": "在韩国以外能用吗",
+          "intro": "不能。Simplyur 的套餐只能在韩国境内使用。",
+          "note": "去其他国家使用的话,需要另外购买适用于该国的套餐。"
+        },
+        "zh-TW": {
+          "label": "在韓國以外能用嗎",
+          "intro": "不能。Simplyur 的方案只能在韓國境內使用。",
+          "note": "去其他國家使用的話,需要另外購買適用於該國的方案。"
+        },
+        "vi": {
+          "label": "Dùng ngoài Hàn Quốc được không",
+          "intro": "Không. Gói Simplyur chỉ dùng được trong lãnh thổ Hàn Quốc.",
+          "note": "Muốn dùng ở nước khác, bạn cần mua gói dành riêng cho nước đó."
+        },
+        "fr": {
+          "label": "Puis-je l’utiliser hors de Corée ?",
+          "intro": "Non. Les forfaits Simplyur fonctionnent uniquement en Corée.",
+          "note": "Pour un autre pays, il vous faut un forfait prévu pour ce pays."
+        },
+        "es": {
+          "label": "¿Puedo usarla fuera de Corea?",
+          "intro": "No. Los planes de Simplyur solo funcionan dentro de Corea.",
+          "note": "Para otro país necesitas un plan pensado para ese país."
+        }
+      }
+    },
+    {
+      "id": "change_device",
+      "parent": "more",
+      "expression": "think",
+      "icon": "phone",
+      "actions": [],
+      "text": {
+        "ko": {
+          "label": "다른 폰으로 옮길 수 있나요",
+          "intro": "한 번 설치한 eSIM은 그 휴대폰에 묶여서 다른 폰으로 옮길 수 없어요.",
+          "steps": [
+            "아직 설치 전이라면, 여행 때 쓸 폰에 설치하세요.",
+            "이미 다른 폰에 설치했다면 그 폰에서만 쓸 수 있어요. 새 폰에서 쓰려면 새 eSIM을 구매해 주세요."
+          ]
+        },
+        "en": {
+          "label": "Can I move it to another phone?",
+          "intro": "Once installed, an eSIM is tied to that phone and can't be moved to another one.",
+          "steps": [
+            "If you haven't installed yet, install it on the phone you'll use in Korea.",
+            "If you already installed it on a different phone, it can only be used on that phone. To use it on a new phone, please buy a new eSIM."
+          ]
+        },
+        "ja": {
+          "label": "別のスマホに移せる?",
+          "intro": "一度設定したeSIMはその端末に紐づくため、別の端末には移せません。",
+          "steps": [
+            "まだ設定していない場合は、旅行で使う端末に設定してください。",
+            "すでに別の端末に設定した場合は、その端末でしか使えません。新しい端末で使うには、新しいeSIMをご購入ください。"
+          ]
+        },
+        "zh": {
+          "label": "能换到另一部手机吗",
+          "intro": "eSIM 一旦安装,就和那部手机绑定,不能转移到另一部手机。",
+          "steps": [
+            "如果还没安装,请装在你在韩国要用的那部手机上。",
+            "如果已经装在别的手机上,就只能在那台手机上用。想在新手机上用,请重新购买 eSIM。"
+          ]
+        },
+        "zh-TW": {
+          "label": "能換到另一支手機嗎",
+          "intro": "eSIM 一旦安裝,就和那支手機綁定,不能轉移到另一支手機。",
+          "steps": [
+            "如果還沒安裝,請裝在你在韓國要用的那支手機上。",
+            "如果已經裝在別支手機上,就只能在那支手機上用。想在新手機上用,請重新購買 eSIM。"
+          ]
+        },
+        "vi": {
+          "label": "Chuyển sang điện thoại khác được không",
+          "intro": "eSIM đã cài sẽ gắn với điện thoại đó và không chuyển sang máy khác được.",
+          "steps": [
+            "Nếu chưa cài, hãy cài trên chiếc điện thoại bạn sẽ dùng ở Hàn Quốc.",
+            "Nếu đã cài trên máy khác thì chỉ dùng được trên máy đó. Muốn dùng trên máy mới, bạn hãy mua eSIM mới nhé."
+          ]
+        },
+        "fr": {
+          "label": "Puis-je la transférer sur un autre téléphone ?",
+          "intro": "Une fois installée, l’eSIM est liée à ce téléphone et ne peut pas être transférée sur un autre.",
+          "steps": [
+            "Si vous ne l’avez pas encore installée, installez-la sur le téléphone que vous utiliserez en Corée.",
+            "Si vous l’avez déjà installée sur un autre téléphone, elle ne fonctionne que sur celui-ci. Pour un nouveau téléphone, achetez une nouvelle eSIM."
+          ]
+        },
+        "es": {
+          "label": "¿Puedo pasarla a otro móvil?",
+          "intro": "Una vez instalada, la eSIM queda vinculada a ese móvil y no se puede pasar a otro.",
+          "steps": [
+            "Si aún no la has instalado, instálala en el móvil que vayas a usar en Corea.",
+            "Si ya la instalaste en otro móvil, solo funcionará en ese móvil. Para usarla en un móvil nuevo, compra una eSIM nueva."
+          ]
+        }
+      }
+    },
+    {
+      "id": "topup",
+      "parent": "more",
+      "expression": "think",
+      "icon": "tag",
+      "actions": [
+        "open_plans"
+      ],
+      "text": {
+        "ko": {
+          "label": "데이터를 다 썼어요 / 쿠폰",
+          "intro": "현재는 쓰던 요금제에 데이터를 충전하는 기능이 없어요.",
+          "steps": [
+            "요금제 보기에서 새 요금제를 골라 추가로 구매할 수 있어요.",
+            "쿠폰은 Simplyur 결제에서 지원하지 않아요."
+          ]
+        },
+        "en": {
+          "label": "I ran out of data / coupons",
+          "intro": "Topping up your current plan isn't available yet.",
+          "steps": [
+            "You can pick and buy a new plan from Find my eSIM.",
+            "Coupons aren't supported at Simplyur checkout."
+          ]
+        },
+        "ja": {
+          "label": "データを使い切った/クーポン",
+          "intro": "現在、ご利用中のプランへのデータ追加(チャージ)はできません。",
+          "steps": [
+            "プラン一覧から、新しいプランを選んで追加購入できます。",
+            "クーポンはSimplyurのお支払いでは利用できません。"
+          ]
+        },
+        "zh": {
+          "label": "流量用完了 / 优惠券",
+          "intro": "目前还不能给正在使用的套餐充值流量。",
+          "steps": [
+            "你可以在套餐列表里选择新的套餐,另外购买。",
+            "Simplyur 的结算暂不支持优惠券。"
+          ]
+        },
+        "zh-TW": {
+          "label": "流量用完了 / 優惠券",
+          "intro": "目前還不能替正在使用的方案加值流量。",
+          "steps": [
+            "你可以在方案列表裡選擇新的方案,另外購買。",
+            "Simplyur 的結帳暫不支援優惠券。"
+          ]
+        },
+        "vi": {
+          "label": "Hết dung lượng / mã giảm giá",
+          "intro": "Hiện chưa thể nạp thêm dữ liệu cho gói đang dùng.",
+          "steps": [
+            "Bạn có thể chọn và mua một gói mới trong mục xem các gói.",
+            "Thanh toán Simplyur chưa hỗ trợ mã giảm giá."
+          ]
+        },
+        "fr": {
+          "label": "Plus de données / codes promo",
+          "intro": "La recharge de votre forfait actuel n’est pas encore disponible.",
+          "steps": [
+            "Vous pouvez choisir et acheter un nouveau forfait dans « Voir les forfaits ».",
+            "Les codes promo ne sont pas acceptés au paiement Simplyur."
+          ]
+        },
+        "es": {
+          "label": "Me he quedado sin datos / cupones",
+          "intro": "Todavía no se puede recargar el plan que tienes.",
+          "steps": [
+            "Puedes elegir y comprar un plan nuevo en «Ver planes».",
+            "En el pago de Simplyur no se admiten cupones."
+          ]
+        }
+      }
+    }
+  ]
+}

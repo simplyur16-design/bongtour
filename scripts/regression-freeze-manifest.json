@@ -38593,6 +38593,101 @@
           ]
         }
       ]
+    },
+    {
+      "id": "simplyur-esim-helper-bot-1211",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "사장님 2026-12-11 승인 — simplyur eSIM 앱 상담봇: 기본 질문·답변(FAQ draft3)을 먼저 보여 주고 AI는 같은 FAQ 항목만 근거로 답하며, 기존 Gemini 키·가드·요청 한도를 그대로 쓴다(새 키·환경변수 없음). 오류·불일치·2회 실패는 고객센터 연결링크(앱 안), 공급사 이름은 화면에 나오지 않는다. guide.tsx 진입 버튼·카드 포함.",
+      "checks": [
+        {
+          "file": "lib/simplyur/helper/helper-bot.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[simplyur-esim-helper-bot-1211]",
+            "gemini-3.1-flash-lite",
+            "HELPER_MAX_QUESTION_CHARS = 300",
+            "containsForbidden"
+          ],
+          "mustNotInclude": [
+            "GEMINI_API_KEY",
+            "GOOGLE_API_KEY",
+            "process.env"
+          ]
+        },
+        {
+          "file": "app/api/simplyur/helper/route.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[simplyur-esim-helper-bot-1211]",
+            "getGenAI()",
+            "getRateLimitStore",
+            "geminiTimeoutOpts",
+            "jsonWithLeakGuard"
+          ],
+          "mustNotInclude": [
+            "GEMINI_API_KEY",
+            "GOOGLE_API_KEY",
+            "process.env",
+            "new GoogleGenerativeAI"
+          ]
+        },
+        {
+          "file": "apps/simplyur-mobile/app/(tabs)/guide.tsx",
+          "mustInclude": [
+            "REGRESSION-FREEZE[simplyur-esim-helper-bot-1211]",
+            "router.push('/helper')"
+          ]
+        },
+        {
+          "file": "apps/simplyur-mobile/app/helper.tsx",
+          "mustInclude": [
+            "REGRESSION-FREEZE[simplyur-esim-helper-bot-1211]",
+            "BRAND.supportContactUrl",
+            "pathname: '/in-app-web'"
+          ],
+          "mustNotInclude": [
+            "유심사",
+            "usimsa",
+            "Linking.openURL",
+            "openBrowserAsync",
+            "expo-web-browser"
+          ]
+        },
+        {
+          "file": "apps/simplyur-mobile/src/helper/faq.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[simplyur-esim-helper-bot-1211]",
+            "HELPER_FALLBACK_AFTER = 2"
+          ]
+        },
+        {
+          "file": "apps/simplyur-mobile/src/helper/esim-faq.json",
+          "mustInclude": [
+            "\"showSupplierName\": false"
+          ],
+          "mustNotInclude": [
+            "\"internal\"",
+            "유심사",
+            "usimsa"
+          ]
+        },
+        {
+          "file": "lib/simplyur/helper/esim-faq.json",
+          "mustInclude": [
+            "\"showSupplierName\": false"
+          ],
+          "mustNotInclude": [
+            "\"internal\"",
+            "유심사",
+            "usimsa"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/simplyur/helper/helper-bot.test.ts",
+        "apps/simplyur-mobile/src/helper/faq.test.ts"
+      ]
     }
   ],
   "vitestSuites": [
