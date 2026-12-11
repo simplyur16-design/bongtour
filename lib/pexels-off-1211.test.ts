@@ -1,12 +1,14 @@
 /**
- * REGRESSION-FREEZE[pexels-off-1211]: 사장님 2026-12-11 15:00 원문 "Pexels는 계속 꺼 두고, 남은 사진 호출은 한 관문에 모아
- * 간격·하루 상한 걸고 페이지 열 때는 안 부르게 고쳐" — 코드 전체 정적 검사 + 끔 스텁 동작. 실제 네트워크 0.
+ * REGRESSION-FREEZE[pexels-off-1211]: Pexels 는 2026-12-21 00:00 KST 까지 일시중지, 그 뒤 자동 해제(사장님 12/03 19:53 일시중지,
+ * 12/11 18:33 정정 "픽셀을 왜 영구로 꺼? 21일부터 다시 사용할수있는데?") — 날짜 일시중지 동작 + Pexels API 호출 위치 정적 검사.
+ * 사진 검색 공통 관문(Pixabay·Openverse·Wikimedia) 정적 검사는 사장님 2026-12-11 15:00 원문 그대로. 실제 네트워크 0.
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { isPexelsPaused, PEXELS_DISABLED } from '@/lib/pexels-pause'
-import { pexelsSearch, fetchPexelsPhotoObject, getPexelsImage, searchPexelsHeroCandidates } from '@/lib/pexels-service'
+import { isPexelsPaused, PEXELS_PAUSED_UNTIL_MS } from '@/lib/pexels-pause'
+import { pexelsSearch, resetPexelsSearchCacheForTest } from '@/lib/pexels-service'
+import { PexelsCallGuard } from '@/lib/register-photo-stock-rate-guard'
 import { fetchOnePhotoUrl } from '@/lib/pexels'
 import { PHOTO_API_HOSTS } from '@/lib/photo-api-gate'
 
@@ -37,46 +39,72 @@ function stripComments(src: string): string {
 
 const ALL = codeFiles()
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+  resetPexelsSearchCacheForTest()
+})
 
-describe('pexels-off-1211: 끔은 영구(자동 해제 없음)', () => {
-  it('어느 시각이든 꺼져 있다(옛 12/21 해제 시각 이후도)', () => {
-    expect(PEXELS_DISABLED).toBe(true)
-    for (const t of [Date.parse('2026-12-21T00:00:01+09:00'), Date.parse('2030-01-01T00:00:00Z'), Date.now()]) expect(isPexelsPaused(t)).toBe(true)
-    const src = fs.readFileSync(path.join(ROOT, 'lib/pexels-pause.ts'), 'utf8')
-    expect(src).not.toMatch(/2026-12-21/)
-    expect(src).not.toMatch(/Date\.parse|process\.env/)
+const BEFORE = Date.parse('2026-12-20T23:59:59+09:00')
+const AFTER = Date.parse('2026-12-21T00:00:01+09:00')
+const okPexels = () => new Response(JSON.stringify({ photos: [] }), { status: 200, headers: { 'content-type': 'application/json' } })
+
+describe('pexels-off-1211: 2026-12-21 00:00 KST 까지 일시중지, 그 뒤 자동 해제(영구 끔 아님)', () => {
+  it('해제 시각은 2026-12-21 00:00 KST', () => {
+    expect(PEXELS_PAUSED_UNTIL_MS).toBe(Date.parse('2026-12-21T00:00:00+09:00'))
+    expect(isPexelsPaused(Date.parse('2026-12-11T18:00:00+09:00'))).toBe(true)
+    expect(isPexelsPaused(BEFORE)).toBe(true)
+    expect(isPexelsPaused(PEXELS_PAUSED_UNTIL_MS)).toBe(false)
+    expect(isPexelsPaused(AFTER)).toBe(false)
+    expect(isPexelsPaused(Date.parse('2030-01-01T00:00:00+09:00'))).toBe(false)
   })
-  it('검색 함수들은 키가 있어도 fetch 를 부르지 않는다', async () => {
-    const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{}'))
-    vi.stubEnv('PEXELS_API_KEY', 'test-key-not-real')
-    expect(await pexelsSearch({ query: 'Eiffel Tower', per_page: 5 })).toEqual({ error: 'pexels_disabled' })
-    expect(await pexelsSearch({ query: 'x', per_page: 5 }, { fetchImpl: f as never, apiKey: 'k' })).toEqual({ error: 'pexels_disabled' })
-    await fetchPexelsPhotoObject('Eiffel Tower')
-    await getPexelsImage('Eiffel Tower')
-    await searchPexelsHeroCandidates('Eiffel Tower' as never, 3 as never).catch(() => null)
-    expect(await fetchOnePhotoUrl('Eiffel Tower', 'k')).toBeNull()
+  it('운영 시계로 12/21 전에는 키가 있어도 검색이 fetch 를 부르지 않는다', async () => {
+    vi.stubEnv('VITEST', '')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(BEFORE)
+    const f = vi.fn(async () => okPexels())
+    expect(isPexelsPaused()).toBe(true)
+    expect(await pexelsSearch({ query: 'Eiffel Tower', per_page: 5 }, { fetchImpl: f as never, apiKey: 'test-key-not-real', guard: new PexelsCallGuard() })).toEqual({ error: 'pexels_stopped' })
+    expect(await fetchOnePhotoUrl('Eiffel Tower', 'test-key-not-real')).toBeNull()
     expect(f).not.toHaveBeenCalled()
-    vi.unstubAllEnvs()
+  })
+  it('운영 시계로 12/21 00:00 KST 뒤에는 자동으로 다시 검색한다(목 fetch 1번)', async () => {
+    vi.stubEnv('VITEST', '')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(AFTER)
+    const f = vi.fn(async () => okPexels())
+    expect(isPexelsPaused()).toBe(false)
+    const r = await pexelsSearch({ query: 'Eiffel Tower', per_page: 5 }, { fetchImpl: f as never, apiKey: 'test-key-not-real', guard: new PexelsCallGuard() })
+    expect(r).toEqual({ photos: [] })
+    expect(f).toHaveBeenCalledTimes(1)
+    expect(String((f.mock.calls[0] as unknown[])[0])).toContain('api.pexels.com/v1/search')
+  })
+  it('자동 해제가 코드에 남아 있다(영구 끔 상수 없음)', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'lib/pexels-pause.ts'), 'utf8')
+    expect(src).toContain("Date.parse('2026-12-21T00:00:00+09:00')")
+    expect(src).not.toMatch(/PEXELS_DISABLED/)
   })
 })
 
-describe('pexels-off-1211: 코드 어디에도 Pexels API 호출 경로가 없다', () => {
-  it('api.pexels.com 주소·pexels 패키지 import/require 0', () => {
+describe('pexels-off-1211: Pexels API 호출은 정해진 파일에만 있다', () => {
+  /** 12/11 전과 같은 Pexels 호출 위치 — 모두 isPexelsPaused 날짜 일시중지를 먼저 본다 */
+  const PEXELS_CALLERS = new Set(['lib/pexels-service.ts', 'lib/pexels.ts', 'app/api/admin/pexels/search/route.ts', 'scripts/image-batch-city-research.ts'])
+  it('api.pexels.com 주소·pexels 패키지 import 는 이 파일들 밖에 없다', () => {
     const hits: string[] = []
     for (const { rel, text } of ALL) {
+      if (PEXELS_CALLERS.has(rel)) continue
       const code = stripComments(text)
       if (/api\.pexels\.com/i.test(code)) hits.push(`${rel}: api.pexels.com`)
       if (/^\s*(import|export)\b[^\n]*\bfrom\s+['"]pexels['"]|(^|[^'"\w])require\(\s*['"]pexels['"]\s*\)|(^|[^'"\w])import\(\s*['"]pexels['"]\s*\)/m.test(code)) hits.push(`${rel}: pexels package`)
-      if (/Authorization['"]?\s*:\s*[^,}\n]*PEXELS_API_KEY/.test(code)) hits.push(`${rel}: PEXELS key header`)
     }
     expect(hits).toEqual([])
   })
-  it('관리자 수동 검색 라우트는 외부 요청 없이 disabled', () => {
-    const src = fs.readFileSync(path.join(ROOT, 'app/api/admin/pexels/search/route.ts'), 'utf8')
-    expect(src).toContain('PEXELS_ADMIN_SEARCH_DISABLED_MESSAGE')
-    expect(src).toContain('status: 503')
-    expect(stripComments(src)).not.toMatch(/fetch\(|createClient\(|pexelsSearch\(|PEXELS_API_KEY/)
+  it('호출 파일은 모두 12/21 일시중지를 먼저 본다', () => {
+    for (const rel of PEXELS_CALLERS) {
+      const code = stripComments(fs.readFileSync(path.join(ROOT, rel), 'utf8'))
+      expect(code, rel).toMatch(/isPexelsPaused\(\)|Date\.parse\('2026-12-21T00:00:00\+09:00'\)/)
+    }
   })
 })
 

@@ -99,11 +99,10 @@ describe('free-src-1128 source order', () => {
     expect(r.ok).toBe(true)
     if (r.ok) expect(r.photo.source).toBe('CC0')
   })
-  it('Pexels 가드가 멀쩡해도(12/11 영구 끔) 풀 다음 Pixabay → CC0 이고 Pexels·Unsplash 는 부르지 않는다(R03-26)', async () => {
+  it('Pexels 살아 있으면 풀 다음 Pexels → Pixabay → CC0 이고 Unsplash 는 부르지 않는다(R03-26)', async () => {
     const { d, order } = deps({ pexelsStopped: false, results: () => [] })
     await acquireVerifiedPhoto(input(), d)
-    expect(order).not.toContain('pexels')
-    expect(order.indexOf('pixabay')).toBeGreaterThanOrEqual(0)
+    expect(order.indexOf('pexels')).toBeLessThan(order.indexOf('pixabay'))
     expect(order.indexOf('pixabay')).toBeLessThan(order.indexOf('cc0'))
     expect(order).not.toContain('unsplash')
   })

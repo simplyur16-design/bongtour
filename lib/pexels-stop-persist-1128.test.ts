@@ -1,6 +1,6 @@
 /**
  * REGRESSION-FREEZE[pexels-stop-persist-1128]: Pexels 실제 한도(429·남은 한도 0) → stoppedUntil 영구 저장 →
- * 재시작(새 프로세스)에서도 Pexels 를 건너뛰고 Pixabay 로 교체 완료. 2026-12-11 부터 Pexels 영구 끔 — 만료 뒤에도 복귀하지 않는다. 가짜 시계(Date)만 쓴다.
+ * 재시작(새 프로세스)에서도 Pexels 를 건너뛰고 Pixabay 로 교체 완료 → 만료 뒤 Pexels 복귀. 가짜 시계(Date)만 쓴다.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -98,9 +98,10 @@ const input = (): AcquireInput => ({
 })
 
 describe('pexels-stop-persist-1128: 저장·복원', () => {
-  // 12/11 Pexels 영구 끔: 검색이 네트워크를 타지 않으므로 멈춤 저장은 공용 가드에 429 를 직접 넣어 확인한다
-  it('Pexels 429(공용 가드) → stoppedUntil 이 기존 ScraperSupplierState 행에 저장된다(스키마·env 변경 없음)', async () => {
-    sharedPexelsCallGuard().onStatus(429)
+  it('Pexels 429 → stoppedUntil 이 기존 ScraperSupplierState 행에 저장된다(스키마·env 변경 없음)', async () => {
+    const fetchImpl = vi.fn(async () => resp(429)) as unknown as typeof fetch
+    const r = await pexelsSearch({ query: 'blue mosque', per_page: 15 }, { apiKey: 'k', fetchImpl, now: () => Date.now() })
+    expect(r).toEqual({ error: 'HTTP 429' })
     await vi.waitFor(() => expect(rows.get(PEXELS_STOP_STATE_KEY)).toBeDefined())
     const row = rows.get(PEXELS_STOP_STATE_KEY)!
     expect(row.lastFinishedAt!.getTime()).toBe(T0 + STOCK_STOP_AFTER_LIMIT_MS)
@@ -110,7 +111,8 @@ describe('pexels-stop-persist-1128: 저장·복원', () => {
 
   it('남은 한도 0 응답(헤더)도 reset 시각까지 저장된다', async () => {
     const resetSec = Math.floor((T0 + 3 * 24 * HOUR) / 1000)
-    sharedPexelsCallGuard().onQuotaHeaders(0, resetSec)
+    const fetchImpl = vi.fn(async () => resp(200, { photos: [] }, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(resetSec) })) as unknown as typeof fetch
+    await pexelsSearch({ query: 'hagia sophia', per_page: 15 }, { apiKey: 'k', fetchImpl, now: () => Date.now() })
     await vi.waitFor(() => expect(rows.get(PEXELS_STOP_STATE_KEY)).toBeDefined())
     expect(rows.get(PEXELS_STOP_STATE_KEY)!.lastFinishedAt!.getTime()).toBe(resetSec * 1000)
   })
@@ -124,7 +126,8 @@ describe('pexels-stop-persist-1128: 저장·복원', () => {
   })
 
   it('새 프로세스: 429 로 저장 → 재시작 → 저장값을 복원해 Pexels 를 부르지 않고 Pixabay 로 채택한다(R03-26)', async () => {
-    sharedPexelsCallGuard().onStatus(429)
+    const fetch1 = vi.fn(async () => resp(429)) as unknown as typeof fetch
+    await pexelsSearch({ query: 'blue mosque', per_page: 15 }, { apiKey: 'k', fetchImpl: fetch1, now: () => Date.now() })
     await vi.waitFor(() => expect(rows.get(PEXELS_STOP_STATE_KEY)).toBeDefined())
 
     vi.setSystemTime(T0 + 10 * 60 * 1000) // 10분 뒤 재배포·재시작
@@ -134,9 +137,9 @@ describe('pexels-stop-persist-1128: 저장·복원', () => {
     expect(sharedPexelsCallGuard().isStopped()).toBe(true)
     expect(sharedPexelsCallGuard().stoppedUntilMs()).toBe(T0 + STOCK_STOP_AFTER_LIMIT_MS)
 
-    // 재시작 뒤 Pexels 검색은 네트워크를 타지 않는다(12/11 영구 끔)
+    // 재시작 뒤 첫 Pexels 검색은 네트워크를 타지 않고 멈춤으로 돌려보낸다
     const fetch2 = vi.fn(async () => resp(200, { photos: [] })) as unknown as typeof fetch
-    expect(await pexelsSearch({ query: 'blue mosque', per_page: 15 }, { apiKey: 'k', fetchImpl: fetch2, now: () => Date.now() })).toEqual({ error: 'pexels_disabled' })
+    expect(await pexelsSearch({ query: 'blue mosque', per_page: 15 }, { apiKey: 'k', fetchImpl: fetch2, now: () => Date.now() })).toEqual({ error: 'pexels_stopped' })
     expect(fetch2).not.toHaveBeenCalled()
 
     const { d, order } = liveLikeDeps()
@@ -148,7 +151,7 @@ describe('pexels-stop-persist-1128: 저장·복원', () => {
     expect(order[0]).toBe('pixabay')
   })
 
-  it('만료 뒤에도 Pexels 로 돌아가지 않는다(12/11 영구 끔): 저장된 시각이 지나도 Pixabay 부터', async () => {
+  it('만료 뒤 Pexels 복귀: 저장된 시각이 지나면 다시 Pexels 부터 부른다', async () => {
     await persistStop(
       { load: async () => null, save: async (u, r) => void rows.set(PEXELS_STOP_STATE_KEY, { supplierKey: PEXELS_STOP_STATE_KEY, lastStartedAt: new Date(r), lastFinishedAt: new Date(u) }) },
       T0 + HOUR,
@@ -161,8 +164,7 @@ describe('pexels-stop-persist-1128: 저장·복원', () => {
     const { d, order } = liveLikeDeps()
     const r = await acquireVerifiedPhoto(input(), d)
     expect(r.ok).toBe(true)
-    expect(order).not.toContain('pexels')
-    expect(order[0]).toBe('pixabay')
+    expect(order[0]).toBe('pexels')
   })
 
   it('저장소 읽기 실패는 막지 않는다(메모리 기준으로 계속)', async () => {
@@ -217,7 +219,7 @@ describe('pexels-stop-persist-1128: 자가힐이 멈추지 않는다', () => {
     expect(finalRows.every((r) => r.imageUrl.trim() !== '' && r.imageSource.source === 'Pixabay')).toBe(true)
   })
 
-  it('저장된 stoppedUntil 이 2026-12-21 이어도(12/11 영구 끔) Pexels 네트워크 호출 0이고 Pixabay 로 이어진다', async () => {
+  it('저장된 stoppedUntil 이 2026-12-21(사장님 20:29 해제 전제)이면 Pexels 네트워크 호출 0이고 Pixabay 로 이어진다', async () => {
     const until = new Date('2026-12-21T00:00:00+09:00')
     rows.set(PEXELS_STOP_STATE_KEY, { supplierKey: PEXELS_STOP_STATE_KEY, lastStartedAt: new Date(T0), lastFinishedAt: until })
     vi.setSystemTime(new Date('2026-11-28T20:30:00+09:00'))
@@ -225,7 +227,7 @@ describe('pexels-stop-persist-1128: 자가힐이 멈추지 않는다', () => {
     await hydrateSharedPexelsStop()
     const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ photos: [] }), { status: 200 })) as unknown as typeof fetch
     const { pexelsSearch } = await import('@/lib/pexels-service')
-    expect(await pexelsSearch({ query: 'blue mosque', per_page: 15 }, { apiKey: 'k', fetchImpl, now: () => Date.now() })).toEqual({ error: 'pexels_disabled' })
+    expect(await pexelsSearch({ query: 'blue mosque', per_page: 15 }, { apiKey: 'k', fetchImpl, now: () => Date.now() })).toEqual({ error: 'pexels_stopped' })
     expect(fetchImpl).not.toHaveBeenCalled()
     const { d, order } = liveLikeDeps()
     const r = await acquireVerifiedPhoto(input(), d)

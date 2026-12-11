@@ -42,13 +42,10 @@ describe('pixabay product photo acceptance', () => {
   })
 })
 
-import { isPexelsPaused, PEXELS_DISABLED } from '@/lib/pexels-pause'
-describe('pexels pause → pexels-off-1211 (사장님 2026-12-11 15:00 "Pexels는 계속 꺼 두고")', () => {
-  it('12/21 자동 해제 없음: 어느 시각이든 항상 꺼짐', () => {
-    expect(PEXELS_DISABLED).toBe(true)
+import { isPexelsPaused } from '@/lib/pexels-pause'
+describe('pexels pause', () => {
+  it('paused before 12/21 KST, released after', () => {
     expect(isPexelsPaused(Date.parse('2026-12-10T00:00:00+09:00'))).toBe(true)
-    expect(isPexelsPaused(Date.parse('2026-12-21T00:00:01+09:00'))).toBe(true)
-    expect(isPexelsPaused(Date.parse('2030-01-01T00:00:00+09:00'))).toBe(true)
-    expect(isPexelsPaused()).toBe(true)
+    expect(isPexelsPaused(Date.parse('2026-12-21T00:00:01+09:00'))).toBe(false)
   })
 })

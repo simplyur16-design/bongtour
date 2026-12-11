@@ -1,10 +1,9 @@
 /**
- * REGRESSION-FREEZE[pexels-quota-1128]: Pexels 월 한도 소진(remaining 0) 뒤 reset 까지 호출 0(가드 동작) — manifest
- * 2026-12-11: 검색 자체를 영구 끔(pexels-off-1211) — 검색 관문 테스트는 '호출 0' 확인으로 바뀌었다.
+ * REGRESSION-FREEZE[pexels-quota-1128]: Pexels 월 한도 소진(remaining 0) 뒤 reset 까지 호출 0, 같은 검색어 24시간 보관, 동시 같은 검색 1번
  */
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PEXELS_QUOTA_STOP_MAX_MS, PexelsCallGuard, type StockGuardClock } from '@/lib/register-photo-stock-rate-guard'
+import { PEXELS_QUOTA_STOP_MAX_MS, PexelsCallGuard, sharedPexelsCallGuard, type StockGuardClock } from '@/lib/register-photo-stock-rate-guard'
 import { PEXELS_RESULT_CACHE_TTL_MS, pexelsKeywordHasPhotos, pexelsSearch, resetPexelsSearchCacheForTest, searchPexelsHeroCandidates } from '@/lib/pexels-service'
 
 function clockAt(start: number): StockGuardClock & { t: number } {
@@ -52,36 +51,64 @@ describe('pexels-quota-1128: 한도 헤더 멈춤', () => {
   })
 })
 
-describe('pexels-quota-1128 → pexels-off-1211: 검색 스텁(사장님 12/11 15:00 "Pexels는 계속 꺼 두고")', () => {
+describe('pexels-quota-1128: 단일 검색 관문', () => {
   beforeEach(() => resetPexelsSearchCacheForTest())
   afterEach(() => vi.restoreAllMocks())
 
-  it('키가 있어도·없어도 호출하지 않고 pexels_disabled 를 돌려준다(다음 출처로)', async () => {
-    const f = vi.fn(async () => res(200, { photos: [photo(1)] }))
-    expect(await pexelsSearch({ query: 'blue mosque', per_page: 5 }, { apiKey: '', fetchImpl: f as never, guard: new PexelsCallGuard(clockAt(0), 0) })).toEqual({ error: 'pexels_disabled' })
-    expect(await pexelsSearch({ query: 'blue mosque', per_page: 5 }, { apiKey: 'k', fetchImpl: f as never, guard: new PexelsCallGuard(clockAt(0), 0), spaced: true })).toEqual({ error: 'pexels_disabled' })
+  it('키가 없으면 호출하지 않는다', async () => {
+    const f = vi.fn()
+    expect(await pexelsSearch({ query: 'blue mosque', per_page: 5 }, { apiKey: '', fetchImpl: f as never, guard: new PexelsCallGuard(clockAt(0), 0) })).toBeNull()
     expect(f).not.toHaveBeenCalled()
   })
 
-  it('동시에 여러 번(갤러리 Promise.all 모양) 불러도, 시각이 12/21 을 지나도 실제 호출 0', async () => {
-    const f = vi.fn(async () => res(200, { photos: [photo(2)] }))
-    vi.stubGlobal('fetch', f)
-    try {
-      const c = clockAt(Date.parse('2027-01-01T00:00:00+09:00'))
-      const out = await Promise.all([1, 2, 3, 4].map(() => pexelsSearch({ query: 'tropical beach travel', per_page: 1 }, { apiKey: 'k', now: c.now })))
-      expect(out.every((r) => r && 'error' in r && r.error === 'pexels_disabled')).toBe(true)
-      expect(f).not.toHaveBeenCalled()
-    } finally {
-      vi.unstubAllGlobals()
-    }
+  it('remaining 0 응답 뒤에는 다른 검색어도 호출하지 않고 멈춤을 돌려준다(다음 출처로)', async () => {
+    const c = clockAt(NOW_1128)
+    const guard = new PexelsCallGuard(c, 0)
+    const f = vi.fn(async () => res(429, { error: 'limit' }, { 'x-ratelimit-limit': '25000', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(RESET_1221) }))
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const a = await pexelsSearch({ query: 'blue mosque', per_page: 5 }, { apiKey: 'k', fetchImpl: f as never, guard, now: c.now })
+    expect(a).toEqual({ error: 'HTTP 429' })
+    const b = await pexelsSearch({ query: 'hagia sophia', per_page: 5 }, { apiKey: 'k', fetchImpl: f as never, guard, now: c.now })
+    expect(b).toEqual({ error: 'pexels_stopped' })
+    c.t += 23 * 24 * 3600 * 1000 // 12/20
+    expect(await pexelsSearch({ query: 'galata tower', per_page: 5 }, { apiKey: 'k', fetchImpl: f as never, guard, now: c.now })).toEqual({ error: 'pexels_stopped' })
+    expect(f).toHaveBeenCalledTimes(1)
+    const line = log.mock.calls.map((x) => String(x[0])).find((x) => x.includes('pexels-call'))!
+    expect(line).toContain('"status":429')
+    expect(line).toContain('"remaining":0')
+    expect(line).not.toContain('"k"')
   })
 
-  it('끈 동안 키워드 확인은 키워드를 지우지 않는다(true), 히어로 검색은 빈 결과로 다음 출처 — 호출 0', async () => {
+  it('같은 검색어는 24시간 보관 결과를 쓰고, 지나면 다시 부른다', async () => {
+    const c = clockAt(NOW_1128)
+    const guard = new PexelsCallGuard(c, 0)
+    const f = vi.fn(async () => res(200, { photos: [photo(1)] }, { 'x-ratelimit-remaining': '100' }))
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const d = { apiKey: 'k', fetchImpl: f as never, guard, now: c.now }
+    await pexelsSearch({ query: 'Blue Mosque', per_page: 5 }, d)
+    const again = await pexelsSearch({ query: 'blue mosque ', per_page: 5 }, d)
+    expect(again).toMatchObject({ cached: true })
+    expect(f).toHaveBeenCalledTimes(1)
+    c.t += PEXELS_RESULT_CACHE_TTL_MS + 1
+    await pexelsSearch({ query: 'Blue Mosque', per_page: 5 }, d)
+    expect(f).toHaveBeenCalledTimes(2)
+  })
+
+  it('동시에 같은 검색어를 여러 번 불러도(갤러리 Promise.all) 실제 호출은 1번', async () => {
+    const guard = new PexelsCallGuard(clockAt(NOW_1128), 0)
+    const f = vi.fn(async () => res(200, { photos: [photo(2)] }))
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    await Promise.all([1, 2, 3, 4].map(() => pexelsSearch({ query: 'tropical beach travel', per_page: 1 }, { apiKey: 'k', fetchImpl: f as never, guard })))
+    expect(f).toHaveBeenCalledTimes(1)
+  })
+
+  it('멈춤 중 키워드 확인은 키워드를 지우지 않는다(true), 히어로 검색은 빈 결과로 다음 출처', async () => {
     const prev = process.env.PEXELS_API_KEY
     process.env.PEXELS_API_KEY = 'test-key'
     const f = vi.fn()
     vi.stubGlobal('fetch', f)
     try {
+      sharedPexelsCallGuard().onQuotaHeaders(0, Math.floor(Date.now() / 1000) + 3600 * 24)
       vi.spyOn(console, 'warn').mockImplementation(() => {})
       expect(await pexelsKeywordHasPhotos('Blue Mosque Istanbul')).toBe(true)
       expect(await searchPexelsHeroCandidates('Blue Mosque Istanbul', 5, 'q')).toEqual([])
@@ -94,13 +121,11 @@ describe('pexels-quota-1128 → pexels-off-1211: 검색 스텁(사장님 12/11 1
   })
 })
 
-describe('pexels-quota-1128 → pexels-off-1211: 정적 가드', () => {
-  it('pexels-service 에는 Pexels 주소·패키지·네트워크 호출이 없다', () => {
+describe('pexels-quota-1128: 정적 가드', () => {
+  it('pexels-service 의 모든 검색은 단일 관문(pexelsSearch)만 쓴다', () => {
     const src = readFileSync('lib/pexels-service.ts', 'utf8')
     expect(src).not.toContain('client.photos.search')
     expect(src).not.toContain("from 'pexels'")
-    expect(src).not.toMatch(/api\.pexels\.com/)
-    expect(src).not.toMatch(/\bfetch\(/)
-    expect(PEXELS_RESULT_CACHE_TTL_MS).toBe(24 * 60 * 60 * 1000)
+    expect((src.match(/api\.pexels\.com/g) ?? []).length).toBe(1)
   })
 })

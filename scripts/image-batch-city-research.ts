@@ -1,5 +1,5 @@
 /**
- * 10/30 review-01 반려 재검색 (읽기 전용: DB select + Pexels search만, 쓰기 없음). 2026-12-11 Pexels 영구 끔으로 실행하지 않는다.
+ * 10/30 review-01 반려 재검색 (읽기 전용: DB select + Pexels search만, 쓰기 없음).
  * REGRESSION-FREEZE[pexels-city-location-filter-1030]
  *
  *   npx tsx scripts/image-batch-city-research.ts --targets targets.json --out out.json [--env .env.local]
@@ -9,7 +9,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { PrismaClient } from '@prisma/client'
 import { cityLocationVerdict, englishCityTerms, type CityLocationVerdict } from '@/lib/pexels-city-location-filter'
-import { PEXELS_DISABLED } from '@/lib/pexels-pause'
 
 function arg(name: string): string | null {
   const i = process.argv.indexOf(name)
@@ -32,9 +31,13 @@ function loadEnvFile(p: string | null) {
 type Target = { slug: string; landmarks?: string[]; extraCities?: string[]; cities?: string[]; excludeIds?: string[] }
 type PexelsPhoto = { id: number; width: number; height: number; url: string; alt: string; photographer: string; src: { original: string } }
 
-/** REGRESSION-FREEZE[pexels-off-1211]: Pexels 영구 끔(사장님 2026-12-11 15:00) — 외부 요청 없음 — manifest */
-async function pexelsSearch(_q: string, _page = 1): Promise<PexelsPhoto[]> {
-  throw new Error('pexels disabled (2026-12-11)')
+async function pexelsSearch(q: string, page = 1): Promise<PexelsPhoto[]> {
+  if (Date.now() < Date.parse('2026-12-21T00:00:00+09:00')) throw new Error('pexels paused until 2026-12-21')
+  const u = `https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&per_page=40&page=${page}&orientation=landscape`
+  const r = await fetch(u, { headers: { Authorization: process.env.PEXELS_API_KEY ?? '' } })
+  if (!r.ok) throw new Error(`pexels ${r.status}`)
+  const j = (await r.json()) as { photos?: PexelsPhoto[] }
+  return j.photos ?? []
 }
 
 function pexelsIdFromUrl(u: string | null | undefined): string | null {
@@ -43,11 +46,6 @@ function pexelsIdFromUrl(u: string | null | undefined): string | null {
 }
 
 async function main() {
-  if (PEXELS_DISABLED) {
-    console.error('[image-batch-city-research] Pexels 는 영구 꺼짐(2026-12-11) — 실행하지 않습니다.')
-    process.exitCode = 1
-    return
-  }
   loadEnvFile(arg('--env'))
   const targets = JSON.parse(readFileSync(arg('--targets') ?? 'targets.json', 'utf8')) as Target[]
   const prisma = new PrismaClient()
