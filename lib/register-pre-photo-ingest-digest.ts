@@ -48,7 +48,7 @@ export function recordRegisterPrePhotoIngestDigestFromJobResult(result: {
     skippedNoListing?: string[]
     bySupplier?: Record<string, number>
   }
-  heal?: { healed?: number; verified?: number; blocked?: number; failed?: number }
+  heal?: { scanned?: number; healed?: number; verified?: number; blocked?: number; failed?: number }
 }): void {
   const ingest = result.ingest
   if (ingest?.bySupplier) {
@@ -57,15 +57,15 @@ export function recordRegisterPrePhotoIngestDigestFromJobResult(result: {
     }
   }
   acc.confirmFails += Number(ingest?.failed) || 0
-  // skippedNoListing 항목은 discover 실패/빈 목록 지표
-  acc.discoverFails += Array.isArray(ingest?.skippedNoListing) ? ingest!.skippedNoListing!.length : 0
+  // skippedNoListing 항목은 discover 실패/빈 목록 지표.
+  // 2026-12-11 ⑥: 수집 없는 힐링 전용 회차가 넣는 'disabled'(register-pre-photo-daily-job.ts)는 실패가 아니라 빼고 센다.
+  acc.discoverFails += Array.isArray(ingest?.skippedNoListing)
+    ? ingest!.skippedNoListing!.filter((k) => k !== 'disabled').length
+    : 0
   const heal = result.heal
   if (heal) {
-    acc.healProcessed +=
-      (Number(heal.healed) || 0) +
-      (Number(heal.verified) || 0) +
-      (Number(heal.blocked) || 0) +
-      (Number(heal.failed) || 0)
+    // 2026-12-11 ⑥: 고침+검사+차단+실패 횟수를 더하면 한 상품을 여러 번 센다 → 한 회차에 본 상품 수(scanned) 중 가장 큰 값
+    acc.healProcessed = Math.max(acc.healProcessed, Number(heal.scanned) || 0)
   }
 }
 
@@ -106,6 +106,8 @@ export function buildRegisterPrePhotoIngestDigestText(opts: {
   yieldSkips: number
   opsDeferred: number
   dailyCapPrefix: string | null
+  /** 2026-12-11 ⑥: 어젯밤 수집분 단계별 수(수집 → 대기 → 사진 완결 → 공개)와 보류 사유 상위 3개 */
+  funnel?: RegisterPrePhotoDigestFunnel | null
 }): string {
   const createdMerged: Record<string, number> = { ...acc.bySupplierCreated }
   for (const [k, n] of Object.entries(opts.createdTonight)) {
@@ -125,6 +127,12 @@ export function buildRegisterPrePhotoIngestDigestText(opts: {
     ...(opts.awaitingPhotoFill === undefined
       ? []
       : [`pendingAwaitingPhoto ${opts.awaitingPhotoFill == null ? 'n/a' : opts.awaitingPhotoFill}`]),
+    ...(opts.funnel
+      ? [
+          `tonight created ${opts.funnel.created} pending ${opts.funnel.pending} photosDone ${opts.funnel.photosDone} registered ${opts.funnel.registered}`,
+          `holdTop ${opts.funnel.holdTop.map((h) => `${h.reason}:${h.count}`).join(' ') || 'none'}`,
+        ]
+      : []),
     `opsSmsDailyCapDeferred ${opts.opsDeferred}`,
     `modetourE2eDeferHot ${acc.modetourE2eDeferHot}`,
   ]
@@ -150,6 +158,55 @@ export async function countRegisterPrePhotoDigestPhotoBuckets(): Promise<{ block
   }
 }
 
+export type RegisterPrePhotoDigestFunnel = {
+  created: number
+  pending: number
+  photosDone: number
+  registered: number
+  holdTop: Array<{ reason: string; count: number }>
+}
+
+/** 2026-12-11 ⑥: 밤 창 시작 이후 만든 상품만 단계별로 센다(읽기만). 사진 완결 = 대표사진 있음 + registerPhotosReady. */
+export function summarizeRegisterPrePhotoDigestFunnel(
+  rows: ReadonlyArray<{
+    registrationStatus: string | null
+    bgImageUrl: string | null
+    registerPhotosReady: boolean | null
+    autoRegisterBlockReason: string | null
+  }>,
+): RegisterPrePhotoDigestFunnel {
+  const holds = new Map<string, number>()
+  let pending = 0
+  let photosDone = 0
+  let registered = 0
+  for (const r of rows) {
+    if (r.registrationStatus === 'registered') registered += 1
+    if (r.registrationStatus === 'pending') pending += 1
+    if (String(r.bgImageUrl ?? '').trim() && r.registerPhotosReady === true) photosDone += 1
+    const reason = String(r.autoRegisterBlockReason ?? '').trim()
+    if (r.registrationStatus !== 'registered' && reason) holds.set(reason, (holds.get(reason) ?? 0) + 1)
+  }
+  const holdTop = [...holds.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 3)
+    .map(([reason, count]) => ({ reason, count }))
+  return { created: rows.length, pending, photosDone, registered, holdTop }
+}
+
+export async function countRegisterPrePhotoDigestFunnel(windowId: string): Promise<RegisterPrePhotoDigestFunnel | null> {
+  try {
+    const { prisma } = await import('@/lib/prisma')
+    const { registerPrePhotoIngestNightWindowStartUtc } = await import('@/lib/register-pre-photo-ingest-night-window')
+    const rows = await prisma.product.findMany({
+      where: { createdAt: { gte: registerPrePhotoIngestNightWindowStartUtc(windowId) } },
+      select: { registrationStatus: true, bgImageUrl: true, registerPhotosReady: true, autoRegisterBlockReason: true },
+    })
+    return summarizeRegisterPrePhotoDigestFunnel(rows)
+  } catch {
+    return null
+  }
+}
+
 /**
  * worker 전용, ENABLE=1 일 때만, 하루 1통.
  * REGISTER_INGEST_DIGEST_SMS=0 이면 끔.
@@ -170,6 +227,7 @@ export async function maybeSendRegisterPrePhotoIngestDigest(opts?: {
   if (digestSentDayKey === dayKey) return { sent: false, reason: 'already-sent' }
 
   let createdTonight: Record<string, number> = {}
+  const windowIdForNight = opts?.forceWindowId ?? addDaysUtcYmd(opsSmsKstDayKey(now.getTime()), -1)
   try {
     const { countRegisterPrePhotoIngestCreatedTonight } = await import(
       '@/lib/register-pre-photo-ingest-night-progress'
@@ -188,6 +246,7 @@ export async function maybeSendRegisterPrePhotoIngestDigest(opts?: {
   const yieldSkips = getRegisterIngestEsimYieldSkipCount()
   const opsDeferred = getOpsSmsDailyCapDeferredCount()
   const dailyCapPrefix = takeOpsSmsDailyCapDigestPrefix()
+  const funnel = await countRegisterPrePhotoDigestFunnel(windowIdForNight)
   const text = buildRegisterPrePhotoIngestDigestText({
     createdTonight,
     photoKeywordBlocked,
@@ -195,21 +254,28 @@ export async function maybeSendRegisterPrePhotoIngestDigest(opts?: {
     yieldSkips,
     opsDeferred,
     dailyCapPrefix,
+    funnel,
   })
 
   // URL·전화번호 패턴이 들어가면 안 됨 (테스트에서도 검증)
   const r = await enqueueOpsSms({ kind: 'ingest-digest', text })
   digestSentDayKey = dayKey
+  // 2026-12-11 ⑥: 보낸 뒤 0으로 — 다음 문자는 그 뒤 하루치만(워커 재시작 이후 누적 아님)
+  resetRegisterPrePhotoIngestDigestCounters()
   return { sent: r.sent || r.dryRun || r.queued || r.deferred, reason: r.reason }
 }
 
-export function __resetRegisterPrePhotoIngestDigestForTest(): void {
+function resetRegisterPrePhotoIngestDigestCounters(): void {
   acc.bySupplierCreated = {}
   acc.confirmFails = 0
   acc.discoverFails = 0
   acc.healProcessed = 0
   acc.partialMissing = false
   acc.modetourE2eDeferHot = 0
+}
+
+export function __resetRegisterPrePhotoIngestDigestForTest(): void {
+  resetRegisterPrePhotoIngestDigestCounters()
   digestSentDayKey = null
 }
 
