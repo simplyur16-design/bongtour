@@ -46,6 +46,24 @@ export const REGISTER_PRE_PHOTO_INGEST_LOCAL_DEP_SEARCH_WORDS = [
 ] as const
 export const REGISTER_PRE_PHOTO_INGEST_LOCAL_DEP_COUNTRY_KEY = '_local_departure'
 
+/**
+ * 지방출발 검색 슬롯(부산출발·대구출발·청주출발)으로 찾은 상품에 붙일 태그 — 원문 출발공항이 그 지방일 때만.
+ * 공급사 검색 결과에는 인천 출발 상품도 섞여 나온다. 검색어만으로 태그를 붙이지 않는다(departure-airport-selfheal-fix-1211).
+ * saved.departureAirportLabel 은 등록 확인이 저장 원문(새 파서)에서 뽑은 출발공항이다.
+ * REGRESSION-FREEZE[departure-airport-selfheal-fix-1211]: 검색어로 태그 금지, 원문 공항이 같을 때만 — manifest
+ */
+export function localDepartureSlotTagConfirmedByRaw(
+  searchWord: string | null | undefined,
+  saved: { departureAirportLabel?: string | null; localDepartureTag?: readonly string[] | null } | null | undefined,
+): string | null {
+  const word = String(searchWord ?? '').trim()
+  const tag = word === '부산출발' ? 'busan' : word === '대구출발' ? 'daegu' : word === '청주출발' ? 'cheongju' : null
+  if (!tag || !saved) return null
+  if (String(saved.departureAirportLabel ?? '').trim().toLowerCase() !== tag) return null
+  const tags = (saved.localDepartureTag ?? []).map((t) => String(t))
+  return tags.includes(tag) ? null : tag
+}
+
 export function supplierRequiresLocalDepartureIngestReserve(supplier: string): boolean {
   return (REGISTER_PRE_PHOTO_INGEST_LOCAL_DEP_SUPPLIERS as readonly string[]).includes(supplier)
 }
