@@ -321,18 +321,19 @@ export function evaluateAutofillCandidate(input: AutofillGateInput): AutofillGat
   const text = candidateText(c)
   const folded = foldPhotoText(text)
 
-  // 가로를 아직 모르면(0) 여기서 탈락시키지 않는다. 저장 후 측정에서 1200px 미만을 거른다.
-  if (c.width > 0 && c.width < AUTOFILL_MIN_WIDTH) reasons.add('low_res')
-  if (c.width > 0 && c.height > c.width) reasons.add('portrait_orientation')
+  // 2026-12-11 ③ (사장님 22:48 "후보 기준 밖 검사 빼"): 해상도(1200px)·세로 사진은 사장님 사진 기준 다섯 가지 밖이라 거르지 않는다.
+  // 크기·비율은 저장할 때 맞춘다(세로는 가로 비율로 자르기, 용량은 대표 200KB·일차 400KB로 줄이기).
   if (!String(c.id ?? '').trim() || !(String(c.photographer ?? '').trim() || String(c.originalLink ?? '').trim())) {
     reasons.add('missing_attribution')
   }
   if (folded.length < 3) reasons.add('no_description')
 
-  const matched = sightMatchInText(input.sight, text, input.cityTerms)
+  let matched = sightMatchInText(input.sight, text, input.cityTerms)
   if (!matched && folded.length >= 3) {
-    const cityHit = input.cityTerms.map(foldPhotoText).filter(Boolean).some((t) => ` ${folded} `.includes(` ${t} `))
-    reasons.add(cityHit ? 'city_only_match' : 'no_sight_match')
+    const cityHit = input.cityTerms.map(foldPhotoText).filter(Boolean).find((t) => ` ${folded} `.includes(` ${t} `))
+    // 2026-12-11 ③: 도시 일차(그날 장소가 도시 자체)는 그 도시면 장소 일치(사장님 기준 1). 명소 일차는 그대로 명소 이름이 있어야 한다.
+    if (cityHit && input.sight.kind === 'city') matched = cityHit
+    else reasons.add(cityHit ? 'city_only_match' : 'no_sight_match')
   }
 
   if (photoSubjectIsPerson({ title: [c.altText, c.title, c.description, c.pageUrl].filter(Boolean).join(' '), tags: (c.tags ?? []).join(' ') })) {

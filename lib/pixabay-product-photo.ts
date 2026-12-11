@@ -192,7 +192,8 @@ export function evaluatePixabayHit(hit: PixabayRawHit, place: ProductPlace, minW
   if (String(hit.type ?? '').toLowerCase() !== 'photo') return { ok: false, reason: 'not_photo' }
   const w0 = Math.floor(Number(hit.imageWidth) || 0)
   const h0 = Math.floor(Number(hit.imageHeight) || 0)
-  if (w0 < minWidth) return { ok: false, reason: 'low_resolution' }
+  // 2026-12-11 ③: 해상도는 사장님 사진 기준 다섯 가지 밖 — 거르지 않는다(검색 min_width 는 검색 조건으로 그대로)
+  void minWidth
   // 저장본 주소: fullHDURL(1920) > imageURL(원본) > largeImageURL(1280)
   const dl = String(hit.fullHDURL || hit.imageURL || hit.largeImageURL || '').trim()
   if (!/^https:\/\//i.test(dl)) return { ok: false, reason: 'no_hd_url' }

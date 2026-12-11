@@ -341,10 +341,7 @@ function withoutAirportCodeTerms(terms: readonly (string | null | undefined)[], 
 
 export function photoMatchGate(c: MatchGateCandidate, ctx: MatchGateContext): { ok: boolean; reason: MatchGateReason | null; matched: string | null } {
   const no = (reason: MatchGateReason) => ({ ok: false, reason, matched: null })
-  const w = Number(c.width ?? 0)
-  const h = Number(c.height ?? 0)
-  if (w > 0 && w < MATCH_GATE_MIN_WIDTH) return no('low_res')
-  if (ctx.slot === 'main' && w > 0 && h > w) return no('portrait_orientation')
+  // 2026-12-11 ③: 해상도(MATCH_GATE_MIN_WIDTH)·세로 사진은 사장님 사진 기준 다섯 가지 밖 — 거르지 않는다(저장 때 크기·비율을 맞춤)
   if (c.isGenerated) {
     if (!c.aiLabel) return no('ai_unlabeled')
   } else {
