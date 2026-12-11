@@ -34,6 +34,7 @@ import {
 import {
   bookableCompareWeekRows,
   compareWeekEndYmd,
+  compareWeekStartYmd,
   formatCompareDayLabel,
   formatCompareWeekLabel,
   formatCompareWeekPriceLabel,
@@ -102,6 +103,11 @@ export type SimilarItineraryDetailCard = {
   noTip: boolean
   sameWeek: boolean
   differs: SimilarItineraryDetailDiffs
+  /**
+   * 화면 주간 선택용 — 이 카드(같은 상품 묶음)의 출발 주간별 성인 1인 최저가. 위 출발 목록(저장 adultPrice·예약가능 출발)을
+   * 주간으로 나눈 것뿐, 새 가격 계산 없음(similar-compare-design-1211).
+   */
+  weekPrices?: Array<{ weekStartYmd: string; adultKrw: number; dateYmd: string }>
 }
 
 export type SimilarItineraryDetailShelf = {
@@ -113,6 +119,12 @@ export type SimilarItineraryDetailShelf = {
   /** 지금 보는 상품의 가장 가까운 출발 성인 1인 원화 */
   anchorAdultKrw: number | null
   cards: SimilarItineraryDetailCard[]
+  /** 묶음 출발공항 키(incheon·gimpo·busan·daegu·cheongju·jeju, 여러 지방은 busan+daegu) — 묶음 기준에서 이미 정한 값 */
+  departureAirport?: string | null
+  /** 출발 주간 선택지(기준 상품 포함 여행사 수) — 묶음 계산에서 이미 만든 목록 */
+  weekOptions?: Array<{ weekStartYmd: string; label: string; supplierCount: number }>
+  /** 기본 주(여행사 2곳 이상 가장 가까운 주) */
+  weekStartYmd?: string | null
 }
 
 const shelfSelect = {
@@ -772,13 +784,23 @@ export async function loadSimilarItineraryDetailShelf(input: {
     const lead = nearest?.row ?? group[0]!.row
     const weekEnd = weekStart ? compareWeekEndYmd(weekStart) : null
     const sameWeek = Boolean(weekStart && weekEnd && ymds.some((ymd) => ymd >= weekStart && ymd <= weekEnd))
-    return toCard(lead, 'exact', weekStart, baseDate, anchorFacts, {
-      dateYmd: nearestYmd,
-      adultKrw: nearest?.adult ?? null,
-      carrierName: nearest?.carrier ?? null,
-      count: ymds.length,
-      sameWeek,
-    })
+    const byWeek = new Map<string, { adultKrw: number; dateYmd: string }>()
+    for (const ymd of ymds) {
+      const ws = compareWeekStartYmd(ymd)
+      const d = dates.get(ymd)!
+      const prev = ws ? byWeek.get(ws) : undefined
+      if (ws && (!prev || d.adult < prev.adultKrw)) byWeek.set(ws, { adultKrw: d.adult, dateYmd: ymd })
+    }
+    return {
+      ...toCard(lead, 'exact', weekStart, baseDate, anchorFacts, {
+        dateYmd: nearestYmd,
+        adultKrw: nearest?.adult ?? null,
+        carrierName: nearest?.carrier ?? null,
+        count: ymds.length,
+        sameWeek,
+      }),
+      weekPrices: [...byWeek.entries()].map(([weekStartYmd, v]) => ({ weekStartYmd, ...v })),
+    }
   })
   const cards = interleaveSimilarCardsBySupplier(groupedCards)
 
@@ -800,6 +822,9 @@ export async function loadSimilarItineraryDetailShelf(input: {
     }),
     cards,
     anchorAdultKrw: nearestBookableAdultKrw(anchor, baseDate),
+    departureAirport: anchorAirport,
+    weekOptions: weekOptions.map((o) => ({ weekStartYmd: o.weekStartYmd, label: formatCompareWeekLabel(o.weekStartYmd), supplierCount: o.supplierCount })),
+    weekStartYmd: weekStart,
   }
 }
 

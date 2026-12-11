@@ -879,6 +879,13 @@ function YbtourTravelProductDetailView({ product: productInput, showEsimCrossSel
               highlightPointsRaw={product.highlightPointsRaw ?? null}
             />
 
+            {/* 여행사별 비교 — 일정 위(묻히지 않게). similar-compare-design-1211 */}
+            <SimilarItineraryDetailShelf
+              shelf={product.similarItineraryShelf}
+              productId={product.id}
+              selectedAdultKrw={selectedDepartureCurrentPrice}
+            />
+
             <YbtourProductExtraInfoTabs
               key={String(product.id)}
               product={product}
@@ -957,12 +964,6 @@ function YbtourTravelProductDetailView({ product: productInput, showEsimCrossSel
                 <p className="text-sm text-bt-meta">등록된 일정 요약이 없습니다.</p>
               )}
             </section>
-
-            <SimilarItineraryDetailShelf
-              shelf={product.similarItineraryShelf}
-        productId={product.id}
-              selectedAdultKrw={selectedDepartureCurrentPrice}
-            />
 
             <MustKnowEssentialsSection items={mustKnowFiltered} layout="desktop" originSource={product.originSource} />
 

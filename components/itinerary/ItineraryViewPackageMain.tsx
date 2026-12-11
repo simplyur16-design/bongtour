@@ -217,6 +217,9 @@ export function ItineraryViewPackageMain({
         highlightPointsRaw={product.highlightPointsRaw ?? null}
       />
 
+      {/* 여행사별 비교 — 일정 위(묻히지 않게). similar-compare-design-1211 */}
+      <SimilarItineraryDetailShelf shelf={product.similarItineraryShelf} selectedAdultKrw={selectedAdultKrw} productId={product.id} />
+
       <ItineraryExtraInfoBoxes product={extraProduct} section="top" />
 
       {totalDays > 0 ? (
@@ -334,8 +337,6 @@ export function ItineraryViewPackageMain({
       ) : (
         <p className="text-sm fit-tx-meta">등록된 일정 요약이 없습니다.</p>
       )}
-
-      <SimilarItineraryDetailShelf shelf={product.similarItineraryShelf} selectedAdultKrw={selectedAdultKrw} productId={product.id} />
 
       {/* REGRESSION-FREEZE[public-itinerary-route-map-removed]: 공개 상세에 동선지도 칸을 두지 않는다 — manifest */}
       {flightDisplay ? (
