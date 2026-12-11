@@ -90,15 +90,17 @@ describe('register-photo-registration-gate: 등록 전 자동 차단 사유', ()
     }
   })
 
-  it('저화질 → photo_low_res, 용량 초과 → photo_over_bytes(대표 200,000 / 일차 400,000), 측정 실패 → photo_not_measured', () => {
+  // 12-11 ②: 해상도·용량·측정 실패는 사장님 사진 기준 다섯 가지 밖 → 등록 전 차단 사유가 아니다(용량은 저장 때 줄임)
+  it('12-11 ②: 저화질·용량 초과·측정 실패는 막지 않는다(사장님 기준 밖)', () => {
     const u = 'https://cdn.example.com/photo-pool/d1.webp'
-    expect(reasons(evaluateRegistrationPhotos(input({ probes: { [u]: { bytes: 100_000, width: 800 } } })))).toContain('photo_low_res')
-    expect(reasons(evaluateRegistrationPhotos(input({ probes: { [u]: { bytes: 400_000, width: 1800 } } })))).toContain('photo_over_bytes')
-    expect(reasons(evaluateRegistrationPhotos(input({ probes: { [u]: { bytes: 399_999, width: 1800 } } })))).not.toContain('photo_over_bytes')
-    expect(reasons(evaluateRegistrationPhotos(input({ probes: { [u]: { bytes: null, width: null } } })))).toContain('photo_not_measured')
+    const size = ['photo_low_res', 'photo_over_bytes', 'photo_not_measured']
+    for (const pr of [{ bytes: 100_000, width: 800 }, { bytes: 400_000, width: 1800 }, { bytes: null, width: null }]) {
+      const rs = reasons(evaluateRegistrationPhotos(input({ probes: { [u]: pr } })))
+      for (const k of size) expect(rs, JSON.stringify(pr)).not.toContain(k)
+    }
     const cover = { url: 'https://cdn.example.com/photo-pool/c.webp', originalLink: 'https://www.pexels.com/photo/blue-mosque-777/', placeLabel: 'Blue Mosque' }
     const r = evaluateRegistrationPhotos(input({ cover, probes: { [u]: OK_PROBE, [cover.url]: { bytes: 200_000, width: 1800 } } }))
-    expect(r.blocks.some((b) => b.kind === 'cover' && b.reason === 'photo_over_bytes')).toBe(true)
+    expect(r.blocks.some((b) => size.includes(b.reason))).toBe(false)
   })
 
   it('관리자가 고른 일차 사진은 내용 검사를 건너뛴다(크기 측정만)', () => {

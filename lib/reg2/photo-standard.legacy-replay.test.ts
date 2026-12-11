@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import calls from './__fixtures__/legacy-photo-calls.json'
-import { legacyPhotoPart, replayRecord, rerunLegacy, type ReplayRecord } from './__fixtures__/legacy-replay-compare'
+import { legacyPhotoPart, ownerStandardLegacyOut, replayRecord, rerunLegacy, type ReplayRecord } from './__fixtures__/legacy-replay-compare'
 
 type Fx = ReplayRecord & { id: string; expect: { legacyOk: boolean; newOk: boolean; extra: string[] } }
 const records = calls as unknown as Fx[]
@@ -33,7 +33,8 @@ describe('reg2 legacy replay — 기존 테스트 입력 360건', () => {
 
   it.each(records.map((r) => [r.id, r] as const))('%s', (_id, r) => {
     const legacyNow = rerunLegacy(r)
-    if (legacyNow !== undefined) expect(legacyPhotoPart(r.fn, JSON.parse(JSON.stringify(legacyNow)))).toEqual(legacyPhotoPart(r.fn, r.out))
+    // 2026-12-11 ②: 지금 운영 판정 = 기록된 옛 출력에서 사장님 사진 기준 밖 사유(해상도·용량·측정 실패·허용 출처 목록)만 뺀 것
+    if (legacyNow !== undefined) expect(legacyPhotoPart(r.fn, JSON.parse(JSON.stringify(legacyNow)))).toEqual(legacyPhotoPart(r.fn, ownerStandardLegacyOut(r.fn, r.out)))
     const x = replayRecord(r)
     expect(x.missing).toEqual([])
     expect(x.newOk).toBe(x.legacyOk)
