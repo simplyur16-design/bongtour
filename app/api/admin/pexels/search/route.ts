@@ -15,7 +15,7 @@ export type PexelsSearchResponse =
   | { ok: false; error: string }
 
 /** 관리자 화면에 보이는 안내(사장님 2026-12-11 15:00 "Pexels는 계속 꺼 두고") */
-export const PEXELS_ADMIN_SEARCH_DISABLED_MESSAGE = 'Pexels 검색은 꺼져 있습니다. 사진 풀·직접 올리기를 사용하세요.'
+const PEXELS_ADMIN_SEARCH_DISABLED_MESSAGE = 'Pexels 검색은 꺼져 있습니다. 사진 풀·직접 올리기를 사용하세요.'
 
 /**
  * GET /api/admin/pexels/search?q=...
