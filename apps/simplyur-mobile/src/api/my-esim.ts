@@ -1,4 +1,4 @@
-import type { SimplyurLocale } from '@/src/constants/simplyur';
+import { toServerLocale, type SimplyurLocale } from '@/src/constants/simplyur';
 import { getApiBaseUrl } from '@/src/constants/simplyur';
 import { getSimplyurAccessToken } from '@/src/lib/session';
 
@@ -43,7 +43,7 @@ async function authHeaders(): Promise<HeadersInit> {
 export async function fetchMyEsimOrders(
   locale: SimplyurLocale,
 ): Promise<{ ok: true; orders: MyEsimOrder[] } | { ok: false; unauthorized: boolean; error?: string }> {
-  const url = `${getApiBaseUrl()}/api/simplyur/mypage/orders?locale=${encodeURIComponent(locale)}`;
+  const url = `${getApiBaseUrl()}/api/simplyur/mypage/orders?locale=${encodeURIComponent(toServerLocale(locale))}`;
   const res = await fetch(url, {
     cache: 'no-store',
     headers: await authHeaders(),

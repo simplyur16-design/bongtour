@@ -1,4 +1,4 @@
-import { getApiBaseUrl, type SimplyurLocale } from '@/src/constants/simplyur';
+import { getApiBaseUrl, toServerLocale, type SimplyurLocale } from '@/src/constants/simplyur';
 
 /**
  * Legacy web URL helpers (unused by app login/checkout).
@@ -7,5 +7,5 @@ import { getApiBaseUrl, type SimplyurLocale } from '@/src/constants/simplyur';
 
 /** 웹 My eSIM URL (디버그/지원용). 앱 My eSIM은 Bearer API. */
 export function buildWebMyEsimUrl(locale: SimplyurLocale): string {
-  return `${getApiBaseUrl()}/simplyur/${locale}/my-esim`;
+  return `${getApiBaseUrl()}/simplyur/${toServerLocale(locale)}/my-esim`;
 }

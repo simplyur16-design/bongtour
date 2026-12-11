@@ -806,5 +806,19 @@
     "title": "Page not found",
     "body": "This page isn't in the app. Go back to Home to browse Korea plans.",
     "cta": "Go to Home"
+  },
+  "helper": {
+    "entryA11y": "Open Simplyur Helper",
+    "stuckTitle": "Stuck?",
+    "stuckBody": "Ask the helper: install, data, refunds and more.",
+    "stuckCta": "Ask the helper",
+    "subtitle": "Answers from our eSIM FAQ",
+    "inputPlaceholder": "Type your question",
+    "send": "Send",
+    "thinking": "Looking it up…",
+    "related": "Related answers",
+    "back": "Back",
+    "aiNote": "Answer based on our FAQ",
+    "tooLong": "Please keep it under 300 characters."
   }
 }

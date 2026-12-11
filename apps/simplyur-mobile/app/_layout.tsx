@@ -88,6 +88,7 @@ function RootLayoutNav() {
         />
         {/* Legacy WebView route kept for freeze/compat — app flows must not open website chrome */}
         <Stack.Screen name="in-app-web" options={{ headerShown: false, presentation: 'card' }} />
+        <Stack.Screen name="helper" options={{ headerShown: false }} />
         <Stack.Screen
           name="modal"
           options={{ headerShown: false, presentation: 'card', animation: 'slide_from_right' }}

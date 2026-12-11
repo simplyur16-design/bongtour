@@ -42,6 +42,16 @@ export function formatProductTitle(locale: SimplyurLocale, parts: TitleParts): s
     return n > 0 ? `韓國 ${n}天 ${dataLabel} ${networkZh}` : `韓國 ${dataLabel} ${networkZh}`;
   }
 
+  if (locale === 'fr') {
+    const networkFr = local ? 'Local' : 'Itinérance';
+    return n > 0 ? `Corée ${n} jours ${dataLabel} ${networkFr}` : `Corée ${dataLabel} ${networkFr}`;
+  }
+
+  if (locale === 'es') {
+    const networkEs = local ? 'Local' : 'Itinerancia';
+    return n > 0 ? `Corea ${n} días ${dataLabel} ${networkEs}` : `Corea ${dataLabel} ${networkEs}`;
+  }
+
   const networkVi = local ? 'Local' : 'Roaming';
   return n > 0
     ? `Hàn Quốc ${n} ngày ${dataLabel} ${networkVi}`
