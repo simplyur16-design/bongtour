@@ -59,11 +59,12 @@ describe('photoMatchGate — 문과장 batch-01 탈락 유형', () => {
   it('장소명 없는 설명·설명 없음·출처 없음·저해상도 탈락', () => {
     expect(g('Beautiful mountain landscape', danangDay)).toBe('no_place_match')
     expect(photoMatchGate({ ...base, originalLink: '', pageUrl: '' }, danangDay).reason).toBe('no_description')
-    expect(g('Da Nang beach', danangDay, { externalId: '' })).toBe('missing_attribution')
-    expect(g('Da Nang beach', danangDay, { width: 800 })).toBe('low_res')
+    // 12-11 ③: id·작가 기록 없음과 저해상도는 사장님 기준 밖 — 거르지 않는다(기준 4 표기 필요 라이선스는 isBlockedAutoFillOrigin 이 막음)
+    expect(photoMatchGate({ ...base, externalId: '', altText: 'Da Nang beach' } as never, danangDay).reason).not.toBe('missing_attribution')
+    expect(photoMatchGate({ ...base, width: 800, altText: 'Da Nang beach' } as never, danangDay).reason).not.toBe('low_res')
   })
-  it('대표 슬롯은 세로 사진 탈락', () => {
-    expect(g('Da Nang beach', { ...danangDay, slot: 'main' }, { width: 2000, height: 3000 })).toBe('portrait_orientation')
+  it('12-11 ③: 대표 슬롯 세로 사진도 거르지 않는다(저장 때 가로 비율로 자름)', () => {
+    expect(photoMatchGate({ ...base, width: 2000, height: 3000, altText: 'Da Nang beach' } as never, { ...danangDay, slot: 'main' }).reason).not.toBe('portrait_orientation')
   })
   it('AI 는 표시가 있을 때만', () => {
     expect(photoMatchGate({ isGenerated: true, aiLabel: null }, danangDay).reason).toBe('ai_unlabeled')

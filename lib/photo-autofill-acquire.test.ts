@@ -211,25 +211,27 @@ describe('acquireVerifiedPhoto: 방문지 검증 채택', () => {
 
   it('후보는 칸당 5개까지만 검토하고, 못 고치면 candidate_cap 예외', async () => {
     const list = ['1', '2', '3', '4', '5', '6', '7'].map((id) => cand(id))
-    const { deps, calls } = makeDeps({ results: (tier) => (tier === 'pexels' ? list : []), commit: () => ({ ok: true, bytes: 900_000, width: 1800 }) })
+    // 12-11 ③: 저장본 용량은 거절 사유가 아니므로, 못 고치는 상황은 저장 실패로 재현한다
+    const { deps, calls } = makeDeps({ results: (tier) => (tier === 'pexels' ? list : []), commit: () => ({ ok: false, reason: 'upload_failed' }) })
     const r = await acquireVerifiedPhoto(base(), deps)
     expect(r.ok).toBe(false)
     expect(calls.filter((c) => c.type === 'commit').length).toBe(AUTOFILL_MAX_CANDIDATES_PER_SLOT)
     if (!r.ok) expect(r.exception.reason).toBe('candidate_cap')
   })
 
-  it('올린 뒤 저장본이 400,000B 이상이면 채택하지 않고 다음 후보로', async () => {
+  // 12-11 ③: 용량은 저장 목표(대표 200KB·일차 400KB, 저장 단계에서 줄임)일 뿐 사장님 기준 밖 — 저장본 용량·해상도로 버리지 않는다
+  it('12-11 ③: 저장본 용량·해상도로 버리지 않고 첫 통과 후보를 채택', async () => {
     const sizes: Record<string, number> = { '1': 450_000, '2': 120_000 }
-    const { deps } = makeDeps({ results: (tier) => (tier === 'pexels' ? [cand('1'), cand('2')] : []), commit: (c) => ({ ok: true, bytes: sizes[c.id]!, width: 1800 }) })
+    const { deps } = makeDeps({ results: (tier) => (tier === 'pexels' ? [cand('1'), cand('2')] : []), commit: (c) => ({ ok: true, bytes: sizes[c.id]!, width: 900 }) })
     const r = await acquireVerifiedPhoto(base(), deps)
     expect(r.ok).toBe(true)
-    if (r.ok) expect(r.photo.externalId).toBe('2')
+    if (r.ok) expect(r.photo.externalId).toBe('1')
   })
 
-  it('대표는 저장본 200,000B 미만이어야 한다', async () => {
+  it('12-11 ③: 대표도 저장본 용량으로 버리지 않는다', async () => {
     const { deps } = makeDeps({ results: (tier) => (tier === 'pexels' ? [cand('1')] : []), commit: () => ({ ok: true, bytes: 250_000, width: 1800 }) })
     const r = await acquireVerifiedPhoto(base({ kind: 'cover', day: null, sights: ['Blue Mosque'] }), deps)
-    expect(r.ok).toBe(false)
+    expect(r.ok).toBe(true)
   })
 
   it('일차 사진은 다른 상품이 쓰는 같은 파일이어도 채택한다', async () => {

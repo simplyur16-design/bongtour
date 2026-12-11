@@ -56,6 +56,8 @@ export const OFF_STANDARD_LEGACY_REASONS = new Set<string>([
   'photo_not_measured', 'photo_over_bytes', 'photo_low_res', 'cover_low_res',
 ])
 const OFF_POLICY = OFF_STANDARD_IMAGE_POLICY_FAILS as ReadonlySet<string>
+/** 2026-12-11 ③: 후보 거르기(evaluateAutofillCandidate)에서 빠진 사장님 기준 밖 사유 */
+export const OFF_STANDARD_CANDIDATE_REASONS = new Set<string>(['low_res', 'portrait_orientation', 'missing_attribution'])
 function policyDetailsAllOff(detail: readonly string[], prefix: RegExp): boolean {
   const codes = detail.filter((d) => prefix.test(d)).map((d) => d.replace(prefix, '')).filter((c) => /^(L\d|T\d)-/.test(c))
   return codes.length > 0 && codes.every((c) => OFF_POLICY.has(c))
@@ -106,9 +108,13 @@ export function replayRecord(r: ReplayRecord): ReplayResult {
       res = compareProduct(P, null, ownerStandardLegacyOut(r.fn, o))
     } else if (r.fn === 'evaluateAutofillCandidate') {
       const j = judgeCandidate(a[0])
-      const same = JSON.stringify([...j.legacyReasons].sort()) === JSON.stringify([...o.reasons].sort())
-      const extra = j.ok ? [] : [...new Set<string>(j.fails.filter((f: any) => !o.reasons.includes(f.legacy)).map((f: any) => f.legacy))]
-      res = { legacyOk: o.ok, newOk: j.ok, missing: same ? [] : ['reasons differ'], extra, legacy: o.reasons }
+      // 2026-12-11 ③: 후보 거르기도 사장님 기준만 — 해상도·세로·id/작가 기록 없음은 기록된 옛 출력과 reg2 양쪽에서 빼고 비교
+      const oReasons = (o.reasons as string[]).filter((x) => !OFF_STANDARD_CANDIDATE_REASONS.has(x))
+      const jFails = j.ok ? [] : j.fails.filter((f: any) => !OFF_STANDARD_CANDIDATE_REASONS.has(f.legacy))
+      const jReasons = [...j.legacyReasons].filter((x: string) => !OFF_STANDARD_CANDIDATE_REASONS.has(x))
+      const same = JSON.stringify([...jReasons].sort()) === JSON.stringify([...oReasons].sort())
+      const extra = [...new Set<string>(jFails.filter((f: any) => !oReasons.includes(f.legacy)).map((f: any) => f.legacy))]
+      res = { legacyOk: oReasons.length === 0, newOk: jFails.length === 0, missing: same ? [] : ['reasons differ'], extra, legacy: oReasons }
     } else if (r.fn === 'evaluateStoredPhotoSize') {
       const { kind, bytes, width } = a[0]
       const m: PhotoMeta = { kind, day: kind === 'cover' ? null : 1, url: 'https://x/p.jpg', bytes: bytes ?? null, width: width ?? null, source: 'Pixabay', originalLink: 'https://pixabay.com/photos/x-1/', locked: false }

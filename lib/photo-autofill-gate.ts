@@ -323,9 +323,9 @@ export function evaluateAutofillCandidate(input: AutofillGateInput): AutofillGat
 
   // 2026-12-11 ③ (사장님 22:48 "후보 기준 밖 검사 빼"): 해상도(1200px)·세로 사진은 사장님 사진 기준 다섯 가지 밖이라 거르지 않는다.
   // 크기·비율은 저장할 때 맞춘다(세로는 가로 비율로 자르기, 용량은 대표 200KB·일차 400KB로 줄이기).
-  if (!String(c.id ?? '').trim() || !(String(c.photographer ?? '').trim() || String(c.originalLink ?? '').trim())) {
-    reasons.add('missing_attribution')
-  }
+  // 2026-12-11 ③: 사진 id·작가 기록이 없다는 이유(missing_attribution)로는 거르지 않는다. 사장님 기준 4(출처 표기가 필요한 사진 금지)는
+  // 라이선스·출처로 판정하는 isBlockedAutoFillOrigin(cc_by·Wikimedia·Unsplash, 아래 blocked_auto_source)이 맡고, 원본 페이지 주소 없는 후보는
+  // photo-autofill-acquire 의 no_original_link(사장님 12/05 '출처하고 내용들 다')가 그대로 거른다.
   if (folded.length < 3) reasons.add('no_description')
 
   let matched = sightMatchInText(input.sight, text, input.cityTerms)
