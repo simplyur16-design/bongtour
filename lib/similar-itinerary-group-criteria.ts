@@ -10,7 +10,7 @@
  * 저장된 칸만 읽는다(스키마·새 칸 없음, 공급사·외부 요청 0, LLM 없음).
  */
 import { compareTripLengthMatch, deriveTripNightsDays, type DeriveTripNightsDaysInput } from '@/lib/derive-trip-nights-days'
-import { resolveComparePlaceClusterFromHay } from '@/lib/similar-itinerary-compare-cluster'
+import { compareHomeTabOfDestination, resolveStayCityClusterFromToken } from '@/lib/similar-itinerary-compare-cluster'
 import { isSimilarItineraryCompareFitProduct } from '@/lib/similar-itinerary-compare-kind'
 import { airportOfKoreanText } from '@/lib/parse2/common/departure-raw'
 import { isCanonicalOverseasSupplierKey, type CanonicalOverseasSupplierKey } from '@/lib/overseas-supplier-canonical-keys'
@@ -78,25 +78,27 @@ export function parseStayScheduleRows(schedule: string | null | undefined): Stay
 
 const SPLIT = /\s*(?:\s-\s|–|—|→|->|>|~|·|,|\/)\s*/
 const leafCache = new Map<string, string | null>()
-function leafOf(tok: string): string | null {
+/** 머무는 도시 토큰 — 활동어·「리틀 ○○」 별명·상품 권역 밖 도시는 도시로 받지 않는다(2026-12-12) */
+function leafOf(tok: string, homeTab: string | null): string | null {
   const t = tok.trim()
   if (!t) return null
-  const hit = leafCache.get(t)
+  const ck = `${homeTab ?? ''}\u0000${t}`
+  const hit = leafCache.get(ck)
   if (hit !== undefined) return hit
-  const v = resolveComparePlaceClusterFromHay(t)?.label ?? null
+  const v = resolveStayCityClusterFromToken(t, homeTab)?.label ?? null
   if (leafCache.size > 5000) leafCache.clear()
-  leafCache.set(t, v)
+  leafCache.set(ck, v)
   return v
 }
 
 /** 하루에 마지막으로 풀리는 도시 = 그날 밤 머무는 곳. 순서: 일정 cities → 일정 routeText → ItineraryDay.city */
-function stayCityOfDay(parts: Array<string | readonly string[] | null | undefined>): string | null {
+function stayCityOfDay(parts: Array<string | readonly string[] | null | undefined>, homeTab: string | null): string | null {
   for (const p of parts) {
     if (!p || (Array.isArray(p) && p.length === 0)) continue
     const toks = Array.isArray(p) ? p : String(p).split(SPLIT)
     let last: string | null = null
     for (const t of toks) {
-      const l = leafOf(String(t))
+      const l = leafOf(String(t), homeTab)
       if (l) last = l
     }
     if (last) return last
@@ -111,8 +113,11 @@ export function deriveStayCitySequence(input: {
   scheduleRows?: readonly StayScheduleRow[] | null
   itineraryDays?: ReadonlyArray<{ day: number; city?: string | null }> | null
   tripDays?: number | null
+  /** 상품 목적지 글자(primaryDestination·destination) — 권역 밖 도시를 거른다. 없으면 거르지 않음 */
+  destinationHay?: string | null
 }): StaySequence {
   const sc = input.scheduleRows ?? []
+  const homeTab = compareHomeTabOfDestination(input.destinationHay)
   const idays = input.itineraryDays ?? []
   const nDays = Math.max(input.tripDays ?? 0, idays.length, sc.length)
   const seq: string[] = []
@@ -120,7 +125,7 @@ export function deriveStayCitySequence(input: {
   for (let d = 1; d <= nDays; d++) {
     const s = sc.find((x) => Number(x.day) === d)
     const i = idays.find((x) => Number(x.day) === d)
-    const c = stayCityOfDay([s?.cities ?? null, s?.routeText ?? null, i?.city ?? null])
+    const c = stayCityOfDay([s?.cities ?? null, s?.routeText ?? null, i?.city ?? null], homeTab)
     if (!c) continue
     resolved++
     if (seq[seq.length - 1] !== c) seq.push(c)

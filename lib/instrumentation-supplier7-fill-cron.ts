@@ -37,6 +37,8 @@ async function tickSupplier7FillCron() {
     await tickDepartureAirportIncheon5Cron(prisma)
     // 차단 상태만 남은 9개 → 등록대기(사장님 2026-12-11 22:48 ⑤) — 자기 요청 행이 있을 때만 한 번
     await tickPrePhotoBlocked9PendingCron(prisma)
+    // 필리핀 상품 저장값 고치기(사장님 2026-12-12 07:55) — 자기 요청 행이 있을 때만 한 번
+    await tickPhDatafix1212Cron(prisma)
   } catch (e) {
     console.error('[supplier7-fill-cron] error', e instanceof Error ? e.message : String(e))
   } finally {
@@ -71,5 +73,15 @@ async function tickPrePhotoBlocked9PendingCron(prisma: import('@prisma/client').
     if (d.ran) console.log('[pre-photo-blocked9-pending-1211] done', { prefix: d.prefix, status: d.result.status, written: d.result.written })
   } catch (e) {
     console.error('[pre-photo-blocked9-pending-1211] error', e instanceof Error ? e.message : String(e))
+  }
+}
+
+async function tickPhDatafix1212Cron(prisma: import('@prisma/client').PrismaClient) {
+  try {
+    const { tickPhDatafix1212 } = await import('@/lib/ph-datafix-1212-tick')
+    const d = await tickPhDatafix1212(prisma)
+    if (d.ran) console.log('[ph-datafix-1212] done', { prefix: d.prefix, status: d.result.status, written: d.result.written })
+  } catch (e) {
+    console.error('[ph-datafix-1212] error', e instanceof Error ? e.message : String(e))
   }
 }
