@@ -38638,6 +38638,47 @@
           ]
         }
       ]
+    },
+    {
+      "id": "departure-airport-incheon5-1211",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "출발공항 충돌 5개 → 항공편 기준 인천(사장님 2026-12-11 22:18 「항공편 기준 인천으로 해」): 정해 둔 5개 id만, 저장 항공 구간 가는편이 인천·지금 라벨/태그가 정해 둔 지방 값일 때만, 쓰기 전 NCloud 백업, 한 트랜잭션 5행 아니면 되돌림, 공급사 요청 0, 요청 행 있을 때만 한 번",
+      "checks": [
+        {
+          "file": "lib/departure-airport-incheon5-1211.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[departure-airport-incheon5-1211]",
+            "if (airport !== 'incheon') return",
+            "return { written: 0, status: 'backup_failed'",
+            "if (n !== 5) return { written: 0, status: 'rolled_back'"
+          ],
+          "mustNotInclude": [
+            "fetch(",
+            "playwright"
+          ]
+        },
+        {
+          "file": "lib/departure-airport-incheon5-1211-tick.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[departure-airport-incheon5-1211]",
+            "if (!req?.lastStartedAt) return { ran: false, why: 'not_requested' }",
+            "data: { departureAirportLabel: 'incheon', localDepartureTag: [] }",
+            "throw new Error(`departure_airport_incheon5_count_mismatch:${n}`)"
+          ],
+          "mustNotInclude": [
+            "fetch("
+          ]
+        },
+        {
+          "file": "lib/instrumentation-supplier7-fill-cron.ts",
+          "mustInclude": [
+            "await tickDepartureAirportIncheon5Cron(prisma)"
+          ]
+        }
+      ]
     }
   ],
   "vitestSuites": [
@@ -39398,6 +39439,16 @@
       "summary": "자동힐링 출발공항: 실제 원문 13개(인천 원문인데 태그만 붙은 8개 → 라벨 인천·태그 없음, 충돌 5개는 그대로), 지방출발 검색 슬롯 태그는 원문 공항이 같을 때만, 태그=공항 값",
       "files": [
         "lib/departure-airport-selfheal-fix-1211.test.ts"
+      ]
+    },
+    {
+      "id": "departure-airport-incheon5-1211-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "출발공항 충돌 5개 → 인천: 실제 저장 항공 구간 5개 가는편 인천, 인천 아니면/이미 바뀌었으면 안 씀, 백업 실패면 안 씀, 5행 아니면 되돌림, 네트워크 0",
+      "files": [
+        "lib/departure-airport-incheon5-1211.test.ts"
       ]
     }
   ]
