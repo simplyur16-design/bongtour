@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest'
 import {
   buildSimilarSeries,
   deriveStayCitySequence,
+  isSimilarCompareSupplierKey,
+  pickSimilarSeriesForCompare,
   sameSimilarGroup,
   similarGroupDepartureAirport,
   similarGroupKind,
@@ -128,5 +130,34 @@ describe('similar group criteria 1211 (real samples)', () => {
     expect(resolveSimilarGroupDefaultWeek('2027-01-04', opts)).toBe('2026-12-21')
     expect(resolveSimilarGroupDefaultWeek(null, [o('2026-12-14', 1)])).toBe('2026-12-14')
     expect(resolveSimilarGroupDefaultWeek(null, [])).toBeNull()
+  })
+
+  it('김포·인천은 다른 공항 — 따로 묶는다(사장님 2026-12-11 22:18 「김포·인천 따로 봐」)', () => {
+    expect(similarGroupDepartureAirport({ departureAirportLabel: 'gimpo' })).toBe('gimpo')
+    expect(similarGroupDepartureAirport({ departureAirports: ['김포국제공항'] })).toBe('gimpo')
+    expect(similarGroupDepartureAirport({ departureAirports: ['인천국제공항'] })).toBe('incheon')
+    expect(similarGroupDepartureAirport({ departureAirports: ['김포국제공항', '인천국제공항'] })).toBeNull()
+    const a = facts('pkg-ky-0007')
+    const b = facts('pkg-hn-0303')
+    expect(sameSimilarGroup(a, b)).toBe(true)
+    expect(sameSimilarGroup(a, { ...b, airport: 'gimpo' })).toBe(false)
+  })
+
+  it('비교 공급사 = 기존 7개 + 한진(「한진도 넣어」), 그 밖은 넣지 않음', () => {
+    for (const k of ['hanatour', 'modetour', 'ybtour', 'verygoodtour', 'kyowontour', 'lottetour', 'hanjintour']) {
+      expect(isSimilarCompareSupplierKey(k)).toBe(true)
+    }
+    expect(isSimilarCompareSupplierKey('windsor')).toBe(false)
+    expect(isSimilarCompareSupplierKey('etc')).toBe(false)
+    expect(isSimilarCompareSupplierKey(null)).toBe(false)
+  })
+
+  it('기준 상품 없이 연 비교 페이지 — 여행사 가장 많은 묶음 하나(다낭: 인천 하나·참좋은, 부산 하나는 빠짐)', () => {
+    const sup = (slug: string) => (slug.startsWith('pkg-vg') ? 'verygoodtour' : 'hanatour')
+    const items = ['pkg-hn-0287', 'pkg-vg-0035', 'pkg-hn-0141'].map((slug) => ({ ...facts(slug), supplierKey: sup(slug) }))
+    const slugOf = new Map(SAMPLES.map((s) => [s.id, s.slug]))
+    const picked = pickSimilarSeriesForCompare(items).map((m) => slugOf.get(m.id)).sort()
+    expect(picked).toEqual(['pkg-hn-0287', 'pkg-vg-0035'])
+    expect(pickSimilarSeriesForCompare([])).toEqual([])
   })
 })

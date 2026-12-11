@@ -202,13 +202,31 @@ export const DEPARTURE_AIRPORT_LABEL_KEYS: ReadonlySet<string> = new Set(['inche
  * 그 공항 키를 departureAirportLabel 에 남긴다. 등록·자가힐링·7곳 채우기·출발공항 채우기 작업이 모두 이 함수 하나를 쓴다.
  * 기본 규칙(원문에 한국 공항 표기 없음)은 여전히 저장하지 않는다 — 인천으로 짐작해 쓰지 않는다.
  */
+const REGIONAL_DEPARTURE_TAG_KEYS: ReadonlySet<string> = new Set(['busan', 'cheongju', 'daegu', 'jeju'])
+
+/**
+ * 지방출발 태그를 출발공항 라벨에 맞춘다(departure-airport-selfheal-fix-1211, 사장님 2026-12-11 21:26
+ * 「인천으로 채우는 건 인천 이때 채우는 거고 지방은 지방대로 채워야지」).
+ * 인천·김포 → 태그 없음. 지방 공항 → 그 지방 태그(이미 그 태그를 포함한 여러 지방 태그는 지방 태그만 남겨 유지).
+ * 라벨이 없으면 태그를 바꾸지 않는다.
+ * REGRESSION-FREEZE[departure-airport-selfheal-fix-1211]: 태그는 출발공항 값과 항상 같다 — manifest
+ */
+export function alignLocalDepartureTagsToAirport(label: string | null | undefined, tags: readonly string[]): string[] {
+  const l = String(label ?? '').trim().toLowerCase()
+  if (!l) return [...tags]
+  if (l === 'incheon' || l === 'gimpo') return []
+  if (!REGIONAL_DEPARTURE_TAG_KEYS.has(l)) return [...tags]
+  const regional = tags.map((t) => String(t).trim().toLowerCase()).filter((t) => REGIONAL_DEPARTURE_TAG_KEYS.has(t))
+  return regional.includes(l) ? [...new Set(regional)] : [l]
+}
+
 export function departureFieldsFromParse2(geo: Parse2Geo): { localDepartureTag?: string[]; departureAirportLabel?: string | null } {
   if (!hasValue(geo.departureAirport)) return {}
   const d = geo.departureAirport.value
   // 기본 규칙(원문에 한국 공항 표기 없음 → 인천 메인)은 저장하지 않는다 — 기존 값을 지우지 않고, 컬럼 기본값이 이미 같은 뜻이다
   if (d.kind === 'default-rule') return {}
   const label = d.label ?? (DEPARTURE_AIRPORT_LABEL_KEYS.has(d.airport) ? d.airport : null)
-  return { localDepartureTag: [...d.localDepartureTag], departureAirportLabel: label }
+  return { localDepartureTag: alignLocalDepartureTagsToAirport(label, d.localDepartureTag), departureAirportLabel: label }
 }
 
 /** Product 에 spread 하기 전, 빈(null) 칸을 뺀다 — 새 파서가 못 정한 칸을 기존 값 위에 쓰지 않는다 */

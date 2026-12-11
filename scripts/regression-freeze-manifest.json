@@ -38283,7 +38283,7 @@
         "prebuild",
         "ci"
       ],
-      "summary": "출발공항 칸 채우기 서버 작업(요청 행 departure-airport-fill-1211:request 이 있을 때만, 배포만으로는 안 돎): 저장 원문(DB·한진 NCloud)만, 등록과 같은 새 파서 함수(departureFieldsFromParse2), 원문에 공항 표기 없으면 인천 짐작 0·빈 칸 유지, 빈 칸에만 쓰기(트랜잭션 안 다시 확인·쓴 행 수 1 확인), 쓰기 전 NCloud 백업, 공급사 요청·삭제·제목·가격 변경 0, 결과 표 NCloud 저장",
+      "summary": "출발공항 칸 채우기 서버 작업(요청 행 departure-airport-fill-1211:request 이 있을 때만, 배포만으로는 안 돎): 저장 원문(DB·한진 NCloud)만, 등록과 같은 새 파서 함수(departureFieldsFromParse2), 원문에 공항 표기 없으면 인천 짐작 0·빈 칸 유지, 빈 칸에만 쓰기(트랜잭션 안 다시 확인·쓴 행 수 1 확인), 쓰기 전 NCloud 백업, 공급사 요청·삭제·제목·가격 변경 0, 결과 표 NCloud 저장 · 02:00 한진 가격 sweep 은 이미 받은 화면 원문으로만(추가 요청 0) 빈 출발공항을 채움",
       "checks": [
         {
           "file": "lib/departure-airport-fill-1211.ts",
@@ -38331,6 +38331,27 @@
           "mustInclude": [
             "DEPARTURE_AIRPORT_LABEL_KEYS",
             "if (d.kind === 'default-rule') return {}"
+          ]
+        },
+        {
+          "file": "lib/departure-airport-fill-1211-sweep.ts",
+          "mustInclude": [
+            "fillDepartureAirportFromWindowRaw(",
+            "processDepartureAirportProduct("
+          ],
+          "mustNotInclude": [
+            "fetch(",
+            "playwright",
+            ".delete(",
+            "deleteMany(",
+            "collect("
+          ]
+        },
+        {
+          "file": "lib/hanjintour-price-sweep.ts",
+          "mustInclude": [
+            "fillDepartureAirport",
+            "fillDepartureAirportFromWindowRaw("
           ]
         }
       ]
@@ -38574,12 +38595,57 @@
       ]
     },
     {
+      "id": "departure-airport-selfheal-fix-1211",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "자동힐링 출발공항(사장님 2026-12-11 21:26·21:33): 원문 출발공항이 인천이면 인천, 지방이면 그 지방 공항으로 라벨을 채우고 지방출발 태그는 항상 그 값과 같게(인천·김포 → 태그 없음). 태그·출발일 행만 있고 라벨이 빈 상품도 자동힐링이 채움. 지방출발 검색 슬롯은 검색어만으로 태그를 붙이지 않음(원문 공항이 그 지방일 때만)",
+      "checks": [
+        {
+          "file": "lib/register-parse2-geo.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[departure-airport-selfheal-fix-1211]",
+            "export function alignLocalDepartureTagsToAirport",
+            "localDepartureTag: alignLocalDepartureTagsToAirport(label, d.localDepartureTag)"
+          ]
+        },
+        {
+          "file": "lib/register-supplier7-fill.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[departure-airport-selfheal-fix-1211]",
+            "departureAirportLabel: !has(p.departureAirportLabel) &&",
+            "} else if (b.departureAirportLabel) {",
+            "alignLocalDepartureTagsToAirport(r.patch.departureAirportLabel",
+            "before.departureAirportLabel"
+          ]
+        },
+        {
+          "file": "lib/register-pre-photo-ingest-geo-slots.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[departure-airport-selfheal-fix-1211]",
+            "export function localDepartureSlotTagConfirmedByRaw"
+          ]
+        },
+        {
+          "file": "lib/register-pre-photo-listing-ingest.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[departure-airport-selfheal-fix-1211]",
+            "localDepartureSlotTagConfirmedByRaw(slot.searchWord, cur)"
+          ],
+          "mustNotInclude": [
+            "word === '부산출발'\n                    ? 'busan'"
+          ]
+        }
+      ]
+    },
+    {
       "id": "similar-group-criteria-1211",
       "tier": [
         "prebuild",
         "ci"
       ],
-      "summary": "비슷한 일정 묶음 기준(사장님 2026-12-11 승인): 같은 유형·같은 박일(±1일 넓히기 없음)·같은 출발공항(지방은 같은 지방 공항끼리, 모르면 묶지 않음)·일차별 머무는 도시 순서 LCS 80% 이상, 기본 주 = 여행사 2곳 이상 가장 가까운 주. 저장 칸만 읽음(공급사·외부 요청 0)",
+      "summary": "비슷한 일정 묶음 기준(사장님 2026-12-11 승인): 같은 유형·같은 박일(±1일 넓히기 없음)·같은 출발공항(지방은 같은 지방 공항끼리, 모르면 묶지 않음)·일차별 머무는 도시 순서 LCS 80% 이상, 기본 주 = 여행사 2곳 이상 가장 가까운 주. 저장 칸만 읽음(공급사·외부 요청 0) / 사장님 2026-12-11 22:18: 비교 공급사에 한진 추가(기존 7개 목록은 그대로), 김포·인천 따로, 기준 상품 없이 연 비교 페이지도 새 기준(여행사 가장 많은 묶음 하나)",
       "checks": [
         {
           "file": "lib/similar-itinerary-group-criteria.ts",
@@ -38587,7 +38653,10 @@
             "REGRESSION-FREEZE[similar-group-criteria-1211]",
             "SIMILAR_GROUP_STAY_SEQ_MIN = 0.8",
             "compareTripLengthMatch(a.length, b.length)",
-            "if (!a.airport || !b.airport || a.airport !== b.airport) return false"
+            "if (!a.airport || !b.airport || a.airport !== b.airport) return false",
+            "export function isSimilarCompareSupplierKey",
+            "return isCanonicalOverseasSupplierKey(s) || s === 'hanjintour'",
+            "export function pickSimilarSeriesForCompare"
           ],
           "mustNotInclude": [
             "fetch(",
@@ -38601,7 +38670,8 @@
             "REGRESSION-FREEZE[similar-group-criteria-1211]",
             "selectSimilarGroupPeers(",
             "resolveSimilarGroupDefaultWeek(null, weekOptions)",
-            "if (!anchorAirport) return null"
+            "if (!anchorAirport) return null",
+            "if (!isSimilarCompareSupplierKey(supplier)) return false"
           ],
           "mustNotInclude": [
             "selectSimilarDetailPeers(",
@@ -38614,7 +38684,11 @@
           "mustInclude": [
             "REGRESSION-FREEZE[similar-group-criteria-1211]",
             "filterCompareRowsBySimilarGroup(matched, opts.groupAnchor ?? null)",
-            "resolveSimilarGroupDefaultWeek("
+            "resolveSimilarGroupDefaultWeek(",
+            "opts.groupWhenNoAnchor === true",
+            "pickSimilarSeriesForCompare(facts)",
+            "isSimilarCompareSupplierKey(originKey) ? originKey : null",
+            "await pickCompareRowsBySimilarSeries(matched)"
           ]
         },
         {
@@ -38628,7 +38702,8 @@
         {
           "file": "app/travel/similar-itinerary-compare/page.tsx",
           "mustInclude": [
-            "groupAnchor: from || null"
+            "groupAnchor: from || null",
+            "groupWhenNoAnchor: true"
           ]
         }
       ]
@@ -39419,7 +39494,8 @@
       ],
       "summary": "출발공항 칸 채우기: 7곳 실제 저장 원문 샘플 판정(인천·김포·부산, 표기 없음은 빈 칸), 한진 NCloud 가는편 출발공항, 백업 먼저·빈 칸만·멱등·쓴 행 0이면 쓰지 않음·dry-run 쓰기 0, 정적 금지어",
       "files": [
-        "lib/departure-airport-fill-1211.test.ts"
+        "lib/departure-airport-fill-1211.test.ts",
+        "lib/departure-airport-fill-1211-sweep.test.ts"
       ]
     },
     {
@@ -39445,11 +39521,21 @@
       ]
     },
     {
+      "id": "departure-airport-selfheal-fix-1211-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "자동힐링 출발공항: 실제 원문 13개(인천 원문인데 태그만 붙은 8개 → 라벨 인천·태그 없음, 충돌 5개는 그대로), 지방출발 검색 슬롯 태그는 원문 공항이 같을 때만, 태그=공항 값",
+      "files": [
+        "lib/departure-airport-selfheal-fix-1211.test.ts"
+      ]
+    },
+    {
       "id": "similar-group-criteria-1211-tests",
       "tier": [
         "ci"
       ],
-      "summary": "비슷한 일정 묶음 기준: 실제 상품 샘플(스페인/포르투갈 7박9일 교원·하나, 대구 방콕/파타야, 부산 후쿠오카/벳부, 반대 예 다낭 인천 vs 부산), ±1일 없음, 공항 모르면 안 묶음, 도시 순서 80%, 기본 주",
+      "summary": "비슷한 일정 묶음 기준: 실제 상품 샘플(스페인/포르투갈 7박9일 교원·하나, 대구 방콕/파타야, 부산 후쿠오카/벳부, 반대 예 다낭 인천 vs 부산), ±1일 없음, 공항 모르면 안 묶음, 도시 순서 80%, 기본 주, 김포·인천 따로, 한진 포함, 기준 없이 연 비교 페이지 묶음 고르기",
       "files": [
         "lib/similar-itinerary-group-criteria.test.ts"
       ]

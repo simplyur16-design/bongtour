@@ -20,6 +20,7 @@ import {
   sameSimilarGroup,
   similarGroupDepartureAirport,
   similarGroupKind,
+  isSimilarCompareSupplierKey,
   type SimilarGroupFacts,
 } from '@/lib/similar-itinerary-group-criteria'
 import {
@@ -56,7 +57,6 @@ import {
 } from '@/lib/optional-tours-ui-model'
 import {
   CANONICAL_OVERSEAS_SUPPLIER_KEYS,
-  isCanonicalOverseasSupplierKey,
   type CanonicalOverseasSupplierKey,
 } from '@/lib/overseas-supplier-canonical-keys'
 import { normalizeSupplierOrigin } from '@/lib/normalize-supplier-origin'
@@ -210,11 +210,6 @@ const shelfLightSelect = {
   originSource: true,
   localDepartureTag: true,
   departureAirportLabel: true,
-  departures: {
-    select: { outboundDepartureAirport: true },
-    where: { outboundDepartureAirport: { not: null } },
-    take: 30,
-  },
   itineraryDays: { select: { day: true, city: true }, orderBy: { day: 'asc' as const }, take: 10 },
 } as const
 
@@ -317,7 +312,8 @@ type ShelfLightRow = {
   originSource: string | null
   localDepartureTag: string[] | null
   departureAirportLabel: string | null
-  departures: Array<{ outboundDepartureAirport: string | null }>
+  /** 태그·라벨로 공항을 모를 때만 따로 읽어 붙인다(가벼운 칸 select 에 출발일 행 없음 — detail-speed-1208) */
+  departures?: Array<{ outboundDepartureAirport: string | null }>
   itineraryDays: Array<{ day: number; city: string | null }>
 }
 
@@ -677,26 +673,44 @@ export async function loadSimilarItineraryDetailShelf(input: {
   const anchorSupplier = normalizeSupplierOrigin(anchor.originSource)
   const anchorCode = productCodeStem(anchor.originCode)
   const anchorTitleKey = similarGroupTitleKey(anchor.title)
-  const related = lightRows.filter((p) => {
+  const relatedByLength = lightRows.filter((p) => {
     const supplier = normalizeSupplierOrigin(p.originSource)
-    if (!isCanonicalOverseasSupplierKey(supplier)) return false
+    // 기존 7개 + 한진(사장님 2026-12-11 22:18 「한진도 넣어」)
+    if (!isSimilarCompareSupplierKey(supplier)) return false
     if (!productMatchesSimilarItineraryCompareKind(p, kind)) return false
     if (supplier === anchorSupplier && anchorCode && productCodeStem(p.originCode) === anchorCode) return false
     const titleKey = similarGroupTitleKey(p.title)
     if (supplier === anchorSupplier && anchorTitleKey.length >= 8 && titleKey === anchorTitleKey) return false
     // 싼 기준 먼저(박일 정확히 같음·출발공항 같음), 도시 순서는 남은 후보의 저장 일정만 읽어 본다
-    if (!compareTripLengthMatch(anchorLen, lengthInput(p))) return false
-    if (
-      similarGroupDepartureAirport({
-        localDepartureTag: p.localDepartureTag,
-        departureAirportLabel: p.departureAirportLabel,
-        departureAirports: p.departures.map((d) => d.outboundDepartureAirport),
-      }) !== anchorAirport
-    ) {
-      return false
-    }
-    return true
+    return compareTripLengthMatch(anchorLen, lengthInput(p))
   })
+  // 태그·라벨로 공항을 모르는 후보만 출발일 행 공항을 한 번에 읽는다(공항 칸만, 상품·공항 쌍 중복 없이)
+  const needRowAirport = relatedByLength.filter(
+    (p) => !similarGroupDepartureAirport({ localDepartureTag: p.localDepartureTag, departureAirportLabel: p.departureAirportLabel }),
+  )
+  const rowAirports = needRowAirport.length
+    ? await prisma.productDeparture.findMany({
+        where: { productId: { in: needRowAirport.map((p) => p.id) }, outboundDepartureAirport: { not: null } },
+        select: { productId: true, outboundDepartureAirport: true },
+        distinct: ['productId', 'outboundDepartureAirport'],
+      })
+    : []
+  const rowAirportsById = new Map<string, Array<{ outboundDepartureAirport: string | null }>>()
+  for (const r of rowAirports) {
+    const arr = rowAirportsById.get(r.productId) ?? []
+    arr.push({ outboundDepartureAirport: r.outboundDepartureAirport })
+    rowAirportsById.set(r.productId, arr)
+  }
+  const related = relatedByLength
+    .map((p) => ({ ...p, departures: rowAirportsById.get(p.id) ?? [] }))
+    .filter(
+      (p) =>
+        similarGroupDepartureAirport({
+          localDepartureTag: p.localDepartureTag,
+          departureAirportLabel: p.departureAirportLabel,
+          departureAirports: p.departures.map((d) => d.outboundDepartureAirport),
+        }) === anchorAirport,
+    )
   if (related.length === 0) return null
   const scheduleRows = await prisma.product.findMany({
     where: { id: { in: [anchor.id, ...related.map((r) => r.id)] } },
