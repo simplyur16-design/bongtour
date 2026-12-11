@@ -12,6 +12,7 @@
  *
  * 쓰기: 출발일별 성인가·상태만(upsertHanjintourDeparturePriceStatus — 등록 경로와 같은 출발 키), 출발 캐시 재계산, lastPriceObservedAt(성공한 상품만, due 기준).
  *  상품 내용 칸(제목·일정·포함/불포함·사진 등)·아동/유아가·항공사는 쓰지 않는다. 가격은 달력 원문 값 그대로(추정 없음).
+ *  단 하나: 출발공항 칸이 빈 상품은 이 화면이 이미 받은 event-detail 의 가는편 출발공항으로 채운다(lib/departure-airport-fill-1211-sweep.ts, 추가 요청 0).
  *  수집 실패(collectFailure: 화면 멈춤·달력 JSON 없음·분류 못 찾음)는 빈 목록으로 보지 않는다. 출발 행 삭제·비공개는 어떤 경우에도 하지 않는다(#274 모두 방어와 같은 원칙).
  */
 import type { PrismaClient } from '@prisma/client'
@@ -61,6 +62,10 @@ export type HanjinPriceSweepDeps = {
   resolveCategory?: (session: HanjinPriceSession, gdsNo: string, hints: string[]) => Promise<HanjintourCategoryResolve>
   /** 테스트용 예산(기본 HANJIN_PRICE_SWEEP_BUDGET_MS) */
   budgetMs?: number
+  /**
+   * 출발공항 칸 채우기(departure-airport-fill-1211) — 방금 받은 화면 원문으로 빈 칸만. 추가 요청 0. 기본: 실제 세션일 때만 실제 채우기, 테스트 세션이면 하지 않음
+   */
+  fillDepartureAirport?: (p: { id: string; originCode: string }, raw: HanjintourScreenRaw) => Promise<unknown>
 }
 
 /**
@@ -124,6 +129,14 @@ export async function sweepDueHanjintourProducts(prisma: Db, opts: { limit: numb
       const { recomputeProductDepartureCacheSafe } = await import('@/lib/product-departure-cache')
       return recomputeProductDepartureCacheSafe(prisma as PrismaClient, productId, 'price-window-0200:hanjintour')
     })
+  const fillAirport =
+    deps.fillDepartureAirport ??
+    (deps.session
+      ? null
+      : async (p: { id: string; originCode: string }, r: HanjintourScreenRaw) => {
+          const { fillDepartureAirportFromWindowRaw } = await import('@/lib/departure-airport-fill-1211-sweep')
+          return fillDepartureAirportFromWindowRaw(prisma as PrismaClient, { id: p.id, originSource: 'hanjintour', originCode: p.originCode }, r, now())
+        })
   const fail = (p: (typeof rows)[number], reason: string) => {
     result.collectFailures += 1
     result.products.push({ productId: p.id, originCode: p.originCode ?? '', status: 'collect_failure', reason, departures: 0 })
@@ -198,6 +211,8 @@ export async function sweepDueHanjintourProducts(prisma: Db, opts: { limit: numb
       await prisma.product.update({ where: { id: p.id }, data: { lastPriceObservedAt: now() } })
       result.written += 1
       result.products.push({ productId: p.id, originCode: gdsNo, status: 'written', reason: null, departures: n })
+      // 출발공항 칸이 비어 있으면 이 화면 원문의 가는편 출발공항으로 채운다(같은 화면 — 추가 요청 0, 실패해도 수집은 계속)
+      if (fillAirport) await fillAirport({ id: p.id, originCode: gdsNo }, raw).catch(() => undefined)
     }
   } finally {
     result.screenActions = deps.screenActions ? deps.screenActions() : null
