@@ -412,6 +412,157 @@
       ]
     },
     {
+      "id": "pexels-off-1211",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "사장님 2026-12-11 15:00 원문 'Pexels는 계속 꺼 두고': Pexels 영구 끔 — isPexelsPaused 항상 true(12/21 자동 해제 제거), pexelsSearch 는 네트워크·키 없이 pexels_disabled, 관리자 수동 검색 503, scripts/image-batch-city-research 실행 안 함, 코드 전체 api.pexels.com·pexels 패키지 import 0(테스트 정적 검사).",
+      "checks": [
+        {
+          "file": "lib/pexels-pause.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pexels-off-1211]",
+            "export const PEXELS_DISABLED = true as const",
+            "return PEXELS_DISABLED"
+          ],
+          "mustNotInclude": [
+            "2026-12-21",
+            "PEXELS_PAUSED_UNTIL_MS"
+          ]
+        },
+        {
+          "file": "lib/pexels-service.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pexels-off-1211]",
+            "return { error: 'pexels_disabled' }"
+          ],
+          "mustNotInclude": [
+            "api.pexels.com",
+            "from 'pexels'",
+            "client.photos.search"
+          ]
+        },
+        {
+          "file": "lib/pexels.ts",
+          "mustNotInclude": [
+            "api.pexels.com",
+            "fetch("
+          ]
+        },
+        {
+          "file": "app/api/admin/pexels/search/route.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pexels-off-1211]",
+            "status: 503"
+          ],
+          "mustNotInclude": [
+            "from 'pexels'",
+            "PEXELS_API_KEY",
+            "pexelsSearch("
+          ]
+        },
+        {
+          "file": "scripts/image-batch-city-research.ts",
+          "mustInclude": [
+            "if (PEXELS_DISABLED)"
+          ],
+          "mustNotInclude": [
+            "api.pexels.com"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/pexels-off-1211.test.ts"
+      ]
+    },
+    {
+      "id": "photo-api-gate-1211",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "사장님 2026-12-11 15:00 원문 '남은 사진 호출은 한 관문에 모아 간격·하루 상한 걸고': Pixabay·Openverse·Wikimedia 검색은 lib/photo-api-gate.ts 관문만 — worker 만, API 별 동시 1·5초 간격(줄이는 옵션 없음), 403·429·시간초과·네트워크 오류 즉시 1시간 멈춤(저장), 재시도 0, 시간·하루 상한(DestinationGalleryCache 행, 재시작 유지, 스키마 변경 0), 결과(빈 결과 포함) 14일 보관.",
+      "checks": [
+        {
+          "file": "lib/photo-api-gate.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-api-gate-1211]",
+            "export const PHOTO_API_MIN_INTERVAL_MS = 5000",
+            "pixabay: { perHour: 100, perDay: 500 }",
+            "openverse: { perHour: 20, perDay: 100 }",
+            "wikimedia: { perHour: 30, perDay: 150 }",
+            "resolveInstrumentationProcessRole() === 'worker'",
+            "if (res.status === 403 || res.status === 429)",
+            "export const PHOTO_API_RESULT_TTL_MS = 14 * 24 * 60 * 60 * 1000"
+          ]
+        },
+        {
+          "file": "lib/pixabay-service.ts",
+          "mustInclude": [
+            "gate.fetchJson('pixabay'"
+          ]
+        },
+        {
+          "file": "lib/pixabay-product-photo.ts",
+          "mustInclude": [
+            "gate.fetchJson('pixabay'"
+          ]
+        },
+        {
+          "file": "lib/photo-autofill-openverse.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[photo-api-gate-1211]",
+            "gate.fetchJson('openverse'"
+          ]
+        },
+        {
+          "file": "lib/photo-autofill-cc0.ts",
+          "mustInclude": [
+            "gate.fetchJson('wikimedia'"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/photo-api-gate-1211.test.ts"
+      ]
+    },
+    {
+      "id": "public-no-external-photo-1211",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "사장님 2026-12-11 15:00 원문 '페이지 열 때는 안 부르게': 공개 page·route(gallery·featured 포함)는 외부 사진 검색 모듈에 import 로 닿지 않고(관리자 인증 라우트만 예외, 그마저 web 은 관문이 거절), 사진이 없으면 기본 이미지.",
+      "checks": [
+        {
+          "file": "app/api/gallery/route.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-no-external-photo-1211]",
+            "LUXURY_FALLBACK_IMAGE_URL"
+          ],
+          "mustNotInclude": [
+            "getPexelsImage",
+            "pexels-service"
+          ]
+        },
+        {
+          "file": "app/api/featured/route.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[public-no-external-photo-1211]",
+            "LUXURY_FALLBACK_IMAGE_URL"
+          ],
+          "mustNotInclude": [
+            "getPexelsImage",
+            "pexels-service"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/public-no-external-photo-1211.test.ts"
+      ]
+    },
+    {
       "id": "curation-events-tab-copy",
       "tier": [
         "prebuild",
@@ -20081,7 +20232,12 @@
           "file": "app/api/admin/pexels/search/route.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[pexels-primary-single-ingest]",
-            "SEARCH_CACHE_TTL_MS"
+            "REGRESSION-FREEZE[pexels-off-1211]",
+            "PEXELS_ADMIN_SEARCH_DISABLED_MESSAGE"
+          ],
+          "mustNotInclude": [
+            "createClient(",
+            "from 'pexels'"
           ]
         },
         {
@@ -36545,16 +36701,15 @@
         {
           "file": "lib/pexels-service.ts",
           "mustInclude": [
-            "REGRESSION-FREEZE[pexels-quota-1128]",
+            "REGRESSION-FREEZE[pexels-off-1211]",
             "export async function pexelsSearch(",
             "export const PEXELS_RESULT_CACHE_TTL_MS = 24 * 60 * 60 * 1000",
-            "guard.onQuotaHeaders(remaining, reset)",
-            "if (guard.isStopped()) return { error: 'pexels_stopped' }",
-            "kind: 'pexels-call'"
+            "return { error: 'pexels_disabled' }"
           ],
           "mustNotInclude": [
             "client.photos.search",
-            "from 'pexels'"
+            "from 'pexels'",
+            "api.pexels.com"
           ]
         }
       ],
@@ -36785,7 +36940,7 @@
             "export const OPENVERSE_EXCLUDED_SOURCE = 'wikimedia'",
             "u.searchParams.set('excluded_source', OPENVERSE_EXCLUDED_SOURCE)",
             "isWikimediaOrWikipediaOrigin(r?.source, r?.provider, url, r?.foreign_landing_url)",
-            "return searchOpenverseCc0(query, perPage, fetchImpl)"
+            "return searchOpenverseCc0(query, perPage, fetchImpl, deps)"
           ]
         },
         {
@@ -36906,7 +37061,7 @@
           ]
         },
         {
-          "file": "lib/pexels-service.ts",
+          "file": "lib/register-auto-photo-register-job.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[pexels-stop-persist-1128]",
             "hydrateSharedPexelsStop"
@@ -38345,6 +38500,18 @@
         "lib/reg2/reasons.test.ts",
         "lib/reg2/photo-standard.test.ts",
         "lib/reg2/photo-standard.legacy-replay.test.ts"
+      ]
+    },
+    {
+      "id": "photo-api-gate-1211-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "Pexels 영구 끔·사진 검색 공통 관문(worker 만·동시 1·5초·멈춤·재시도 0·상한 재시작 유지·빈 결과 보관)·공개 화면 외부 사진 호출 0 — 실제 네트워크 0(목)",
+      "files": [
+        "lib/pexels-off-1211.test.ts",
+        "lib/photo-api-gate-1211.test.ts",
+        "lib/public-no-external-photo-1211.test.ts"
       ]
     },
     {

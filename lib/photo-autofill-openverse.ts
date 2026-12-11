@@ -10,6 +10,7 @@ import type { AutofillCandidate } from '@/lib/photo-autofill-gate'
 import { COMMONS_USER_AGENT } from '@/lib/photo-autofill-cc0'
 import { isWikimediaOrWikipediaOrigin } from '@/lib/photo-autofill-blocked-origin'
 import { queryHasHangul } from '@/lib/photo-query-language-1205'
+import { sharedPhotoApiGate, stripSecretParams, type PhotoApiGate } from '@/lib/photo-api-gate'
 
 export const OPENVERSE_API = 'https://api.openverse.org/v1/images/'
 /** 공식 OpenAPI(GET /v1/images/, https://api.openverse.org/v1/) excluded_source:
@@ -103,21 +104,26 @@ export function openverseStopMsFromHeaders(get: (name: string) => string | null 
   return ms
 }
 
-async function openverseBearer(env: Record<string, string | undefined>, fetchImpl: typeof fetch, now: number): Promise<string | null> {
+async function openverseBearer(env: Record<string, string | undefined>, fetchImpl: typeof fetch, now: number, gate: PhotoApiGate): Promise<string | null> {
   const id = (env[OPENVERSE_CLIENT_ID_ENV] ?? '').trim()
   const secret = (env[OPENVERSE_CLIENT_SECRET_ENV] ?? '').trim()
   if (!id || !secret) return null
   const st = ovState()
   if (st.token && st.token.exp - 60_000 > now) return st.token.value
   try {
-    const res = await fetchImpl(OV_TOKEN_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': COMMONS_USER_AGENT },
-      body: new URLSearchParams({ grant_type: 'client_credentials', client_id: id, client_secret: secret }).toString(),
-      signal: AbortSignal.timeout(15000),
+    // 토큰 발급도 공통 관문(같은 Openverse 상한·간격)을 지난다. 응답(토큰)은 보관하지 않는다(cacheKey 없음).
+    const res = await gate.fetchJson('openverse', {
+      url: OV_TOKEN_URL,
+      init: {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': COMMONS_USER_AGENT },
+        body: new URLSearchParams({ grant_type: 'client_credentials', client_id: id, client_secret: secret }).toString(),
+      },
+      cacheKey: null,
+      transport: fetchImpl,
     })
     if (!res.ok) return null
-    const j = (await res.json()) as { access_token?: string; expires_in?: number }
+    const j = res.body as { access_token?: string; expires_in?: number }
     if (!j.access_token) return null
     st.token = { value: j.access_token, exp: now + Math.max(60, Number(j.expires_in) || 3600) * 1000 }
     return st.token.value
@@ -130,7 +136,7 @@ export async function searchOpenverseCc0(
   query: string,
   perPage: number,
   fetchImpl: typeof fetch = fetch,
-  deps: { env?: Record<string, string | undefined>; now?: () => number } = {},
+  deps: { env?: Record<string, string | undefined>; now?: () => number; gate?: PhotoApiGate } = {},
 ): Promise<AutofillCandidate[]> {
   const q = query.trim()
   if (!q) return []
@@ -138,34 +144,50 @@ export async function searchOpenverseCc0(
   if (queryHasHangul(q)) return []
   const now = deps.now ?? Date.now
   if (isOpenverseStopped(now())) return []
+  const gate = deps.gate ?? sharedPhotoApiGate()
+  if (gate.blockedReason('openverse')) return []
   const u = new URL(OPENVERSE_API)
   u.searchParams.set('q', q)
   u.searchParams.set('license', 'cc0,pdm')
   u.searchParams.set('excluded_source', OPENVERSE_EXCLUDED_SOURCE)
   u.searchParams.set('page_size', String(Math.max(1, Math.min(20, perPage))))
   u.searchParams.set('mature', 'false')
-  const bearer = await openverseBearer(deps.env ?? process.env, fetchImpl, now())
-  const res = await fetchImpl(u.toString(), {
-    headers: { 'User-Agent': COMMONS_USER_AGENT, Accept: 'application/json', ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) },
-    signal: AbortSignal.timeout(20000),
+  // REGRESSION-FREEZE[photo-api-gate-1211]: 검색은 보관 결과 먼저, 없을 때만 공통 관문으로(worker 만·동시 1·5초·상한·재시도 0) — manifest
+  const cacheKey = stripSecretParams(u.toString())
+  const bearer = gate.blockedReason('openverse') ? null : await openverseBearer(deps.env ?? process.env, fetchImpl, now(), gate)
+  const res = await gate.fetchJson('openverse', {
+    url: u.toString(),
+    init: { headers: { 'User-Agent': COMMONS_USER_AGENT, Accept: 'application/json', ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) } },
+    cacheKey,
+    label: q,
+    transport: fetchImpl,
   })
+  // 관문이 거절(상한·멈춤·web)하면 다음 출처로 넘어가도록 빈 결과
+  if (!res.ok && res.reason !== 'http' && res.status == null) return []
   const get = (n: string) => res.headers?.get?.(n) ?? null
-  const stopMs = openverseStopMsFromHeaders(get, res.status)
+  const status = res.status ?? 0
+  const stopMs = openverseStopMsFromHeaders(get, status)
   if (stopMs > 0) ovState().stoppedUntil = Math.max(ovState().stoppedUntil, now() + stopMs)
   console.log(
     JSON.stringify({
       kind: 'openverse-call',
-      status: res.status,
+      status,
+      cached: res.ok ? res.cached : false,
       auth: bearer ? 'token' : 'anon',
       burstLeft: get('x-ratelimit-available-anon_burst') ?? get('x-ratelimit-available-enhanced_burst'),
       dayLeft: get('x-ratelimit-available-anon_sustained') ?? get('x-ratelimit-available-enhanced_sustained'),
     }),
   )
-  if (!res.ok) throw new Error(`openverse_http_${res.status}`)
-  return openverseRowsToCandidates(await res.json())
+  if (!res.ok) throw new Error(`openverse_http_${status}`)
+  return openverseRowsToCandidates(res.body)
 }
 
-/** Openverse(cc0·pdm, wikimedia 제외)만. R03-25: Wikimedia Commons 검색·fallback 없음. 오류는 throw → 호출부 재시도 1회. */
-export async function searchNoAttributionCc0(query: string, perPage: number, fetchImpl: typeof fetch = fetch): Promise<AutofillCandidate[]> {
-  return searchOpenverseCc0(query, perPage, fetchImpl)
+/** Openverse(cc0·pdm, wikimedia 제외)만. R03-25: Wikimedia Commons 검색·fallback 없음. 오류는 throw → 호출부는 그 출처를 _error 로 남긴다(재시도 0, 12/11). */
+export async function searchNoAttributionCc0(
+  query: string,
+  perPage: number,
+  fetchImpl: typeof fetch = fetch,
+  deps: { gate?: PhotoApiGate } = {},
+): Promise<AutofillCandidate[]> {
+  return searchOpenverseCc0(query, perPage, fetchImpl, deps)
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { evaluatePixabayHit, findPixabayPhotosForProduct, MemoryPixabayCache, pickPixabayPhotos } from '@/lib/pixabay-product-photo'
+import { testPhotoApiGate } from '@/lib/photo-api-gate-testing'
 
 const okinawa = { cityKo: '오키나와', countryKo: '일본' }
 const base = { id: 1, type: 'photo', imageWidth: 4000, imageHeight: 2600, fullHDURL: 'https://pixabay.com/get/x_1920.jpg', pageURL: 'https://pixabay.com/photos/okinawa-beach-1/', likes: 10, downloads: 100 }
@@ -31,7 +32,7 @@ describe('pixabay product photo acceptance', () => {
     let n = 0
     const fetchImpl = (async () => { n++; return { ok: true, status: 200, headers: new Headers(), json: async () => ({ hits: [{ ...base, tags: 'okinawa' }] }) } }) as unknown as typeof fetch
     const cache = new MemoryPixabayCache()
-    const deps = { key: 'k', cache, fetchImpl, sleep: async () => {} }
+    const deps = { key: 'k', cache, fetchImpl, sleep: async () => {}, gate: testPhotoApiGate() }
     expect((await findPixabayPhotosForProduct(okinawa, 1, deps)).length).toBe(1)
     await findPixabayPhotosForProduct(okinawa, 1, deps)
     expect(n).toBe(1)
@@ -41,10 +42,13 @@ describe('pixabay product photo acceptance', () => {
   })
 })
 
-import { isPexelsPaused } from '@/lib/pexels-pause'
-describe('pexels pause', () => {
-  it('paused before 12/21 KST, released after', () => {
+import { isPexelsPaused, PEXELS_DISABLED } from '@/lib/pexels-pause'
+describe('pexels pause → pexels-off-1211 (사장님 2026-12-11 15:00 "Pexels는 계속 꺼 두고")', () => {
+  it('12/21 자동 해제 없음: 어느 시각이든 항상 꺼짐', () => {
+    expect(PEXELS_DISABLED).toBe(true)
     expect(isPexelsPaused(Date.parse('2026-12-10T00:00:00+09:00'))).toBe(true)
-    expect(isPexelsPaused(Date.parse('2026-12-21T00:00:01+09:00'))).toBe(false)
+    expect(isPexelsPaused(Date.parse('2026-12-21T00:00:01+09:00'))).toBe(true)
+    expect(isPexelsPaused(Date.parse('2030-01-01T00:00:00+09:00'))).toBe(true)
+    expect(isPexelsPaused()).toBe(true)
   })
 })

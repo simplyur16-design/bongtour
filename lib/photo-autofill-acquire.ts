@@ -2,11 +2,11 @@ import { isPexelsPaused } from '@/lib/pexels-pause'
 /**
  * 사진 자동 채움·자가 힐·야간 점검이 같이 쓰는 후보 찾기(외부 호출은 주입).
  * 순서(R03-06·R03-17·R03-25·R03-26): 풀 → Pexels → Pixabay → 출처불필요 CC0·PD. Unsplash 는 가져오는 경로 없음(사장님 2026-12-05 13:25). iStock 신규 연동 없음(기존 구매분만). 공공누리 연동 없음. Gemini·AI 금지, 못 찾으면 비움.
- * 호출 규칙: 동시 호출 없음(순차), 호출마다 간격+지터(pause), 읽기 재시도 최대 1회, 외부 장애·한도는 사유만 남기고 다음으로.
+ * 호출 규칙: 동시 호출 없음(순차), 호출마다 간격+지터(pause), 재시도 0(12/11 — 실제 요청은 lib/photo-api-gate.ts 관문), 외부 장애·한도는 사유만 남기고 다음으로.
  * 칸당 확인하는 후보는 AUTOFILL_MAX_CANDIDATES_PER_SLOT(5)개까지 — 넘으면 예외 목록으로.
  * 흑백 사진은 대표·일차 모두 저장 전에 버린다(deps.isMonochrome, 사장님 11/22).
  * REGRESSION-FREEZE[photo-monochrome-all-slots-1122]: 자동 채움 후보는 대표·일차 모두 흑백 판정 후 저장 — manifest
- * REGRESSION-FREEZE[photo-autofill-acquire]: 순차·재시도 1회·후보 5개 상한·생성 금지(못 찾으면 비움) — manifest
+ * REGRESSION-FREEZE[photo-autofill-acquire]: 순차·재시도 0(12/11)·후보 5개 상한·생성 금지(못 찾으면 비움) — manifest
  */
 import {
   AUTOFILL_MAX_CANDIDATES_PER_SLOT,
@@ -373,16 +373,12 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
         lastQuery = query
         await deps.pause()
         let cands: AutofillCandidate[]
+        // REGRESSION-FREEZE[photo-api-gate-1211]: 재시도 0 — 실패하면 그 출처는 _error 로 남기고 다음 검색어로(사장님 12/11 15:00) — manifest
         try {
           cands = await deps.search(tier, query, PER_PAGE)
         } catch {
-          await deps.pause()
-          try {
-            cands = await deps.search(tier, query, PER_PAGE)
-          } catch {
-            limitNotes.add(`${tier}_error`)
-            continue
-          }
+          limitNotes.add(`${tier}_error`)
+          continue
         }
         if (deps.stockStopped(tier)) limitNotes.add(`${tier}_limit`)
         const picked = await consider(cands, tier, query, profile, sight)
@@ -400,13 +396,8 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
         try {
           cands = await deps.searchCc0(query, PER_PAGE)
         } catch {
-          await deps.pause()
-          try {
-            cands = await deps.searchCc0(query, PER_PAGE)
-          } catch {
-            limitNotes.add('cc0_error')
-            continue
-          }
+          limitNotes.add('cc0_error')
+          continue
         }
         cc0Hit = await consider(cands, 'cc0', query, profile, sight)
         if (cc0Hit) break
@@ -419,7 +410,7 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
     // Pexels 멈춤(잔여 0) 중: 풀 → Pixabay → Openverse. iStock·공공누리 연동 없음. AI 없음(R03-07). Unsplash·Wikimedia 검색 호출 없음 — manifest
     const pexelsOff = deps.stockStopped('pexels')
     if (pexelsOff) limitNotes.add('pexels_limit')
-    // 사장님 12/03 19:58: 21일까지 Pixabay 가 유일한 외부 출처. Pexels 일시중지(lib/pexels-pause.ts), Unsplash 삭제, Openverse(cc0) 제외(출처 표기 필요 가능성).
+    // 사장님 2026-12-11 15:00 "Pexels는 계속 꺼 두고": Pexels 영구 끔(lib/pexels-pause.ts, 자동 해제 없음) → 순서는 항상 Pixabay → Openverse(cc0). Unsplash 삭제.
     if (isPexelsPaused()) limitNotes.add('pexels_paused')
     // 사장님 2026-12-05 18:06(R03-28): 남는 칸은 Pixabay·Openverse CC0·PDM(wikimedia 제외)에서 새로 찾는다 — Pexels 일시중지 중에도 cc0 단계를 건너뛰지 않는다(12/03 19:58 'Openverse 제외' 대체)
     const order: Array<'pexels' | 'pixabay' | 'cc0'> = isPexelsPaused()
@@ -450,7 +441,8 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
   // REGRESSION-FREEZE[no-ai-photo-1127] / PHOTO-RULES 5: Gemini·AI 생성 금지. 실사진을 다 돌고도 못 찾으면 빈칸(no_real_photo) — manifest
   if (lastSight && input.kind !== 'cover') limitNotes.add(NO_REAL_PHOTO_NOTE)
 
-  const limit = [...limitNotes].find((n) => n !== 'candidate_cap' && n !== '생성 대상' && n !== NO_REAL_PHOTO_NOTE) ?? null
+  // 'pexels_paused' 는 12/11 부터 항상 붙는 표시(Pexels 영구 끔)라 대표 사유로 고르지 않는다 — 실제 원인(pixabay_limit 등)이 사유가 된다. notes 에는 남긴다.
+  const limit = [...limitNotes].find((n) => n !== 'candidate_cap' && n !== '생성 대상' && n !== NO_REAL_PHOTO_NOTE && n !== 'pexels_paused') ?? null
   const reason = limitNotes.has('생성 대상')
     ? '생성 대상'
     : !anyCandidate

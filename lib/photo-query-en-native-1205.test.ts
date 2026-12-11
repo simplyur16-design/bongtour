@@ -4,6 +4,7 @@
  * - Pixabay·Openverse 로 한글 검색어를 보내지 않는다(옛 한글 폴백 제거).
  * - 영문 명소명 + 확인된 자료(위키데이터 QID)의 현지어 표기만, 현지어는 Pixabay 문서 허용 lang 으로.
  */
+import { testPhotoApiGate } from '@/lib/photo-api-gate-testing'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -154,14 +155,15 @@ describe('photo-query-en-native-1205: 호출 경계', () => {
     }) as unknown as typeof fetch
     const env = { [PIXABAY_API_KEY_ENV]: 'test-key-not-logged' }
     const cachePath = join(process.cwd(), '.vitest-no-such-dir-1205', 'c.json')
-    expect(await searchPixabayCandidates('후쿠오카 타워', 5, { env, fetchImpl, cachePath })).toEqual([])
+    const gate = testPhotoApiGate()
+    expect(await searchPixabayCandidates('후쿠오카 타워', 5, { env, fetchImpl, cachePath, gate })).toEqual([])
     expect(urls).toHaveLength(0)
-    await searchPixabayCandidates('福岡タワー', 5, { env, fetchImpl, cachePath, lang: 'ja' })
+    await searchPixabayCandidates('福岡タワー', 5, { env, fetchImpl, cachePath, lang: 'ja', gate })
     expect(urls).toHaveLength(1)
     expect(new URL(urls[0]!).searchParams.get('lang')).toBe('ja')
-    await searchPixabayCandidates('Fukuoka Tower', 5, { env, fetchImpl, cachePath })
+    await searchPixabayCandidates('Fukuoka Tower', 5, { env, fetchImpl, cachePath, gate })
     expect(new URL(urls[1]!).searchParams.get('lang')).toBeNull()
-    await searchPixabayCandidates('Fukuoka Tower', 5, { env, fetchImpl, cachePath, lang: 'ko' })
+    await searchPixabayCandidates('Fukuoka Tower', 5, { env, fetchImpl, cachePath, lang: 'ko', gate })
     expect(urls).toHaveLength(2) // ko 는 허용 안 함 → 영어 캐시 그대로
   })
   it('Openverse: 한글 검색어는 fetch 하지 않는다', async () => {
@@ -170,7 +172,7 @@ describe('photo-query-en-native-1205: 호출 경계', () => {
       calls += 1
       return new Response(JSON.stringify({ results: [] }), { status: 200 })
     }) as unknown as typeof fetch
-    expect(await searchOpenverseCc0('후쿠오카 타워', 5, fetchImpl)).toEqual([])
+    expect(await searchOpenverseCc0('후쿠오카 타워', 5, fetchImpl, { gate: testPhotoApiGate() })).toEqual([])
     expect(calls).toBe(0)
   })
   it('등록대기 사진 작업에 옛 한글 검색어 폴백이 없다', () => {

@@ -108,7 +108,7 @@ const base = (over: Partial<AcquireInput> = {}): AcquireInput => ({
 
 describe('acquireVerifiedPhoto: 방문지 검증 채택', () => {
   it('통과 후보를 올리고 근거(sight/matched)를 돌려준다', async () => {
-    const { deps } = makeDeps({ results: (tier) => (tier === 'pexels' ? [cand('1')] : []) })
+    const { deps } = makeDeps({ results: (tier) => (tier === 'pixabay' ? [cand('1')] : []) })
     const r = await acquireVerifiedPhoto(base(), deps)
     expect(r.ok).toBe(true)
     if (r.ok) {
@@ -118,13 +118,14 @@ describe('acquireVerifiedPhoto: 방문지 검증 채택', () => {
     }
   })
 
-  it('Pexels → Pixabay 순서, 검색은 순차(동시 호출 없음)·호출 전 pause, Unsplash 호출 없음(R03-26)', async () => {
+  it('Pexels 영구 끔(12/11): 검색은 Pixabay 부터, Pexels·Unsplash 호출 없음, 순차(동시 호출 없음)·호출 전 pause', async () => {
     const { deps, calls, stats } = makeDeps({ results: () => [] })
     const r = await acquireVerifiedPhoto(base(), deps)
     expect(r.ok).toBe(false)
     const searches = calls.filter((c) => c.type === 'search')
-    expect(searches[0]!.tier).toBe('pexels')
-    expect(searches[1]!.tier).toBe('pixabay')
+    expect(searches.length).toBeGreaterThan(0)
+    expect(searches[0]!.tier).toBe('pixabay')
+    expect(searches.every((c) => c.tier !== 'pexels')).toBe(true)
     expect(searches.every((c) => c.tier !== 'unsplash')).toBe(true)
     expect(stats().maxInFlight).toBe(1)
     calls.forEach((c, i) => {
@@ -184,13 +185,18 @@ describe('acquireVerifiedPhoto: 방문지 검증 채택', () => {
     expect(calls.some((c) => c.type === 'generate')).toBe(false)
   })
 
-  it('읽기는 한 번만 재시도하고, 계속 실패하면 그 출처는 _error 로 남긴다', async () => {
-    const { deps, stats } = makeDeps({ results: () => new Error('boom') })
+  // REGRESSION-FREEZE[photo-api-gate-1211]: 재시도 0(사장님 12/11 15:00) — manifest
+  it('읽기 실패는 다시 부르지 않고(재시도 0) 그 출처를 _error 로 남긴다', async () => {
+    const { deps, stats } = makeDeps({ results: () => new Error('boom'), cc0: () => new Error('boom') })
     const r = await acquireVerifiedPhoto(base({ sights: ['Blue Mosque'] }), deps)
     expect(r.ok).toBe(false)
-    // 검색어 1개('Blue Mosque' — 사장님 08:56 도시 덧붙임 금지, place-dict-1128) × 출처 2개(Pexels·Pixabay, R03-26 Unsplash 제외) × (최초 + 재시도 1회)
-    expect(stats().searchCount).toBe(1 * 2 * 2)
-    if (!r.ok) expect(r.exception.detail).toContain('pexels_error')
+    // 검색어 1개('Blue Mosque' — 사장님 08:56 도시 덧붙임 금지, place-dict-1128) × 출처 1개(Pixabay, Pexels 영구 끔·Unsplash 제외) × 1번(재시도 없음)
+    expect(stats().searchCount).toBe(1)
+    if (!r.ok) {
+      expect(r.exception.detail).toContain('pixabay_error')
+      expect(r.exception.detail).toContain('cc0_error')
+      expect(r.exception.detail).not.toContain('pexels_error')
+    }
   })
 
   it('Pixabay 한도(중단)는 그 칸의 예외 사유로 남기고 계속 진행. Unsplash 한도는 자동 경로에서 더 이상 쓰지 않는다(R03-26)', async () => {
@@ -206,7 +212,7 @@ describe('acquireVerifiedPhoto: 방문지 검증 채택', () => {
 
   it('후보는 칸당 5개까지만 검토하고, 못 고치면 candidate_cap 예외', async () => {
     const list = ['1', '2', '3', '4', '5', '6', '7'].map((id) => cand(id))
-    const { deps, calls } = makeDeps({ results: (tier) => (tier === 'pexels' ? list : []), commit: () => ({ ok: true, bytes: 900_000, width: 1800 }) })
+    const { deps, calls } = makeDeps({ results: (tier) => (tier === 'pixabay' ? list : []), commit: () => ({ ok: true, bytes: 900_000, width: 1800 }) })
     const r = await acquireVerifiedPhoto(base(), deps)
     expect(r.ok).toBe(false)
     expect(calls.filter((c) => c.type === 'commit').length).toBe(AUTOFILL_MAX_CANDIDATES_PER_SLOT)
@@ -215,21 +221,21 @@ describe('acquireVerifiedPhoto: 방문지 검증 채택', () => {
 
   it('올린 뒤 저장본이 400,000B 이상이면 채택하지 않고 다음 후보로', async () => {
     const sizes: Record<string, number> = { '1': 450_000, '2': 120_000 }
-    const { deps } = makeDeps({ results: (tier) => (tier === 'pexels' ? [cand('1'), cand('2')] : []), commit: (c) => ({ ok: true, bytes: sizes[c.id]!, width: 1800 }) })
+    const { deps } = makeDeps({ results: (tier) => (tier === 'pixabay' ? [cand('1'), cand('2')] : []), commit: (c) => ({ ok: true, bytes: sizes[c.id]!, width: 1800 }) })
     const r = await acquireVerifiedPhoto(base(), deps)
     expect(r.ok).toBe(true)
     if (r.ok) expect(r.photo.externalId).toBe('2')
   })
 
   it('대표는 저장본 200,000B 미만이어야 한다', async () => {
-    const { deps } = makeDeps({ results: (tier) => (tier === 'pexels' ? [cand('1')] : []), commit: () => ({ ok: true, bytes: 250_000, width: 1800 }) })
+    const { deps } = makeDeps({ results: (tier) => (tier === 'pixabay' ? [cand('1')] : []), commit: () => ({ ok: true, bytes: 250_000, width: 1800 }) })
     const r = await acquireVerifiedPhoto(base({ kind: 'cover', day: null, sights: ['Blue Mosque'] }), deps)
     expect(r.ok).toBe(false)
   })
 
   it('일차 사진은 다른 상품이 쓰는 같은 파일이어도 채택한다', async () => {
     const usage = buildPublicPhotoUsage([{ productId: 'p-public', bgImageUrl: null, schedule: JSON.stringify([{ day: 1, imageUrl: cand('1').url, imageSource: { externalId: '1' } }]) }])
-    const { deps } = makeDeps({ results: (tier) => (tier === 'pexels' ? [cand('1'), cand('2')] : []) })
+    const { deps } = makeDeps({ results: (tier) => (tier === 'pixabay' ? [cand('1'), cand('2')] : []) })
     const r = await acquireVerifiedPhoto(base({ usage }), deps)
     expect(r.ok).toBe(true)
     if (r.ok) expect(r.photo.externalId).toBe('1')
@@ -237,11 +243,11 @@ describe('acquireVerifiedPhoto: 방문지 검증 채택', () => {
 
   it('대표는 다른 상품이 쓰는 사진을 되도록 피하지만, 그 후보뿐이면 채택한다(R03-12)', async () => {
     const usage = buildPublicPhotoUsage([{ productId: 'p-public', bgImageUrl: cand('1').url, bgImageExternalId: '1', bgImageSourceUrl: cand('1').originalLink }])
-    const both = makeDeps({ results: (tier) => (tier === 'pexels' ? [cand('1'), cand('2')] : []) })
+    const both = makeDeps({ results: (tier) => (tier === 'pixabay' ? [cand('1'), cand('2')] : []) })
     const prefer = await acquireVerifiedPhoto(base({ kind: 'cover', day: null, sights: ['Blue Mosque'], usage }), both.deps)
     expect(prefer.ok).toBe(true)
     if (prefer.ok) expect(prefer.photo.externalId).toBe('2')
-    const only = makeDeps({ results: (tier) => (tier === 'pexels' ? [cand('1')] : []) })
+    const only = makeDeps({ results: (tier) => (tier === 'pixabay' ? [cand('1')] : []) })
     const r = await acquireVerifiedPhoto(base({ kind: 'cover', day: null, sights: ['Blue Mosque'], usage }), only.deps)
     expect(r.ok).toBe(true)
     if (r.ok) expect(r.photo.externalId).toBe('1')
@@ -270,7 +276,7 @@ describe('acquireVerifiedPhoto: 방문지 검증 채택', () => {
   it('도시 이름만 맞는 풀 사진과 인물 풀 사진은 버리고 새로 찾는다', async () => {
     const cityOnly = cand('city', { source: 'PhotoPool', url: 'https://cdn.example.com/photo-pool/city.webp', altText: 'Istanbul skyline', originalLink: 'https://www.pexels.com/photo/istanbul-city/', storedBytes: 100_000, width: 1800, height: 1200 })
     const person = cand('person', { source: 'PhotoPool', url: 'https://cdn.example.com/photo-pool/person.webp', altText: 'A woman standing in front of the Blue Mosque in Istanbul', storedBytes: 100_000, width: 1800, height: 1200 })
-    const { deps, stats } = makeDeps({ pool: () => [cityOnly, person], results: (tier) => (tier === 'pexels' ? [cand('2')] : []) })
+    const { deps, stats } = makeDeps({ pool: () => [cityOnly, person], results: (tier) => (tier === 'pixabay' ? [cand('2')] : []) })
     const r = await acquireVerifiedPhoto(base(), deps)
     expect(r.ok).toBe(true)
     if (r.ok) expect(r.photo.externalId).toBe('2')
@@ -278,7 +284,7 @@ describe('acquireVerifiedPhoto: 방문지 검증 채택', () => {
   })
 
   it('같은 상품이 이미 쓴 사진(exclude)은 다시 고르지 않는다', async () => {
-    const { deps } = makeDeps({ results: (tier) => (tier === 'pexels' ? [cand('1'), cand('2')] : []) })
+    const { deps } = makeDeps({ results: (tier) => (tier === 'pixabay' ? [cand('1'), cand('2')] : []) })
     const r = await acquireVerifiedPhoto(base({ exclude: new Set(['id:1']) }), deps)
     expect(r.ok).toBe(true)
     if (r.ok) expect(r.photo.externalId).toBe('2')
@@ -301,7 +307,7 @@ describe('acquireVerifiedPhoto: 방문지 검증 채택', () => {
   })
 
   it('후보가 모두 이름 불일치면 탈락 사유가 예외에 남는다', async () => {
-    const { deps } = makeDeps({ results: (tier) => (tier === 'pexels' ? [cand('1', { altText: 'Plate of food', originalLink: 'https://www.pexels.com/photo/plate-of-food-1/' })] : []) })
+    const { deps } = makeDeps({ results: (tier) => (tier === 'pixabay' ? [cand('1', { altText: 'Plate of food', originalLink: 'https://www.pexels.com/photo/plate-of-food-1/' })] : []) })
     const r = await acquireVerifiedPhoto(base(), deps)
     expect(r.ok).toBe(false)
     if (!r.ok) {

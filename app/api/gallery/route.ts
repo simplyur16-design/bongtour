@@ -1,6 +1,5 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { getPexelsImage } from '@/lib/pexels-service'
 import { getScheduleFromProduct } from '@/lib/schedule-from-product'
 import { getFinalCoverImageUrl } from '@/lib/final-image-selection'
 import { jsonWithLeakGuard } from '@/lib/public-response-guard'
@@ -11,8 +10,10 @@ import { applyLocalDepartureDisplayPrefix, resolveDisplayLocalDepartureTags } fr
 import { resolveGeoConsistentDestinationFields } from '@/lib/public-region-place-label'
 import { detailPlaceGeoFromRow } from '@/lib/product-public-detail/geo-consistent-place-render'
 
-/** 갤러리 한 요청당 Pexels 검색 상한 — 초과 분은 로컬 럭셔리 폴백 URL과 동일 처리(getPexelsImage 실패 경로와 정합) */
-const GALLERY_PEXELS_MAX_FETCHES = 12
+/**
+ * REGRESSION-FREEZE[public-no-external-photo-1211]: 공개 갤러리는 외부 사진 API 를 부르지 않는다(사장님 2026-12-11 15:00
+ * "페이지 열 때는 안 부르게"). 저장된 대표·일정 사진이 없으면 기본 이미지(LUXURY_FALLBACK_IMAGE_URL) — manifest
+ */
 
 const galleryProductDbSelect = {
   id: true,
@@ -114,8 +115,6 @@ export async function GET(request: Request) {
       prisma.product.count({ where: publicWhere }),
     ])
 
-    const defaultKeyword = 'luxury travel panorama'
-
     type GalleryRow = (typeof products)[number]
 
     const intermediates = products.map((p: GalleryRow) => {
@@ -140,26 +139,10 @@ export async function GET(request: Request) {
       }
     })
 
-    const needPexelsIdx = intermediates
-      .map((row, i) => (!row.coverFromAssets ? i : -1))
-      .filter((i): i is number => i >= 0)
-    const pexelsFetchIdx = needPexelsIdx.slice(0, GALLERY_PEXELS_MAX_FETCHES)
-    const pexelsUrls =
-      pexelsFetchIdx.length > 0
-        ? await Promise.all(pexelsFetchIdx.map(() => getPexelsImage(defaultKeyword)))
-        : []
-    const pexelsUrlByRowIndex = new Map<number, string>()
-    pexelsFetchIdx.forEach((idx, j) => {
-      const u = pexelsUrls[j]
-      if (u) pexelsUrlByRowIndex.set(idx, u)
-    })
-
-    const items: GalleryProduct[] = intermediates.map((row, i) => {
+    const items: GalleryProduct[] = intermediates.map((row) => {
       const { p, firstBookable, firstPrice, scheduleImages, duration, coverFromAssets } = row
-      let coverImageUrl = coverFromAssets
-      if (!coverImageUrl) {
-        coverImageUrl = pexelsUrlByRowIndex.get(i) ?? LUXURY_FALLBACK_IMAGE_URL
-      }
+      // 저장 사진이 없으면 기본 이미지 — 요청마다 외부 검색 없음
+      const coverImageUrl = coverFromAssets || LUXURY_FALLBACK_IMAGE_URL
 
       const imageSet =
         p.bgImageUrl && scheduleImages.length > 0

@@ -10,6 +10,7 @@ import {
   loadPixabayQueryCacheFromFile,
   searchPixabayCandidates,
 } from '@/lib/pixabay-service'
+import { testPhotoApiGate } from '@/lib/photo-api-gate-testing'
 
 describe('pixabay query cache and person filter', () => {
   const dirs: string[] = []
@@ -45,12 +46,13 @@ describe('pixabay query cache and person filter', () => {
       )
     }) as typeof fetch
     const env = { [PIXABAY_API_KEY_ENV]: 'test-key-not-logged' }
-    const first = await searchPixabayCandidates('hoi an', 5, { env, fetchImpl, cachePath })
+    const first = await searchPixabayCandidates('hoi an', 5, { env, fetchImpl, cachePath, gate: testPhotoApiGate() })
     expect(first.length).toBeGreaterThan(0)
     expect(calls).toBe(1)
     __resetPixabayCacheForTest()
     expect(loadPixabayQueryCacheFromFile(cachePath)).toBeGreaterThan(0)
-    const second = await searchPixabayCandidates('hoi an', 5, { env, fetchImpl, cachePath })
+    // 새 관문(관문 보관 없음)으로 불러도 파일 보관으로 다시 부르지 않는다
+    const second = await searchPixabayCandidates('hoi an', 5, { env, fetchImpl, cachePath, gate: testPhotoApiGate() })
     expect(second).toHaveLength(first.length)
     expect(calls).toBe(1)
   })

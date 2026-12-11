@@ -95,7 +95,7 @@ describe('풀 원 출처 (pool-origin-source-1127)', () => {
 })
 
 describe('출처 순서·풀 축약 조회 (photo-source-order-1127)', () => {
-  it('풀은 원래 이름과 축약 이름으로 찾고, Pexels → Pixabay → CC0 순, Unsplash·생성은 부르지 않는다(R03-25·R03-26)', async () => {
+  it('풀은 원래 이름과 축약 이름으로 찾고, Pixabay → CC0 순(Pexels 영구 끔 12/11), Unsplash·생성은 부르지 않는다(R03-25·R03-26)', async () => {
     const order: string[] = []
     const deps: AcquireDeps = {
       stockStopped: () => false,
@@ -134,11 +134,12 @@ describe('출처 순서·풀 축약 조회 (photo-source-order-1127)', () => {
     expect(r.ok).toBe(false)
     expect(order.slice(0, 2)).toEqual(['pool:Karnak Temple Luxor Columns', 'pool:Karnak Temple'])
     const idx = (p: string) => order.findIndex((x) => x.startsWith(p))
-    expect(idx('pexels:')).toBeLessThan(idx('pixabay:'))
+    expect(idx('pexels:')).toBe(-1)
+    expect(idx('pool:')).toBeLessThan(idx('pixabay:'))
     expect(idx('pixabay:')).toBeLessThan(idx('cc0:'))
     expect(idx('unsplash:')).toBe(-1)
     expect(order).not.toContain('generate')
-    expect(order).toContain('pexels:Karnak Temple')
+    expect(order).toContain('pixabay:Karnak Temple')
   })
 
   it('풀 채택 결과는 via=pool 로 돌려준다(cityMatch pool 근거)', async () => {

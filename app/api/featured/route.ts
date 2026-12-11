@@ -1,7 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { shouldSkipDbAtBuild } from '@/lib/build-time-db'
 import { parseCounselingNotes } from '@/lib/parsed-product-types'
-import { getPexelsImage } from '@/lib/pexels-service'
 import { LUXURY_FALLBACK_IMAGE_URL } from '@/lib/image-fallback'
 import { getScheduleFromProduct } from '@/lib/schedule-from-product'
 import { getFinalCoverImageUrl } from '@/lib/final-image-selection'
@@ -9,8 +8,13 @@ import { jsonWithLeakGuard } from '@/lib/public-response-guard'
 import { isOnOrAfterPublicBookableMinDate } from '@/lib/public-bookable-date'
 import { publicProductWhereClause } from '@/lib/product-sales-policy'
 
-/** Next 15 GET Route Handler 기본 비캐시 대응 — 메인 위젯·Pexels 폴백 호출 완화 */
+/** Next 15 GET Route Handler 기본 비캐시 대응 — 메인 위젯 DB 조회 완화 */
 export const revalidate = 60
+
+/**
+ * REGRESSION-FREEZE[public-no-external-photo-1211]: 공개 추천 위젯은 외부 사진 API 를 부르지 않는다(사장님 2026-12-11 15:00
+ * "페이지 열 때는 안 부르게"). 저장 사진이 없으면 기본 이미지(LUXURY_FALLBACK_IMAGE_URL) — manifest
+ */
 
 /**
  * GET /api/featured
@@ -48,22 +52,20 @@ export async function GET() {
     })
 
     if (!product) {
-      const defaultCover = await getPexelsImage('tropical beach travel')
       return jsonWithLeakGuard(
         {
           title: null,
           departureDate: null,
           priceKrw: null,
           counselingPoints: null,
-          coverImageUrl: defaultCover,
+          coverImageUrl: LUXURY_FALLBACK_IMAGE_URL,
         },
         'api.featured.empty',
       )
     }
 
     const scheduleRows = getScheduleFromProduct({ schedule: product.schedule })
-    let coverImageUrl: string = getFinalCoverImageUrl({ bgImageUrl: product.bgImageUrl, scheduleDays: scheduleRows }) ?? ''
-    if (!coverImageUrl) coverImageUrl = await getPexelsImage('luxury travel panorama')
+    const coverImageUrl: string = getFinalCoverImageUrl({ bgImageUrl: product.bgImageUrl, scheduleDays: scheduleRows }) || LUXURY_FALLBACK_IMAGE_URL
 
     const firstPrice = product.prices.find((p) => isOnOrAfterPublicBookableMinDate(p.date)) ?? null
     const priceAdult = firstPrice ? (firstPrice as { adult?: number }).adult ?? 0 : 0
@@ -100,25 +102,13 @@ export async function GET() {
         'api.featured.build-skip',
       )
     }
-    try {
-      const defaultCover = await getPexelsImage('tropical beach travel')
-      const fallback = {
-        title: null,
-        departureDate: null,
-        priceKrw: null,
-        counselingPoints: null,
-        coverImageUrl: defaultCover,
-      }
-      return jsonWithLeakGuard(fallback, 'api.featured.fallback')
-    } catch {
-      const fallback = {
-        title: null,
-        departureDate: null,
-        priceKrw: null,
-        counselingPoints: null,
-        coverImageUrl: '',
-      }
-      return jsonWithLeakGuard(fallback, 'api.featured.fallback-minimal')
+    const fallback = {
+      title: null,
+      departureDate: null,
+      priceKrw: null,
+      counselingPoints: null,
+      coverImageUrl: LUXURY_FALLBACK_IMAGE_URL,
     }
+    return jsonWithLeakGuard(fallback, 'api.featured.fallback')
   }
 }

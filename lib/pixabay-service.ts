@@ -8,6 +8,7 @@
  * 키: 환경변수 PIXABAY_API_KEY. 없으면 네트워크 없이 건너뛰고 'pixabay-call' skipped=no_key 한 줄만(프로세스당 1번) 남긴다.
  * 키·응답 본문은 기록하지 않는다.
  * REGRESSION-FREEZE[free-src-1128]: Pixabay 단일 관문(키 없으면 건너뜀·60초 80번·헤더 0 이면 reset 까지 정지·24시간 보관·저장소 업로드) — manifest
+ * REGRESSION-FREEZE[photo-api-gate-1211]: 실제 요청은 공통 관문(photo-api-gate: worker 만·동시 1·5초·시간/하루 상한·14일 보관)만 지난다 — manifest
  */
 import type { AutofillCandidate } from '@/lib/photo-autofill-gate'
 import { photoSubjectIsPerson } from '@/lib/photo-autofill-gate'
@@ -15,6 +16,7 @@ import { sharedPixabayCallGuard, type PixabayCallGuard } from '@/lib/register-ph
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { normalizePixabayLang, queryHasHangul } from '@/lib/photo-query-language-1205'
+import { sharedPhotoApiGate, stripSecretParams, type PhotoApiGate } from '@/lib/photo-api-gate'
 
 export const PIXABAY_API_KEY_ENV = 'PIXABAY_API_KEY'
 export const PIXABAY_API = 'https://pixabay.com/api/'
@@ -149,7 +151,7 @@ export function pixabayHitsToCandidates(data: unknown): AutofillCandidate[] {
 export async function searchPixabayCandidates(
   query: string,
   perPage: number,
-  deps: { env?: Record<string, string | undefined>; fetchImpl?: typeof fetch; guard?: PixabayCallGuard; now?: () => number; cachePath?: string; lang?: string | null } = {},
+  deps: { env?: Record<string, string | undefined>; fetchImpl?: typeof fetch; guard?: PixabayCallGuard; now?: () => number; cachePath?: string; lang?: string | null; gate?: PhotoApiGate } = {},
 ): Promise<AutofillCandidate[]> {
   // REGRESSION-FREEZE[photo-query-en-native-1205]: 한글이 섞인 검색어는 Pixabay 로 보내지 않는다(사장님 12/05 13:45 '한글로 하면 받을 수 있는 것 없다') — manifest
   if (queryHasHangul(query)) {
@@ -184,8 +186,9 @@ export async function searchPixabayCandidates(
   const pending = inflight().get(ck)
   if (pending) return pending
   const guard = deps.guard ?? sharedPixabayCallGuard()
+  const gate = deps.gate ?? sharedPhotoApiGate()
+  if (gate.blockedReason('pixabay')) return []
   if (!guard.tryAcquire()) return []
-  const f = deps.fetchImpl ?? fetch
   const run = (async () => {
     const u = new URL(PIXABAY_API)
     u.searchParams.set('key', key)
@@ -198,19 +201,20 @@ export async function searchPixabayCandidates(
     u.searchParams.set('per_page', String(take))
     let status: number | null = null
     try {
-      const res = await f(u.toString(), { signal: AbortSignal.timeout(20000) })
+      // 공통 관문: worker 만·동시 1·5초 간격·403/429/시간초과 즉시 멈춤·재시도 0·시간/하루 상한·빈 결과까지 14일 보관
+      const res = await gate.fetchJson('pixabay', { url: u.toString(), cacheKey: stripSecretParams(u.toString()), label: q, transport: deps.fetchImpl })
       status = res.status
       const remaining = Number(res.headers?.get?.('x-ratelimit-remaining') ?? NaN)
       const resetSec = Number(res.headers?.get?.('x-ratelimit-reset') ?? NaN)
       guard.onQuotaHeaders(Number.isFinite(remaining) ? remaining : null, Number.isFinite(resetSec) ? resetSec : null)
       if (!res.ok) {
-        guard.onStatus(res.status)
-        console.log(JSON.stringify({ kind: 'pixabay-call', status, remaining: Number.isFinite(remaining) ? remaining : null }))
+        if (res.status != null) guard.onStatus(res.status)
+        console.log(JSON.stringify({ kind: 'pixabay-call', status, remaining: Number.isFinite(remaining) ? remaining : null, ...(res.reason !== 'http' ? { gate: res.reason } : {}) }))
         return []
       }
-      const rows = filterPixabayCandidatesForRegister(pixabayHitsToCandidates(await res.json()))
+      const rows = filterPixabayCandidatesForRegister(pixabayHitsToCandidates(res.body))
       // 키·요청 URL·응답 본문은 기록하지 않는다.
-      console.log(JSON.stringify({ kind: 'pixabay-call', status, remaining: Number.isFinite(remaining) ? remaining : null, hits: rows.length }))
+      console.log(JSON.stringify({ kind: 'pixabay-call', status, remaining: Number.isFinite(remaining) ? remaining : null, hits: rows.length, cached: res.cached }))
       if (cache().size >= CACHE_MAX) cache().clear()
       cache().set(ck, { at: now(), rows })
       try {
@@ -230,9 +234,15 @@ export async function searchPixabayCandidates(
   return run
 }
 
-export function isPixabayStopped(env: Record<string, string | undefined> = process.env, guard: PixabayCallGuard = sharedPixabayCallGuard()): 'pixabay_no_key' | 'pixabay_limit' | null {
+export function isPixabayStopped(
+  env: Record<string, string | undefined> = process.env,
+  guard: PixabayCallGuard = sharedPixabayCallGuard(),
+  gate: PhotoApiGate = sharedPhotoApiGate(),
+): 'pixabay_no_key' | 'pixabay_limit' | null {
   if (!getPixabayKey(env)) return 'pixabay_no_key'
   if (guard.isStopped() || guard.remaining() <= 0) return 'pixabay_limit'
+  // 공통 관문이 막힌 상태(web 프로세스·멈춤·시간/하루 상한)도 한도와 같이 다룬다 — 칸마다 다시 부르지 않게
+  if (gate.blockedReason('pixabay')) return 'pixabay_limit'
   return null
 }
 
