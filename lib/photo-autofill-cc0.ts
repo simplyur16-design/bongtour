@@ -1,9 +1,10 @@
 /**
  * 표기 의무가 없는 사진만 (Wikimedia Commons 공개 API, 키 없음).
  * 허용: CC0·퍼블릭 도메인. CC BY 등 표기 필요 라이선스는 버린다.
- * 이 모듈의 간격은 호출부(photo-autofill-acquire)가 둔다. 여기 상수는 이 출처만 쓴다.
+ * 실제 요청은 공통 관문(lib/photo-api-gate.ts)만 지난다(12/11). 여기 상수는 이 출처만 쓴다.
  */
 import type { AutofillCandidate } from '@/lib/photo-autofill-gate'
+import { sharedPhotoApiGate, stripSecretParams, type PhotoApiGate } from '@/lib/photo-api-gate'
 
 export const COMMONS_API = 'https://commons.wikimedia.org/w/api.php'
 export const COMMONS_USER_AGENT = 'BongTourPhotoAutofill/1.0 (https://bongtour.com)'
@@ -74,9 +75,12 @@ export async function searchWikimediaCc0(
   query: string,
   perPage: number,
   fetchImpl: typeof fetch = fetch,
+  deps: { gate?: PhotoApiGate } = {},
 ): Promise<AutofillCandidate[]> {
   const q = query.trim()
   if (!q) return []
+  const gate = deps.gate ?? sharedPhotoApiGate()
+  if (gate.blockedReason('wikimedia')) return []
   const u = new URL(COMMONS_API)
   u.searchParams.set('action', 'query')
   u.searchParams.set('format', 'json')
@@ -86,10 +90,15 @@ export async function searchWikimediaCc0(
   u.searchParams.set('gsrlimit', String(Math.max(1, Math.min(15, perPage))))
   u.searchParams.set('prop', 'imageinfo')
   u.searchParams.set('iiprop', 'url|size|mime|extmetadata')
-  const res = await fetchImpl(u.toString(), {
-    headers: { 'User-Agent': COMMONS_USER_AGENT, Accept: 'application/json' },
-    signal: AbortSignal.timeout(20000),
+  // REGRESSION-FREEZE[photo-api-gate-1211]: Wikimedia 검색도 공통 관문만(worker 만·동시 1·5초·상한·14일 보관·재시도 0) — manifest
+  const res = await gate.fetchJson('wikimedia', {
+    url: u.toString(),
+    init: { headers: { 'User-Agent': COMMONS_USER_AGENT, Accept: 'application/json' } },
+    cacheKey: stripSecretParams(u.toString()),
+    label: q,
+    transport: fetchImpl,
   })
+  if (!res.ok && res.reason !== 'http') return []
   if (!res.ok) throw new Error(`commons_http_${res.status}`)
-  return commonsPagesToCandidates(await res.json())
+  return commonsPagesToCandidates(res.body)
 }

@@ -1,12 +1,12 @@
 /**
- * Pexels 호출 일시 중지 (사장님 12/03 19:53 — API 한도 소진, 21일까지 호출 금지).
- * 코드 상수라 Railway 변수·크론을 건드리지 않고 배포만으로 모든 Pexels API 호출이 멈춘다.
- * 12/21 00:00 KST 이후 자동 해제. 해제 전에 키·호출 경로를 다시 점검할 것.
+ * Pexels 영구 끔 (사장님 2026-12-11 15:00 원문 "Pexels는 계속 꺼 두고, ...").
+ * 12/03 19:53 의 '12/21 까지 일시 중지'를 대신한다 — 자동 해제 날짜 없음. 시계·환경(VITEST 포함)과 무관하게 항상 꺼짐.
+ * 코드 상수라 Railway 변수·크론을 건드리지 않는다. 다시 켜려면 사장님 지시로 코드를 바꿔야 한다.
+ * REGRESSION-FREEZE[pexels-off-1211]: 항상 true, 자동 해제 없음 — manifest
  */
-export const PEXELS_PAUSED_UNTIL_MS = Date.parse('2026-12-21T00:00:00+09:00')
+export const PEXELS_DISABLED = true as const
 
-export function isPexelsPaused(now?: number): boolean {
-  // 기존 단위 테스트(가짜 시계·가짜 fetch)는 운영 중지와 무관 — 시각을 직접 넘길 때만 중지 판정
-  if (now === undefined && process.env.VITEST) return false
-  return (now ?? Date.now()) < PEXELS_PAUSED_UNTIL_MS
+/** 예전 이름 유지(호출부 호환). 인자(시각)는 무시한다 — 항상 꺼짐. */
+export function isPexelsPaused(_now?: number): boolean {
+  return PEXELS_DISABLED
 }

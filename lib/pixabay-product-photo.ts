@@ -9,6 +9,7 @@
  *  6) 통과한 것 중 인기순(likes·downloads).
  * Pixabay 쪽 사진 ID·페이지 주소는 내부 기록용(PhotoSourceRecord)만 — 화면 표시 없음.
  */
+import { sharedPhotoApiGate, stripSecretParams, type PhotoApiGate } from '@/lib/photo-api-gate'
 
 export type ProductPlace = {
   /** 한글 도시·지역 (예: 오키나와) */
@@ -264,7 +265,7 @@ function st() { return (state.__btPbProd ??= { nextAt: 0, stoppedUntil: 0 }) }
 
 export async function searchPixabayRaw(
   query: string,
-  deps: { key?: string | null; cache?: PixabaySearchCache; fetchImpl?: typeof fetch; now?: () => number; sleep?: (ms: number) => Promise<void> } = {},
+  deps: { key?: string | null; cache?: PixabaySearchCache; fetchImpl?: typeof fetch; now?: () => number; sleep?: (ms: number) => Promise<void>; gate?: PhotoApiGate } = {},
 ): Promise<PixabayRawHit[]> {
   const key = (deps.key ?? process.env.PIXABAY_API_KEY ?? '').trim()
   if (!key) return []
@@ -277,6 +278,8 @@ export async function searchPixabayRaw(
   if (hit) return hit
   const s = st()
   if (now() < s.stoppedUntil) return []
+  const gate = deps.gate ?? sharedPhotoApiGate()
+  if (gate.blockedReason('pixabay')) return []
   const wait = Math.max(0, s.nextAt - now())
   s.nextAt = Math.max(now(), s.nextAt) + PIXABAY_MIN_INTERVAL_MS
   if (wait > 0) await (deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))))(wait)
@@ -291,7 +294,12 @@ export async function searchPixabayRaw(
   u.searchParams.set('min_width', String(MIN_STORED_WIDTH))
   u.searchParams.set('per_page', '30')
   try {
-    const res = await (deps.fetchImpl ?? fetch)(u.toString(), { signal: AbortSignal.timeout(20000) })
+    // REGRESSION-FREEZE[photo-api-gate-1211]: 실제 요청은 공통 관문만(worker 만·동시 1·5초·상한·14일 보관·재시도 0) — manifest
+    const res = await gate.fetchJson('pixabay', { url: u.toString(), cacheKey: stripSecretParams(u.toString()), label: q, transport: deps.fetchImpl })
+    if (!res.ok && res.reason !== 'http') {
+      console.log(JSON.stringify({ kind: 'pixabay-product-call', gate: res.reason }))
+      return []
+    }
     const remaining = Number(res.headers?.get?.('x-ratelimit-remaining') ?? NaN)
     const reset = Number(res.headers?.get?.('x-ratelimit-reset') ?? NaN)
     if (res.status === 429) {
@@ -303,7 +311,7 @@ export async function searchPixabayRaw(
     }
     if (Number.isFinite(remaining) && remaining <= 0) s.stoppedUntil = Math.max(s.stoppedUntil, now() + (Number.isFinite(reset) && reset > 0 ? reset : 60) * 1000)
     if (!res.ok) { console.log(JSON.stringify({ kind: 'pixabay-product-call', status: res.status })); return [] }
-    const hits = ((await res.json()) as { hits?: PixabayRawHit[] }).hits ?? []
+    const hits = (res.body as { hits?: PixabayRawHit[] }).hits ?? []
     console.log(JSON.stringify({ kind: 'pixabay-product-call', status: 200, hits: hits.length, remaining: Number.isFinite(remaining) ? remaining : null }))
     await cache.set(ck, hits, now())
     return hits

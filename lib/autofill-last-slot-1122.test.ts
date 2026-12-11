@@ -33,7 +33,7 @@ function deps(storedUrlOf: (c: AutofillCandidate) => string): { deps: AcquireDep
     deps: {
       stockStopped: () => false,
       pause: async () => {},
-      search: async (tier) => (tier === 'pexels' ? [cand('25583865'), cand('11111111')] : []),
+      search: async (tier) => (tier === 'pixabay' ? [cand('25583865'), cand('11111111')] : []),
       commit: async (c) => {
         commits.push(c.id)
         return { ok: true, url: storedUrlOf(c), bytes: 150_000, width: 1800, source: 'Pexels', photographer: 'Jane Doe', originalLink: c.originalLink ?? '', externalId: c.id }

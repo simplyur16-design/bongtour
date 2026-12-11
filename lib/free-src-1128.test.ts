@@ -15,6 +15,7 @@ import { __resetPixabayCacheForTest, isPixabayStopped, pixabayHitsToCandidates, 
 import { __resetOpenverseForTest, isOpenverseStopped, openverseRowsToCandidates, searchOpenverseCc0 } from '@/lib/photo-autofill-openverse'
 import { evaluateImageCandidatePolicy, resolveImageSourceTier } from '@/lib/product-image-source-policy'
 import { poolRowOriginSource } from '@/lib/photo-autofill-live-deps'
+import { testPhotoApiGate } from '@/lib/photo-api-gate-testing'
 
 const fakeClock = () => {
   const c = { t: 1_000_000, now: () => c.t, sleep: async () => {} }
@@ -98,10 +99,11 @@ describe('free-src-1128 source order', () => {
     expect(r.ok).toBe(true)
     if (r.ok) expect(r.photo.source).toBe('CC0')
   })
-  it('Pexels 살아 있으면 풀 다음 Pexels → Pixabay → CC0 이고 Unsplash 는 부르지 않는다(R03-26)', async () => {
+  it('Pexels 가드가 멀쩡해도(12/11 영구 끔) 풀 다음 Pixabay → CC0 이고 Pexels·Unsplash 는 부르지 않는다(R03-26)', async () => {
     const { d, order } = deps({ pexelsStopped: false, results: () => [] })
     await acquireVerifiedPhoto(input(), d)
-    expect(order.indexOf('pexels')).toBeLessThan(order.indexOf('pixabay'))
+    expect(order).not.toContain('pexels')
+    expect(order.indexOf('pixabay')).toBeGreaterThanOrEqual(0)
     expect(order.indexOf('pixabay')).toBeLessThan(order.indexOf('cc0'))
     expect(order).not.toContain('unsplash')
   })
@@ -147,20 +149,21 @@ describe('free-src-1128 guards', () => {
     const guard = new PixabayCallGuard(clock)
     const env = { PIXABAY_API_KEY: 'test-only' }
     const cachePath = join(mkdtempSync(join(tmpdir(), 'pb-1128-')), 'cache.json')
+    const gate = testPhotoApiGate({ now: clock.now })
     const ok = vi.fn(async () => res({ hits: [] }, 200, { 'x-ratelimit-remaining': '50', 'x-ratelimit-reset': '30' })) as unknown as typeof fetch
-    await searchPixabayCandidates('Blue Mosque', 20, { env, fetchImpl: ok, guard, now: clock.now, cachePath })
-    await searchPixabayCandidates('Blue Mosque', 20, { env, fetchImpl: ok, guard, now: clock.now, cachePath })
+    await searchPixabayCandidates('Blue Mosque', 20, { env, fetchImpl: ok, guard, now: clock.now, cachePath, gate })
+    await searchPixabayCandidates('Blue Mosque', 20, { env, fetchImpl: ok, guard, now: clock.now, cachePath, gate })
     expect((ok as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(1)
     const url = String((ok as unknown as { mock: { calls: unknown[][] } }).mock.calls[0]![0])
     expect(url).toContain('image_type=photo')
     expect(log.mock.calls.map((c) => String(c[0])).join('\n')).not.toContain('test-only')
 
-    for (let i = 0; i < 90; i++) await searchPixabayCandidates(`q${i}`, 20, { env, fetchImpl: ok, guard, now: clock.now, cachePath })
+    for (let i = 0; i < 90; i++) await searchPixabayCandidates(`q${i}`, 20, { env, fetchImpl: ok, guard, now: clock.now, cachePath, gate })
     expect((ok as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(80)
 
     const g2 = new PixabayCallGuard(clock)
     const zero = vi.fn(async () => res({ hits: [] }, 200, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '40' })) as unknown as typeof fetch
-    await searchPixabayCandidates('Hagia Sophia', 20, { env, fetchImpl: zero, guard: g2, now: clock.now, cachePath })
+    await searchPixabayCandidates('Hagia Sophia', 20, { env, fetchImpl: zero, guard: g2, now: clock.now, cachePath, gate })
     expect(g2.isStopped()).toBe(true)
     clock.t += 41_000
     expect(g2.isStopped()).toBe(false)
@@ -170,9 +173,10 @@ describe('free-src-1128 guards', () => {
     const zero = vi.fn(async () =>
       res({ results: [] }, 200, { 'x-ratelimit-available-anon_burst': '0', 'x-ratelimit-available-anon_sustained': '500' }),
     ) as unknown as typeof fetch
-    await searchOpenverseCc0('Blue Mosque', 10, zero, { env: {} })
+    const ovGate = testPhotoApiGate()
+    await searchOpenverseCc0('Blue Mosque', 10, zero, { env: {}, gate: ovGate })
     expect(isOpenverseStopped()).toBe(true)
-    expect(await searchOpenverseCc0('Hagia Sophia', 10, zero, { env: {} })).toEqual([])
+    expect(await searchOpenverseCc0('Hagia Sophia', 10, zero, { env: {}, gate: ovGate })).toEqual([])
     expect((zero as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(1)
 
     __resetOpenverseForTest()
@@ -182,7 +186,7 @@ describe('free-src-1128 guards', () => {
       if (url.includes('auth_tokens/token')) return res({ access_token: 'tok-test', expires_in: 3600 })
       return res({ results: [] })
     }) as unknown as typeof fetch
-    await searchOpenverseCc0('Blue Mosque', 10, withTok, { env: { OPENVERSE_CLIENT_ID: 'id', OPENVERSE_CLIENT_SECRET: 'sec' } })
+    await searchOpenverseCc0('Blue Mosque', 10, withTok, { env: { OPENVERSE_CLIENT_ID: 'id', OPENVERSE_CLIENT_SECRET: 'sec' }, gate: testPhotoApiGate() })
     const search = calls.find((c) => c.url.includes('/v1/images/'))!
     expect((search.init?.headers as Record<string, string>).Authorization).toBe('Bearer tok-test')
   })

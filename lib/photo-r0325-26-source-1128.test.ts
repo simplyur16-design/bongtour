@@ -4,6 +4,7 @@
  * 자동 경로에서 Unsplash·Wikimedia 검색 호출 없음. Openverse 는 excluded_source=wikimedia + 응답 재필터.
  * 새 저장 후보만 거부. 기존 칸 정책 재판정(틀린 칸)으로 바꾸지 않음 — manifest
  */
+import { testPhotoApiGate } from '@/lib/photo-api-gate-testing'
 import { describe, expect, it, vi } from 'vitest'
 import { acquireVerifiedPhoto, type AcquireDeps, type AcquireInput } from '@/lib/photo-autofill-acquire'
 import { buildPublicPhotoUsage, evaluateAutofillCandidate, type AutofillCandidate } from '@/lib/photo-autofill-gate'
@@ -72,7 +73,7 @@ describe('r03-25-26 Openverse excluded_source + response refilter', () => {
       expect(String(url)).toContain('license=cc0%2Cpdm')
       return new Response(JSON.stringify({ results: [] }), { status: 200, headers: { 'content-type': 'application/json' } })
     }) as unknown as typeof fetch
-    await searchOpenverseCc0('Blue Mosque', 15, fetchImpl)
+    await searchOpenverseCc0('Blue Mosque', 15, fetchImpl, { gate: testPhotoApiGate() })
     expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
   it('응답 source·provider·url·foreign_landing_url 이 wikimedia/wikipedia 이면 버린다', () => {
@@ -95,7 +96,7 @@ describe('r03-25-26 Openverse excluded_source + response refilter', () => {
       urls.push(String(url))
       return new Response(JSON.stringify({ results: [] }), { status: 200, headers: { 'content-type': 'application/json' } })
     }) as unknown as typeof fetch
-    await searchNoAttributionCc0('Blue Mosque', 15, fetchImpl)
+    await searchNoAttributionCc0('Blue Mosque', 15, fetchImpl, { gate: testPhotoApiGate() })
     expect(urls.length).toBe(1)
     expect(urls[0]).toContain('api.openverse.org')
     expect(urls.some((u) => /(?:commons\.|upload\.)?wikimedia\.org|wikipedia\.org/i.test(new URL(u).host))).toBe(false)

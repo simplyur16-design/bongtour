@@ -34,7 +34,7 @@ function deps(mono: Set<string>, commits: string[]): AcquireDeps {
   return {
     stockStopped: () => false,
     pause: async () => {},
-    search: async (tier) => (tier === 'pexels' ? [cand('1'), cand('2')] : []),
+    search: async (tier) => (tier === 'pixabay' ? [cand('1'), cand('2')] : []),
     isMonochrome: async (c) => mono.has(c.id),
     commit: async (c) => {
       commits.push(c.id)
