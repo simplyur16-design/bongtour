@@ -531,5 +531,19 @@
     "title": "找不到页面",
     "body": "应用中没有此页面。返回首页浏览韩国套餐。",
     "cta": "返回首页"
+  },
+  "helper": {
+    "entryA11y": "打开 Simplyur 小助手",
+    "stuckTitle": "遇到问题了?",
+    "stuckBody": "安装、上网、退款等问题,都可以问小助手。",
+    "stuckCta": "问问小助手",
+    "subtitle": "根据 eSIM 常见问题为你解答",
+    "inputPlaceholder": "输入你的问题",
+    "send": "发送",
+    "thinking": "正在查找…",
+    "related": "相关解答",
+    "back": "返回",
+    "aiNote": "根据常见问题整理的回答",
+    "tooLong": "请控制在 300 字以内。"
   }
 }

@@ -21,10 +21,13 @@ import { useI18n } from '@/src/i18n/I18nContext';
 
 type TabKey = 'precheck' | 'iphone' | 'android';
 
+const HELPER_FACE = require('../../assets/images/helper/ur-helper-hello.png');
+
 /**
  * design_handoff_guide — Install guide (Expo iOS + Android)
  * REGRESSION-FREEZE[simplyur-inapp-surface-no-external-window]: no system browser — manifest
  * REGRESSION-FREEZE[simplyur-native-no-website-chrome]: devices native screen — manifest
+ * REGRESSION-FREEZE[simplyur-esim-helper-bot-1211]: helper entry (top-right + stuck card) — manifest
  */
 export default function GuideScreen() {
   const { locale, t } = useI18n();
@@ -43,6 +46,10 @@ export default function GuideScreen() {
 
   function openDevices() {
     router.push('/devices');
+  }
+
+  function openHelper() {
+    router.push('/helper');
   }
 
   function toggleFaq(index: number) {
@@ -71,6 +78,14 @@ export default function GuideScreen() {
       }}>
       <View style={styles.header}>
         <Text style={styles.title}>{guide.title}</Text>
+        <Pressable
+          onPress={openHelper}
+          hitSlop={8}
+          style={styles.helperBtn}
+          accessibilityRole="button"
+          accessibilityLabel={t('helper.entryA11y')}>
+          <Image source={HELPER_FACE} style={styles.helperBtnFace} accessible={false} />
+        </Pressable>
       </View>
 
       {/* 1.0.2 mockup 05: ink card — the 1-tap install lives on each eSIM in My eSIM (real order data). */}
@@ -111,6 +126,15 @@ export default function GuideScreen() {
               <StepCard key={step.title} step={step} n={i + 1} label={t('guideHero.step')} />
             ))}
       </View>
+
+      <Pressable onPress={openHelper} style={styles.stuck} accessibilityRole="button">
+        <Image source={HELPER_FACE} style={styles.stuckFace} accessible={false} />
+        <View style={styles.stuckText}>
+          <Text style={styles.stuckTitle}>{t('helper.stuckTitle')}</Text>
+          <Text style={styles.stuckBody}>{t('helper.stuckBody')}</Text>
+          <Text style={styles.stuckCta}>{t('helper.stuckCta')} →</Text>
+        </View>
+      </Pressable>
 
       <Text style={styles.support}>{guide.supportHint}</Text>
 
@@ -209,8 +233,34 @@ function StepCard({ step, n, label }: { step: SimplyurGuideStepCard; n: number; 
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { minHeight: 44, justifyContent: 'center' },
-  title: { fontSize: 24, ...fp('700'), color: D.navy, letterSpacing: -0.3 },
+  header: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  helperBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: SY.primaryTint,
+    borderWidth: 1,
+    borderColor: SY.primaryTintBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  helperBtnFace: { width: 34, height: 34 },
+  stuck: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: SY.primaryTint,
+    borderWidth: 1,
+    borderColor: SY.primaryTintBorder,
+    borderRadius: D.cardRadius,
+    padding: D.cardPadding,
+  },
+  stuckFace: { width: 56, height: 56 },
+  stuckText: { flex: 1, gap: 3 },
+  stuckTitle: { fontSize: 15, ...fp('700'), color: D.navy },
+  stuckBody: { fontSize: 13, lineHeight: 18, ...fp('400'), color: D.muted },
+  stuckCta: { fontSize: 13.5, ...fp('700'), color: SY.primary, paddingTop: 2 },
+  title: { flex: 1, fontSize: 24, ...fp('700'), color: D.navy, letterSpacing: -0.3 },
   intro: { fontSize: 13.5, lineHeight: 20, ...fp('400'), color: D.muted },
   support: { fontSize: 12.5, lineHeight: 18, ...fp('400'), color: D.faint, textAlign: 'center' },
   hero: { backgroundColor: SY.ink, borderRadius: SY_RADIUS.hero, padding: 20, gap: 14 },

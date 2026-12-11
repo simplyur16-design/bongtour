@@ -3,8 +3,15 @@ import { SIMPLYUR_PALETTE } from './palette';
 /** Sync with BONGTOUR/lib/simplyur/constants.ts — foreign visitors to Korea only */
 export const SIMPLYUR_AUDIENCE = 'foreign-visitors-korea-esim' as const;
 
-export const SIMPLYUR_LOCALES = ['en', 'ja', 'zh', 'zh-TW', 'vi'] as const;
+export const SIMPLYUR_LOCALES = ['en', 'ja', 'zh', 'zh-TW', 'vi', 'fr', 'es'] as const;
 export type SimplyurLocale = (typeof SIMPLYUR_LOCALES)[number];
+
+/** Locales the bongtour.com server/web pages know. App-only UI locales (fr, es — owner 2026-12-11) use English content from the server. */
+export type SimplyurServerLocale = 'en' | 'ja' | 'zh' | 'zh-TW' | 'vi';
+
+export function toServerLocale(locale: SimplyurLocale): SimplyurServerLocale {
+  return locale === 'fr' || locale === 'es' ? 'en' : locale;
+}
 
 export const DEFAULT_LOCALE: SimplyurLocale = 'en';
 export const DEFAULT_COUNTRY = 'kr' as const;
@@ -28,6 +35,8 @@ export const LOCALE_LABELS: Record<SimplyurLocale, string> = {
   zh: '简体中文',
   'zh-TW': '繁體中文',
   vi: 'Tiếng Việt',
+  fr: 'Français',
+  es: 'Español',
 };
 
 /** Compact home/header chip — full label stays in the language modal. */
@@ -37,6 +46,8 @@ export const LOCALE_SHORT_LABELS: Record<SimplyurLocale, string> = {
   zh: '简',
   'zh-TW': '繁',
   vi: 'VI',
+  fr: 'FR',
+  es: 'ES',
 };
 
 export const BRAND = {
