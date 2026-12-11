@@ -1,7 +1,8 @@
 /**
  * 상품 상세 「비슷한 일정 상품」.
- * 도시·박일 매칭과 주간 출발은 비슷한 일정 비교(PR141)·항공사 표시(PR142)와 같은 함수를 쓴다.
- * 같은 기간이 적으면 여행 일수 ±1일만 넓힌다.
+ * 주간 출발은 비슷한 일정 비교(PR141)·항공사 표시(PR142)와 같은 함수를 쓴다.
+ * 묶음 기준(2026-12-11 사장님 승인): 같은 유형·같은 박일(하루 차이 넓히기 없음)·같은 출발공항·
+ * 일차별 머무는 도시 순서 대부분 같음 — lib/similar-itinerary-group-criteria.ts
  */
 import { prisma } from '@/lib/prisma'
 import {
@@ -10,10 +11,17 @@ import {
   type DeriveTripNightsDaysInput,
 } from '@/lib/derive-trip-nights-days'
 import {
-  comparePlaceClustersMatch,
   comparePlaceDbSearchTerms,
   resolveComparePlaceCluster,
 } from '@/lib/similar-itinerary-compare-cluster'
+import {
+  deriveStayCitySequence,
+  parseStayScheduleRows,
+  sameSimilarGroup,
+  similarGroupDepartureAirport,
+  similarGroupKind,
+  type SimilarGroupFacts,
+} from '@/lib/similar-itinerary-group-criteria'
 import {
   productMatchesSimilarItineraryCompareKind,
   prismaWhereForSimilarItineraryCompareKind,
@@ -30,7 +38,7 @@ import {
   formatCompareWeekPriceLabel,
   listCompareWeekOptions,
   pickCompareWeekDeparture,
-  resolveSelectedCompareWeek,
+  resolveSimilarGroupDefaultWeek,
   toCompareWeekRows,
 } from '@/lib/similar-itinerary-compare-week'
 import { resolveCompareAirlineLabel } from '@/lib/dev-similar-itinerary-compare'
@@ -55,7 +63,6 @@ import { formatOriginSourceForDisplay } from '@/lib/supplier-origin'
 import { publicProductPath } from '@/lib/product-public-path'
 import { normalizeSupplierRegisterListingTitle } from '@/lib/supplier-product-title-display'
 
-export const SIMILAR_DETAIL_EXACT_MIN = 4
 export const SIMILAR_DETAIL_CARD_CAP = 12
 
 export type SimilarTripRelation = 'exact' | 'near' | 'far'
@@ -137,6 +144,8 @@ const shelfSelect = {
   includedText: true,
   excludedText: true,
   rawMeta: true,
+  localDepartureTag: true,
+  departureAirportLabel: true,
   prices: {
     select: { id: true, date: true, adult: true },
     take: 20,
@@ -152,6 +161,7 @@ const shelfSelect = {
       seatsStatusRaw: true,
       seatCount: true,
       isBookable: true,
+      outboundDepartureAirport: true,
     },
     orderBy: { departureDate: 'asc' as const },
     take: 160,
@@ -159,6 +169,7 @@ const shelfSelect = {
   itineraryDays: {
     select: {
       day: true,
+      city: true,
       hotelText: true,
       mealSummaryText: true,
       meals: true,
@@ -185,7 +196,14 @@ const shelfLightSelect = {
   listingKind: true,
   productType: true,
   originSource: true,
-  itineraryDays: { select: { day: true }, orderBy: { day: 'asc' as const }, take: 10 },
+  localDepartureTag: true,
+  departureAirportLabel: true,
+  departures: {
+    select: { outboundDepartureAirport: true },
+    where: { outboundDepartureAirport: { not: null } },
+    take: 30,
+  },
+  itineraryDays: { select: { day: true, city: true }, orderBy: { day: 'asc' as const }, take: 10 },
 } as const
 
 type ShelfRow = {
@@ -217,6 +235,8 @@ type ShelfRow = {
   includedText: string | null
   excludedText: string | null
   rawMeta: string | null
+  localDepartureTag: string[] | null
+  departureAirportLabel: string | null
   prices: Array<{ id: string; date: Date | string; adult: number | null }>
   departures: Array<{
     id: string
@@ -227,9 +247,11 @@ type ShelfRow = {
     seatsStatusRaw: string | null
     seatCount: number | null
     isBookable: boolean | null
+    outboundDepartureAirport?: string | null
   }>
   itineraryDays: Array<{
     day: number
+    city?: string | null
     hotelText: string | null
     mealSummaryText: string | null
     meals: string | null
@@ -257,14 +279,65 @@ export function similarTripLengthRelation(
   return 'near'
 }
 
-export function selectSimilarDetailPeers<T extends { relation: SimilarTripRelation }>(
+/**
+ * 기준 상품과 한 묶음인 후보만 남긴다 — 하루 차이 넓히기 없음(2026-12-11 사장님 승인 묶음 기준).
+ * REGRESSION-FREEZE[similar-group-criteria-1211]: 상세 하단은 sameSimilarGroup 만으로 고르고 ±1일로 넓히지 않는다 — manifest
+ */
+export function selectSimilarGroupPeers<T extends { facts: SimilarGroupFacts }>(
+  anchor: SimilarGroupFacts,
   peers: readonly T[],
-  minExact = SIMILAR_DETAIL_EXACT_MIN,
-): { items: T[]; widened: boolean } {
-  const exact = peers.filter((p) => p.relation === 'exact')
-  if (exact.length >= minExact) return { items: exact, widened: false }
-  const near = peers.filter((p) => p.relation === 'near')
-  return { items: [...exact, ...near], widened: near.length > 0 }
+): T[] {
+  return peers.filter((p) => sameSimilarGroup(anchor, p.facts))
+}
+
+type ShelfLightRow = {
+  id: string
+  slug: string | null
+  originCode: string
+  title: string
+  duration: string | null
+  tripNights: number | null
+  tripDays: number | null
+  primaryDestination: string | null
+  destination: string | null
+  listingKind: string | null
+  productType: string | null
+  originSource: string | null
+  localDepartureTag: string[] | null
+  departureAirportLabel: string | null
+  departures: Array<{ outboundDepartureAirport: string | null }>
+  itineraryDays: Array<{ day: number; city: string | null }>
+}
+
+function groupFactsFor(
+  row: Pick<ShelfLightRow, 'id' | 'slug' | 'title' | 'duration' | 'tripNights' | 'tripDays' | 'listingKind' | 'productType' | 'localDepartureTag' | 'departureAirportLabel'> & {
+    departures?: ReadonlyArray<{ outboundDepartureAirport?: string | null }> | null
+    itineraryDays?: ReadonlyArray<{ day: number; city?: string | null }> | null
+  },
+  schedule: string | null,
+): SimilarGroupFacts {
+  const length = {
+    duration: row.duration,
+    title: row.title,
+    tripNights: row.tripNights,
+    tripDays: row.tripDays,
+    scheduleDayCount: row.itineraryDays?.length ?? null,
+  }
+  return {
+    id: row.id,
+    kind: similarGroupKind(row),
+    length,
+    airport: similarGroupDepartureAirport({
+      localDepartureTag: row.localDepartureTag,
+      departureAirportLabel: row.departureAirportLabel,
+      departureAirports: (row.departures ?? []).map((d) => d.outboundDepartureAirport ?? null),
+    }),
+    stay: deriveStayCitySequence({
+      scheduleRows: parseStayScheduleRows(schedule),
+      itineraryDays: (row.itineraryDays ?? []).map((d) => ({ day: d.day, city: d.city ?? null })),
+      tripDays: deriveTripNightsDays(length).tripDays,
+    }),
+  }
 }
 
 function isKrwCurrency(currency: string | null | undefined): boolean {
@@ -514,7 +587,9 @@ function cardTitle(row: ShelfRow): string {
   return similarShelfProductTitle(row.title, row.originalTitle)
 }
 
-function lengthInput(row: Pick<ShelfRow, 'duration' | 'title' | 'tripNights' | 'tripDays' | 'itineraryDays'>): DeriveTripNightsDaysInput {
+function lengthInput(
+  row: Pick<ShelfRow, 'duration' | 'title' | 'tripNights' | 'tripDays'> & { itineraryDays?: ReadonlyArray<unknown> | null },
+): DeriveTripNightsDaysInput {
   return {
     duration: row.duration,
     title: row.title,
@@ -577,32 +652,53 @@ export async function loadSimilarItineraryDetailShelf(input: {
     },
     take: 400,
     select: shelfLightSelect,
-  })) as unknown as ShelfRow[]
+  })) as unknown as ShelfLightRow[]
 
   const anchorLen = lengthInput(anchor)
+  // 출발공항 모르는 상품은 묶지 않는다 — 기준 상품이 모르면 선반 없음
+  const anchorAirport = similarGroupDepartureAirport({
+    localDepartureTag: anchor.localDepartureTag,
+    departureAirportLabel: anchor.departureAirportLabel,
+    departureAirports: (anchor.departures ?? []).map((d) => d.outboundDepartureAirport ?? null),
+  })
+  if (!anchorAirport) return null
   const anchorSupplier = normalizeSupplierOrigin(anchor.originSource)
   const anchorCode = productCodeStem(anchor.originCode)
   const anchorTitleKey = similarGroupTitleKey(anchor.title)
   const related = lightRows.filter((p) => {
-    const peerPlace = resolveComparePlaceCluster({
-      primaryDestination: p.primaryDestination,
-      destination: p.destination,
-      title: p.title,
-    })
-    if (!comparePlaceClustersMatch(place, peerPlace)) return false
     const supplier = normalizeSupplierOrigin(p.originSource)
     if (!isCanonicalOverseasSupplierKey(supplier)) return false
     if (!productMatchesSimilarItineraryCompareKind(p, kind)) return false
     if (supplier === anchorSupplier && anchorCode && productCodeStem(p.originCode) === anchorCode) return false
     const titleKey = similarGroupTitleKey(p.title)
     if (supplier === anchorSupplier && anchorTitleKey.length >= 8 && titleKey === anchorTitleKey) return false
+    // 싼 기준 먼저(박일 정확히 같음·출발공항 같음), 도시 순서는 남은 후보의 저장 일정만 읽어 본다
+    if (!compareTripLengthMatch(anchorLen, lengthInput(p))) return false
+    if (
+      similarGroupDepartureAirport({
+        localDepartureTag: p.localDepartureTag,
+        departureAirportLabel: p.departureAirportLabel,
+        departureAirports: p.departures.map((d) => d.outboundDepartureAirport),
+      }) !== anchorAirport
+    ) {
+      return false
+    }
     return true
   })
-  const withRelation = related.map((row) => ({
-    row,
-    relation: similarTripLengthRelation(anchorLen, lengthInput(row)),
-  }))
-  const pickedLight = selectSimilarDetailPeers(withRelation.filter((x) => x.relation !== 'far'))
+  if (related.length === 0) return null
+  const scheduleRows = await prisma.product.findMany({
+    where: { id: { in: [anchor.id, ...related.map((r) => r.id)] } },
+    select: { id: true, schedule: true },
+  })
+  const scheduleById = new Map(scheduleRows.map((r) => [r.id, r.schedule]))
+  const anchorGroupFacts = groupFactsFor(anchor, scheduleById.get(anchor.id) ?? null)
+  const pickedLight = {
+    items: selectSimilarGroupPeers(
+      anchorGroupFacts,
+      related.map((row) => ({ row, facts: groupFactsFor(row, scheduleById.get(row.id) ?? null) })),
+    ),
+    widened: false,
+  }
   if (pickedLight.items.length === 0) return null
   const heavyRows = (await prisma.product.findMany({
     where: { id: { in: pickedLight.items.map((x) => x.row.id) } },
@@ -624,15 +720,19 @@ export async function loadSimilarItineraryDetailShelf(input: {
   const weekRows = new Map(
     picked.items.map((item) => [item.row.id, toCompareWeekRows(item.row.departures ?? [])]),
   )
+  // 기준 상품도 묶음의 한 여행사로 센다 — 기본 주 = 여행사 2곳 이상 출발하는 가장 가까운 주
   const weekOptions = listCompareWeekOptions(
-    picked.items.map((item) => ({
-      id: item.row.id,
-      supplierKey: normalizeSupplierOrigin(item.row.originSource),
-      rows: weekRows.get(item.row.id) ?? [],
-    })),
+    [
+      { id: anchor.id, supplierKey: anchorSupplier, rows: toCompareWeekRows(anchor.departures ?? []) },
+      ...picked.items.map((item) => ({
+        id: item.row.id,
+        supplierKey: normalizeSupplierOrigin(item.row.originSource),
+        rows: weekRows.get(item.row.id) ?? [],
+      })),
+    ],
     baseDate,
   )
-  const weekStart = resolveSelectedCompareWeek(null, weekOptions)
+  const weekStart = resolveSimilarGroupDefaultWeek(null, weekOptions)
   const anchorFacts = factsFor(anchor, weekStart, baseDate)
   const groups = groupSimilarShelfItems(
     picked.items.map((item) => ({
@@ -658,7 +758,7 @@ export async function loadSimilarItineraryDetailShelf(input: {
     const lead = nearest?.row ?? group[0]!.row
     const weekEnd = weekStart ? compareWeekEndYmd(weekStart) : null
     const sameWeek = Boolean(weekStart && weekEnd && ymds.some((ymd) => ymd >= weekStart && ymd <= weekEnd))
-    return toCard(lead, group.some((item) => item.relation === 'exact') ? 'exact' : 'near', weekStart, baseDate, anchorFacts, {
+    return toCard(lead, 'exact', weekStart, baseDate, anchorFacts, {
       dateYmd: nearestYmd,
       adultKrw: nearest?.adult ?? null,
       carrierName: nearest?.carrier ?? null,

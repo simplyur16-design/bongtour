@@ -47,12 +47,20 @@ import {
   publicDateKeyFromRowDate,
 } from '@/lib/public-default-departure-selection'
 import {
+  deriveStayCitySequence,
+  parseStayScheduleRows,
+  sameSimilarGroup,
+  similarGroupDepartureAirport,
+  similarGroupKind,
+  type SimilarGroupFacts,
+} from '@/lib/similar-itinerary-group-criteria'
+import {
   formatCompareDayLabel,
   formatCompareWeekPriceLabel,
   listCompareWeekOptions,
   parseCompareWeekParam,
   pickCompareWeekDeparture,
-  resolveSelectedCompareWeek,
+  resolveSimilarGroupDefaultWeek,
   toCompareWeekRows,
   type CompareWeekOption,
   type CompareWeekRow,
@@ -199,6 +207,65 @@ export function formatTriStateFact(f: TriStateFact): string {
   return '정보 없음'
 }
 
+type SimilarGroupCompareRow = {
+  id: string
+  slug: string | null
+  title: string
+  duration: string | null
+  tripNights: number | null
+  tripDays: number | null
+  listingKind: string | null
+  productType: string | null
+  localDepartureTag: string[] | null
+  departureAirportLabel: string | null
+  departures: ReadonlyArray<{ outboundDepartureAirport?: string | null }>
+  itineraryDays: ReadonlyArray<{ day: number; city?: string | null }>
+}
+
+function compareGroupFacts(p: SimilarGroupCompareRow, schedule: string | null): SimilarGroupFacts {
+  const length = {
+    duration: p.duration,
+    title: p.title,
+    tripNights: p.tripNights,
+    tripDays: p.tripDays,
+    scheduleDayCount: p.itineraryDays.length || null,
+  }
+  return {
+    id: p.id,
+    kind: similarGroupKind(p),
+    length,
+    airport: similarGroupDepartureAirport({
+      localDepartureTag: p.localDepartureTag,
+      departureAirportLabel: p.departureAirportLabel,
+      departureAirports: p.departures.map((d) => d.outboundDepartureAirport ?? null),
+    }),
+    stay: deriveStayCitySequence({
+      scheduleRows: parseStayScheduleRows(schedule),
+      itineraryDays: p.itineraryDays.map((d) => ({ day: d.day, city: d.city ?? null })),
+      tripDays: deriveTripNightsDays(length).tripDays,
+    }),
+  }
+}
+
+/**
+ * 기준 상품(from)과 한 묶음인 행만 남긴다(기준 상품 자신은 남김 — 표에서 빼는 건 excludeSlug/excludeId).
+ * 기준 상품을 후보에서 못 찾으면(장소·박일·유형이 다름) 기존 그대로 둔다. 출발공항·도시 순서를 모르는 후보는 뺀다.
+ * DB 읽기만(저장 일정 schedule 칸) — 공급사·외부 요청 0.
+ */
+async function filterCompareRowsBySimilarGroup<T extends SimilarGroupCompareRow>(rows: T[], anchorRef: string | null): Promise<T[]> {
+  const ref = String(anchorRef ?? '').trim()
+  if (!ref || rows.length === 0) return rows
+  const anchor = rows.find((p) => p.slug === ref || p.id === ref)
+  if (!anchor) return rows
+  const scheduleRows = await prisma.product.findMany({
+    where: { id: { in: rows.map((p) => p.id) } },
+    select: { id: true, schedule: true },
+  })
+  const scheduleById = new Map(scheduleRows.map((r) => [r.id, r.schedule]))
+  const anchorFacts = compareGroupFacts(anchor, scheduleById.get(anchor.id) ?? null)
+  return rows.filter((p) => p.id === anchor.id || sameSimilarGroup(anchorFacts, compareGroupFacts(p, scheduleById.get(p.id) ?? null)))
+}
+
 export async function loadSimilarItineraryCompare(opts: {
   place?: string | null
   duration?: string | null
@@ -219,6 +286,11 @@ export async function loadSimilarItineraryCompare(opts: {
   dedupeBySupplier?: boolean
   excludeSlug?: string | null
   excludeId?: string | null
+  /**
+   * 공개 비교표 `from`(기준 상품 slug 또는 id) — 있으면 묶음 기준(같은 출발공항·도시 순서 대부분 같음)을
+   * 기준 상품에 맞춰 적용한다. 없으면 장소·박일·유형만(기존 그대로).
+   */
+  groupAnchor?: string | null
   /** 테스트용 기준 시각 */
   baseDate?: Date
 }): Promise<SimilarItineraryCompareBundle> {
@@ -318,6 +390,8 @@ export async function loadSimilarItineraryCompare(opts: {
       includedText: true,
       excludedText: true,
       rawMeta: true,
+      localDepartureTag: true,
+      departureAirportLabel: true,
       // REGRESSION-FREEZE[browse-price-product-price-fallback]: 비교표 인당가 = ProductPriceSelect — manifest
       // REGRESSION-FREEZE[similar-itinerary-compare-cluster]: departures는 가격+항공사 동시 select — manifest
       prices: {
@@ -337,6 +411,7 @@ export async function loadSimilarItineraryCompare(opts: {
           seatsStatusRaw: true,
           seatCount: true,
           isBookable: true,
+          outboundDepartureAirport: true,
         },
         orderBy: { departureDate: 'asc' },
         take: 160,
@@ -344,6 +419,7 @@ export async function loadSimilarItineraryCompare(opts: {
       itineraryDays: {
         select: {
           day: true,
+          city: true,
           hotelText: true,
           mealSummaryText: true,
           meals: true,
@@ -388,21 +464,25 @@ export async function loadSimilarItineraryCompare(opts: {
       })
     : []
 
+  // REGRESSION-FREEZE[similar-group-criteria-1211]: from 기준 상품이 있으면 같은 출발공항·도시 순서 대부분 같음까지 — manifest
+  const grouped = await filterCompareRowsBySimilarGroup(matched, opts.groupAnchor ?? null)
+
   // REGRESSION-FREEZE[similar-itinerary-compare-week]: 같은 출발 주간 — 기본은 가까운 주, 사용자가 주를 고름 — manifest
   const weekRowsById = new Map<string, CompareWeekRow[]>(
-    matched.map((p) => [p.id, toCompareWeekRows(p.departures ?? [])]),
+    grouped.map((p) => [p.id, toCompareWeekRows(p.departures ?? [])]),
   )
   const weekOptions = listCompareWeekOptions(
-    matched.map((p) => ({
+    grouped.map((p) => ({
       id: p.id,
       supplierKey: normalizeSupplierOrigin(p.originSource),
       rows: weekRowsById.get(p.id) ?? [],
     })),
     baseDate,
   )
-  const selectedWeekStartYmd = resolveSelectedCompareWeek(parseCompareWeekParam(opts.week), weekOptions)
+  // 기본 주 = 여행사 2곳 이상 출발하는 가장 가까운 주(없으면 가까운 주)
+  const selectedWeekStartYmd = resolveSimilarGroupDefaultWeek(parseCompareWeekParam(opts.week), weekOptions)
 
-  const allRows: SimilarItineraryCompareRow[] = matched.map((p) => {
+  const allRows: SimilarItineraryCompareRow[] = grouped.map((p) => {
     const weekPick = selectedWeekStartYmd
       ? pickCompareWeekDeparture(weekRowsById.get(p.id) ?? [], selectedWeekStartYmd, baseDate)
       : null

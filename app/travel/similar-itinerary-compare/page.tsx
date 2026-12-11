@@ -62,6 +62,7 @@ export default async function SimilarItineraryComparePage({ searchParams }: Page
     dedupeBySupplier: true,
     excludeSlug: from || null,
     excludeId: from || null,
+    groupAnchor: from || null,
   })
   const selectedWeek = bundle.selectedWeekStartYmd
   const weekHref = (ws: string) => {
