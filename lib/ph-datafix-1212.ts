@@ -8,6 +8,9 @@
  *  - 한 트랜잭션 안에서 쓰고, 쓴 행 수가 계획(Product 11·ItineraryDay 4)과 다르면 전부 되돌린다. 쓴 뒤 다시 읽어 새 값을 확인한다.
  *  - 공급사 요청 0(이 모듈에는 네트워크 호출이 없다 — deps 로 DB·NCloud 만).
  *  - 요청 행 `ph-datafix-1212:request` 가 있을 때만 한 번 돈다(배포만으로는 안 돈다).
+ * 12-12 08:36 사장님 「클락 1일차는 새 문장으로 가」「원문 칸 공지 문장도 지워」 + 6일차 키워드(cmx6ohrka1ynkrparrsb2kecs 남미 상품):
+ *  - 6일차 imageKeyword 가 정확히 빈 글자일 때만 「Salar de Uyuni salt flats mirror Bolivia」(저장 원문 6일차 「콜차니 마을 - 소금사막」·공급사 원문 「우유니 소금사막」). 9일차는 원문이 없어 쓰지 않는다(02:00 수집 뒤 확인).
+ *  - pkg-lt-0102 1일차 ItineraryDay.summaryTextRaw 에서 보호자 입국·전자담배 공지 문장만 뺀다(다른 글자 그대로). rawBlock 은 원문이라 건드리지 않는다.
  * REGRESSION-FREEZE[ph-datafix-1212]: manifest
  */
 import { airportOfKoreanText } from '@/lib/parse2/common/departure-raw'
@@ -17,10 +20,15 @@ export type DayField = 'title' | 'routeText' | 'description' | 'cities' | 'image
 export type DayOp = { day: number; field: DayField; from: string | string[] | null; to: string | string[]; evidence: string }
 export type AirportOp = { id: string; slug: string; from: null; to: 'incheon'; evidence: string }
 export type ScheduleTarget = { id: string; slug: string; ops: DayOp[] }
+export type ItinerarySummaryOp = { productId: string; day: number; from: string; to: string; evidence: string }
 export type ItineraryCityOp = { productId: string; day: number; from: string; to: string | null; evidence: string }
 
 const NOTICE_D1_TITLE = '아버지가 보호자로 입국할 경우 · 전자담배 사용금지 관련 공지'
 const NOTICE_CITY = '세부 · 전자담배 사용금지 관련 공지'
+/** pkg-lt-0102 1일차 summaryTextRaw — 앞 두 문장이 공지 글자, 셋째 문장은 공지 없음(그대로 둔다) */
+const SUMMARY_D1_FROM =
+  '인천에서 출발해 아버지가 보호자로 입국할 경우에서 도착합니다. 어머니가 보호자로 입국 할 경우와 전자담배 사용금지 관련 공지를 둘러봅니다. 첫날 리듬을 맞추며 일정을 이어갑니다.'
+const SUMMARY_D1_TO = '첫날 리듬을 맞추며 일정을 이어갑니다.'
 
 export const PH_DATAFIX_1212 = {
   requestKey: 'ph-datafix-1212:request',
@@ -83,6 +91,19 @@ export const PH_DATAFIX_1212 = {
     { id: 'cmx3gywrm001pervcovs0r0p9', slug: 'pkg-hn-0358', ops: [{ day: 3, field: 'cities', from: null, to: ['세부'], evidence: 'ItineraryDay 3일차 도시 「세부」' }] },
     { id: 'cmx4wzxoz00dprpar1rsb403h', slug: 'pkg-hn-0375', ops: [{ day: 2, field: 'cities', from: null, to: ['보홀'], evidence: '2일차 경로 「보홀 펀다이빙 - 보홀 다이빙 포인트맵」' }] },
     { id: 'cmx4wxxue006hrparqaz8a5dr', slug: 'pkg-hn-0374', ops: [{ day: 4, field: 'cities', from: null, to: ['세부'], evidence: 'ItineraryDay 4일차 도시 「모알보알 - 세부」(리틀 암스테르담은 시라오 가든 별명)' }] },
+    {
+      id: 'cmx6ohrka1ynkrparrsb2kecs',
+      slug: 'modetour-south-america-SWZQ18KE77',
+      ops: [
+        {
+          day: 6,
+          field: 'imageKeyword',
+          from: '',
+          to: 'Salar de Uyuni salt flats mirror Bolivia',
+          evidence: '6일차 동선 「콜차니 마을 - 소금사막 - STARS WATCHING TOUR」, 공급사 원문 「우유니 관광 … 우유니 소금사막」(9일차는 원문 items 가 비어 쓰지 않음)',
+        },
+      ],
+    },
   ] as readonly ScheduleTarget[],
   itineraryCity: [
     { productId: 'cmv3uepe50h4sd11e4jfobdvv', day: 1, from: NOTICE_D1_TITLE, to: null, evidence: '원문 미확인, 비워 둠' },
@@ -90,13 +111,16 @@ export const PH_DATAFIX_1212 = {
     { productId: 'cmv3uepe50h4sd11e4jfobdvv', day: 3, from: NOTICE_CITY, to: '세부', evidence: '공지 글자만 뺌' },
     { productId: 'cmv3uepe50h4sd11e4jfobdvv', day: 4, from: NOTICE_CITY, to: '세부', evidence: '공지 글자만 뺌' },
   ] as readonly ItineraryCityOp[],
-  /** 계획 행 수 — Product(공항 2 + 일정 9) · ItineraryDay 4 */
-  plannedProductRows: 11,
-  plannedItineraryRows: 4,
+  itinerarySummary: [
+    { productId: 'cmv3uepe50h4sd11e4jfobdvv', day: 1, from: SUMMARY_D1_FROM, to: SUMMARY_D1_TO, evidence: '공지 글자가 든 앞 두 문장만 뺌, 셋째 문장은 그대로(rawBlock 원문은 손대지 않음)' },
+  ] as readonly ItinerarySummaryOp[],
+  /** 계획 행 수 — Product(공항 2 + 일정 10) · ItineraryDay 5(도시 4 + 1일차 설명 1) */
+  plannedProductRows: 12,
+  plannedItineraryRows: 5,
 } as const
 
 export type DatafixProductRow = { id: string; departureAirportLabel: string | null; localDepartureTag: string[]; schedule: string | null; departureAirports: Array<string | null> }
-export type DatafixItineraryRow = { productId: string; day: number; city: string | null }
+export type DatafixItineraryRow = { productId: string; day: number; city: string | null; summaryTextRaw: string | null }
 
 export type DatafixCheck = { key: string; ok: boolean; why: string }
 
@@ -166,7 +190,14 @@ export function checkDatafix(products: readonly DatafixProductRow[], days: reado
     else if (hits[0]!.city !== c.from) checks.push({ key, ok: false, why: 'city_changed' })
     else checks.push({ key, ok: true, why: 'ok' })
   }
-  const want = k.airport.length + k.schedule.length + k.itineraryCity.length
+  for (const c of k.itinerarySummary) {
+    const hits = days.filter((d) => d.productId === c.productId && d.day === c.day)
+    const key = `itinerarySummary:${c.productId}:${c.day}`
+    if (hits.length !== 1) checks.push({ key, ok: false, why: `rows:${hits.length}` })
+    else if (hits[0]!.summaryTextRaw !== c.from) checks.push({ key, ok: false, why: 'summary_changed' })
+    else checks.push({ key, ok: true, why: 'ok' })
+  }
+  const want = k.airport.length + k.schedule.length + k.itineraryCity.length + k.itinerarySummary.length
   return { ok: checks.length === want && checks.every((c) => c.ok), checks }
 }
 
@@ -174,6 +205,7 @@ export type DatafixWrite =
   | { kind: 'airport'; id: string; to: 'incheon' }
   | { kind: 'schedule'; id: string; fromSchedule: string; toSchedule: string }
   | { kind: 'itineraryCity'; productId: string; day: number; from: string; to: string | null }
+  | { kind: 'itinerarySummary'; productId: string; day: number; from: string; to: string }
 
 /** 확인이 끝난 행으로 쓸 목록(순수) */
 export function planDatafixWrites(products: readonly DatafixProductRow[]): DatafixWrite[] {
@@ -185,6 +217,7 @@ export function planDatafixWrites(products: readonly DatafixProductRow[]): Dataf
     out.push({ kind: 'schedule', id: t.id, fromSchedule: r.schedule!, toSchedule: applyDayOps(r.schedule, t.ops).next! })
   }
   for (const c of k.itineraryCity) out.push({ kind: 'itineraryCity', productId: c.productId, day: c.day, from: c.from, to: c.to })
+  for (const c of k.itinerarySummary) out.push({ kind: 'itinerarySummary', productId: c.productId, day: c.day, from: c.from, to: c.to })
   return out
 }
 
@@ -198,6 +231,10 @@ export function verifyDatafixAfter(products: readonly DatafixProductRow[], days:
   for (const c of k.itineraryCity) {
     const d = days.find((x) => x.productId === c.productId && x.day === c.day)
     out.push({ key: `itineraryDay:${c.productId}:${c.day}`, ok: !!d && d.city === c.to, why: String(d?.city ?? '') })
+  }
+  for (const c of k.itinerarySummary) {
+    const d = days.find((x) => x.productId === c.productId && x.day === c.day)
+    out.push({ key: `itinerarySummary:${c.productId}:${c.day}`, ok: !!d && d.summaryTextRaw === c.to, why: '' })
   }
   return out
 }

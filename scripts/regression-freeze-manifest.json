@@ -38981,14 +38981,14 @@
         "prebuild",
         "ci"
       ],
-      "summary": "필리핀 상품 저장값 고치기(사장님 2026-12-12 07:55 「제안대로 서버 작업으로 쓰고(남은 잘못된 문구 포함) 장소 사전도 고쳐서 PR 하나로 올려」): 정해 둔 11개 상품·4개 일차 행만, 칸마다 지금 값이 옛 값과 같을 때만, 쓰기 전 대상 행 전체 NCloud 백업, 한 트랜잭션 Product 11·ItineraryDay 4 아니면 되돌림, 다시 읽기, 공급사 요청 0, 요청 행 있을 때만 한 번",
+      "summary": "필리핀 상품 저장값 고치기(사장님 2026-12-12 07:55 「제안대로 서버 작업으로 쓰고(남은 잘못된 문구 포함) 장소 사전도 고쳐서 PR 하나로 올려」): 정해 둔 12개 상품·5개 일차 행 쓰기만, 칸마다 지금 값이 옛 값과 같을 때만, 쓰기 전 대상 행 전체 NCloud 백업, 한 트랜잭션 Product 12·ItineraryDay 5 아니면 되돌림(12-12 08:36: 남미 6일차 키워드 1·pkg-lt-0102 1일차 summaryTextRaw 공지 문장 제거 추가, 9일차는 쓰지 않음), 다시 읽기, 공급사 요청 0, 요청 행 있을 때만 한 번",
       "checks": [
         {
           "file": "lib/ph-datafix-1212.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[ph-datafix-1212]",
-            "plannedProductRows: 11",
-            "plannedItineraryRows: 4",
+            "plannedProductRows: 12",
+            "plannedItineraryRows: 5",
             "return { written: 0, status: 'backup_failed'",
             "return { written: 0, status: 'check_failed', checks }"
           ],
@@ -39012,6 +39012,24 @@
             "fetch(",
             "deleteMany",
             "title:"
+          ]
+        },
+        {
+          "file": "lib/schedule-poi-regex-ssot.ts",
+          "mustInclude": [
+            "우유니\\s*사막|Uyuni|볼리비아\\s*우유니|콜차니|Colchani"
+          ]
+        },
+        {
+          "file": "lib/ph-datafix-1212.ts",
+          "mustInclude": [
+            "to: 'Salar de Uyuni salt flats mirror Bolivia'"
+          ]
+        },
+        {
+          "file": "lib/ph-datafix-1212-tick.ts",
+          "mustInclude": [
+            "where: { productId: w.productId, day: w.day, summaryTextRaw: w.from }"
           ]
         },
         {
@@ -39829,7 +39847,7 @@
       "tier": [
         "ci"
       ],
-      "summary": "필리핀 상품 저장값 고치기: 옛 값 아니면 안 씀, 백업 실패면 0, 행 수 다르면 되돌림, 원문 미확인 칸 제외, 새 값에 공지·퍼스 없음",
+      "summary": "필리핀 상품 저장값 고치기: 옛 값 아니면 안 씀, 백업 실패면 0, 행 수 다르면 되돌림, 원문 미확인 칸 제외, 새 값에 공지·퍼스 없음, 6일차 키워드는 빈 칸일 때만·9일차 그대로, summaryTextRaw 는 공지 문장만 제거",
       "files": [
         "lib/ph-datafix-1212.test.ts"
       ]

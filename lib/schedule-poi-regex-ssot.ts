@@ -1397,7 +1397,8 @@ export const SCHEDULE_SPOT_KO_REGEX_RULES: ReadonlyArray<{ re: RegExp; en: strin
   // bare 라벤더 alone → Provence only with 프로방스 context (Hokkaido 라벤더 소프트는 위 규칙)
   { re: /(?:프로방스|Provence).{0,30}(?:라벤더|Lavender)|(?:라벤더|Lavender).{0,30}(?:프로방스|Provence)|\bProvence\b/i, en: "Provence lavender fields Valensole plateau" },
   { re: /상하이\s*디즈니|Shanghai\s*Disney/i, en: "Shanghai Disneyland enchanted storybook castle" },
-  { re: /우유니\s*사막|Uyuni|볼리비아\s*우유니/i, en: "Salar de Uyuni salt flats mirror Bolivia" },
+  // 12-12: 콜차니(Colchani)는 우유니 소금사막 들머리 마을 — 「콜차니 마을 - 소금사막」 동선이 그날 장소로 읽히게 한다
+  { re: /우유니\s*사막|Uyuni|볼리비아\s*우유니|콜차니|Colchani/i, en: "Salar de Uyuni salt flats mirror Bolivia" },
   { re: /이과수\s*폭포|Iguazu|Iguassu/i, en: "Iguazu Falls Brazil Argentina waterfall panorama" },
   { re: /쿠스코|Cusco|Cuzco/i, en: "Cusco Peru Plaza de Armas colonial architecture" },
   { re: /아구아스\s*칼리엔테스|Aguas\s*Calientes/i, en: "Aguas Calientes Machu Picchu gateway town" },

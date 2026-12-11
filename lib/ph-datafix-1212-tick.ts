@@ -37,8 +37,9 @@ export async function tickPhDatafix1212(prisma: PrismaClient): Promise<DatafixTi
     })
   }
   const productIds = [...new Set([...k.airport.map((a) => a.id), ...k.schedule.map((s) => s.id)])]
-  const dayProductIds = [...new Set(k.itineraryCity.map((c) => c.productId))]
-  const dayNums = [...new Set(k.itineraryCity.map((c) => c.day))]
+  const dayOps = [...k.itineraryCity, ...k.itinerarySummary]
+  const dayProductIds = [...new Set(dayOps.map((c) => c.productId))]
+  const dayNums = [...new Set(dayOps.map((c) => c.day))]
   try {
     const result = await runDatafix({
       async load() {
@@ -52,7 +53,7 @@ export async function tickPhDatafix1212(prisma: PrismaClient): Promise<DatafixTi
         })
         const days = await prisma.itineraryDay.findMany({
           where: { productId: { in: dayProductIds }, day: { in: dayNums } },
-          select: { productId: true, day: true, city: true },
+          select: { productId: true, day: true, city: true, summaryTextRaw: true },
         })
         return {
           products: ps.map((p) => ({
@@ -91,10 +92,17 @@ export async function tickPhDatafix1212(prisma: PrismaClient): Promise<DatafixTi
             } else if (w.kind === 'schedule') {
               const r = await tx.product.updateMany({ where: { id: w.id, schedule: w.fromSchedule }, data: { schedule: w.toSchedule } })
               product += r.count
-            } else {
+            } else if (w.kind === 'itineraryCity') {
               const r = await tx.itineraryDay.updateMany({
                 where: { productId: w.productId, day: w.day, city: w.from },
                 data: { city: w.to },
+              })
+              itineraryDay += r.count
+            } else {
+              // 1일차 설명(summaryTextRaw) — 지금 값이 정해 둔 옛 값과 정확히 같을 때만. rawBlock(원문)은 쓰지 않는다
+              const r = await tx.itineraryDay.updateMany({
+                where: { productId: w.productId, day: w.day, summaryTextRaw: w.from },
+                data: { summaryTextRaw: w.to },
               })
               itineraryDay += r.count
             }
