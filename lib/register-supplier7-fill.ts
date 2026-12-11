@@ -539,7 +539,7 @@ export async function runSupplier7Fill(
       errors++
       const s = ref.originSource
       if (isSupplier7(s) && SUPPLIER7_STATUS_GROUP[ref.registrationStatus ?? '']) {
-        const empty: Blanks = { dayItems: [], dayHotel: [], dayMeal: [], departureAirport: false, airline: false, included: false, excluded: false, hotelSummary: false, days: 0 }
+        const empty: Blanks = { dayItems: [], dayHotel: [], dayMeal: [], departureAirport: false, departureAirportLabel: false, airline: false, included: false, excluded: false, hotelSummary: false, days: 0 }
         results.push({ id: ref.id, src: s, code: ref.originCode, group: SUPPLIER7_STATUS_GROUP[ref.registrationStatus ?? '']!, rawState: 'none', hasStoredRaw: false, before: empty, after: empty, filledCells: [], notFilled: [], status: 'error', error: String(e instanceof Error ? e.message : e).slice(0, 200), gemini: { summaryDays: 0, recommendDays: 0, airtel: false }, cacheStale: false })
       }
     }
