@@ -417,63 +417,94 @@
         "prebuild",
         "ci"
       ],
-      "summary": "사장님 2026-12-11 15:00 원문 'Pexels는 계속 꺼 두고': Pexels 영구 끔 — isPexelsPaused 항상 true(12/21 자동 해제 제거), pexelsSearch 는 네트워크·키 없이 pexels_disabled, 관리자 수동 검색 503, scripts/image-batch-city-research 실행 안 함, 코드 전체 api.pexels.com·pexels 패키지 import 0(테스트 정적 검사).",
+      "summary": "Pexels 날짜 일시중지(사장님 12/03 19:53 '21일까지 호출 금지', 12/11 18:33 정정 '21일부터 다시 사용할수있는데?'): isPexelsPaused 는 2026-12-21 00:00 KST 까지 true, 그 뒤 자동 해제(영구 끔 아님). pexelsSearch·fetchOnePhotoUrl·관리자 수동 검색·scripts/image-batch-city-research 는 일시중지를 먼저 보고, api.pexels.com·pexels 패키지는 이 파일들 밖에 없다(테스트 정적 검사).",
       "checks": [
         {
           "file": "lib/pexels-pause.ts",
           "mustInclude": [
-            "REGRESSION-FREEZE[pexels-off-1211]",
-            "export const PEXELS_DISABLED = true as const",
-            "return PEXELS_DISABLED"
+            "export const PEXELS_PAUSED_UNTIL_MS = Date.parse('2026-12-21T00:00:00+09:00')",
+            "return (now ?? Date.now()) < PEXELS_PAUSED_UNTIL_MS"
           ],
           "mustNotInclude": [
-            "2026-12-21",
-            "PEXELS_PAUSED_UNTIL_MS"
+            "PEXELS_DISABLED"
           ]
         },
         {
           "file": "lib/pexels-service.ts",
           "mustInclude": [
-            "REGRESSION-FREEZE[pexels-off-1211]",
-            "return { error: 'pexels_disabled' }"
-          ],
-          "mustNotInclude": [
-            "api.pexels.com",
-            "from 'pexels'",
-            "client.photos.search"
+            "if (isPexelsPaused()) return { error: 'pexels_stopped' }"
           ]
         },
         {
           "file": "lib/pexels.ts",
-          "mustNotInclude": [
-            "api.pexels.com",
-            "fetch("
+          "mustInclude": [
+            "if (isPexelsPaused()) return null"
           ]
         },
         {
           "file": "app/api/admin/pexels/search/route.ts",
           "mustInclude": [
-            "REGRESSION-FREEZE[pexels-off-1211]",
-            "status: 503"
-          ],
-          "mustNotInclude": [
-            "from 'pexels'",
-            "PEXELS_API_KEY",
-            "pexelsSearch("
+            "if (isPexelsPaused()) {"
           ]
         },
         {
           "file": "scripts/image-batch-city-research.ts",
           "mustInclude": [
-            "if (PEXELS_DISABLED)"
-          ],
-          "mustNotInclude": [
-            "api.pexels.com"
+            "Date.parse('2026-12-21T00:00:00+09:00')"
           ]
         }
       ],
       "vitestSuites": [
         "lib/pexels-off-1211.test.ts"
+      ]
+    },
+    {
+      "id": "pexels-cap-1211",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "사장님 2026-12-11 18:46~18:47 원문 'Pexels에도 하루·시간당 상한 넣고 병합해', 'Pexels 상한 시간 100, 하루 500': 12/21 해제 뒤 모든 Pexels 호출(pexelsSearch·fetchOnePhotoUrl·관리자 수동 검색·scripts/image-batch-city-research)은 실제 요청 직전 PhotoApiGate.countCall('pexels') 로 시간 100·하루 500 을 센다. Pixabay 와 같은 방식(DestinationGalleryCache 의 pgate1:cap:pexels 행, 부르기 전에 저장, 저장 못 하면 안 부름, 하루 창 KST 자정). 날짜 일시중지·기존 Pexels 관문은 그대로.",
+      "checks": [
+        {
+          "file": "lib/photo-api-gate.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pexels-cap-1211]",
+            "pexels: { perHour: 100, perDay: 500 },",
+            "countCall(api: PhotoCapApi): Promise<PhotoCapResult>"
+          ]
+        },
+        {
+          "file": "lib/pexels-service.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pexels-cap-1211]",
+            ".countCall('pexels')"
+          ]
+        },
+        {
+          "file": "lib/pexels.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pexels-cap-1211]",
+            ".countCall('pexels')"
+          ]
+        },
+        {
+          "file": "app/api/admin/pexels/search/route.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pexels-cap-1211]",
+            ".countCall('pexels')"
+          ]
+        },
+        {
+          "file": "scripts/image-batch-city-research.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pexels-cap-1211]",
+            ".countCall('pexels')"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/pexels-cap-1211.test.ts"
       ]
     },
     {
@@ -20232,12 +20263,7 @@
           "file": "app/api/admin/pexels/search/route.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[pexels-primary-single-ingest]",
-            "REGRESSION-FREEZE[pexels-off-1211]",
-            "PEXELS_ADMIN_SEARCH_DISABLED_MESSAGE"
-          ],
-          "mustNotInclude": [
-            "createClient(",
-            "from 'pexels'"
+            "SEARCH_CACHE_TTL_MS"
           ]
         },
         {
@@ -36701,15 +36727,16 @@
         {
           "file": "lib/pexels-service.ts",
           "mustInclude": [
-            "REGRESSION-FREEZE[pexels-off-1211]",
+            "REGRESSION-FREEZE[pexels-quota-1128]",
             "export async function pexelsSearch(",
             "export const PEXELS_RESULT_CACHE_TTL_MS = 24 * 60 * 60 * 1000",
-            "return { error: 'pexels_disabled' }"
+            "guard.onQuotaHeaders(remaining, reset)",
+            "if (guard.isStopped()) return { error: 'pexels_stopped' }",
+            "kind: 'pexels-call'"
           ],
           "mustNotInclude": [
             "client.photos.search",
-            "from 'pexels'",
-            "api.pexels.com"
+            "from 'pexels'"
           ]
         }
       ],
@@ -37061,7 +37088,7 @@
           ]
         },
         {
-          "file": "lib/register-auto-photo-register-job.ts",
+          "file": "lib/pexels-service.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[pexels-stop-persist-1128]",
             "hydrateSharedPexelsStop"
@@ -38507,11 +38534,12 @@
       "tier": [
         "ci"
       ],
-      "summary": "Pexels 영구 끔·사진 검색 공통 관문(worker 만·동시 1·5초·멈춤·재시도 0·상한 재시작 유지·빈 결과 보관)·공개 화면 외부 사진 호출 0 — 실제 네트워크 0(목)",
+      "summary": "Pexels 12/21 날짜 일시중지·자동 해제·사진 검색 공통 관문(worker 만·동시 1·5초·멈춤·재시도 0·상한 재시작 유지·빈 결과 보관)·공개 화면 외부 사진 호출 0 — 실제 네트워크 0(목)",
       "files": [
         "lib/pexels-off-1211.test.ts",
         "lib/photo-api-gate-1211.test.ts",
-        "lib/public-no-external-photo-1211.test.ts"
+        "lib/public-no-external-photo-1211.test.ts",
+        "lib/pexels-cap-1211.test.ts"
       ]
     },
     {

@@ -1,32 +1,126 @@
 import { isPexelsPaused } from '@/lib/pexels-pause'
+import { sharedPhotoApiGate, type PhotoApiGate } from '@/lib/photo-api-gate'
 import { LUXURY_FALLBACK_IMAGE_URL } from '@/lib/image-fallback'
 import { withPexelsRealisticQuery } from '@/lib/image-style'
 import { pickPexelsCoverIngestUrl } from '@/lib/cover-image-quality'
-import { sharedPexelsCallGuard, type PexelsCallGuard } from '@/lib/register-photo-stock-rate-guard'
+import { hydrateSharedPexelsStop, sharedPexelsCallGuard, type PexelsCallGuard } from '@/lib/register-photo-stock-rate-guard'
 
 export { pickPexelsCoverIngestUrl } from '@/lib/cover-image-quality'
 
-/** 같은 검색어 결과 보관 시간(옛 값 유지 — 호출이 없으므로 쓰이지 않음) */
+const PEXELS_SEARCH_URL = 'https://api.pexels.com/v1/search'
+/** 같은 검색어 결과 보관 시간 — 같은 키워드를 매시간·매 요청 다시 부르지 않는다 */
 export const PEXELS_RESULT_CACHE_TTL_MS = 24 * 60 * 60 * 1000
 export const PEXELS_RESULT_CACHE_MAX = 2000
 
 type PexelsSearchParams = { query: string; per_page: number; orientation?: 'landscape' }
 export type PexelsSearchResult = { photos: PexelsApiPhoto[]; cached?: boolean } | { error: string }
+type PexelsCacheEntry = { at: number; photos: PexelsApiPhoto[] }
+const pexelsStore = globalThis as unknown as {
+  __btPexelsResultCache?: Map<string, PexelsCacheEntry>
+  __btPexelsInflight?: Map<string, Promise<PexelsSearchResult | null>>
+}
+function pexelsCache(): Map<string, PexelsCacheEntry> {
+  return (pexelsStore.__btPexelsResultCache ??= new Map())
+}
+function pexelsInflight(): Map<string, Promise<PexelsSearchResult | null>> {
+  return (pexelsStore.__btPexelsInflight ??= new Map())
+}
+/** 테스트용: 결과 보관·진행 중 호출 비우기 */
+export function resetPexelsSearchCacheForTest(): void {
+  pexelsCache().clear()
+  pexelsInflight().clear()
+}
 
-/** 테스트용(호환): 보관할 것이 없다 */
-export function resetPexelsSearchCacheForTest(): void {}
+function headerNumber(res: Response, name: string): number | null {
+  const v = res.headers.get(name)
+  if (v == null || v.trim() === '') return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
 
 /**
- * Pexels 검색 — 영구 끔 스텁 (사장님 2026-12-11 15:00 "Pexels는 계속 꺼 두고").
- * REGRESSION-FREEZE[pexels-off-1211]: 네트워크 요청 없음·키 읽지 않음·항상 { error: 'pexels_disabled' } — manifest
- * 예전 단일 관문(24시간 보관·3.5초·403/429 멈춤, pexels-quota-1128·pexels-stop-persist-1128)은 호출 자체가 없어져 지웠다.
- * 부르는 쪽(자동 채움·관리자 사진넣기·일차 히어로·갤러리 등)은 실패 경로(기본 사진·다음 출처·빈칸)로 간다.
+ * Pexels 검색 단일 관문. 모든 Pexels 검색은 여기를 지난다.
+ * REGRESSION-FREEZE[pexels-quota-1128]: 결과 24시간 보관(같은 검색어 재호출 없음)·동시 같은 검색 1번만·
+ * 멈춤(403·429·남은 한도 0) 중이면 호출하지 않고 다음 출처로 넘김·실제 호출마다 상태 한 줄 기록(키·본문 없음) — manifest
+ * - 키가 없으면 null(빌드·vitest).
+ * - spaced: 등록·자동채움 경로는 호출 사이 3.5초(sharedPexelsCallGuard) 를 지킨다.
  */
 export async function pexelsSearch(
-  _params: PexelsSearchParams,
-  _deps: { spaced?: boolean; guard?: PexelsCallGuard; fetchImpl?: typeof fetch; now?: () => number; apiKey?: string } = {},
+  params: PexelsSearchParams,
+  deps: { spaced?: boolean; guard?: PexelsCallGuard; fetchImpl?: typeof fetch; now?: () => number; apiKey?: string; capGate?: PhotoApiGate } = {},
 ): Promise<PexelsSearchResult | null> {
-  return { error: 'pexels_disabled' }
+  // 12/21 00:00 KST 까지 Pexels API 호출 금지(사장님 12/03 19:53). 단일 관문에서 막는다.
+  if (isPexelsPaused()) return { error: 'pexels_stopped' }
+  const key = (deps.apiKey ?? process.env.PEXELS_API_KEY ?? '').trim()
+  if (!key) return null
+  const query = params.query.trim()
+  if (!query) return { photos: [] }
+  const perPage = Math.min(Math.max(Math.floor(params.per_page) || 1, 1), 80)
+  const orientation = params.orientation ?? 'landscape'
+  const now = deps.now ?? (() => Date.now())
+  const ck = `${orientation}|${perPage}|${query.toLowerCase()}`
+  const cache = pexelsCache()
+  const hit = cache.get(ck)
+  if (hit && now() - hit.at < PEXELS_RESULT_CACHE_TTL_MS) return { photos: hit.photos, cached: true }
+  const inflight = pexelsInflight()
+  const pending = inflight.get(ck)
+  if (pending) return pending
+  const guard = deps.guard ?? sharedPexelsCallGuard()
+  const run = (async (): Promise<PexelsSearchResult | null> => {
+    // REGRESSION-FREEZE[pexels-stop-persist-1128]: 공용 가드를 쓰는 실제 호출은 저장된 멈춤을 먼저 복원한다(재시작 뒤 첫 호출이 한도 응답을 다시 맞지 않게) — manifest
+    if (!deps.guard) await hydrateSharedPexelsStop()
+    if (guard.isStopped()) return { error: 'pexels_stopped' }
+    if (deps.spaced && !(await guard.acquire())) return { error: 'pexels_stopped' }
+    // REGRESSION-FREEZE[pexels-cap-1211]: 실제 호출 직전 시간 100·하루 500 횟수 상한(DB 저장, 부르기 전에 셈, 저장 못 하면 안 부름) — manifest
+    const cap = await (deps.capGate ?? sharedPhotoApiGate()).countCall('pexels')
+    if (!cap.ok) {
+      console.log(JSON.stringify({ kind: 'pexels-call', status: null, refused: cap.reason }))
+      return { error: 'pexels_stopped' }
+    }
+    const f = deps.fetchImpl ?? fetch
+    let res: Response
+    try {
+      res = await f(`${PEXELS_SEARCH_URL}?query=${encodeURIComponent(query)}&per_page=${perPage}&orientation=${orientation}`, {
+        headers: { Authorization: key },
+        cache: 'no-store',
+      })
+    } catch (err) {
+      console.log(JSON.stringify({ kind: 'pexels-call', status: null, error: err instanceof Error ? err.name : 'Error' }))
+      return { error: 'network' }
+    }
+    const remaining = headerNumber(res, 'x-ratelimit-remaining')
+    const reset = headerNumber(res, 'x-ratelimit-reset')
+    guard.onQuotaHeaders(remaining, reset)
+    if (!res.ok) guard.onStatus(res.status)
+    console.log(
+      JSON.stringify({
+        kind: 'pexels-call',
+        status: res.status,
+        remaining,
+        stoppedUntil: guard.isStopped() ? new Date(guard.stoppedUntilMs()).toISOString() : null,
+      }),
+    )
+    if (!res.ok) return { error: `HTTP ${res.status}` }
+    let body: unknown
+    try {
+      body = await res.json()
+    } catch {
+      return { error: 'bad_json' }
+    }
+    const photos = Array.isArray((body as { photos?: unknown })?.photos) ? ((body as { photos: PexelsApiPhoto[] }).photos) : []
+    if (cache.size >= PEXELS_RESULT_CACHE_MAX) {
+      const first = cache.keys().next().value
+      if (first !== undefined) cache.delete(first)
+    }
+    cache.set(ck, { at: now(), photos })
+    return { photos }
+  })()
+  inflight.set(ck, run)
+  try {
+    return await run
+  } finally {
+    inflight.delete(ck)
+  }
 }
 
 /** 검색 실패 시 null 대신 럭셔리 파노라마 fallback 반환. 빈 칸/깨진 이미지 금지 */
@@ -109,8 +203,7 @@ export async function pexelsKeywordHasPhotos(keyword: string): Promise<boolean> 
   const query = resolvePexelsImageKeywordForSearch(keyword)
   if (!query) return false
   if (!imageKeywordHasPlaceIdentity(query)) return false
-  // Pexels 영구 끔(12/11): 확인할 수 없을 뿐 '사진 없음'이 아니다 — 키워드를 지우지 않게 true(호출 0)
-  if (isPexelsPaused()) return true
+  if (isPexelsPaused()) return false
   if (!process.env.PEXELS_API_KEY?.trim()) return false
   try {
     const result = await pexelsSearch({ query, per_page: 5, orientation: 'landscape' }, { spaced: true })
