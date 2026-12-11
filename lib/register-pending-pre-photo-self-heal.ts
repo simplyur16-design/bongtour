@@ -20,6 +20,8 @@
  * REGRESSION-FREEZE[heal-never-write-product-title]: Product.title 힐 미기록 — manifest
  * REGRESSION-FREEZE[heal-write-guard-registered]: registered inferred 필드 skip·audit — manifest
  */
+import { applyParse2PlaceKeywords } from '@/lib/parse2-day-keyword-1211'
+import type { StoredScheduleDay } from '@/lib/parse2/common/stored'
 import { buildRegisterParse2Geo, departureFieldsFromParse2 } from '@/lib/register-parse2-geo'
 import { selectHealQueueOpenFirst } from '@/lib/register-pre-photo-heal-queue-order'
 import { isRegisterIngestDomesticKoreaProduct } from '@/lib/register-ingest-reject-domestic-korea'
@@ -668,6 +670,38 @@ export async function healPendingRegisterPrePhoto(
       await maybeRematerializeCountryGeo()
       scrubDayTitlePoison()
 
+      // 2026-12-11 ④ (사장님 22:48 "키워드 새 파서 장소로 바꿔"): 일차 키워드 출처 = 새 파서 일차별 장소(사전 영어 이름). 검사는 그대로.
+      const applyParse2DayKeywords = () => {
+        if (!rows.length || !verifyRows.length) return
+        const verifyIssuesFor = (rs: typeof verifyRows) =>
+          verifyRegisterPrePhoto({
+            lane,
+            listingKind: product.listingKind,
+            productType: product.productType,
+            sportsThemeTag: product.sportsThemeTag,
+            productDestination,
+            productTitle: titleForInfer,
+            countryKey: countryKeyForVerify,
+            rows: rs,
+          }).issues
+        const p2 = applyParse2PlaceKeywords(verifyRows, rows as unknown as StoredScheduleDay[], {
+          countryKey: countryKeyForVerify,
+          productTitle: titleForInfer,
+          verifyIssues: verifyIssuesFor,
+        })
+        if (p2.changedDays.length === 0) return
+        verifyRows = p2.rows
+        const kwByDay = new Map(p2.rows.map((r) => [Number(r.day), r]))
+        next = next.map((row) => {
+          const h = kwByDay.get(Number(row.day))
+          if (!h || !p2.changedDays.includes(Number(row.day))) return row
+          return { ...row, imageKeyword: h.imageKeyword ?? '', imageKeyword2: h.imageKeyword2 ?? null }
+        })
+        scheduleChanged = true
+        healNotes.push({ day: p2.changedDays[0] ?? 0, field: 'imageKeyword', reason: 'parse2_day_places_keyword' })
+      }
+      applyParse2DayKeywords()
+
       let verify = verifyRegisterPrePhoto({
         lane,
         listingKind: product.listingKind,
@@ -726,6 +760,8 @@ export async function healPendingRegisterPrePhoto(
         }]
         applyHealRowsOntoSchedule(retryHeal.rows)
         scrubDayTitlePoison()
+        // 2026-12-11 ④: 재힐 뒤에도 새 파서 장소가 있는 날은 그 장소 키워드로 둔다(옛 생성기 키워드로 돌아가지 않게)
+        applyParse2DayKeywords()
         verify = verifyRegisterPrePhoto({
           lane,
           listingKind: product.listingKind,
