@@ -62,6 +62,9 @@ export default async function SimilarItineraryComparePage({ searchParams }: Page
     dedupeBySupplier: true,
     excludeSlug: from || null,
     excludeId: from || null,
+    groupAnchor: from || null,
+    // 기준 상품 없이 열어도 새 묶음 기준(사장님 2026-12-11 22:18 「새 기준으로 바꿔」)
+    groupWhenNoAnchor: true,
   })
   const selectedWeek = bundle.selectedWeekStartYmd
   const weekHref = (ws: string) => {

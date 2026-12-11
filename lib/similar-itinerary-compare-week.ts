@@ -171,6 +171,21 @@ export function resolveSelectedCompareWeek(
   return options[0]?.weekStartYmd ?? null
 }
 
+/**
+ * 비슷한 일정 묶음 기본 주간 — 요청 주간이 목록에 있으면 그 주, 없으면 여행사 2곳 이상이 출발하는 가장 가까운 주,
+ * 그런 주가 없으면 가까운 주(목록 첫 주). 주간 선택기는 그대로 쓴다.
+ * REGRESSION-FREEZE[similar-group-criteria-1211]: 기본 주 = 여행사 2곳 이상 가장 가까운 주 — manifest
+ */
+export function resolveSimilarGroupDefaultWeek(
+  requestedWeekStartYmd: string | null,
+  options: readonly CompareWeekOption[],
+): string | null {
+  if (requestedWeekStartYmd && options.some((o) => o.weekStartYmd === requestedWeekStartYmd)) {
+    return requestedWeekStartYmd
+  }
+  return options.find((o) => o.supplierCount >= 2)?.weekStartYmd ?? options[0]?.weekStartYmd ?? null
+}
+
 const DOW_KO = ['일', '월', '화', '수', '목', '금', '토'] as const
 
 /** `2026-11-12` → `11/12(목)` */

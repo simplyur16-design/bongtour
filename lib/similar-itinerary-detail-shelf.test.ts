@@ -6,7 +6,7 @@ import {
   interleaveSimilarCardsBySupplier,
   pickSimilarListPins,
   productCodeStem,
-  selectSimilarDetailPeers,
+  selectSimilarGroupPeers,
   shelfPackagePriceLabel,
   similarShelfProductTitle,
   similarTripLengthRelation,
@@ -22,18 +22,17 @@ describe('similar itinerary detail shelf', () => {
     expect(similarTripLengthRelation(anchor, { duration: '5일' })).toBe('far')
   })
 
-  it('같은 기간이 충분하면 하루 차이를 넣지 않고, 적으면 넓힌다', () => {
+  it('하루 차이로 넓히지 않는다 — 박일·출발공항·도시 순서가 같은 후보만 남긴다', () => {
+    const stay = { seq: ['다낭'], resolvedRatio: 1 }
+    const anchor = { id: 'a', kind: 'package' as const, length: { duration: '3박 5일' }, airport: 'incheon', stay }
     const peers = [
-      { id: 'a', relation: 'exact' as const },
-      { id: 'b', relation: 'exact' as const },
-      { id: 'c', relation: 'near' as const },
+      { id: 'b', facts: { ...anchor, id: 'b' } },
+      { id: 'c', facts: { ...anchor, id: 'c', length: { duration: '3박 4일' } } },
+      { id: 'd', facts: { ...anchor, id: 'd', airport: 'busan' } },
+      { id: 'e', facts: { ...anchor, id: 'e', airport: null } },
     ]
-    expect(selectSimilarDetailPeers(peers, 2).widened).toBe(false)
-    expect(selectSimilarDetailPeers(peers, 2).items.map((p) => p.id)).toEqual(['a', 'b'])
-    const thin = selectSimilarDetailPeers(peers, 4)
-    expect(thin.widened).toBe(true)
-    expect(thin.items.map((p) => p.id)).toEqual(['a', 'b', 'c'])
-    expect(selectSimilarDetailPeers([{ id: 'z', relation: 'far' }], 4).items).toEqual([])
+    expect(selectSimilarGroupPeers(anchor, peers).map((p) => p.id)).toEqual(['b'])
+    expect(selectSimilarGroupPeers(anchor, peers.slice(1))).toEqual([])
   })
 
   it('외화 금액은 통화 코드를 유지하고 원으로 바꾸지 않는다', () => {
