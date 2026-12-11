@@ -52,6 +52,9 @@ import {
   sameSimilarGroup,
   similarGroupDepartureAirport,
   similarGroupKind,
+  isSimilarCompareSupplierKey,
+  pickSimilarSeriesForCompare,
+  type SimilarCompareSupplierKey,
   type SimilarGroupFacts,
 } from '@/lib/similar-itinerary-group-criteria'
 import {
@@ -75,7 +78,7 @@ export type SimilarItineraryCompareRow = {
   id: string
   slug: string | null
   href: string
-  supplierKey: CanonicalOverseasSupplierKey | null
+  supplierKey: SimilarCompareSupplierKey | null
   supplierLabel: string
   title: string
   duration: string
@@ -209,6 +212,7 @@ export function formatTriStateFact(f: TriStateFact): string {
 
 type SimilarGroupCompareRow = {
   id: string
+  originSource: string | null
   slug: string | null
   title: string
   duration: string | null
@@ -247,6 +251,29 @@ function compareGroupFacts(p: SimilarGroupCompareRow, schedule: string | null): 
   }
 }
 
+async function loadCompareScheduleById(rows: ReadonlyArray<{ id: string }>): Promise<Map<string, string | null>> {
+  const scheduleRows = await prisma.product.findMany({
+    where: { id: { in: rows.map((p) => p.id) } },
+    select: { id: true, schedule: true },
+  })
+  return new Map(scheduleRows.map((r) => [r.id, r.schedule]))
+}
+
+/**
+ * REGRESSION-FREEZE[similar-group-criteria-1211]: 기준 상품 없이 연 공개 비교 페이지도 새 기준(사장님 2026-12-11 22:18 「새 기준으로 바꿔」) —
+ * 후보를 묶음으로 나눠 여행사 가장 많은 묶음 하나만 남긴다. 공항·박일·도시 순서 모르는 상품은 빠진다. DB 읽기만 — manifest
+ */
+async function pickCompareRowsBySimilarSeries<T extends SimilarGroupCompareRow>(rows: T[]): Promise<T[]> {
+  if (rows.length === 0) return rows
+  const scheduleById = await loadCompareScheduleById(rows)
+  const facts = rows.map((p) => ({
+    ...compareGroupFacts(p, scheduleById.get(p.id) ?? null),
+    supplierKey: normalizeSupplierOrigin(p.originSource),
+  }))
+  const keep = new Set(pickSimilarSeriesForCompare(facts).map((f) => f.id))
+  return rows.filter((p) => keep.has(p.id))
+}
+
 /**
  * 기준 상품(from)과 한 묶음인 행만 남긴다(기준 상품 자신은 남김 — 표에서 빼는 건 excludeSlug/excludeId).
  * 기준 상품을 후보에서 못 찾으면(장소·박일·유형이 다름) 기존 그대로 둔다. 출발공항·도시 순서를 모르는 후보는 뺀다.
@@ -257,11 +284,7 @@ async function filterCompareRowsBySimilarGroup<T extends SimilarGroupCompareRow>
   if (!ref || rows.length === 0) return rows
   const anchor = rows.find((p) => p.slug === ref || p.id === ref)
   if (!anchor) return rows
-  const scheduleRows = await prisma.product.findMany({
-    where: { id: { in: rows.map((p) => p.id) } },
-    select: { id: true, schedule: true },
-  })
-  const scheduleById = new Map(scheduleRows.map((r) => [r.id, r.schedule]))
+  const scheduleById = await loadCompareScheduleById(rows)
   const anchorFacts = compareGroupFacts(anchor, scheduleById.get(anchor.id) ?? null)
   return rows.filter((p) => p.id === anchor.id || sameSimilarGroup(anchorFacts, compareGroupFacts(p, scheduleById.get(p.id) ?? null)))
 }
@@ -291,6 +314,11 @@ export async function loadSimilarItineraryCompare(opts: {
    * 기준 상품에 맞춰 적용한다. 없으면 장소·박일·유형만(기존 그대로).
    */
   groupAnchor?: string | null
+  /**
+   * true = 공개 비교 페이지: from 이 없거나 후보에 없어도 새 묶음 기준(여행사 가장 많은 묶음 하나).
+   * 기본 false — 관리자·갭 수집은 그대로.
+   */
+  groupWhenNoAnchor?: boolean
   /** 테스트용 기준 시각 */
   baseDate?: Date
 }): Promise<SimilarItineraryCompareBundle> {
@@ -457,15 +485,20 @@ export async function loadSimilarItineraryCompare(opts: {
           durationWantInput,
         )
         if (!comparePlaceClustersMatch(placeWant, place) || !durOk) return false
-        // REGRESSION-FREEZE[similar-itinerary-compare-week]: 기존 7개 공급사만(신규 공급사 추가 금지) — manifest
-        if (!isCanonicalOverseasSupplierKey(normalizeSupplierOrigin(p.originSource))) return false
+        // REGRESSION-FREEZE[similar-itinerary-compare-week]: 기존 7개 공급사만 쓰던 목록에 한진만 더함
+        // (사장님 2026-12-11 22:18 「한진도 넣어」, 그 밖의 신규 공급사 추가 금지) — manifest
+        const supplierOrigin = normalizeSupplierOrigin(p.originSource)
+        if (!isCanonicalOverseasSupplierKey(normalizeSupplierOrigin(p.originSource)) && !isSimilarCompareSupplierKey(supplierOrigin)) return false
         // REGRESSION-FREEZE[similar-itinerary-compare-kind-split]: 패키지 표에 FIT 금지·반대도 금지 — manifest
         return productMatchesSimilarItineraryCompareKind(p, compareKind)
       })
     : []
 
   // REGRESSION-FREEZE[similar-group-criteria-1211]: from 기준 상품이 있으면 같은 출발공항·도시 순서 대부분 같음까지 — manifest
-  const grouped = await filterCompareRowsBySimilarGroup(matched, opts.groupAnchor ?? null)
+  const anchored = await filterCompareRowsBySimilarGroup(matched, opts.groupAnchor ?? null)
+  // from 이 없거나 후보에 없으면(anchored === matched) 공개 페이지는 새 기준 묶음 하나
+  const grouped =
+    anchored === matched && opts.groupWhenNoAnchor === true ? await pickCompareRowsBySimilarSeries(matched) : anchored
 
   // REGRESSION-FREEZE[similar-itinerary-compare-week]: 같은 출발 주간 — 기본은 가까운 주, 사용자가 주를 고름 — manifest
   const weekRowsById = new Map<string, CompareWeekRow[]>(
@@ -514,7 +547,7 @@ export async function loadSimilarItineraryCompare(opts: {
         }).airlineLabel
       : airlineLabel
     const originKey = normalizeSupplierOrigin(p.originSource)
-    const supplierKey = isCanonicalOverseasSupplierKey(originKey) ? originKey : null
+    const supplierKey = isSimilarCompareSupplierKey(originKey) ? originKey : null
     const scheduleDayCount = Array.isArray(p.itineraryDays) ? p.itineraryDays.length : null
     const tripLen = deriveTripNightsDays({
       duration: p.duration,

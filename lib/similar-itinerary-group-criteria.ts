@@ -13,6 +13,7 @@ import { compareTripLengthMatch, deriveTripNightsDays, type DeriveTripNightsDays
 import { resolveComparePlaceClusterFromHay } from '@/lib/similar-itinerary-compare-cluster'
 import { isSimilarItineraryCompareFitProduct } from '@/lib/similar-itinerary-compare-kind'
 import { airportOfKoreanText } from '@/lib/parse2/common/departure-raw'
+import { isCanonicalOverseasSupplierKey, type CanonicalOverseasSupplierKey } from '@/lib/overseas-supplier-canonical-keys'
 
 export const SIMILAR_GROUP_STAY_SEQ_MIN = 0.8
 /** 일차 중 도시가 풀린 비율이 이보다 낮으면 도시 순서를 모르는 것으로 보고 묶지 않는다 */
@@ -218,4 +219,40 @@ export function buildSimilarSeries<T extends SimilarGroupFacts>(items: readonly 
     for (const g of groups) series.push({ key, kind, airport, members: g })
   }
   return { series, ungrouped }
+}
+
+/**
+ * 비교 공급사 — 기존 7개 목록은 그대로 두고 한진만 더한다(사장님 2026-12-11 22:18 「한진도 넣어」).
+ * 묶음·상세 여행사별 비교·비교 페이지가 같이 쓴다. 등록·수집 공급사 목록(CANONICAL_OVERSEAS_SUPPLIER_KEYS)은 바꾸지 않는다.
+ */
+export type SimilarCompareSupplierKey = CanonicalOverseasSupplierKey | 'hanjintour'
+
+export function isSimilarCompareSupplierKey(k: string | null | undefined): k is SimilarCompareSupplierKey {
+  const s = String(k ?? '')
+  return isCanonicalOverseasSupplierKey(s) || s === 'hanjintour'
+}
+
+/**
+ * 기준 상품(from) 없이 연 비교 페이지(사장님 2026-12-11 22:18 「새 기준으로 바꿔」) — 후보를 묶음(series)으로 나누고
+ * 여행사가 가장 많은 묶음 하나만 보인다(같으면 상품 수 많은 쪽, 그다음 묶음 키·첫 id 순). 공항·박일·도시 순서를 모르는 상품은 넣지 않는다.
+ */
+export function pickSimilarSeriesForCompare<T extends SimilarGroupFacts & { supplierKey: string }>(items: readonly T[]): T[] {
+  const { series } = buildSimilarSeries(items)
+  let best: SimilarSeries<T> | null = null
+  let bestAgencies = -1
+  for (const s of series) {
+    const agencies = new Set(s.members.map((m) => m.supplierKey)).size
+    const better =
+      !best ||
+      agencies > bestAgencies ||
+      (agencies === bestAgencies && s.members.length > best.members.length) ||
+      (agencies === bestAgencies &&
+        s.members.length === best.members.length &&
+        `${s.key}|${s.members[0]!.id}`.localeCompare(`${best.key}|${best.members[0]!.id}`) < 0)
+    if (better) {
+      best = s
+      bestAgencies = agencies
+    }
+  }
+  return best ? [...best.members] : []
 }
