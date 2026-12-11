@@ -38640,6 +38640,75 @@
       ]
     },
     {
+      "id": "similar-group-criteria-1211",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "비슷한 일정 묶음 기준(사장님 2026-12-11 승인): 같은 유형·같은 박일(±1일 넓히기 없음)·같은 출발공항(지방은 같은 지방 공항끼리, 모르면 묶지 않음)·일차별 머무는 도시 순서 LCS 80% 이상, 기본 주 = 여행사 2곳 이상 가장 가까운 주. 저장 칸만 읽음(공급사·외부 요청 0) / 사장님 2026-12-11 22:18: 비교 공급사에 한진 추가(기존 7개 목록은 그대로), 김포·인천 따로, 기준 상품 없이 연 비교 페이지도 새 기준(여행사 가장 많은 묶음 하나)",
+      "checks": [
+        {
+          "file": "lib/similar-itinerary-group-criteria.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[similar-group-criteria-1211]",
+            "SIMILAR_GROUP_STAY_SEQ_MIN = 0.8",
+            "compareTripLengthMatch(a.length, b.length)",
+            "if (!a.airport || !b.airport || a.airport !== b.airport) return false",
+            "export function isSimilarCompareSupplierKey",
+            "return isCanonicalOverseasSupplierKey(s) || s === 'hanjintour'",
+            "export function pickSimilarSeriesForCompare"
+          ],
+          "mustNotInclude": [
+            "fetch(",
+            "playwright",
+            "Math.abs("
+          ]
+        },
+        {
+          "file": "lib/similar-itinerary-detail-shelf.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[similar-group-criteria-1211]",
+            "selectSimilarGroupPeers(",
+            "resolveSimilarGroupDefaultWeek(null, weekOptions)",
+            "if (!anchorAirport) return null",
+            "if (!isSimilarCompareSupplierKey(supplier)) return false"
+          ],
+          "mustNotInclude": [
+            "selectSimilarDetailPeers(",
+            "SIMILAR_DETAIL_EXACT_MIN",
+            "fetch("
+          ]
+        },
+        {
+          "file": "lib/dev-similar-itinerary-compare.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[similar-group-criteria-1211]",
+            "filterCompareRowsBySimilarGroup(matched, opts.groupAnchor ?? null)",
+            "resolveSimilarGroupDefaultWeek(",
+            "opts.groupWhenNoAnchor === true",
+            "pickSimilarSeriesForCompare(facts)",
+            "isSimilarCompareSupplierKey(originKey) ? originKey : null",
+            "await pickCompareRowsBySimilarSeries(matched)"
+          ]
+        },
+        {
+          "file": "lib/similar-itinerary-compare-week.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[similar-group-criteria-1211]",
+            "export function resolveSimilarGroupDefaultWeek",
+            "o.supplierCount >= 2"
+          ]
+        },
+        {
+          "file": "app/travel/similar-itinerary-compare/page.tsx",
+          "mustInclude": [
+            "groupAnchor: from || null",
+            "groupWhenNoAnchor: true"
+          ]
+        }
+      ]
+    },
+    {
       "id": "departure-airport-incheon5-1211",
       "tier": [
         "prebuild",
@@ -39439,6 +39508,16 @@
       "summary": "자동힐링 출발공항: 실제 원문 13개(인천 원문인데 태그만 붙은 8개 → 라벨 인천·태그 없음, 충돌 5개는 그대로), 지방출발 검색 슬롯 태그는 원문 공항이 같을 때만, 태그=공항 값",
       "files": [
         "lib/departure-airport-selfheal-fix-1211.test.ts"
+      ]
+    },
+    {
+      "id": "similar-group-criteria-1211-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "비슷한 일정 묶음 기준: 실제 상품 샘플(스페인/포르투갈 7박9일 교원·하나, 대구 방콕/파타야, 부산 후쿠오카/벳부, 반대 예 다낭 인천 vs 부산), ±1일 없음, 공항 모르면 안 묶음, 도시 순서 80%, 기본 주, 김포·인천 따로, 한진 포함, 기준 없이 연 비교 페이지 묶음 고르기",
+      "files": [
+        "lib/similar-itinerary-group-criteria.test.ts"
       ]
     },
     {
