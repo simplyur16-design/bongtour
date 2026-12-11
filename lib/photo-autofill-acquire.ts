@@ -11,7 +11,6 @@ import { isPexelsPaused } from '@/lib/pexels-pause'
 import {
   AUTOFILL_MAX_CANDIDATES_PER_SLOT,
   evaluateAutofillCandidate,
-  evaluateStoredPhotoSize,
   photoIdentityKeys,
   rankAutofillCandidates,
   type AutofillCandidate,
@@ -281,12 +280,7 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
         tried.push({ tier, query, id: p.candidate.id, outcome: 'stored_rejected', reasons: ['no_original_link'] })
         continue
       }
-      const size = evaluateStoredPhotoSize({ kind: input.kind, bytes: res.bytes, width: res.width })
-      if (size.length > 0) {
-        for (const r of size) bump(`stored_${r}`)
-        tried.push({ tier, query, id: p.candidate.id, outcome: 'stored_rejected', reasons: size })
-        continue
-      }
+      // 2026-12-11 ③: 저장본 측정 실패·1200px 미만·용량 초과로 버리지 않는다(사장님 기준 밖). 용량은 저장 단계에서 200KB·400KB로 줄인다.
       // 커밋이 다른 원본(풀 행 교체)을 돌려주면 출처 메타를 다시 검사한다. 같은 원본이면 커밋 전 통과를 유지한다.
       const prevLink = String(p.candidate.originalLink || '').trim()
       const storedLink = String(res.originalLink || prevLink)
@@ -326,7 +320,8 @@ export async function acquireVerifiedPhoto(input: AcquireInput, deps: AcquireDep
 
   for (const sight of sights.slice(0, MAX_SIGHTS_PER_SLOT)) {
     const profile = sightProfile(sight)
-    if (profile.kind !== 'sight' && profile.kind !== 'generic') continue
+    // 2026-12-11 ③: 도시 일차는 그 도시 사진이면 장소 일치(사장님 기준 1) — 도시 이름으로도 찾는다
+    if (profile.kind !== 'sight' && profile.kind !== 'generic' && profile.kind !== 'city') continue
     lastSight = sight
     if (deps.lookupPool) {
       let pool: AutofillCandidate[] = []

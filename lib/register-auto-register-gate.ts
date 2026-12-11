@@ -1,17 +1,16 @@
 /**
  * 사진 자동 채움 뒤 '등록 완료' 자동 전환 판정 — 순수 함수(쓰기·네트워크 없음).
  * 파이프라인 05(정합성) → registered 연결. 관리자 PATCH(registered) 게이트와 같은 조건을 그대로 쓰고,
- * 사진 자동 검사(1200px·출처·iStock 신규 금지·CC BY 금지·AI 표시·도시 일치·용량)를 더한다.
+ * 사진 자동 검사(iStock 신규 금지·CC BY 금지·AI 표시·도시 일치·상품 안 중복)를 더한다.
+ * 2026-12-11 ②: 1200px·측정 실패·용량·허용 출처 목록은 사장님 사진 기준 다섯 가지 밖이라 빼었다(lib/photo-owner-standard-1211.ts).
  * - 가격은 '있는지'만 본다(값을 읽거나 바꾸지 않음). 공급사 원문은 건드리지 않는다.
  * - 하나라도 걸리면 registered 로 바꾸지 않고 사유만 돌려준다(사진을 지어내거나 아무 사진이나 넣지 않음).
  * REGRESSION-FREEZE[register-auto-register-gate]: 관리자 게이트 동일 + 사진 자동 검사, 실패=보류 — manifest
  */
+import { ownerStandardImagePolicyFails } from '@/lib/photo-owner-standard-1211'
 import { isRegisterPendingPhotosReady } from '@/lib/register-pending-photos-ready'
 import { verifyRegisterPrePhotoForStoredProduct } from '@/lib/register-pre-photo-verify'
-import {
-  evaluateImageCandidatePolicy,
-  IMAGE_MIN_WIDTH,
-} from '@/lib/product-image-source-policy'
+import { evaluateImageCandidatePolicy } from '@/lib/product-image-source-policy'
 import { mapDestination } from '@/lib/pexels-keyword'
 // REGRESSION-FREEZE[register-day-photo-policy]: 일차 사진 도시 일치 — manifest
 import { dayPhotoCityVerified } from '@/lib/register-day-photo-policy'
@@ -301,13 +300,13 @@ export function evaluateAutoRegisterGate(p: AutoRegisterGateInput): AutoRegister
     width: coverProbe?.width ?? null,
   })
   const coverLocked = isAdminLockedCover(p.bgImageSource)
-  if (!coverLocked && !coverPolicy.pass) {
+  // 2026-12-11 ②: 사장님 사진 기준 다섯 가지 밖(해상도·측정 못 함·허용 출처 목록)은 빼고 본다. 대표 측정 실패·200KB 초과도 막지 않는다(저장 때 줄임).
+  const coverOwnerFails = ownerStandardImagePolicyFails(coverPolicy.fails)
+  if (!coverLocked && coverOwnerFails.length > 0) {
     reasons.add('cover_policy_failed')
-    detail.push(...coverPolicy.fails.map((f) => `cover:${f}`))
+    detail.push(...coverOwnerFails.map((f) => `cover:${f}`))
   }
   if (!coverLocked && !coverCityMatchesProduct(p)) reasons.add('cover_city_unverified')
-  if (!coverProbe || coverProbe.bytes == null) reasons.add('cover_not_measured')
-  else if (coverProbe.bytes >= AUTO_REGISTER_CARD_MAX_BYTES) reasons.add('cover_over_card_bytes')
 
   // 일차 사진
   const seen = new Set<string>([cover])
@@ -320,13 +319,8 @@ export function evaluateAutoRegisterGate(p: AutoRegisterGateInput): AutoRegister
     seen.add(url)
     const locked = d.imageManualSelected === true
     const pr = p.probes[url]
-    if (!pr || pr.bytes == null || pr.width == null) {
-      reasons.add('day_photo_not_measured')
-      continue
-    }
-    if (pr.bytes >= AUTO_REGISTER_DETAIL_MAX_BYTES) reasons.add('day_photo_over_detail_bytes')
+    // 2026-12-11 ②: 일차 사진 측정 실패·400KB 초과·1200px 미만은 사장님 기준 밖 — 막지 않는다(저장 때 줄임).
     if (locked) continue
-    if (pr.width < IMAGE_MIN_WIDTH) reasons.add('day_photo_low_res')
     const src =
       d.imageSource && typeof d.imageSource === 'object'
         ? (d.imageSource as Record<string, unknown>)
@@ -340,11 +334,12 @@ export function evaluateAutoRegisterGate(p: AutoRegisterGateInput): AutoRegister
       photographer: typeof src.photographer === 'string' ? src.photographer : null,
       authorProfileUrl: typeof src.originalLink === 'string' ? src.originalLink : null,
       originalLink: typeof src.originalLink === 'string' ? src.originalLink : null,
-      width: pr.width,
+      width: pr?.width ?? null,
     })
-    if (!pol.pass) {
+    const dayOwnerFails = ownerStandardImagePolicyFails(pol.fails)
+    if (dayOwnerFails.length > 0) {
       reasons.add('day_photo_policy_failed')
-      detail.push(...pol.fails.map((f) => `day${String(d.day ?? '?')}:${f}`))
+      detail.push(...dayOwnerFails.map((f) => `day${String(d.day ?? '?')}:${f}`))
     }
     // REGRESSION-FREEZE[register-after-photo-1205]: 영문 사진 라벨이 그날 일정에서 뽑은 명소·도시(planDayPhotoSave)와 같으면 도시 확인으로 본다 — manifest
     if (

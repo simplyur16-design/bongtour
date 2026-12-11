@@ -11,6 +11,7 @@ import { mapLegacyReason } from '@/lib/reg2/reasons'
 import { evaluateAutoRegisterGate } from '@/lib/register-auto-register-gate'
 import { evaluateRegistrationPhotos } from '@/lib/register-photo-registration-gate'
 import { autoHealRegisterProduct } from '@/lib/register-gate-v2-heal'
+import { OFF_STANDARD_IMAGE_POLICY_FAILS } from '@/lib/photo-owner-standard-1211'
 
 export type ReplayRecord = { fn: string; mod: string; test: string; args: unknown[]; out: any }
 export type ReplayResult = { legacyOk: boolean; newOk: boolean; missing: string[]; extra: string[]; legacy: unknown; earlyReturn?: boolean }
@@ -45,15 +46,55 @@ export function legacyUnion(P: any, autoOut: any | null, regOut: any | null) {
   return { fine, earlyReturn: (auto.reasons as string[]).includes('photos_not_ready') || (auto.reasons as string[]).includes('photo_needed') }
 }
 const ALIAS: Record<string, string[]> = { photo_over_bytes: ['cover_over_card_bytes', 'day_photo_over_detail_bytes'], photo_not_measured: ['cover_not_measured', 'day_photo_not_measured'], photo_low_res: ['photo_low_res', 'day_photo_low_res'], photo_in_product_duplicate: ['photo_in_product_duplicate', 'cover_day_duplicate'], cover_low_res: ['photo_low_res'] }
+/**
+ * 2026-12-11 ②③ (사장님 22:48 "게이트 기준 밖 검사 빼"): 운영 판정은 사장님 사진 기준 다섯 가지만 본다.
+ * 해상도·용량·측정 실패 사유와, 해상도·측정 못 함·허용 출처 목록만으로 난 정책 실패는 운영 판정에서 빠졌으므로
+ * 기록된 옛 출력과 reg2 출력 양쪽에서 같은 사유를 빼고 비교한다(그 밖의 사유는 그대로 — 느슨해짐 0 비교는 유지).
+ */
+export const OFF_STANDARD_LEGACY_REASONS = new Set<string>([
+  'cover_not_measured', 'cover_over_card_bytes', 'day_photo_not_measured', 'day_photo_over_detail_bytes', 'day_photo_low_res',
+  'photo_not_measured', 'photo_over_bytes', 'photo_low_res', 'cover_low_res',
+])
+const OFF_POLICY = OFF_STANDARD_IMAGE_POLICY_FAILS as ReadonlySet<string>
+/** 2026-12-11 ③: 후보 거르기(evaluateAutofillCandidate)에서 빠진 사장님 기준 밖 사유 */
+export const OFF_STANDARD_CANDIDATE_REASONS = new Set<string>(['low_res', 'portrait_orientation', 'missing_attribution'])
+function policyDetailsAllOff(detail: readonly string[], prefix: RegExp): boolean {
+  const codes = detail.filter((d) => prefix.test(d)).map((d) => d.replace(prefix, '')).filter((c) => /^(L\d|T\d)-/.test(c))
+  return codes.length > 0 && codes.every((c) => OFF_POLICY.has(c))
+}
+/** 기록된 옛 출력에서 사장님 기준 밖 사유를 뺀 모양(운영 판정이 지금 내야 하는 것) */
+export function ownerStandardLegacyOut(fn: string, out: any): any {
+  if (!out || typeof out !== 'object') return out
+  if (fn === 'evaluateAutoRegisterGate') {
+    const detail: string[] = Array.isArray(out.detail) ? out.detail : []
+    const reasons = (out.reasons as string[]).filter((c) => {
+      if (OFF_STANDARD_LEGACY_REASONS.has(c)) return false
+      if (c === 'cover_policy_failed' && policyDetailsAllOff(detail, /^cover:/)) return false
+      if (c === 'day_photo_policy_failed' && policyDetailsAllOff(detail, /^day[^:]*:/)) return false
+      return true
+    })
+    return { ...out, ok: reasons.length === 0, reasons }
+  }
+  if (fn === 'evaluateRegistrationPhotos') {
+    const blocks = (out.blocks as any[]).filter((b) => !OFF_STANDARD_LEGACY_REASONS.has(b.reason))
+    return { ...out, ok: blocks.length === 0, blocks }
+  }
+  return out
+}
 export function compareProduct(P: any, autoOut: any | null, regOut: any | null) {
   const L = legacyUnion(P, autoOut, regOut)
   const nj = judgeProductPhotos({ id: P.id, title: P.title ?? null, destination: P.destination ?? null, primaryDestination: P.primaryDestination ?? null, schedule: P.schedule ?? null, countryKey: P.countryKey ?? null, country: P.country ?? null,
     bgImageUrl: P.bgImageUrl ?? null, bgImageSource: P.bgImageSource ?? null, bgImageIsGenerated: P.bgImageIsGenerated ?? null, bgImageSourceUrl: P.bgImageSourceUrl ?? null, bgImageExternalId: P.bgImageExternalId ?? null, bgImageRehostSearchLabel: P.bgImageRehostSearchLabel ?? null,
     bgImagePlaceName: P.bgImagePlaceName ?? null, bgImageCityName: P.bgImageCityName ?? null, probes: P.probes ?? {}, legacyHealExtras: { slug: P.slug ?? null }, ...(P.destinationTerms ? { destinationTerms: P.destinationTerms } : {}) })
-  const N = new Set<string>([...nj.slots.flatMap((s: any) => (s.judgement.ok ? [] : s.judgement.fails.map((f: any) => f.legacy))), ...nj.productFails.map((f: any) => f.legacy), ...(nj.missing.length ? ['photo_needed'] : [])])
+  // 2026-12-11 ②③: reg2 쪽도 사장님 기준 밖 사유(해상도·용량·측정 실패, 정책 실패 중 T1-RES·T1-RES-UNKNOWN·L2-OTHER-SOURCE)는 빼고 본다
+  // (reg2 는 운영에 연결돼 있지 않음 — 비교 기준만 운영 판정과 맞춤)
+  const ownerFail = (f: any) => !OFF_STANDARD_LEGACY_REASONS.has(f.legacy) && !(/policy_failed$/.test(f.legacy) && OFF_POLICY.has(String(f.detail ?? '').replace(/^[^:]*:/, '')))
+  const allFails: any[] = [...nj.slots.flatMap((s: any) => (s.judgement.ok ? [] : s.judgement.fails)), ...nj.productFails]
+  const N = new Set<string>([...allFails.filter(ownerFail).map((f: any) => f.legacy), ...(nj.missing.length ? ['photo_needed'] : [])])
+  const newOk = N.size === 0
   const missing = [...L.fine].filter((c) => !N.has(c) && !(ALIAS[c] ?? []).some((a) => N.has(a)))
   const extra = [...N].filter((c) => !L.fine.has(c) && !Object.entries(ALIAS).some(([k, v]) => L.fine.has(k) && v.includes(c)))
-  return { legacyOk: L.fine.size === 0, newOk: nj.ok, missing, extra, legacy: [...L.fine], earlyReturn: L.earlyReturn, newSlots: nj.slots.filter((s: any) => !s.judgement.ok).map((s: any) => `${s.kind}${s.day ?? ''}:` + s.judgement.fails.map((f: any) => f.legacy + (f.legacy.match(/other_place|person_photo|irrelevant_subject|not_photo/) ? `(${f.detail.slice(0, 70)})` : '')).join('+')) }
+  return { legacyOk: L.fine.size === 0, newOk, missing, extra, legacy: [...L.fine], earlyReturn: L.earlyReturn, newSlots: nj.slots.filter((s: any) => !s.judgement.ok).map((s: any) => `${s.kind}${s.day ?? ''}:` + s.judgement.fails.map((f: any) => f.legacy + (f.legacy.match(/other_place|person_photo|irrelevant_subject|not_photo/) ? `(${f.detail.slice(0, 70)})` : '')).join('+')) }
 }
 /** 기록 1건을 기존(①∪②∪③)·reg2 양쪽으로 돌린 결과 */
 export function replayRecord(r: ReplayRecord): ReplayResult {
@@ -64,12 +105,16 @@ export function replayRecord(r: ReplayRecord): ReplayResult {
       const P = { id: inp.productId, title: null, destination: inp.destinationTerms?.[0] ?? null, primaryDestination: null, destinationTerms: inp.destinationTerms, schedule: inp.schedule,
         bgImageUrl: inp.cover?.url ?? null, bgImageSource: inp.cover?.source ?? null, bgImageSourceUrl: inp.cover?.originalLink ?? null, bgImageExternalId: inp.cover?.externalId ?? null,
         bgImagePlaceName: inp.cover?.placeLabel ?? null, bgImageRehostSearchLabel: inp.cover?.placeLabel ?? null, bgImageIsGenerated: inp.cover?.isGenerated ?? null, probes: inp.probes, usage: inp.usage }
-      res = compareProduct(P, null, o)
+      res = compareProduct(P, null, ownerStandardLegacyOut(r.fn, o))
     } else if (r.fn === 'evaluateAutofillCandidate') {
       const j = judgeCandidate(a[0])
-      const same = JSON.stringify([...j.legacyReasons].sort()) === JSON.stringify([...o.reasons].sort())
-      const extra = j.ok ? [] : [...new Set<string>(j.fails.filter((f: any) => !o.reasons.includes(f.legacy)).map((f: any) => f.legacy))]
-      res = { legacyOk: o.ok, newOk: j.ok, missing: same ? [] : ['reasons differ'], extra, legacy: o.reasons }
+      // 2026-12-11 ③: 후보 거르기도 사장님 기준만 — 해상도·세로·id/작가 기록 없음은 기록된 옛 출력과 reg2 양쪽에서 빼고 비교
+      const oReasons = (o.reasons as string[]).filter((x) => !OFF_STANDARD_CANDIDATE_REASONS.has(x))
+      const jFails = j.ok ? [] : j.fails.filter((f: any) => !OFF_STANDARD_CANDIDATE_REASONS.has(f.legacy))
+      const jReasons = [...j.legacyReasons].filter((x: string) => !OFF_STANDARD_CANDIDATE_REASONS.has(x))
+      const same = JSON.stringify([...jReasons].sort()) === JSON.stringify([...oReasons].sort())
+      const extra = [...new Set<string>(jFails.filter((f: any) => !oReasons.includes(f.legacy)).map((f: any) => f.legacy))]
+      res = { legacyOk: oReasons.length === 0, newOk: jFails.length === 0, missing: same ? [] : ['reasons differ'], extra, legacy: oReasons }
     } else if (r.fn === 'evaluateStoredPhotoSize') {
       const { kind, bytes, width } = a[0]
       const m: PhotoMeta = { kind, day: kind === 'cover' ? null : 1, url: 'https://x/p.jpg', bytes: bytes ?? null, width: width ?? null, source: 'Pixabay', originalLink: 'https://pixabay.com/photos/x-1/', locked: false }
@@ -89,7 +134,7 @@ export function replayRecord(r: ReplayRecord): ReplayResult {
       res = { ...compareProduct(P, null, null), policyLegacy: o.reasons }
     } else if (r.fn === 'evaluateAutoRegisterGate') {
       const P = { id: 'p', ...a[0] }
-      res = compareProduct(P, o, null)
+      res = compareProduct(P, ownerStandardLegacyOut(r.fn, o), null)
     }
   if (!res) throw new Error('unsupported fn ' + r.fn)
   res.extra = [...res.extra].sort()

@@ -30408,7 +30408,7 @@
           "file": "lib/register-auto-register-gate.test.ts",
           "mustInclude": [
             "all switches are off by default",
-            "byte limits"
+            "byte size is a storage target"
           ]
         }
       ]
@@ -38116,7 +38116,7 @@
         "prebuild",
         "ci"
       ],
-      "summary": "등록대기 처리 단계(봉실장 12/06 10:25~10:44): 사진 힐·자동 검사·등록 판정·autoRegisterCheckedAt 기록은 등록대기 상품만 대상인 별도 단계(processPendingRows)로, 등록대기 틀린 칸 교체·이어하기 뒤 남은 회차 시간(작업 마감까지)을 모두 쓴다. 채움 호출이 필요 없는 빠른 행을 먼저 판정한다. 공개 상품은 큐에 없다. 채움 한도·사진 게이트·등록 조건·50분 cap 불변. 12/06 09:30 회차에서 판정이 공개 채움 루프 안에만 있어 등록대기 50개가 한 개도 판정되지 않았다(autoRegisterCheckedAt 12/05 14:38 UTC 이후 0건).",
+      "summary": "등록대기 처리 단계(봉실장 12/06 10:25~10:44): 사진 힐·자동 검사·등록 판정·autoRegisterCheckedAt 기록은 등록대기 상품만 대상인 별도 단계(processPendingRows)로, 등록대기 틀린 칸 교체·이어하기 뒤 남은 회차 시간(작업 마감까지)을 모두 쓴다. 빠른 행과 채움 필요 행을 번갈아 판정한다(12-11 ①: 채움 필요 행이 맨 뒤로 밀려 굶던 문제). 공개 상품은 큐에 없다. 채움 한도·사진 게이트·등록 조건·50분 cap 불변. 12/06 09:30 회차에서 판정이 공개 채움 루프 안에만 있어 등록대기 50개가 한 개도 판정되지 않았다(autoRegisterCheckedAt 12/05 14:38 UTC 이후 0건).",
       "checks": [
         {
           "file": "lib/photo-pending-register-order-1206.ts",
@@ -38901,6 +38901,74 @@
           "file": "app/components/travel/ybtour/YbtourMobileProductDetail.tsx",
           "mustInclude": [
             "similar-compare-design-1211"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pre-photo-blocked9-pending-1211",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "차단 상태만 남은 9개 → 등록대기(사장님 2026-12-11 22:48 ⑤): 정해 둔 9개 id만, 지금 pre_photo_blocked·일정 검사 사유 0일 때만, 쓰기 전 NCloud 백업(실패면 안 씀), 한 트랜잭션 9행 아니면 되돌림, 공급사 요청 0, 요청 행 있을 때만 한 번",
+      "checks": [
+        {
+          "file": "lib/pre-photo-blocked9-pending-1211.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pre-photo-blocked9-pending-1211]",
+            "if (issues.length) return { id, ok: false, why: 'schedule_verify_failed', issues }",
+            "return { written: 0, status: 'backup_failed'",
+            "if (n !== 9) return { written: 0, status: 'rolled_back'"
+          ],
+          "mustNotInclude": [
+            "fetch(",
+            "playwright"
+          ]
+        },
+        {
+          "file": "lib/pre-photo-blocked9-pending-1211-tick.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pre-photo-blocked9-pending-1211]",
+            "if (!req?.lastStartedAt) return { ran: false, why: 'not_requested' }",
+            "where: { id, registrationStatus: k.fromStatus }",
+            "throw new Error(`pre_photo_blocked9_count_mismatch:${n}`)"
+          ],
+          "mustNotInclude": [
+            "fetch("
+          ]
+        },
+        {
+          "file": "lib/instrumentation-supplier7-fill-cron.ts",
+          "mustInclude": [
+            "await tickPrePhotoBlocked9PendingCron(prisma)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "parse2-day-keyword-1211",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "일차 이미지 키워드 출처 = 새 파서 일차별 장소(사장님 2026-12-11 22:48 ④): 기존 사전 영어 이름만, 그날 검사 사유 0인 첫 후보, 검사(verify)는 그대로 — 셀프힐 첫 검사 전·재힐 뒤 적용",
+      "checks": [
+        {
+          "file": "lib/parse2-day-keyword-1211.ts",
+          "mustInclude": [
+            "storedDaysToSpec(",
+            "if (!opts.verifyIssues(trial).some((x) => String(x).startsWith(tag)))"
+          ],
+          "mustNotInclude": [
+            "fetch("
+          ]
+        },
+        {
+          "file": "lib/register-pending-pre-photo-self-heal.ts",
+          "mustInclude": [
+            "applyParse2DayKeywords()\n\n      let verify = verifyRegisterPrePhoto({",
+            "applyParse2DayKeywords()\n        verify = verifyRegisterPrePhoto({"
           ]
         }
       ]
@@ -39694,6 +39762,17 @@
       "summary": "여행사별 비교 디자인: 지방출발 표기, 펼친 표(모달 없음), 일정 위 배치(패키지·참좋은·노랑 데스크톱/모바일), 주간 가격은 저장 출발가 주간 나누기",
       "files": [
         "lib/similar-compare-design-1211.test.ts"
+      ]
+    },
+    {
+      "id": "register-flow-fix-1211-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "12-11 ④⑤: 새 파서 장소 키워드(검사 그대로), 차단 9개 → 대기(실제 9개 검사 통과, 상태 바뀌면/검사 사유 생기면/백업 실패면 안 씀, 9행 아니면 되돌림, 네트워크 0)",
+      "files": [
+        "lib/parse2-day-keyword-1211.test.ts",
+        "lib/pre-photo-blocked9-pending-1211.test.ts"
       ]
     }
   ]

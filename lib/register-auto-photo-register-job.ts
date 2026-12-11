@@ -1247,7 +1247,7 @@ export async function runAutoPhotoRegisterJob(opts?: {
     }
   }
 
-  // REGRESSION-FREEZE[photo-pending-register-stage-1206]: 등록대기 처리 단계(사진 채움·힐·자동 검사·등록 판정·autoRegisterCheckedAt 기록) — 등록대기 상품만 대상. 공개 상품은 이 작업에서 호출 0회(photo-job-public-off-1206)이므로 틀린 칸 교체 단계 뒤 남은 회차 시간(작업 마감까지)을 모두 쓴다. 채움 호출 없는 빠른 행 먼저 — manifest
+  // REGRESSION-FREEZE[photo-pending-register-stage-1206]: 등록대기 처리 단계(사진 채움·힐·자동 검사·등록 판정·autoRegisterCheckedAt 기록) — 등록대기 상품만 대상. 공개 상품은 이 작업에서 호출 0회(photo-job-public-off-1206)이므로 틀린 칸 교체 단계 뒤 남은 회차 시간(작업 마감까지)을 모두 쓴다. 빠른 행과 채움 필요 행을 번갈아(12-11 ①, 채움 필요 행이 굶지 않게) — manifest
   {
     const registerStartedAtMs = nowMs()
     if (ids.length > 0) {

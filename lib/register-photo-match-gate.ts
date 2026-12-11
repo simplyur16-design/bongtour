@@ -341,16 +341,11 @@ function withoutAirportCodeTerms(terms: readonly (string | null | undefined)[], 
 
 export function photoMatchGate(c: MatchGateCandidate, ctx: MatchGateContext): { ok: boolean; reason: MatchGateReason | null; matched: string | null } {
   const no = (reason: MatchGateReason) => ({ ok: false, reason, matched: null })
-  const w = Number(c.width ?? 0)
-  const h = Number(c.height ?? 0)
-  if (w > 0 && w < MATCH_GATE_MIN_WIDTH) return no('low_res')
-  if (ctx.slot === 'main' && w > 0 && h > w) return no('portrait_orientation')
+  // 2026-12-11 ③: 해상도(MATCH_GATE_MIN_WIDTH)·세로 사진은 사장님 사진 기준 다섯 가지 밖 — 거르지 않는다(저장 때 크기·비율을 맞춤)
   if (c.isGenerated) {
     if (!c.aiLabel) return no('ai_unlabeled')
-  } else {
-    const has = (v: unknown) => String(v ?? '').trim() !== ''
-    if (!has(c.externalId) || !(has(c.photographer) || has(c.originalLink))) return no('missing_attribution')
   }
+  // 2026-12-11 ③: missing_attribution(id·작가 기록 없음)은 사장님 기준 4(표기 필요 라이선스)를 판정하지 않으므로 거르지 않는다 — 기준 4는 라이선스·출처 검사가 맡는다
   const raw = photoCandidateText([c.altText, c.pageUrl, c.label])
   const t = padded(raw.replace(/\b(pexels|unsplash|photo|photos|free|stock|image|webp|jpe?g|png|https?|www|com|\d+)\b/g, ' '))
   if (!c.isGenerated && t.trim().length < 3) return no('no_description')

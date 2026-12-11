@@ -4,14 +4,13 @@
  *  photo_sight_mismatch   그날 방문 명소와 맞지 않거나 맞는지 확인할 근거가 없음
  *  photo_public_duplicate 예전 기록용. 상품 간 썸네일·일차 같은 사진은 막지 않는다(R03-12·봉실장 12:18).
  *  photo_irrelevant_subject 인물 주피사체·회의실/사무실·로고 등 무관 사진(제목·태그 기준)
- *  photo_low_res / photo_over_bytes / photo_not_measured  1200px 미만·용량(대표 200,000B·일차 400,000B) 초과·측정 실패
- * 관리자가 고른 칸(imageManualSelected·수동 대표)은 해상도·내용 판정에서 제외한다(기존과 동일, 용량만 본다).
+ *  photo_low_res / photo_over_bytes / photo_not_measured  — 2026-12-11 ②(사장님 22:48 "게이트 기준 밖 검사 빼"): 더 이상 막지 않는다.
+ *    사장님 사진 기준은 다섯 가지(장소 일치·사진 있음·같은 상품 안 중복 없음·출처 표기 필요 없음·누가 봐도 흐리거나 깨지지 않음)뿐이고,
+ *    해상도·용량·측정 실패는 기준 밖이다. 용량은 저장할 때 대표 200KB·일차 400KB로 줄여 맞춘다(거절 사유 아님). 사유 이름은 옛 기록 표시용으로 남긴다.
+ * 관리자가 고른 칸(imageManualSelected·수동 대표)은 내용 판정에서 제외한다(기존과 동일).
  * REGRESSION-FREEZE[register-photo-registration-gate]: 등록 전 사진 5가지 사유 차단 — manifest
  */
 import {
-  AUTOFILL_COVER_MAX_BYTES,
-  AUTOFILL_DAY_MAX_BYTES,
-  AUTOFILL_MIN_WIDTH,
   photoIdentityKeys,
   photoSubjectIsIrrelevant,
   photoSubjectIsPerson,
@@ -133,17 +132,6 @@ export function evaluateRegistrationPhotos(input: RegistrationPhotoInput): { ok:
   const blocks: RegistrationPhotoBlock[] = []
   const push = (b: RegistrationPhotoBlock) => blocks.push(b)
 
-  const measure = (kind: 'cover' | 'day', day: number | null, url: string, locked: boolean) => {
-    const pr = input.probes[url]
-    if (!pr || pr.bytes == null || pr.width == null) {
-      push({ kind, day, reason: 'photo_not_measured', detail: 'size not measured' })
-      return
-    }
-    const max = kind === 'cover' ? AUTOFILL_COVER_MAX_BYTES : AUTOFILL_DAY_MAX_BYTES
-    if (pr.bytes >= max) push({ kind, day, reason: 'photo_over_bytes', detail: `${pr.bytes}>=${max}` })
-    if (!locked && pr.width < AUTOFILL_MIN_WIDTH) push({ kind, day, reason: 'photo_low_res', detail: `${pr.width}<${AUTOFILL_MIN_WIDTH}` })
-  }
-
   const subject = (kind: 'cover' | 'day', day: number | null, text: string) => {
     if (text.length < 3) return
     if (photoSubjectIsPerson({ title: text, tags: '' }) || photoSubjectIsIrrelevant(text)) {
@@ -158,7 +146,6 @@ export function evaluateRegistrationPhotos(input: RegistrationPhotoInput): { ok:
     if (photoIsBannedSource({ url: cover.url, source: cover.source, originalLink: cover.originalLink })) {
       push({ kind: 'cover', day: null, reason: 'photo_banned_source', detail: `banned source: ${String(cover.source ?? cover.originalLink ?? cover.url).slice(0, 60)}` })
     }
-    measure('cover', null, cover.url, locked)
     if (!locked && photoSourceIsAiGenerated({ source: cover.source, url: cover.url, isGenerated: cover.isGenerated })) {
       push({ kind: 'cover', day: null, reason: 'photo_ai_generated', detail: String(cover.source ?? 'generated').slice(0, 60) })
     }
@@ -189,7 +176,6 @@ export function evaluateRegistrationPhotos(input: RegistrationPhotoInput): { ok:
       if (!url) continue
       const day = Math.floor(Number(raw.day)) > 0 ? Math.floor(Number(raw.day)) : i + 1
       const locked = raw.imageManualSelected === true
-      measure('day', day, url, locked)
       const src = raw.imageSource && typeof raw.imageSource === 'object' ? (raw.imageSource as Record<string, unknown>) : {}
       const link = String(src.originalLink ?? raw.imageSourcePageUrl ?? '')
       const keys = photoIdentityKeys({ url, externalId: String(src.externalId ?? ''), originalLink: link })

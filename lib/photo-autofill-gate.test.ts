@@ -196,11 +196,21 @@ describe('photo-autofill-gate: 상품 간 썸네일·일차 같은 사진 허용
 })
 
 describe('photo-autofill-gate: 해상도·용량 기준', () => {
-  it('1200px 미만과 세로 사진은 탈락', () => {
-    expect(judge(cand({ width: 1199, height: 800 })).reasons).toContain('low_res')
+  // 12-11 ③: 도시 일차(그날 장소가 도시)는 그 도시 사진이면 장소 일치(사장님 기준 1). 명소 일차는 그대로 명소 이름이 있어야 한다.
+  it('12-11 ③: 도시 일차는 도시만 맞아도 통과, 명소 일차는 city_only_match 로 계속 탈락', () => {
+    const cityOnly = cand({ altText: 'Istanbul skyline at dusk', originalLink: 'https://www.pexels.com/photo/istanbul-skyline-1002/' })
+    const onCityDay = evaluateAutofillCandidate({ candidate: cityOnly, sight: sightProfile('Istanbul'), cityTerms: ['istanbul'], slotText: '이스탄불 시내 Istanbul', slotKind: 'day', productId: 'p-new', usage: new PublicPhotoUsage() })
+    expect(onCityDay.reasons).not.toContain('city_only_match')
+    expect(onCityDay.ok).toBe(true)
+    expect(judge(cityOnly).reasons).toContain('city_only_match')
+  })
+
+  // 12-11 ③: 해상도·세로는 사장님 사진 기준 다섯 가지 밖 — 후보에서 거르지 않는다(저장 때 크기·비율을 맞춤)
+  it('12-11 ③: 1200px 미만과 세로 사진도 장소가 맞으면 통과', () => {
+    expect(judge(cand({ width: 1199, height: 800 })).ok).toBe(true)
     expect(judge(cand({ width: 0, height: 0 })).reasons).not.toContain('low_res')
     expect(judge(cand({ width: 1200, height: 800 })).ok).toBe(true)
-    expect(judge(cand({ width: 1300, height: 2000 })).reasons).toContain('portrait_orientation')
+    expect(judge(cand({ width: 1300, height: 2000 })).ok).toBe(true)
   })
 
   it('저장본: 대표 200,000B 미만 · 일차 400,000B 미만 · 1200px 이상 · 측정 실패는 불가', () => {

@@ -77,7 +77,8 @@ describe('register-auto-register-gate', () => {
     expect(r.ok).toBe(false)
     expect(r.reasons).toContain('photo_needed')
   })
-  it('byte limits: cover < 200,000 B (card), day < 400,000 B (detail)', () => {
+  // 12-11 ②: 용량은 저장 목표(대표 200KB·일차 400KB, 저장 때 줄임)일 뿐 사장님 사진 기준 다섯 가지 밖 → 등록을 막지 않는다
+  it('12-11 ②: byte size is a storage target (cover 200,000 B, day 400,000 B), not a register block', () => {
     expect(AUTO_REGISTER_CARD_MAX_BYTES).toBe(200_000)
     expect(AUTO_REGISTER_DETAIL_MAX_BYTES).toBe(400_000)
     const r = evaluateAutoRegisterGate(
@@ -89,17 +90,28 @@ describe('register-auto-register-gate', () => {
         },
       }),
     )
-    expect(r.reasons).toEqual(expect.arrayContaining(['cover_over_card_bytes', 'day_photo_over_detail_bytes']))
+    expect(r.reasons).not.toContain('cover_over_card_bytes')
+    expect(r.reasons).not.toContain('day_photo_over_detail_bytes')
+    expect(r.ok).toBe(true)
   })
-  it('unmeasured photos are held, not passed', () => {
+  it('12-11 ②: measurement failure is outside the owner 5 checks — not held for it', () => {
     const r = evaluateAutoRegisterGate(base({ probes: {} }))
-    expect(r.reasons).toEqual(expect.arrayContaining(['cover_not_measured', 'day_photo_not_measured']))
+    expect(r.reasons).not.toContain('cover_not_measured')
+    expect(r.reasons).not.toContain('day_photo_not_measured')
+    expect(r.reasons).not.toContain('cover_policy_failed') // T1-RES-UNKNOWN 은 기준 밖
+    expect(r.ok).toBe(true)
   })
-  it('under 1200px, new iStock, CC BY and unlabeled AI are held', () => {
+  it('12-11 ②: under 1200px is not held; new iStock, CC BY (source credit) and unlabeled AI are still held', () => {
     const r1 = evaluateAutoRegisterGate(
       base({ probes: { [cover]: { url: cover, ...ok(100_000, 1000) }, [d1]: { url: d1, ...ok(1, 800) }, [d2]: { url: d2, ...ok(1) } } }),
     )
-    expect(r1.reasons).toEqual(expect.arrayContaining(['cover_policy_failed', 'day_photo_low_res']))
+    expect(r1.reasons).not.toContain('cover_policy_failed')
+    expect(r1.reasons).not.toContain('day_photo_low_res')
+    expect(r1.ok).toBe(true)
+    const ccby = JSON.stringify([
+      { day: 1, imageUrl: d1, imageKeyword: '미케비치', imageSource: { source: 'openverse', license: 'CC BY 4.0', originalLink: 'https://openverse.org/x', cityMatch: 'meta' } },
+    ])
+    expect(evaluateAutoRegisterGate(base({ schedule: ccby })).reasons).toContain('day_photo_policy_failed')
     const r2 = evaluateAutoRegisterGate(base({ bgImageUrl: 'https://cdn.example/new-istock-9.jpg', bgImageSource: 'istock' }))
     expect(r2.reasons).toContain('cover_policy_failed')
     const r3 = evaluateAutoRegisterGate(base({ bgImageSource: 'gemini_auto', bgImageIsGenerated: false }))
