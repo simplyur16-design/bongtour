@@ -2,6 +2,7 @@
  * 모두투어 등록 상품명 SSOT 회귀 가드 — 빌드·CI에서 실행.
  * npx tsx scripts/verify-modetour-register-title-ssot.ts
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import fs from 'node:fs'
 import path from 'node:path'
 import {

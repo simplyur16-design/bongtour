@@ -38972,6 +38972,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "supplier-request-gate-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "공급사 요청은 02:00 정기 창(Railway worker price-window-0200) 안에서만(사장님 2026-12-12 08:42 「코드로 같은실수 안나오게해야지」): 전역 fetch·node:http(s)·브라우저 실행 앞 관문, 문맥 밖이면 요청 전에 멈춤, 1회성 허용 목록은 비움",
+      "checks": [
+        {
+          "file": "lib/supplier-request-gate.ts",
+          "mustInclude": [
+            "export const SUPPLIER_APPROVED_ONE_OFF_JOBS: readonly string[] = []",
+            "supplier request blocked: outside 02:00 regular job",
+            "installSupplierRequestGate()"
+          ]
+        },
+        {
+          "file": "lib/instrumentation-price-window-0200-cron.ts",
+          "mustInclude": [
+            "runInSupplierRegularJob('price-window-0200', () => runPriceWindow(prisma))"
+          ]
+        },
+        {
+          "file": "instrumentation.ts",
+          "mustInclude": [
+            "installSupplierRequestGate()"
+          ]
+        },
+        {
+          "file": "scripts/load-env-for-scripts.ts",
+          "mustInclude": [
+            "import '../lib/supplier-request-gate'"
+          ]
+        },
+        {
+          "file": "vitest.config.ts",
+          "mustInclude": [
+            "setupFiles: ['lib/supplier-request-gate.vitest-setup.ts']"
+          ]
+        },
+        {
+          "file": "lib/hanjintour-screen/collect.ts",
+          "mustInclude": [
+            "assertSupplierRequestAllowed('https://www.hanjintravel.com/', 'playwright:hanjintour-screen')"
+          ]
+        }
+      ]
     }
   ],
   "vitestSuites": [
@@ -39773,6 +39821,16 @@
       "files": [
         "lib/parse2-day-keyword-1211.test.ts",
         "lib/pre-photo-blocked9-pending-1211.test.ts"
+      ]
+    },
+    {
+      "id": "supplier-request-gate-1212-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "공급사 요청 관문: 문맥 밖 fetch·http(s)는 소켓 전에 막힘, 02:00 문맥 안은 허용(가짜 연결), 승인 안 된 작업 거절, freeze(문맥 여는 곳 1곳·스크립트 관문 import·저수준 우회 0·브라우저 실행 전 확인) — 네트워크 0",
+      "files": [
+        "lib/supplier-request-gate-1212.test.ts"
       ]
     }
   ]

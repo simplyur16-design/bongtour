@@ -2,6 +2,7 @@
  * AVP603TWA1 발췌본 — 항공·가격·헤더 시그널 결정론 검증 (Gemini 호출 없음).
  * npx tsx scripts/verify-modetour-fixture-avp603.ts
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import assert from 'node:assert/strict'
 import { parseModetourFlightInput } from '../lib/register-input-parse-modetour'
 import { buildModetourDirectedSegmentLinesFromFlightRaw } from '../lib/flight-modetour-parser'

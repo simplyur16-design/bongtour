@@ -1,4 +1,5 @@
 // 하나 아동가 대조(요청 0·DB 쓰기 0): 저장 표 원문(priceTableRawText)과 저장 출발행 vs 수집 코드(현재 체크아웃)가 만들어 낼 값
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import fs from 'node:fs'
 import { extractHanatourThreeSlotPricesFromBlob } from '../lib/register-hanatour-price'
 import { enrichHanatourDepartureInputsFromProductPriceTable } from '../lib/product-departure-to-price-rows-hanatour'

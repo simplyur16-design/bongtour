@@ -2,6 +2,7 @@
  * R-4-M 스모크: 공개 consumption 모듈 키·lottetour 전용 공개 표시·쇼핑 resolution.
  * 실행: npx tsx scripts/verify-lottetour-r4m.ts
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import assert from 'node:assert/strict'
 import type { DepartureKeyFacts } from '../lib/departure-key-facts'
 import {

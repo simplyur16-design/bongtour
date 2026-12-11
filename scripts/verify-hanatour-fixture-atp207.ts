@@ -2,6 +2,7 @@
  * ATP207260601TWJ 발췌본 — 항공·가격·쇼핑 시그널 결정론 검증 (Gemini 호출 없음).
  * npx tsx scripts/verify-hanatour-fixture-atp207.ts
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'

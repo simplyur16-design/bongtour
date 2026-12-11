@@ -5,6 +5,7 @@
  * 출력: md(요약+상품별 표) 와 csv. 칸마다 값 요약 또는 사유코드. 원문 미저장은 어느 단계(파일:줄)에서 빠졌는지 적는다.
  * 사용: npx tsx scripts/hanjintour-content-census.ts <stored.json> <plan.json> <out-prefix> [code=rawPath ...]
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import { readFileSync, writeFileSync } from 'node:fs'
 import { hasValue, type Got } from '@/lib/parse2/common/spec'
 import { extractHanjintourContent } from '@/lib/parse2/hanjintour/content'

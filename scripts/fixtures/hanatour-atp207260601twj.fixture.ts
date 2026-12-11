@@ -2,6 +2,7 @@
  * 하나투어 ATP207260601TWJ — register 결정론 검증용 발췌.
  * @see https://www.hanatour.com/trp/pkg/CHPC0PKG0200M200?pkgCd=ATP207260601TWJ
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 export const HANATOUR_ATP207_ORIGIN_CODE = 'ATP207260601TWJ'
 
 export const HANATOUR_ATP207_FLIGHT_PASTE = `티웨이항공

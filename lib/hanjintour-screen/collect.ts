@@ -5,6 +5,7 @@
  * 읽은 원문(HTML·화면 글자·달력 글자·카드 글자·화면이 받은 공개 JSON)은 HanjintourScreenRaw 로 돌려주고 저장은 raw-store.ts 가 한다.
  * Puppeteer 대신 저장소에 이미 있는 Playwright(package.json playwright, nixpacks.toml:13 chromium 설치)를 쓴다. 스텔스 플러그인 없음.
  */
+import { assertSupplierRequestAllowed } from '@/lib/supplier-request-gate'
 import type { Browser, BrowserContext, ConsoleMessage, ElementHandle, Locator, Page, Request, Response } from 'playwright'
 import {
   CALENDAR_CELL_CANDIDATE_SELECTOR,
@@ -140,6 +141,8 @@ export type ScreenSessionDeps = {
 }
 
 async function defaultLaunch(): Promise<Browser> {
+  // REGRESSION-FREEZE[supplier-request-gate-1212]: 실제 브라우저는 02:00 정기 창 문맥 안에서만 연다(브라우저 요청은 fetch 관문 밖) — manifest
+  assertSupplierRequestAllowed('https://www.hanjintravel.com/', 'playwright:hanjintour-screen')
   const { chromium } = await import('playwright')
   return chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'] })
 }

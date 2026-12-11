@@ -2,6 +2,7 @@
  * 읽기 전용 비교. DB·Pixabay 호출 없음.
  * 대상: 2026-12-03 22:32 KST products.json 스냅샷(FLIP=1 창에서 pending 쓰기 0건 확인됨).
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import fs from 'node:fs'
 import path from 'node:path'
 import { isRegisterPendingPhotosReady, scheduleDayPhotoNotRequired } from '@/lib/register-pending-photos-ready'

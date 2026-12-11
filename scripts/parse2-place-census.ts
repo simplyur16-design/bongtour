@@ -2,6 +2,7 @@
  * 일차 장소(장소명·도시·나라) 전수 — 저장 일정 원문에서 뽑은 값의 정확·빈칸·애매 건수와 예시. DB·공급사 요청 0.
  * 사용: npx tsx scripts/parse2-place-census.ts --base=hanatour-all-stored.json --out=place-census.json
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import fs from 'node:fs'
 import { storedDaysToSpec } from '../lib/parse2/common/stored'
 import { hasValue } from '../lib/parse2/common/spec'

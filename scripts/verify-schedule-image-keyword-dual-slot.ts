@@ -2,6 +2,7 @@
  * 6공급사 imageKeyword·imageKeyword2 — prebuild·CI 회귀 가드 (공급사별 node:test 포함).
  * npx tsx scripts/verify-schedule-image-keyword-dual-slot.ts
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import { execSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'

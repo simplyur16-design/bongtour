@@ -32,7 +32,9 @@ async function tickPriceWindowCron() {
     }
     const { prisma } = await import('@/lib/prisma')
     const { runPriceWindow } = await import('@/lib/price-window-0200')
-    const r = await runPriceWindow(prisma)
+    // 공급사 요청은 이 02:00 정기 창 문맥 안에서만 나간다(lib/supplier-request-gate.ts, 사장님 2026-12-12 08:42)
+    const { runInSupplierRegularJob } = await import('@/lib/supplier-request-gate')
+    const r = await runInSupplierRegularJob('price-window-0200', () => runPriceWindow(prisma))
     console.log('[price-window-0200-cron]', r.ran ? { ran: true, suppliers: r.suppliers.map((s) => `${s.supplier}:${s.status}`) } : r)
   } catch (e) {
     console.error('[price-window-0200-cron] error', e instanceof Error ? e.message : String(e))

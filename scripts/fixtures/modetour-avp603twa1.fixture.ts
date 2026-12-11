@@ -2,6 +2,7 @@
  * 모두투어 AVP603TWA1 / 단체번호 99604825 — register 결정론 검증용 발췌.
  * @see https://www.modetour.com/package/99604825
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 export const MODETOUR_AVP603_ORIGIN_CODE = 'AVP603TWA1'
 export const MODETOUR_AVP603_GROUP_NO = '99604825'
 

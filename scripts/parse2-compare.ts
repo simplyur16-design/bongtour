@@ -3,6 +3,7 @@
  * 공급사·DB 에 요청하지 않는다(파일만 읽고 파일만 쓴다).
  * 사용: npx tsx scripts/parse2-compare.ts --supplier=hanjintour --in=stored.json --out=result.json [--today=YYYY-MM-DD] [--details=dir]
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import fs from 'node:fs'
 import path from 'node:path'
 import { judgeParse2Product } from '../lib/parse2/common/check'

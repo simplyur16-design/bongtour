@@ -9,6 +9,7 @@
  * REGRESSION-FREEZE[naeiltour-register-mezz32084-live-gate]: manifest
  * npx tsx scripts/verify-register-naeiltour-mezz32084-live-gate.ts
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import { parseNaeiltourRegisterFromApi } from '@/lib/naeiltour-register-api-parse'
 import './seq-gap-noop-for-live-gate'
 import { fetchNaeiltourRegisterDetailBundleResult } from '@/lib/naeiltour-register-api-detail'

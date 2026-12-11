@@ -4,6 +4,7 @@
  *
  * REGRESSION-FREEZE[modetour-register-ssot-freeze]: manifest
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import { execSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'

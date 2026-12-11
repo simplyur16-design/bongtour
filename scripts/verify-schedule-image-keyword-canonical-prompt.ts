@@ -2,6 +2,7 @@
  * 등록 imageKeyword SSOT — canonical English proper name prompt + Vietnam apply 실검증.
  * npx tsx scripts/verify-schedule-image-keyword-canonical-prompt.ts
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import { applyRegisterScheduleImageKeywordsBySupplier } from '../lib/register-schedule-image-keywords-apply'
 import { buildScheduleImageKeywordGeminiPrompt } from '../lib/register-schedule-image-keyword-gemini-fill'
 import {
