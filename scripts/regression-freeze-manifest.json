@@ -38278,6 +38278,64 @@
       ]
     },
     {
+      "id": "departure-airport-fill-1211",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "출발공항 칸 채우기 서버 작업(요청 행 departure-airport-fill-1211:request 이 있을 때만, 배포만으로는 안 돎): 저장 원문(DB·한진 NCloud)만, 등록과 같은 새 파서 함수(departureFieldsFromParse2), 원문에 공항 표기 없으면 인천 짐작 0·빈 칸 유지, 빈 칸에만 쓰기(트랜잭션 안 다시 확인·쓴 행 수 1 확인), 쓰기 전 NCloud 백업, 공급사 요청·삭제·제목·가격 변경 0, 결과 표 NCloud 저장",
+      "checks": [
+        {
+          "file": "lib/departure-airport-fill-1211.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[departure-airport-fill-1211]",
+            "planDepartureAirport(",
+            "blankCells(p).departureAirport",
+            "await deps.backup("
+          ],
+          "mustNotInclude": [
+            "fetch(",
+            "playwright",
+            ".delete(",
+            "deleteMany(",
+            "removeStorageObject",
+            "priceFrom"
+          ]
+        },
+        {
+          "file": "lib/departure-airport-fill-1211-tick.ts",
+          "mustInclude": [
+            "tickDepartureAirportFill1211",
+            "DEPARTURE_AIRPORT_FILL_1211",
+            "not_requested",
+            "prisma.$transaction(",
+            "departure_airport_fill_count_mismatch",
+            "localDepartureTag: { isEmpty: true }"
+          ],
+          "mustNotInclude": [
+            "fetch(",
+            "playwright",
+            ".delete(",
+            "deleteMany(",
+            "removeStorageObject"
+          ]
+        },
+        {
+          "file": "lib/instrumentation-supplier7-fill-cron.ts",
+          "mustInclude": [
+            "tickDepartureAirportFill1211"
+          ]
+        },
+        {
+          "file": "lib/register-parse2-geo.ts",
+          "mustInclude": [
+            "DEPARTURE_AIRPORT_LABEL_KEYS",
+            "if (d.kind === 'default-rule') return {}"
+          ]
+        }
+      ]
+    },
+    {
       "id": "detail-speed-images-1208",
       "tier": [
         "prebuild",
@@ -39231,6 +39289,16 @@
       "summary": "7곳 빈 칸 채우기: 빈 칸 판정, 값 있는 칸 덮어쓰기 0, 백업 후 쓰기·실패 시 쓰지 않음, 일정 동시 변경 시 다시 읽어 재시도, fetch 막힌 환경에서 끝까지 실행(공급사 요청 0), 두 번째 실행 쓰기 0, 표·md, 한진·노랑 원문 변환, 정적 금지어",
       "files": [
         "lib/register-supplier7-fill.test.ts"
+      ]
+    },
+    {
+      "id": "departure-airport-fill-1211-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "출발공항 칸 채우기: 7곳 실제 저장 원문 샘플 판정(인천·김포·부산, 표기 없음은 빈 칸), 한진 NCloud 가는편 출발공항, 백업 먼저·빈 칸만·멱등·쓴 행 0이면 쓰지 않음·dry-run 쓰기 0, 정적 금지어",
+      "files": [
+        "lib/departure-airport-fill-1211.test.ts"
       ]
     },
     {

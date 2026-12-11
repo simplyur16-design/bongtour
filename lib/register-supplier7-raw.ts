@@ -46,6 +46,10 @@ function hanjin(json: unknown): RawContent | null {
       ...(typeof patch.shoppingCount === 'number' ? { shoppingCount: patch.shoppingCount } : {}),
       ...(typeof patch.shoppingItems === 'string' ? { shoppingItems: patch.shoppingItems } : {}),
       ...(hasValue(content.flight) && content.flight.value.out.airline ? { airline: content.flight.value.out.airline } : {}),
+      // departure-airport-fill-1211: 가는편 출발공항(원문 dpfcDprtArptCd·도시명) — 출발공항 채우기의 원문 칸
+      ...(hasValue(content.flight) && content.flight.value.out.depAirport
+        ? { outboundDepartureAirport: [content.flight.value.out.depAirportName, `(${content.flight.value.out.depAirport})`].filter(Boolean).join(' ') }
+        : {}),
     },
     days,
   }
