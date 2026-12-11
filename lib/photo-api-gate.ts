@@ -17,6 +17,12 @@ import { resolveInstrumentationProcessRole } from '@/lib/instrumentation-process
 
 export type PhotoApi = 'pixabay' | 'openverse' | 'wikimedia'
 export const PHOTO_APIS: readonly PhotoApi[] = ['pixabay', 'openverse', 'wikimedia']
+/**
+ * 횟수 상한을 거는 API — 위 3개 + Pexels(횟수 상한만, PhotoApiGate.countCall).
+ * Pexels 는 12/21 날짜 일시중지·Pexels 단일 관문(lib/pexels-service.ts)은 그대로 두고, 실제 호출 직전에 시간·하루 횟수만 센다
+ * (사장님 2026-12-11 18:46~18:47 "Pexels에도 하루·시간당 상한 넣고 병합해", "Pexels 상한 시간 100, 하루 500").
+ */
+export type PhotoCapApi = PhotoApi | 'pexels'
 
 /** 관문 밖에서 직접 부르면 안 되는 검색 API 호스트(guard 테스트가 같은 목록을 쓴다) */
 export const PHOTO_API_HOSTS: Record<PhotoApi, readonly string[]> = {
@@ -42,8 +48,10 @@ export const PHOTO_API_RESULT_TTL_MS = 14 * 24 * 60 * 60 * 1000
  *  - Wikimedia Commons Action API: User-Agent 있는 비인증 봇 200/분, 동시 1개(https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits,
  *    https://wikitech.wikimedia.org/wiki/Robot_policy) → 시간 30 · 하루 150 (현재 자동 채움은 Wikimedia 검색을 부르지 않음).
  */
-export const PHOTO_API_CAPS: Readonly<Record<PhotoApi, { readonly perHour: number; readonly perDay: number }>> = {
+export const PHOTO_API_CAPS: Readonly<Record<PhotoCapApi, { readonly perHour: number; readonly perDay: number }>> = {
   pixabay: { perHour: 100, perDay: 500 },
+  // REGRESSION-FREEZE[pexels-cap-1211]: Pexels 공식 기본 한도 시간당 200·월 20,000 → 사장님 지정 시간 100 · 하루 500 — manifest
+  pexels: { perHour: 100, perDay: 500 },
   openverse: { perHour: 20, perDay: 100 },
   wikimedia: { perHour: 30, perDay: 150 },
 }
@@ -88,8 +96,8 @@ export function rollCounter(c: PhotoApiCounter, nowMs: number): PhotoApiCounter 
 }
 
 export type PhotoApiGateStore = {
-  loadCounter(api: PhotoApi): Promise<PhotoApiCounter | null>
-  saveCounter(api: PhotoApi, c: PhotoApiCounter): Promise<void>
+  loadCounter(api: PhotoCapApi): Promise<PhotoApiCounter | null>
+  saveCounter(api: PhotoCapApi, c: PhotoApiCounter): Promise<void>
   getResult(key: string): Promise<{ at: number; body: string } | null>
   putResult(key: string, api: PhotoApi, label: string, body: string, at: number): Promise<void>
 }
@@ -118,6 +126,9 @@ export type PhotoApiResult =
       /** 거절 사유가 창·멈춤이면 다시 부를 수 있는 시각(ms) */
       retryAtMs?: number
     }
+
+export type PhotoCapRefusal = 'hour_cap' | 'day_cap' | 'cap_store_unavailable'
+export type PhotoCapResult = { ok: true; hourCount: number; dayCount: number } | { ok: false; reason: PhotoCapRefusal; retryAtMs?: number }
 
 export type PhotoApiRequest = {
   url: string
@@ -171,8 +182,8 @@ function isTimeoutError(e: unknown): boolean {
 export class PhotoApiGate {
   private readonly clock: PhotoApiClock
   private readonly isWorker: () => boolean
-  private readonly lanes = new Map<PhotoApi, Promise<unknown>>()
-  private readonly counters = new Map<PhotoApi, PhotoApiCounter>()
+  private readonly lanes = new Map<PhotoCapApi, Promise<unknown>>()
+  private readonly counters = new Map<PhotoCapApi, PhotoApiCounter>()
   private readonly mem = new Map<string, { at: number; body: string }>()
   private readonly loggedRefusal = new Set<string>()
   constructor(private readonly opts: PhotoApiGateOptions) {
@@ -194,7 +205,7 @@ export class PhotoApiGate {
   }
 
   /** 테스트·보고용: 현재 횟수 */
-  counterOf(api: PhotoApi): PhotoApiCounter | null {
+  counterOf(api: PhotoCapApi): PhotoApiCounter | null {
     const c = this.counters.get(api)
     return c ? { ...c } : null
   }
@@ -205,6 +216,40 @@ export class PhotoApiGate {
     const run = prev.catch(() => {}).then(() => this.runOne(api, req))
     this.lanes.set(api, run.catch(() => {}))
     return run
+  }
+
+  /**
+   * 횟수 상한만(Pexels 용): 시간·하루 상한을 보고, 부르기 전에 횟수를 저장한다. 저장 못 하면 부르지 않는다(fail-closed).
+   * 하루 창 = KST 자정. 간격·멈춤·worker 판정·보관은 하지 않는다(Pexels 는 기존 Pexels 단일 관문이 맡음). API 마다 한 줄로 센다.
+   * REGRESSION-FREEZE[pexels-cap-1211]: 사장님 2026-12-11 18:46~18:47 "Pexels 상한 시간 100, 하루 500" — manifest
+   */
+  countCall(api: PhotoCapApi): Promise<PhotoCapResult> {
+    const prev = this.lanes.get(api) ?? Promise.resolve()
+    const run = prev.catch(() => {}).then(() => this.countOne(api))
+    this.lanes.set(api, run.catch(() => {}))
+    return run
+  }
+
+  private async countOne(api: PhotoCapApi): Promise<PhotoCapResult> {
+    const loaded = await this.counter(api)
+    if (!loaded) return this.refuseCap(api, 'cap_store_unavailable')
+    const now = this.clock.now()
+    let c = rollCounter(loaded, now)
+    const cap = PHOTO_API_CAPS[api]
+    if (c.hourCount >= cap.perHour) return this.refuseCap(api, 'hour_cap', c.hourStart + HOUR_MS)
+    if (c.dayCount >= cap.perDay) return this.refuseCap(api, 'day_cap', c.dayStart + DAY_MS)
+    c = { ...c, hourCount: c.hourCount + 1, dayCount: c.dayCount + 1, lastCallAt: now }
+    if (!(await this.persist(api, c))) return this.refuseCap(api, 'cap_store_unavailable')
+    return { ok: true, hourCount: c.hourCount, dayCount: c.dayCount }
+  }
+
+  private refuseCap(api: PhotoCapApi, reason: PhotoCapRefusal, retryAtMs?: number): PhotoCapResult {
+    const k = `${api}:${reason}`
+    if (!this.loggedRefusal.has(k)) {
+      this.loggedRefusal.add(k)
+      console.log(JSON.stringify({ kind: 'photo-api-gate', api, refused: reason, retryAt: retryAtMs ? new Date(retryAtMs).toISOString() : null }))
+    }
+    return { ok: false, reason, ...(retryAtMs ? { retryAtMs } : {}) }
   }
 
   private refuse(api: PhotoApi, reason: PhotoApiRefusal, retryAtMs?: number): PhotoApiResult {
@@ -240,7 +285,7 @@ export class PhotoApiGate {
     this.mem.set(key, row)
   }
 
-  private async counter(api: PhotoApi): Promise<PhotoApiCounter | null> {
+  private async counter(api: PhotoCapApi): Promise<PhotoApiCounter | null> {
     const have = this.counters.get(api)
     if (have) return have
     try {
@@ -252,7 +297,7 @@ export class PhotoApiGate {
     }
   }
 
-  private async persist(api: PhotoApi, c: PhotoApiCounter): Promise<boolean> {
+  private async persist(api: PhotoCapApi, c: PhotoApiCounter): Promise<boolean> {
     this.counters.set(api, c)
     try {
       await this.opts.store.saveCounter(api, c)
@@ -351,10 +396,10 @@ export class PhotoApiGate {
 
 /** 테스트용 메모리 저장소 */
 export function memoryPhotoApiGateStore(): PhotoApiGateStore & {
-  counters: Map<PhotoApi, PhotoApiCounter>
+  counters: Map<PhotoCapApi, PhotoApiCounter>
   results: Map<string, { at: number; body: string }>
 } {
-  const counters = new Map<PhotoApi, PhotoApiCounter>()
+  const counters = new Map<PhotoCapApi, PhotoApiCounter>()
   const results = new Map<string, { at: number; body: string }>()
   return {
     counters,

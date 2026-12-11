@@ -3,6 +3,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { testPhotoApiGate } from '@/lib/photo-api-gate-testing'
 import { PEXELS_QUOTA_STOP_MAX_MS, PexelsCallGuard, sharedPexelsCallGuard, type StockGuardClock } from '@/lib/register-photo-stock-rate-guard'
 import { PEXELS_RESULT_CACHE_TTL_MS, pexelsKeywordHasPhotos, pexelsSearch, resetPexelsSearchCacheForTest, searchPexelsHeroCandidates } from '@/lib/pexels-service'
 
@@ -57,7 +58,7 @@ describe('pexels-quota-1128: 단일 검색 관문', () => {
 
   it('키가 없으면 호출하지 않는다', async () => {
     const f = vi.fn()
-    expect(await pexelsSearch({ query: 'blue mosque', per_page: 5 }, { apiKey: '', fetchImpl: f as never, guard: new PexelsCallGuard(clockAt(0), 0) })).toBeNull()
+    expect(await pexelsSearch({ query: 'blue mosque', per_page: 5 }, { capGate: testPhotoApiGate(), apiKey: '', fetchImpl: f as never, guard: new PexelsCallGuard(clockAt(0), 0) })).toBeNull()
     expect(f).not.toHaveBeenCalled()
   })
 
@@ -66,12 +67,12 @@ describe('pexels-quota-1128: 단일 검색 관문', () => {
     const guard = new PexelsCallGuard(c, 0)
     const f = vi.fn(async () => res(429, { error: 'limit' }, { 'x-ratelimit-limit': '25000', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(RESET_1221) }))
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
-    const a = await pexelsSearch({ query: 'blue mosque', per_page: 5 }, { apiKey: 'k', fetchImpl: f as never, guard, now: c.now })
+    const a = await pexelsSearch({ query: 'blue mosque', per_page: 5 }, { capGate: testPhotoApiGate(), apiKey: 'k', fetchImpl: f as never, guard, now: c.now })
     expect(a).toEqual({ error: 'HTTP 429' })
-    const b = await pexelsSearch({ query: 'hagia sophia', per_page: 5 }, { apiKey: 'k', fetchImpl: f as never, guard, now: c.now })
+    const b = await pexelsSearch({ query: 'hagia sophia', per_page: 5 }, { capGate: testPhotoApiGate(), apiKey: 'k', fetchImpl: f as never, guard, now: c.now })
     expect(b).toEqual({ error: 'pexels_stopped' })
     c.t += 23 * 24 * 3600 * 1000 // 12/20
-    expect(await pexelsSearch({ query: 'galata tower', per_page: 5 }, { apiKey: 'k', fetchImpl: f as never, guard, now: c.now })).toEqual({ error: 'pexels_stopped' })
+    expect(await pexelsSearch({ query: 'galata tower', per_page: 5 }, { capGate: testPhotoApiGate(), apiKey: 'k', fetchImpl: f as never, guard, now: c.now })).toEqual({ error: 'pexels_stopped' })
     expect(f).toHaveBeenCalledTimes(1)
     const line = log.mock.calls.map((x) => String(x[0])).find((x) => x.includes('pexels-call'))!
     expect(line).toContain('"status":429')
@@ -84,7 +85,7 @@ describe('pexels-quota-1128: 단일 검색 관문', () => {
     const guard = new PexelsCallGuard(c, 0)
     const f = vi.fn(async () => res(200, { photos: [photo(1)] }, { 'x-ratelimit-remaining': '100' }))
     vi.spyOn(console, 'log').mockImplementation(() => {})
-    const d = { apiKey: 'k', fetchImpl: f as never, guard, now: c.now }
+    const d = { capGate: testPhotoApiGate(), apiKey: 'k', fetchImpl: f as never, guard, now: c.now }
     await pexelsSearch({ query: 'Blue Mosque', per_page: 5 }, d)
     const again = await pexelsSearch({ query: 'blue mosque ', per_page: 5 }, d)
     expect(again).toMatchObject({ cached: true })
@@ -98,7 +99,7 @@ describe('pexels-quota-1128: 단일 검색 관문', () => {
     const guard = new PexelsCallGuard(clockAt(NOW_1128), 0)
     const f = vi.fn(async () => res(200, { photos: [photo(2)] }))
     vi.spyOn(console, 'log').mockImplementation(() => {})
-    await Promise.all([1, 2, 3, 4].map(() => pexelsSearch({ query: 'tropical beach travel', per_page: 1 }, { apiKey: 'k', fetchImpl: f as never, guard })))
+    await Promise.all([1, 2, 3, 4].map(() => pexelsSearch({ query: 'tropical beach travel', per_page: 1 }, { capGate: testPhotoApiGate(), apiKey: 'k', fetchImpl: f as never, guard })))
     expect(f).toHaveBeenCalledTimes(1)
   })
 

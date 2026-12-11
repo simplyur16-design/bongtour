@@ -459,6 +459,55 @@
       ]
     },
     {
+      "id": "pexels-cap-1211",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "사장님 2026-12-11 18:46~18:47 원문 'Pexels에도 하루·시간당 상한 넣고 병합해', 'Pexels 상한 시간 100, 하루 500': 12/21 해제 뒤 모든 Pexels 호출(pexelsSearch·fetchOnePhotoUrl·관리자 수동 검색·scripts/image-batch-city-research)은 실제 요청 직전 PhotoApiGate.countCall('pexels') 로 시간 100·하루 500 을 센다. Pixabay 와 같은 방식(DestinationGalleryCache 의 pgate1:cap:pexels 행, 부르기 전에 저장, 저장 못 하면 안 부름, 하루 창 KST 자정). 날짜 일시중지·기존 Pexels 관문은 그대로.",
+      "checks": [
+        {
+          "file": "lib/photo-api-gate.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pexels-cap-1211]",
+            "pexels: { perHour: 100, perDay: 500 },",
+            "countCall(api: PhotoCapApi): Promise<PhotoCapResult>"
+          ]
+        },
+        {
+          "file": "lib/pexels-service.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pexels-cap-1211]",
+            ".countCall('pexels')"
+          ]
+        },
+        {
+          "file": "lib/pexels.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pexels-cap-1211]",
+            ".countCall('pexels')"
+          ]
+        },
+        {
+          "file": "app/api/admin/pexels/search/route.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pexels-cap-1211]",
+            ".countCall('pexels')"
+          ]
+        },
+        {
+          "file": "scripts/image-batch-city-research.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[pexels-cap-1211]",
+            ".countCall('pexels')"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/pexels-cap-1211.test.ts"
+      ]
+    },
+    {
       "id": "photo-api-gate-1211",
       "tier": [
         "prebuild",
@@ -38489,7 +38538,8 @@
       "files": [
         "lib/pexels-off-1211.test.ts",
         "lib/photo-api-gate-1211.test.ts",
-        "lib/public-no-external-photo-1211.test.ts"
+        "lib/public-no-external-photo-1211.test.ts",
+        "lib/pexels-cap-1211.test.ts"
       ]
     },
     {

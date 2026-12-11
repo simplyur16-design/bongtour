@@ -3,6 +3,7 @@
  * 재시작(새 프로세스)에서도 Pexels 를 건너뛰고 Pixabay 로 교체 완료 → 만료 뒤 Pexels 복귀. 가짜 시계(Date)만 쓴다.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { testPhotoApiGate } from '@/lib/photo-api-gate-testing'
 
 // 기존 ScraperSupplierState 행(키-값)만 흉내 낸 메모리 저장소 — 새 표·칸 없음
 const rows = new Map<string, { supplierKey: string; lastStartedAt: Date | null; lastFinishedAt: Date | null }>()
@@ -100,7 +101,7 @@ const input = (): AcquireInput => ({
 describe('pexels-stop-persist-1128: 저장·복원', () => {
   it('Pexels 429 → stoppedUntil 이 기존 ScraperSupplierState 행에 저장된다(스키마·env 변경 없음)', async () => {
     const fetchImpl = vi.fn(async () => resp(429)) as unknown as typeof fetch
-    const r = await pexelsSearch({ query: 'blue mosque', per_page: 15 }, { apiKey: 'k', fetchImpl, now: () => Date.now() })
+    const r = await pexelsSearch({ query: 'blue mosque', per_page: 15 }, { capGate: testPhotoApiGate(), apiKey: 'k', fetchImpl, now: () => Date.now() })
     expect(r).toEqual({ error: 'HTTP 429' })
     await vi.waitFor(() => expect(rows.get(PEXELS_STOP_STATE_KEY)).toBeDefined())
     const row = rows.get(PEXELS_STOP_STATE_KEY)!
@@ -112,7 +113,7 @@ describe('pexels-stop-persist-1128: 저장·복원', () => {
   it('남은 한도 0 응답(헤더)도 reset 시각까지 저장된다', async () => {
     const resetSec = Math.floor((T0 + 3 * 24 * HOUR) / 1000)
     const fetchImpl = vi.fn(async () => resp(200, { photos: [] }, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(resetSec) })) as unknown as typeof fetch
-    await pexelsSearch({ query: 'hagia sophia', per_page: 15 }, { apiKey: 'k', fetchImpl, now: () => Date.now() })
+    await pexelsSearch({ query: 'hagia sophia', per_page: 15 }, { capGate: testPhotoApiGate(), apiKey: 'k', fetchImpl, now: () => Date.now() })
     await vi.waitFor(() => expect(rows.get(PEXELS_STOP_STATE_KEY)).toBeDefined())
     expect(rows.get(PEXELS_STOP_STATE_KEY)!.lastFinishedAt!.getTime()).toBe(resetSec * 1000)
   })
@@ -127,7 +128,7 @@ describe('pexels-stop-persist-1128: 저장·복원', () => {
 
   it('새 프로세스: 429 로 저장 → 재시작 → 저장값을 복원해 Pexels 를 부르지 않고 Pixabay 로 채택한다(R03-26)', async () => {
     const fetch1 = vi.fn(async () => resp(429)) as unknown as typeof fetch
-    await pexelsSearch({ query: 'blue mosque', per_page: 15 }, { apiKey: 'k', fetchImpl: fetch1, now: () => Date.now() })
+    await pexelsSearch({ query: 'blue mosque', per_page: 15 }, { capGate: testPhotoApiGate(), apiKey: 'k', fetchImpl: fetch1, now: () => Date.now() })
     await vi.waitFor(() => expect(rows.get(PEXELS_STOP_STATE_KEY)).toBeDefined())
 
     vi.setSystemTime(T0 + 10 * 60 * 1000) // 10분 뒤 재배포·재시작
@@ -139,7 +140,7 @@ describe('pexels-stop-persist-1128: 저장·복원', () => {
 
     // 재시작 뒤 첫 Pexels 검색은 네트워크를 타지 않고 멈춤으로 돌려보낸다
     const fetch2 = vi.fn(async () => resp(200, { photos: [] })) as unknown as typeof fetch
-    expect(await pexelsSearch({ query: 'blue mosque', per_page: 15 }, { apiKey: 'k', fetchImpl: fetch2, now: () => Date.now() })).toEqual({ error: 'pexels_stopped' })
+    expect(await pexelsSearch({ query: 'blue mosque', per_page: 15 }, { capGate: testPhotoApiGate(), apiKey: 'k', fetchImpl: fetch2, now: () => Date.now() })).toEqual({ error: 'pexels_stopped' })
     expect(fetch2).not.toHaveBeenCalled()
 
     const { d, order } = liveLikeDeps()
@@ -227,7 +228,7 @@ describe('pexels-stop-persist-1128: 자가힐이 멈추지 않는다', () => {
     await hydrateSharedPexelsStop()
     const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ photos: [] }), { status: 200 })) as unknown as typeof fetch
     const { pexelsSearch } = await import('@/lib/pexels-service')
-    expect(await pexelsSearch({ query: 'blue mosque', per_page: 15 }, { apiKey: 'k', fetchImpl, now: () => Date.now() })).toEqual({ error: 'pexels_stopped' })
+    expect(await pexelsSearch({ query: 'blue mosque', per_page: 15 }, { capGate: testPhotoApiGate(), apiKey: 'k', fetchImpl, now: () => Date.now() })).toEqual({ error: 'pexels_stopped' })
     expect(fetchImpl).not.toHaveBeenCalled()
     const { d, order } = liveLikeDeps()
     const r = await acquireVerifiedPhoto(input(), d)

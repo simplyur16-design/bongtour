@@ -6,6 +6,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { testPhotoApiGate } from '@/lib/photo-api-gate-testing'
 import { isPexelsPaused, PEXELS_PAUSED_UNTIL_MS } from '@/lib/pexels-pause'
 import { pexelsSearch, resetPexelsSearchCacheForTest } from '@/lib/pexels-service'
 import { PexelsCallGuard } from '@/lib/register-photo-stock-rate-guard'
@@ -65,7 +66,7 @@ describe('pexels-off-1211: 2026-12-21 00:00 KST 까지 일시중지, 그 뒤 자
     vi.setSystemTime(BEFORE)
     const f = vi.fn(async () => okPexels())
     expect(isPexelsPaused()).toBe(true)
-    expect(await pexelsSearch({ query: 'Eiffel Tower', per_page: 5 }, { fetchImpl: f as never, apiKey: 'test-key-not-real', guard: new PexelsCallGuard() })).toEqual({ error: 'pexels_stopped' })
+    expect(await pexelsSearch({ query: 'Eiffel Tower', per_page: 5 }, { capGate: testPhotoApiGate(), fetchImpl: f as never, apiKey: 'test-key-not-real', guard: new PexelsCallGuard() })).toEqual({ error: 'pexels_stopped' })
     expect(await fetchOnePhotoUrl('Eiffel Tower', 'test-key-not-real')).toBeNull()
     expect(f).not.toHaveBeenCalled()
   })
@@ -75,7 +76,7 @@ describe('pexels-off-1211: 2026-12-21 00:00 KST 까지 일시중지, 그 뒤 자
     vi.setSystemTime(AFTER)
     const f = vi.fn(async () => okPexels())
     expect(isPexelsPaused()).toBe(false)
-    const r = await pexelsSearch({ query: 'Eiffel Tower', per_page: 5 }, { fetchImpl: f as never, apiKey: 'test-key-not-real', guard: new PexelsCallGuard() })
+    const r = await pexelsSearch({ query: 'Eiffel Tower', per_page: 5 }, { capGate: testPhotoApiGate(), fetchImpl: f as never, apiKey: 'test-key-not-real', guard: new PexelsCallGuard() })
     expect(r).toEqual({ photos: [] })
     expect(f).toHaveBeenCalledTimes(1)
     expect(String((f.mock.calls[0] as unknown[])[0])).toContain('api.pexels.com/v1/search')

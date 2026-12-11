@@ -9,6 +9,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { PrismaClient } from '@prisma/client'
 import { cityLocationVerdict, englishCityTerms, type CityLocationVerdict } from '@/lib/pexels-city-location-filter'
+import { sharedPhotoApiGate } from '@/lib/photo-api-gate'
 
 function arg(name: string): string | null {
   const i = process.argv.indexOf(name)
@@ -33,6 +34,9 @@ type PexelsPhoto = { id: number; width: number; height: number; url: string; alt
 
 async function pexelsSearch(q: string, page = 1): Promise<PexelsPhoto[]> {
   if (Date.now() < Date.parse('2026-12-21T00:00:00+09:00')) throw new Error('pexels paused until 2026-12-21')
+  // REGRESSION-FREEZE[pexels-cap-1211]: Pexels 시간 100·하루 500 횟수 상한 — manifest
+  const cap = await sharedPhotoApiGate().countCall('pexels')
+  if (!cap.ok) throw new Error(`pexels cap ${cap.reason}`)
   const u = `https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&per_page=40&page=${page}&orientation=landscape`
   const r = await fetch(u, { headers: { Authorization: process.env.PEXELS_API_KEY ?? '' } })
   if (!r.ok) throw new Error(`pexels ${r.status}`)

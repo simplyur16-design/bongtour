@@ -1,4 +1,5 @@
 import { isPexelsPaused } from '@/lib/pexels-pause'
+import { sharedPhotoApiGate, type PhotoApiGate } from '@/lib/photo-api-gate'
 const PEXELS_API = 'https://api.pexels.com/v1/search'
 
 /**
@@ -6,10 +7,13 @@ const PEXELS_API = 'https://api.pexels.com/v1/search'
  */
 export async function fetchOnePhotoUrl(
   keyword: string,
-  apiKey: string | undefined
+  apiKey: string | undefined,
+  deps: { capGate?: PhotoApiGate } = {},
 ): Promise<string | null> {
   if (isPexelsPaused()) return null
   if (!apiKey?.trim() || !keyword?.trim()) return null
+  // REGRESSION-FREEZE[pexels-cap-1211]: Pexels 시간 100·하루 500 횟수 상한 — manifest
+  if (!(await (deps.capGate ?? sharedPhotoApiGate()).countCall('pexels')).ok) return null
   try {
     const res = await fetch(
       `${PEXELS_API}?query=${encodeURIComponent(keyword)}&per_page=1&orientation=landscape`,

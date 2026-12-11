@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isPexelsPaused } from '@/lib/pexels-pause'
+import { sharedPhotoApiGate } from '@/lib/photo-api-gate'
 import { createClient } from 'pexels'
 import { requireAdmin } from '@/lib/require-admin'
 
@@ -80,6 +81,11 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(cached)
   }
   console.log('[api/admin/pexels/search] request', { hasApiKey, keywordLen: q.length })
+  // REGRESSION-FREEZE[pexels-cap-1211]: Pexels 시간 100·하루 500 횟수 상한 — manifest
+  const cap = await sharedPhotoApiGate().countCall('pexels')
+  if (!cap.ok) {
+    return NextResponse.json({ ok: false, error: 'Pexels 호출 상한(시간 100·하루 500)에 닿았습니다. 잠시 뒤 다시 시도하세요.' } satisfies PexelsSearchResponse, { status: 503 })
+  }
   try {
     const client = createClient(apiKey)
     const result = await client.photos.search({

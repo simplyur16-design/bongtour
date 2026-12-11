@@ -1,4 +1,5 @@
 import { isPexelsPaused } from '@/lib/pexels-pause'
+import { sharedPhotoApiGate, type PhotoApiGate } from '@/lib/photo-api-gate'
 import { LUXURY_FALLBACK_IMAGE_URL } from '@/lib/image-fallback'
 import { withPexelsRealisticQuery } from '@/lib/image-style'
 import { pickPexelsCoverIngestUrl } from '@/lib/cover-image-quality'
@@ -46,7 +47,7 @@ function headerNumber(res: Response, name: string): number | null {
  */
 export async function pexelsSearch(
   params: PexelsSearchParams,
-  deps: { spaced?: boolean; guard?: PexelsCallGuard; fetchImpl?: typeof fetch; now?: () => number; apiKey?: string } = {},
+  deps: { spaced?: boolean; guard?: PexelsCallGuard; fetchImpl?: typeof fetch; now?: () => number; apiKey?: string; capGate?: PhotoApiGate } = {},
 ): Promise<PexelsSearchResult | null> {
   // 12/21 00:00 KST 까지 Pexels API 호출 금지(사장님 12/03 19:53). 단일 관문에서 막는다.
   if (isPexelsPaused()) return { error: 'pexels_stopped' }
@@ -70,6 +71,12 @@ export async function pexelsSearch(
     if (!deps.guard) await hydrateSharedPexelsStop()
     if (guard.isStopped()) return { error: 'pexels_stopped' }
     if (deps.spaced && !(await guard.acquire())) return { error: 'pexels_stopped' }
+    // REGRESSION-FREEZE[pexels-cap-1211]: 실제 호출 직전 시간 100·하루 500 횟수 상한(DB 저장, 부르기 전에 셈, 저장 못 하면 안 부름) — manifest
+    const cap = await (deps.capGate ?? sharedPhotoApiGate()).countCall('pexels')
+    if (!cap.ok) {
+      console.log(JSON.stringify({ kind: 'pexels-call', status: null, refused: cap.reason }))
+      return { error: 'pexels_stopped' }
+    }
     const f = deps.fetchImpl ?? fetch
     let res: Response
     try {
