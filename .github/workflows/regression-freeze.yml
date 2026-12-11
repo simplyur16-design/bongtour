@@ -1,4 +1,7 @@
-# 교정 회귀 얼림 — PR·main push 시 manifest 가드 일괄 실행 (배포 전 회귀 차단)
+# 교정 회귀 얼림 — 병합 직전(PR 에 `ready-to-merge` 라벨을 붙일 때, 또는 수동 실행) + main push 시 manifest 가드 일괄 실행 (배포 전 회귀 차단)
+# 2026-12-12 사장님 「제안대로 진행」: PR 푸시마다 16샤드를 돌리지 않는다. 검사 내용·샤드 수는 그대로, 도는 시점만 바뀐다.
+# main push 는 같은 트리가 이미 PR 에서 freeze 성공했으면 freeze-same-tree-skip.mjs 가 건너뛴다.
+# 브랜치 보호·required check 는 건드리지 않았다(2026-12-12 확인: main 보호·ruleset 없음).
 # CI tier 는 16샤드(가드별 실측 시간 LPT 고정 배치 — scripts/regression-freeze-shard-weights.json).
 # 검사 항목은 줄이지 않고, 잡 이름 freeze 는 샤드 결과를 모은다. 샤드 수를 바꾸면 matrix·--shard ·/N·--shard-count 세 곳을 같이 바꾼다.
 # required check 이름 freeze-shard (1)~(4) 는 matrix 1~4 가 계속 만든다.
@@ -6,20 +9,25 @@ name: Regression Freeze
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main, master]
+  workflow_dispatch:
 
 permissions:
   contents: read
   checks: read
   pull-requests: read
 
+# PR 이벤트만 앞선 실행을 취소한다(main push 는 취소하지 않음). 라벨 실행은 라벨 이름별로 따로 묶어, 다른 라벨을 붙여도 도는 freeze 를 끊지 않는다.
 concurrency:
-  group: regression-freeze-${{ github.ref }}
-  cancel-in-progress: true
+  group: regression-freeze-${{ github.event.pull_request.number || github.ref }}-${{ github.event.action == 'labeled' && github.event.label.name || 'push' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   freeze-reuse:
+    # 16샤드 freeze 는 병합 직전(ready-to-merge 라벨)·main push·수동 실행에서만 돈다
+    if: github.event_name != 'pull_request' || (github.event.action == 'labeled' && github.event.label.name == 'ready-to-merge')
     runs-on: ubuntu-latest
     outputs:
       skip: ${{ steps.decide.outputs.skip }}
@@ -71,7 +79,7 @@ jobs:
     name: freeze
     needs: [freeze-reuse, freeze-shard]
     # freeze-reuse 실패로 이 잡이 skipped 되면 required check 가 통과로 보이므로 조건에서 빼고 아래 단계에서 실패시킨다.
-    if: always() && !cancelled()
+    if: always() && !cancelled() && (github.event_name != 'pull_request' || (github.event.action == 'labeled' && github.event.label.name == 'ready-to-merge'))
     runs-on: ubuntu-latest
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -119,6 +127,8 @@ jobs:
 
   # 결제·유심사·솔라피 실호출 없는 eSIM 동시성 회귀. Postgres 서비스에서만 실행.
   esim-concurrency:
+    # 라벨 이벤트에서는 다시 돌리지 않는다(PR 푸시마다는 그대로 돈다)
+    if: github.event.action != 'labeled'
     runs-on: ubuntu-latest
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
