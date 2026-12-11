@@ -114,14 +114,21 @@ beforeEach(() => {
 })
 
 describe('순수 함수', () => {
-  it('등록대기 안에서 채움이 필요 없는 행(빠른 행)이 먼저, 필요 행이 뒤(각각 기존 순서)', () => {
+  it('12-11 ①: 빠른 행과 채움 필요 행을 번갈아 둔다(빠른 행부터, 각각 기존 순서) — 채움 필요 행이 맨 뒤로 밀려 굶지 않는다', () => {
     const q = [
       { id: 'p1', slow: true },
       { id: 'p2', slow: false },
       { id: 'p3', slow: true },
       { id: 'p4', slow: false },
+      { id: 'p5', slow: true },
+      { id: 'p6', slow: true },
     ]
-    expect(orderPendingQuickFirst(q, (r) => r.slow).map((r) => r.id)).toEqual(['p2', 'p4', 'p1', 'p3'])
+    expect(orderPendingQuickFirst(q, (r) => r.slow).map((r) => r.id)).toEqual(['p2', 'p1', 'p4', 'p3', 'p5', 'p6'])
+    // 채움 필요 행만 있어도 그대로, 빠른 행만 있어도 그대로
+    expect(orderPendingQuickFirst(q.filter((r) => r.slow), (r) => r.slow).map((r) => r.id)).toEqual(['p1', 'p3', 'p5', 'p6'])
+    expect(orderPendingQuickFirst(q.filter((r) => !r.slow), (r) => r.slow).map((r) => r.id)).toEqual(['p2', 'p4'])
+    // 앞 절반 안에 채움 필요 행이 반드시 들어간다(예전: 앞 절반이 모두 빠른 행)
+    expect(orderPendingQuickFirst(q, (r) => r.slow).slice(0, 2).some((r) => r.slow)).toBe(true)
   })
 })
 
@@ -164,7 +171,10 @@ describe('재현 — 12/06 09:30 회차: 공개 상품과 상관없이 등록대
     expect(new Set(st.checked).size).toBe(50)
     expect(st.checked.every((id) => !id.startsWith('pub-'))).toBe(true)
     expect(st.posts.every((p) => !p.id.startsWith('pub-'))).toBe(true)
-    expect(st.healOrder.slice(0, 30).every((id) => id.startsWith('ready-'))).toBe(true) // 채움 호출 없는 빠른 행이 먼저
+    // 12-11 ①: 빠른 행부터 시작하되 채움 필요 행과 번갈아 — 채움 필요 20개가 모두 앞 40자리 안에 있다(예전: 30~49번째로 밀림)
+    expect(st.healOrder[0]!.startsWith('ready-')).toBe(true)
+    expect(st.healOrder.slice(0, 40).filter((id) => id.startsWith('pend-')).length).toBe(20)
+    expect(st.healOrder.slice(0, 40).every((id, i) => id.startsWith(i % 2 === 0 ? 'ready-' : 'pend-'))).toBe(true)
     expect(st.stageNames.some((k) => k.startsWith('photo-autofill:stage:pending-register:'))).toBe(true)
   })
 
