@@ -19,6 +19,8 @@ import ja from '@/src/i18n/messages/ja.json';
 import zh from '@/src/i18n/messages/zh.json';
 import zhTW from '@/src/i18n/messages/zh-TW.json';
 import vi from '@/src/i18n/messages/vi.json';
+import fr from '@/src/i18n/messages/fr.json';
+import es from '@/src/i18n/messages/es.json';
 
 export type Messages = typeof en;
 
@@ -28,6 +30,8 @@ const BUNDLE: Record<SimplyurLocale, Messages> = {
   zh,
   'zh-TW': zhTW,
   vi,
+  fr,
+  es,
 };
 
 type Ctx = {

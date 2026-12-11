@@ -531,5 +531,19 @@
     "title": "Không tìm thấy trang",
     "body": "Trang này không có trong ứng dụng. Về Trang chủ để xem gói Hàn Quốc.",
     "cta": "Về Trang chủ"
+  },
+  "helper": {
+    "entryA11y": "Mở Trợ lý Simplyur",
+    "stuckTitle": "Bạn đang gặp khó?",
+    "stuckBody": "Hỏi trợ lý về cài đặt, mạng, hoàn tiền và nhiều thứ khác.",
+    "stuckCta": "Hỏi trợ lý",
+    "subtitle": "Trả lời dựa trên câu hỏi thường gặp về eSIM",
+    "inputPlaceholder": "Nhập câu hỏi của bạn",
+    "send": "Gửi",
+    "thinking": "Đang tìm câu trả lời…",
+    "related": "Câu trả lời liên quan",
+    "back": "Quay lại",
+    "aiNote": "Câu trả lời dựa trên câu hỏi thường gặp",
+    "tooLong": "Vui lòng nhập dưới 300 ký tự."
   }
 }

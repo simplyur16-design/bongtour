@@ -1,6 +1,7 @@
 import type { SimplyurLocale } from '@/src/constants/simplyur';
 import type { SimplyurGuideMessages } from '@/src/guide/guide-types';
 import { GUIDE_EN_HANDOFF } from '@/src/guide/handoff-en';
+import { GUIDE_ES_HANDOFF, GUIDE_FR_HANDOFF } from '@/src/guide/handoff-fr-es';
 
 /** Locale-specific install guide copy (simplyur-branded; no supplier names). */
 const GUIDE_BY_LOCALE: Partial<Record<SimplyurLocale, SimplyurGuideMessages>> = {
@@ -318,5 +319,7 @@ const GUIDE_BY_LOCALE: Partial<Record<SimplyurLocale, SimplyurGuideMessages>> = 
 
 export function getSimplyurGuideMessages(locale: SimplyurLocale): SimplyurGuideMessages {
   if (locale === 'en') return GUIDE_EN_HANDOFF;
+  if (locale === 'fr') return GUIDE_FR_HANDOFF;
+  if (locale === 'es') return GUIDE_ES_HANDOFF;
   return GUIDE_BY_LOCALE[locale] ?? GUIDE_EN_HANDOFF;
 }

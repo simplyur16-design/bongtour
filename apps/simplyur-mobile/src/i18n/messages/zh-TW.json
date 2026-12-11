@@ -531,5 +531,19 @@
     "title": "找不到頁面",
     "body": "App 中沒有此頁面。返回首頁瀏覽韓國方案。",
     "cta": "返回首頁"
+  },
+  "helper": {
+    "entryA11y": "打開 Simplyur 小幫手",
+    "stuckTitle": "遇到問題了嗎?",
+    "stuckBody": "安裝、上網、退款等問題,都可以問小幫手。",
+    "stuckCta": "問問小幫手",
+    "subtitle": "根據 eSIM 常見問題為你解答",
+    "inputPlaceholder": "輸入你的問題",
+    "send": "送出",
+    "thinking": "正在查詢…",
+    "related": "相關解答",
+    "back": "返回",
+    "aiNote": "根據常見問題整理的回答",
+    "tooLong": "請控制在 300 字以內。"
   }
 }

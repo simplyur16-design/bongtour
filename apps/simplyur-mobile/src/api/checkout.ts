@@ -1,4 +1,4 @@
-import { getApiBaseUrl, type SimplyurLocale } from '@/src/constants/simplyur';
+import { getApiBaseUrl, toServerLocale, type SimplyurLocale } from '@/src/constants/simplyur';
 import { EXIMBAY_WEBVIEW_SAME_FRAME_OPEN_SHIM } from '@/src/lib/checkout-webview-nav';
 import { loadSimplyurSession } from '@/src/lib/session';
 
@@ -79,7 +79,7 @@ export async function confirmSimplyurCheckout(input: {
       buyer_email: input.email.trim(),
       buyer_phone: input.phone.trim(),
       idempotency_key: input.idempotencyKey ?? newIdempotencyKey(),
-      simplyur_locale: input.locale,
+      simplyur_locale: toServerLocale(input.locale),
       // Server also maps Bearer → simplyur_app; send explicitly for ops clarity.
       checkout_channel: 'simplyur_app',
       consents: { terms_accepted: true },
@@ -108,8 +108,8 @@ export async function createSimplyurEximbaySession(input: {
   idempotencyKey: string;
 }): Promise<EximbaySessionResult> {
   const base = getApiBaseUrl().replace(/\/+$/, '');
-  const failUrl = `${base}/simplyur/${input.locale}/app-pay-result?status=fail&optionApiId=${encodeURIComponent(input.optionApiId)}`;
-  const successUrl = `${base}/simplyur/${input.locale}/app-pay-result?status=auth_ok&orderId=${encodeURIComponent(input.orderId)}&orderNumber=${encodeURIComponent(input.orderNumber)}`;
+  const failUrl = `${base}/simplyur/${toServerLocale(input.locale)}/app-pay-result?status=fail&optionApiId=${encodeURIComponent(input.optionApiId)}`;
+  const successUrl = `${base}/simplyur/${toServerLocale(input.locale)}/app-pay-result?status=auth_ok&orderId=${encodeURIComponent(input.orderId)}&orderNumber=${encodeURIComponent(input.orderNumber)}`;
 
   const res = await fetch(`${base}/api/bongsim/payments/session`, {
     method: 'POST',
@@ -118,7 +118,7 @@ export async function createSimplyurEximbaySession(input: {
       order_id: input.orderId,
       idempotency_key: `${input.idempotencyKey}-pay-eximbay`,
       provider: 'eximbay',
-      simplyur_locale: input.locale,
+      simplyur_locale: toServerLocale(input.locale),
       eximbay_ostype: 'M',
       eximbay_transaction_type: 'PAYER_AUTH',
       return_urls: {
@@ -166,7 +166,7 @@ export async function completeSimplyurEximbayPayerAuth(input: {
       payment_attempt_id: input.paymentAttemptId,
       order_id: input.orderId,
       payer_auth_id: input.payerAuthId,
-      simplyur_locale: input.locale,
+      simplyur_locale: toServerLocale(input.locale),
     }),
   });
   const json = (await res.json().catch(() => null)) as {

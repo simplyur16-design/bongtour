@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
 import { LOGIN_1B } from '@/src/constants/login-design';
-import { getApiBaseUrl } from '@/src/constants/simplyur';
+import { getApiBaseUrl, toServerLocale } from '@/src/constants/simplyur';
 import { fp } from '@/src/constants/typography';
 import { useI18n } from '@/src/i18n/I18nContext';
 
@@ -49,7 +49,7 @@ export default function InAppWebScreen() {
     const cleaned = rawPath.replace(/^\/+/, '');
     if (!cleaned) return '';
     if (cleaned.startsWith('simplyur/')) return `${base}/${cleaned}`;
-    return `${base}/simplyur/${locale}/${cleaned}`;
+    return `${base}/simplyur/${toServerLocale(locale)}/${cleaned}`;
   }, [rawPath, locale, nativeTarget]);
 
   if (nativeTarget || !uri) {
