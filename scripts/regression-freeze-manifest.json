@@ -30408,7 +30408,7 @@
           "file": "lib/register-auto-register-gate.test.ts",
           "mustInclude": [
             "all switches are off by default",
-            "byte limits"
+            "byte size is a storage target"
           ]
         }
       ]
