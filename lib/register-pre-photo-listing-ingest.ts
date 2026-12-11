@@ -84,6 +84,7 @@ import {
   orderRegisterPrePhotoIngestSlotsForSupplier,
   sportsThemeKeyFromIngestSlot,
   supplierRequiresLocalDepartureIngestReserve,
+  localDepartureSlotTagConfirmedByRaw,
   ybtourListingMenuForIngestLane,
   type RegisterPrePhotoIngestGeoSlot,
   type RegisterPrePhotoIngestLane,
@@ -455,34 +456,25 @@ export async function ingestUnregisteredRegisterPendingPrePhoto(
 
             let isLocalDep = false
             if (confirm.productId) {
-              // B2C 지방출발 필터(PUS/TAE/CJJ)로 뽑은 슬롯인데 제목 신호가 약하면 태그 보강
+              // B2C 지방출발 필터(PUS/TAE/CJJ)로 뽑은 슬롯 — 원문 출발공항이 그 지방일 때만 태그 보강
               // REGRESSION-FREEZE[register-ingest-local-departure-reserve]: 지방출발 슬롯 태그 보강 — manifest
+              // REGRESSION-FREEZE[departure-airport-selfheal-fix-1211]: 검색어만으로 태그 금지(검색 결과에 인천 출발 섞임) — localDepartureSlotTagConfirmedByRaw — manifest
               if (isLocalDepSlot && !dryRun) {
-                const word = String(slot.searchWord ?? '').trim()
-                const tag =
-                  word === '부산출발'
-                    ? 'busan'
-                    : word === '대구출발'
-                      ? 'daegu'
-                      : word === '청주출발'
-                        ? 'cheongju'
-                        : null
+                const cur = await prisma.product.findUnique({
+                  where: { id: confirm.productId },
+                  select: { localDepartureTag: true, departureAirportLabel: true },
+                })
+                const tag = localDepartureSlotTagConfirmedByRaw(slot.searchWord, cur)
                 if (tag) {
-                  const cur = await prisma.product.findUnique({
-                    where: { id: confirm.productId },
-                    select: { localDepartureTag: true },
-                  })
                   const tags = Array.isArray(cur?.localDepartureTag)
                     ? cur!.localDepartureTag.map(String)
                     : []
-                  if (!tags.includes(tag)) {
-                    const nextTags = [...tags, tag]
-                    // REGRESSION-FREEZE[heal-never-write-product-title]: 지방출발 태그만 — Product.title/rawTitle 미기록 — manifest
-                    await prisma.product.update({
-                      where: { id: confirm.productId },
-                      data: { localDepartureTag: nextTags },
-                    })
-                  }
+                  const nextTags = [...tags, tag]
+                  // REGRESSION-FREEZE[heal-never-write-product-title]: 지방출발 태그만 — Product.title/rawTitle 미기록 — manifest
+                  await prisma.product.update({
+                    where: { id: confirm.productId },
+                    data: { localDepartureTag: nextTags },
+                  })
                 }
               }
               const saved = await prisma.product.findUnique({

@@ -38595,6 +38595,51 @@
       ]
     },
     {
+      "id": "departure-airport-selfheal-fix-1211",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "자동힐링 출발공항(사장님 2026-12-11 21:26·21:33): 원문 출발공항이 인천이면 인천, 지방이면 그 지방 공항으로 라벨을 채우고 지방출발 태그는 항상 그 값과 같게(인천·김포 → 태그 없음). 태그·출발일 행만 있고 라벨이 빈 상품도 자동힐링이 채움. 지방출발 검색 슬롯은 검색어만으로 태그를 붙이지 않음(원문 공항이 그 지방일 때만)",
+      "checks": [
+        {
+          "file": "lib/register-parse2-geo.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[departure-airport-selfheal-fix-1211]",
+            "export function alignLocalDepartureTagsToAirport",
+            "localDepartureTag: alignLocalDepartureTagsToAirport(label, d.localDepartureTag)"
+          ]
+        },
+        {
+          "file": "lib/register-supplier7-fill.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[departure-airport-selfheal-fix-1211]",
+            "departureAirportLabel: !has(p.departureAirportLabel) &&",
+            "} else if (b.departureAirportLabel) {",
+            "alignLocalDepartureTagsToAirport(r.patch.departureAirportLabel",
+            "before.departureAirportLabel"
+          ]
+        },
+        {
+          "file": "lib/register-pre-photo-ingest-geo-slots.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[departure-airport-selfheal-fix-1211]",
+            "export function localDepartureSlotTagConfirmedByRaw"
+          ]
+        },
+        {
+          "file": "lib/register-pre-photo-listing-ingest.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[departure-airport-selfheal-fix-1211]",
+            "localDepartureSlotTagConfirmedByRaw(slot.searchWord, cur)"
+          ],
+          "mustNotInclude": [
+            "word === '부산출발'\n                    ? 'busan'"
+          ]
+        }
+      ]
+    },
+    {
       "id": "simplyur-esim-helper-bot-1211",
       "tier": [
         "prebuild",
@@ -39438,6 +39483,16 @@
       "files": [
         "lib/detail-speed-stream-1208.test.ts",
         "lib/similar-itinerary-detail-shelf.test.ts"
+      ]
+    },
+    {
+      "id": "departure-airport-selfheal-fix-1211-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "자동힐링 출발공항: 실제 원문 13개(인천 원문인데 태그만 붙은 8개 → 라벨 인천·태그 없음, 충돌 5개는 그대로), 지방출발 검색 슬롯 태그는 원문 공항이 같을 때만, 태그=공항 값",
+      "files": [
+        "lib/departure-airport-selfheal-fix-1211.test.ts"
       ]
     }
   ]
