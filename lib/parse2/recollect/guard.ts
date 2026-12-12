@@ -170,6 +170,13 @@ export type RecollectGuardDeps = {
    * 'supplier'(2차 실행 1206b, 봉실장 22:35): 막힌 공급사만 정지, 다른 공급사는 계속.
    */
   stopScope?: 'all' | 'supplier'
+  /**
+   * 5xx·빈 응답 처리. 'supplier'(기본): 지금처럼 그 공급사 정지 사유 http_5xx·empty_body.
+   * 'product'(02시 정기 가격 창, 사장님 2026-12-12 11:58 「일반 요청 경로도 그 상품만 건너뛰게 시험 기준 바꿔」):
+   * 연결 실패(network_error)와 같은 길 — network_error 로 기록해 이 상품만 건너뛰고 페이서가 풀어 다음 상품을 계속한다(재시도 없음).
+   * 403·429 는 어느 쪽이든 즉시 공급사 정지.
+   */
+  serverErrorScope?: 'supplier' | 'product'
   /** 공급사별 요청 간격(ms) — 없으면 RECOLLECT_GAP_MIN/MAX_MS */
   gapBySupplier?: Record<string, { minMs: number; maxMs: number }>
   /** 공급사별 시간당 상한 — 닿으면 멈추지 않고 가장 오래된 요청이 1시간을 넘길 때까지 기다린다 */
@@ -285,9 +292,14 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
     const at = now().toISOString()
     if (res.status === 403) return (log.push({ url, status: 403, at }), stop('http_403', url))
     if (res.status === 429) return (log.push({ url, status: 429, at }), stop('http_429', url))
-    if (res.status >= 500) return (log.push({ url, status: res.status, at }), stop('http_5xx', url))
+    const productSkip = deps.serverErrorScope === 'product'
+    const skipProduct = (kind: 'http_5xx' | 'empty_body'): never => {
+      console.warn('[recollect-guard] product-skip', { supplier: sup, path: recollectEndpointPath(url), seq: calls, kind, status: res.status })
+      return stop('network_error', url, { name: kind, stage: 'response_wait' }, { seq: firstSeq, path: recollectEndpointPath(url), at })
+    }
+    if (res.status >= 500) return (log.push({ url, status: res.status, at }), productSkip ? skipProduct('http_5xx') : stop('http_5xx', url))
     log.push({ url, status: res.status, at })
-    if (res.ok && !body.trim()) return stop('empty_body', url)
+    if (res.ok && !body.trim()) return productSkip ? skipProduct('empty_body') : stop('empty_body', url)
     captured.push({ url, method, status: res.status, at, body })
     return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers })
   }

@@ -12,7 +12,8 @@
  *  - 공급사별 하루 상품 수·요청 예산 상한(HUMANLIKE_DAILY_*) — 닿으면 남은 상품은 다음 날(due 는 오래된 순)
  *  - 시간당 상한 180 — 닿으면 멈추지 않고 기다린다
  *  - 창 안 브라우저(E2E) 폴백 없음, 월·상세 요청은 상품당 꼭 필요한 것만(하나·참좋은은 아는 출발이 있는 달+다음 달)
- *  - 403·429·5xx·빈 응답 한 번이면 그 공급사는 즉시 멈춤(재시도 없음), 다음 공급사는 계속(stopScope 'supplier'). 6시간 일시정지·문자는 이 막힘 신호에만.
+ *  - 403·429 한 번이면 그 공급사는 즉시 멈춤(재시도 없음), 다음 공급사는 계속(stopScope 'supplier'). 6시간 일시정지·문자는 이 막힘 신호에만.
+ *    5xx·빈 응답은 그 상품만 건너뛰고 같은 공급사 다음 상품 계속(serverErrorScope 'product', 사장님 2026-12-12 11:58).
  *  - 연결 실패(시간 초과·ECONNRESET 등)는 가드가 30~60초 뒤 같은 요청을 1번만 다시 보내고, 2번 연속 실패하면 그 공급사를 멈춘다.
  *    이 멈춤은 거절이 아니라 6시간 정지·문자 없이, 나머지 공급사를 마친 뒤 30~60분 쿨다운을 채우고 같은 날 남은 상품을 이어서 수집한다(공급사당 1회).
  *  - 창이 도는 동안 다른 정기 작업(판매정책 5분·야간 신규수집·힐·한진 10:30)은 active-1206 표시로 건너뛰고,
@@ -212,6 +213,8 @@ export async function runPriceWindow(
       isOwner: isRecollect1206OwnerContext,
       waitNonOwner: waitRecollect1206End,
       stopScope: 'supplier',
+      // 5xx·빈 응답은 그 상품만 건너뜀(사장님 2026-12-12 11:58). 403·429 는 즉시 공급사 정지 그대로
+      serverErrorScope: 'product',
       httpCap: Number.POSITIVE_INFINITY,
       gapBySupplier: PRICE_WINDOW_GAP_BY_SUPPLIER,
       hourlyCapBySupplier: PRICE_WINDOW_HOURLY_CAP_BY_SUPPLIER,
