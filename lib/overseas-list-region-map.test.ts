@@ -1,6 +1,6 @@
 /**
  * 도시 많은 나라 지역 나눔(사장님 12/12 16:18) — 지도 데이터·묶음 규칙 그대로·지역 밖 도시 0
- * REGRESSION-FREEZE[overseas-list-region-map-1212]
+ * REGRESSION-FREEZE[overseas-list-group-split-audit-1212]
  */
 import { describe, expect, it } from 'vitest'
 import cityFixture from './__fixtures__/overseas-list-region-cities-1212.json'

@@ -4,7 +4,7 @@
  * - 지역 나눔은 이 지도 하나로만 정한다. 어느 나라에 지역을 둘지는 여기 나라 항목을 넣고 빼서 바꾼다(기준 숫자는 코드에 없음).
  * - 지역 이름·묶음은 실제 지리(일본 8지방·오키나와, 중국 7대 지구, 미국 권역)를 따른다. 카드 묶음 규칙(도시+박일)·비교 페이지는 그대로.
  * - 도시를 못 정한 카드(도시 칸이 나라 이름)는 「도시 미정」 지역. 지도에 없는 새 도시는 「그 밖의 지역」 — 새 도시가 생기면 이 지도에 넣는다.
- * REGRESSION-FREEZE[overseas-list-region-map-1212]
+ * REGRESSION-FREEZE[overseas-list-group-split-audit-1212]
  */
 export type OverseasListRegionDef = { name: string; cities: readonly string[] }
 export type OverseasListRegionMap = Readonly<Record<string, readonly OverseasListRegionDef[]>>
