@@ -25,6 +25,7 @@ import {
   parseHanjintourEventList,
   parseHanjintourPackageLeaves,
   parseHanjintourSchedule,
+  hanjintourListingDuration,
   type HanjintourDeparture,
 } from '../lib/hanjintour-parse'
 import { hanjinFailureName, hanjinWalkStopReason } from '../lib/hanjintour-ingest-stop'
@@ -92,7 +93,9 @@ export async function runHanjintourIngestPending(opts: {
     return empty(hanjinWalkStopReason(e) ?? hanjinFailureName(e))
   }
   const leaves = parseHanjintourPackageLeaves(gnb)
-  const byGds = new Map<string, HanjintourListingForRegion>()
+  // nights-from-hanjin-list-1212: 목록 원문의 박·일(trPrdLodgNody·trPrdNody)을 버리지 않고 등록 본문 duration 으로 보낸다
+  type ListingWithPeriod = HanjintourListingForRegion & { nights: number | null; days: number | null }
+  const byGds = new Map<string, ListingWithPeriod>()
   const PAGE = 100
   for (const leaf of leaves) {
     let start = 0
@@ -110,7 +113,7 @@ export async function runHanjintourIngestPending(opts: {
         const prev = byGds.get(it.gdsNo)
         if (prev) {
           if (!prev.categoryPaths.some((p) => p.join('>') === leaf.path.join('>'))) prev.categoryPaths.push(leaf.path)
-        } else byGds.set(it.gdsNo, { gdsNo: it.gdsNo, title: it.title, categoryPaths: [leaf.path] })
+        } else byGds.set(it.gdsNo, { gdsNo: it.gdsNo, title: it.title, categoryPaths: [leaf.path], nights: it.nights, days: it.days })
       }
       start += PAGE
       if (start >= totalCnt || items.length === 0) break
@@ -122,7 +125,7 @@ export async function runHanjintourIngestPending(opts: {
   const excluded = 0
   // 국내 목적지는 상세 호출 전에 뺀다(사장님 11/22 00:46). 하루 한도는 해외 상품만 센다.
   const skipReasons: Record<string, number> = {}
-  const selected: HanjintourListingForRegion[] = []
+  const selected: ListingWithPeriod[] = []
   for (const it of byGds.values()) {
     if (isHanjintourDomesticListing(it.title, it.categoryPaths)) skipReasons.domestic = (skipReasons.domestic ?? 0) + 1
     else selected.push(it)
@@ -157,6 +160,7 @@ export async function runHanjintourIngestPending(opts: {
         gdsNo: it.gdsNo,
         title: it.title,
         categoryPaths: it.categoryPaths,
+        duration: hanjintourListingDuration(it),
         departures: merged,
         days: schedule.days,
         existingRows,
