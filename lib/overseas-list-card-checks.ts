@@ -9,6 +9,8 @@
  */
 import * as PlaceDict from '@/lib/parse2/common/place-dict'
 import { PLACE_DICT_CITIES, PLACE_DICT_COUNTRIES, PLACE_DICT_SUPPLEMENT } from '@/lib/parse2/common/place-dict'
+import { POI_KO_TO_EN } from '@/lib/pexels-keyword'
+import { PHOTO_CONTENT_MISMATCH } from '@/lib/overseas-list-photo-content-mismatch'
 
 /** 보충 도시 키(오키나와→okinawa 등) — #313(parse2 사전 보충)이 들어오면 쓰고, 없으면 빈 표 */
 const PLACE_DICT_SUPPLEMENT_CITY_KEYS: Record<string, string> =
@@ -19,7 +21,7 @@ const PLACE_DICT_SUPPLEMENT_CITY_KEYS: Record<string, string> =
  * 사전 키가 짧거나(nyc·la) 없는 도시, 2026-12-12 목록 카드 도시 전부.
  */
 export const CARD_CITY_EN: Record<string, readonly string[]> = {
-  곤명: ['kunming', 'stone forest'], 골드코스트: ['gold coast', 'surfers paradise'], 괌: ['guam', 'tumon'], 귀주: ['guizhou', 'guiyang', 'huangguoshu'],
+  곤명: ['kunming', 'stone forest'], 대마도: ['tsushima'], 루앙프라방: ['luang prabang'], 골드코스트: ['gold coast', 'surfers paradise'], 괌: ['guam', 'tumon'], 귀주: ['guizhou', 'guiyang', 'huangguoshu'],
   그랜드캐년: ['grand canyon'], 나이로비: ['nairobi'], 나이아가라: ['niagara'], 난디: ['nadi', 'fiji'], 내몽골: ['inner mongolia', 'hohhot', 'xilamuren', 'kubuqi'],
   뉴욕: ['new york', 'manhattan', 'brooklyn', 'times square', 'statue of liberty', 'central park'], 니가타: ['niigata'], 다카야마: ['takayama', 'hida'],
   델리: ['delhi', 'new delhi'], 두브로브니크: ['dubrovnik'], 드레스덴: ['dresden'], 라파스: ['la paz'], 런던: ['london', 'big ben', 'tower bridge'],
@@ -110,28 +112,98 @@ const CITY_LABELS = new Set(PLACE_DICT_CITIES.map((c) => c.label))
  * ④ 그것도 없으면 파일 이름 첫 한글 낱말(그 사진을 저장한 장소)이 카드 도시 이름일 때만.
  * 「홍콩_마카오_피크트램」은 첫 낱말이 홍콩이라 마카오 카드 사진이 아니다.
  */
-export function photoMatchesCardCity(url: string | null | undefined, city: string | null | undefined, meta?: string | null): boolean {
-  if (!url) return false
-  const names = enNamesOf(city)
-  const label = cleanCity(city)
+export type PhotoPlaceVerdict = { ok: boolean; why: 'subject' | 'subjectLandmark' | 'noUrl' | 'contentMismatch' | 'otherCityPrefix' | 'otherCityName' | 'otherCityLandmark' | 'transitDay' | 'noisyQuery' | 'noPlaceEvidence' }
+
+/** 명소(영문) → 그 명소가 있는 도시 영문명. pexels-keyword POI 표의 「명소 + 도시」 값에서만(예: West Lake Hangzhou → west lake/hangzhou) */
+const CITY_EN_NAMES = [...new Set([...Object.values(CARD_CITY_EN).flat().map((e) => e.toLowerCase()), ...PLACE_DICT_CITIES.map((c) => c.cityKey.toLowerCase().replace(/-/g, ' '))])].filter((n) => n.length >= 4).sort((a, b) => b.length - a.length)
+const LANDMARKS: Array<{ ko: string; landmark: string; cityEn: string }> = (() => {
+  const out: Array<{ ko: string; landmark: string; cityEn: string }> = []
+  for (const [ko, en] of Object.entries(POI_KO_TO_EN)) {
+    const lw = en.toLowerCase().replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim()
+    const cityEn = CITY_EN_NAMES.find((n) => lw.endsWith(' ' + n))
+    if (!cityEn) continue
+    const landmark = lw.slice(0, -cityEn.length - 1).trim()
+    if (landmark.replace(/ /g, '').length >= 6) out.push({ ko, landmark, cityEn })
+  }
+  return out
+})()
+const TRANSIT_META = /귀국|출국|공항|인천|김포|김해|도착|출발/
+/** 검색어가 사진 장소가 아니라 상품 글(제목·안내·항공·호텔 문구)에서 온 이름 — 「외_13도시」「수하물_규정」「비즈니스_클래스」 */
+const NOISY_QUERY = /외|도시|규정|안내|수속|절차|클래스|객실|호텔|담당자|소개|정보|읽어주세요|좌석|확보|항공|일정|프리미엄|옵션|인솔자|직항|예약|맛집|페스타|마라톤|호스트/
+const SUP_KEYS: Record<string, string> = (PlaceDict as unknown as { PLACE_DICT_SUPPLEMENT_CITY_KEYS?: Record<string, string> }).PLACE_DICT_SUPPLEMENT_CITY_KEYS ?? {}
+const OTHER_EN = [...new Set([...ALL_CITY_KEYS, ...ALL_EN, ...Object.values(SUP_KEYS).map(norm)])].filter((k) => k.length >= 5)
+/** 나라 이름은 다른 도시가 아니다(다나라 상품이 받아 온 「프랑스_Colosseum_Rome」) — 나라이자 도시인 홍콩·마카오·싱가포르만 도시로 */
+const CITY_STATE = new Set(['홍콩', '마카오', '싱가포르'])
+const OTHER_KO = new Set([...CITY_LABELS, ...Object.keys(SUP_KEYS)].filter((k) => !COUNTRY_LABELS.has(k) || CITY_STATE.has(k)))
+/** 한글 도시 이름 → 영문 키(사전·보충) — 카드 도시의 다른 이름(니스 → 코트다쥐르)인지 볼 때 */
+const KO_CITY_KEY = new Map<string, string>([...PLACE_DICT_CITIES.map((c) => [c.label, c.cityKey] as [string, string]), ...Object.entries(SUP_KEYS)])
+
+/**
+ * 사진이 카드 도시 사진인지(외부 요청 0). 원인(봉실장 12/12 21:43 눈 확인): 사진 저장 이름 「도시_명소_출처」의 첫 낱말은
+ * 사진 장소가 아니라 그 사진을 받아 온 상품의 도시다(lib/photo-pool.ts savePhotoToPool → lib/webp-filename.ts:29-33
+ * buildWebpFilename(cityName=상품 도시·목적지, attractionName=검색어)). 그래서 첫 낱말만 보고 맞다고 하면
+ * 청도 상품이 받은 「청도_Qingdao_West_Lake」(항주 뇌봉탑)·방콕 상품이 받은 「방콕_파타야_…」(담넌사두억)이 통과했다.
+ * 규칙: ① 첫 낱말은 증거가 아니다 — 다른 도시면 아님. ② 사진 이름 나머지(검색어)·메타에 다른 도시 이름·다른 도시 명소가 있으면 아님.
+ * ③ 맞음은 검색어 부분이 카드 도시 이름·카드 도시 명소를 말할 때만. ④ 메타(일차 꼬리표 imageKeyword 등)도 상품 일정에서 붙인 꼬리표라 맞음의 증거로 쓰지 않고, 다른 도시·다른 명소를 말할 때 빼는 데만 쓴다(이름에 장소가 없는 「pkg-yb-0067_D1_pexels-…」 장가계 정자 사진).
+ * ⑤ 눈으로 확인한 내용 불일치 사진(overseas-list-photo-content-mismatch)은 아님.
+ */
+export function photoPlaceVerdict(url: string | null | undefined, city: string | null | undefined, meta?: string | null): PhotoPlaceVerdict {
+  const no = (why: PhotoPlaceVerdict['why']): PhotoPlaceVerdict => ({ ok: false, why })
+  if (!url) return no('noUrl')
   let file = String(url).split('?')[0]!.split('/').pop() ?? ''
   try { file = decodeURIComponent(file) } catch { /* 그대로 */ }
-  const latinText = file.replace(SOURCE_WORDS, ' ').replace(/__[a-z0-9]+(_[a-z0-9]+)*$/i, ' ')
+  if (PHOTO_CONTENT_MISMATCH.has(file)) return no('contentMismatch')
+  const names = enNamesOf(city)
   const own = new Set(names.map(norm))
-  const latin = norm(latinText)
-  const otherCity = [...ALL_CITY_KEYS, ...ALL_EN].some((k) => !own.has(k) && ![...own].some((o) => o.includes(k) || k.includes(o)) && latin.includes(k))
-  if (otherCity) return false
-  if (textMatchesEn(latinText, names)) return true
-  const first = file.split(/[_\s]/)[0] ?? ''
+  const label = cleanCity(city)
   const labels = new Set(PLACE_DICT_CITIES.filter((c) => own.has(norm(c.cityKey))).map((c) => c.label))
-  labels.add(label)
+  if (label) labels.add(label)
   const countryLabel = cardCityCountryLabel(city)
-  const firstConflict =
-    (/^[가-힣]+$/.test(first) && !labels.has(first) && first !== countryLabel && (CITY_LABELS.has(first) || COUNTRY_LABELS.has(first))) ||
-    // 파일 이름 한글 낱말 중 다른 도시 이름(「유럽_부다페스트_…」)
-    file.split(/[_\s]/).some((t) => /^[가-힣]+$/.test(t) && CITY_LABELS.has(t) && !labels.has(t))
-  if (meta && !firstConflict && (textMatchesEn(meta, names) || (label && meta.split(/[\s,·/_-]+/).includes(label)))) return true
-  return /^[가-힣]+$/.test(first) && labels.has(first)
+  const base = file.replace(/\.[a-z0-9]+$/i, '').replace(/__[a-z0-9]+$/i, '')
+  const segs = base.split(/[_\s]+/).filter(Boolean)
+  if (segs[0]) segs[0] = segs[0].replace(/^[0-9A-Za-z-]+-(?=[가-힣])/, '')
+  const pool = /^[가-힣]/.test(segs[0] ?? '')
+  const first = pool ? segs[0]! : ''
+  const subjectSegs = (pool ? segs.slice(1) : segs).filter((t) => !new RegExp('^' + SOURCE_WORDS.source + '$', 'i').test(t) && !/^\d+$/.test(t))
+  const subject = subjectSegs.join(' ')
+  const isOwnCityName = (k: string) => own.has(k) || [...own].some((o) => o.includes(k) || k.includes(o))
+  const otherLatinCity = (text: string) => { const l = norm(text); return OTHER_EN.some((k) => !isOwnCityName(k) && l.includes(k)) }
+  const ownKo = (t: string) => labels.has(t) || t === countryLabel || (KO_CITY_KEY.has(t) && isOwnCityName(norm(KO_CITY_KEY.get(t)!)))
+  const otherKoCity = (tokens: string[]) => tokens.some((t) => /^[가-힣]+$/.test(t) && OTHER_KO.has(t) && !ownKo(t))
+  const landmarkHits = (text: string) => { const w = words(text); return LANDMARKS.filter((m) => w.includes(' ' + m.landmark + ' ') || (m.ko.length >= 3 && text.replace(/\s+/g, '').includes(m.ko.replace(/\s+/g, '')))) }
+  const ownLandmark = (m: { cityEn: string }) => isOwnCityName(norm(m.cityEn))
+  // ① 첫 낱말(받아 온 상품 도시)이 다른 도시
+  // 홍콩처럼 나라이자 도시인 이름도 카드 도시·카드 나라가 아니면 다른 곳(「홍콩_마카오_피크트램」 → 마카오 카드 아님)
+  // 검색어의 로마자 부분(실제 검색어)이 카드 도시를 직접 말하는지 — 「센다이_Hakodate」「이스탄불_Cappadocia」는 하코다테·카파도키아 사진
+  const latinSubject = subjectSegs.filter((t) => /^[A-Za-z][A-Za-z.'-]*$/.test(t)).join(' ')
+  const latinSaysCity = !!latinSubject && textMatchesEn(latinSubject, names)
+  if (first && OTHER_KO.has(first) && !ownKo(first) && !latinSaysCity) return no('otherCityPrefix')
+  // ② 검색어·메타에 다른 도시 / 다른 도시 명소
+  if (otherLatinCity(subject) || (otherKoCity(subjectSegs) && !latinSaysCity)) return no('otherCityName')
+  const metaUse = meta && !TRANSIT_META.test(meta) ? meta : null
+  if (metaUse && (otherLatinCity(metaUse) || otherKoCity(metaUse.split(/[\s,·/_-]+/)))) return no('otherCityName')
+  const lm = [...landmarkHits(subject), ...(metaUse ? landmarkHits(metaUse) : [])]
+  if (lm.some((m) => !ownLandmark(m))) return no('otherCityLandmark')
+  // ③' 검색어가 상품 글에서 온 이름이면 한글 도시 낱말은 증거가 아니고, 로마자 부분이 카드 도시 + 다른 장소 낱말까지 말해야 함
+  if (NOISY_QUERY.test(subject)) {
+    const latinSegs = subjectSegs.filter((t) => /^[A-Za-z][A-Za-z.'-]*$/.test(t))
+    const latin = latinSegs.join(' ')
+    const ownWords = new Set(names.flatMap((n) => n.split(/\s+/)))
+    const extra = latinSegs.filter((t) => !ownWords.has(t.toLowerCase()) && t.length >= 3)
+    if (latin && textMatchesEn(latin, names) && extra.length) return { ok: true, why: 'subject' }
+    if (lm.some(ownLandmark) && latin) return { ok: true, why: 'subjectLandmark' }
+    return no('noisyQuery')
+  }
+  // ③ 검색어가 카드 도시를 말함
+  if (textMatchesEn(subject, names) || subjectSegs.some((t) => labels.has(t))) return { ok: true, why: 'subject' }
+  if (lm.some(ownLandmark)) return { ok: true, why: 'subjectLandmark' }
+  // ④ 이름에 장소가 없는 사진만 메타로
+  if (meta && TRANSIT_META.test(meta)) return no('transitDay')
+  return no('noPlaceEvidence')
+}
+
+export function photoMatchesCardCity(url: string | null | undefined, city: string | null | undefined, meta?: string | null): boolean {
+  return photoPlaceVerdict(url, city, meta).ok
 }
 
 /** 사진 내용 지문(dHash 16진 16자리) 두 개가 거의 같은 사진인지(해밍 거리 ≤ 6) */
@@ -161,7 +233,7 @@ export type OverseasListCardCheckBlock = { country: string; cards: readonly Over
 export function auditOverseasListCards(blocks: readonly OverseasListCardCheckBlock[]) {
   const subtitleNotCity: { country: string; label: string; subtitle: string }[] = []
   const cityNotInBlock: { country: string; label: string; cityCountry: string }[] = []
-  const photoNotCity: { country: string; label: string; coverUrl: string }[] = []
+  const photoNotCity: { country: string; label: string; coverUrl: string; why: PhotoPlaceVerdict['why'] }[] = []
   const duplicatePhoto: { country: string; label: string; sameAs: string }[] = []
   const noPhoto: { country: string; label: string; city: string | null }[] = []
   const seen: { url: string; hash: string | null; label: string }[] = []
@@ -170,7 +242,10 @@ export function auditOverseasListCards(blocks: readonly OverseasListCardCheckBlo
       if (c.title && c.city && !c.title.startsWith(c.city)) subtitleNotCity.push({ country: b.country, label: c.label, subtitle: c.title })
       const cc = cardCityCountryLabel(c.city)
       if (c.city && cc && cc !== b.country && c.city !== b.country) cityNotInBlock.push({ country: b.country, label: c.label, cityCountry: cc })
-      if (c.city && c.coverUrl && !photoMatchesCardCity(c.coverUrl, c.city, c.coverMeta)) photoNotCity.push({ country: b.country, label: c.label, coverUrl: c.coverUrl })
+      if (c.city && c.coverUrl) {
+        const v = photoPlaceVerdict(c.coverUrl, c.city, c.coverMeta)
+        if (!v.ok) photoNotCity.push({ country: b.country, label: c.label, coverUrl: c.coverUrl, why: v.why })
+      }
       if (c.coverUrl) {
         const dup = seen.find((s) => s.url === c.coverUrl || sameImageHash(s.hash, c.coverHash))
         if (dup) duplicatePhoto.push({ country: b.country, label: c.label, sameAs: dup.label })

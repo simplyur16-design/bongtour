@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest'
+import { photoMatchesCardCity, photoPlaceVerdict } from '@/lib/overseas-list-card-checks'
+
+const P = 'https://kr.object.ncloudstorage.com/bongtour/photo-pool/'
+const u = (leaf: string) => P + encodeURIComponent(leaf)
+
+/**
+ * 봉실장 12/12 21:43 눈 확인 — 저장 이름 첫 낱말(받아 온 상품 도시)·일차 꼬리표만 믿고 통과하던 사진.
+ * 원인: lib/webp-filename.ts:29-33 buildWebpFilename(상품 도시, 검색어, 출처) — 첫 낱말은 사진 장소가 아니다.
+ */
+describe('목록 대표사진: 상품 도시 꼬리표만으로는 맞음이 아니다', () => {
+  const wrong: Array<[string, string, string | null, string]> = [
+    ['청도', '청도_Qingdao_West_Lake_Pixabay__mx1622sx.webp', 'West Lake', 'otherCityLandmark'],
+    ['파타야', '방콕_파타야_Pattaya_Floating_Market_pexels__mpv216ot.webp', 'Wat Arun Temple', 'otherCityPrefix'],
+    ['삿포로', '삿포로_탕롱_황성_하노이_Pexels__mwsn4drr.webp', null, 'otherCityName'],
+    ['요나고', '요나고_Tamatsukuri_Onsen_Pexels__mw0q6abi.webp', null, 'noPlaceEvidence'],
+    ['구이린', '구이린_계화공사_칠성공원_Pexels__mvvni0of.webp', null, 'contentMismatch'],
+    ['여강', '여강_Tiger_Leaping_Pexels__mvvnt45t.webp', null, 'contentMismatch'],
+    ['유후인', '일본_료칸_객실_-_원하는_유후인_pexels__mum6kdth.webp', 'Yufuin · 귀국', 'contentMismatch'],
+    ['리마', '페루_Barranco_district_Lima_murals_Pixabay__mx1nmp83.webp', 'Lima', 'contentMismatch'],
+  ]
+  for (const [city, leaf, meta, why] of wrong) {
+    it(city + ' ← ' + leaf, () => {
+      expect(photoPlaceVerdict(u(leaf), city, meta)).toEqual({ ok: false, why })
+    })
+  }
+  it('이름에 장소가 없고 일차 꼬리표만 있는 사진(장가계 정자)은 맞음이 아니다', () => {
+    expect(photoMatchesCardCity('https://kr.object.ncloudstorage.com/bongtour/photo-pool/pkg-yb-0067_D1_pexels-7494076_b01r3.webp', '장가계', 'Zhangjiajie Avatar Mountains')).toBe(false)
+  })
+  it('검색어 부분이 카드 도시·그 도시 명소를 말하면 맞음', () => {
+    expect(photoPlaceVerdict(u('청도_May_Fourth_Square_Qingdao_pexels__mpv20s9v.webp'), '청도', 'May Fourth Square').ok).toBe(true)
+    expect(photoPlaceVerdict(u('구이린_Reed_Flute_Cave_Guilin_Pixabay__mx01rzq4.webp'), '구이린', null).ok).toBe(true)
+    expect(photoPlaceVerdict(u('요나고_Mount_Daisen_Yonago_Pexels__mw0q5p8w.webp'), '요나고', null).ok).toBe(true)
+    expect(photoPlaceVerdict(u('파타야_파타야_4_slot2_Pexels__mvvnsejx.webp'), '파타야', 'Sanctuary of Truth').ok).toBe(true)
+  })
+})
