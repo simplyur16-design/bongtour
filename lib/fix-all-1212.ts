@@ -11,7 +11,7 @@
  *  - dryRun: 읽기만(백업·쓰기 0).
  * REGRESSION-FREEZE[fix-all-1212]: 요청 행 있을 때만·백업 후 쓰기·칸 제한·삭제 1건(코드 고정) — manifest
  */
-import { isCountryOnlyCityKey, isDictCityKey, mainStayCity, mainStayDaysFromStored } from '@/lib/parse2/common/main-stay-city'
+import { isCountryOnlyCityKey, isDictCityKey, mainStayCity, mainStayDaysFromStored, overnightCityOfDay } from '@/lib/parse2/common/main-stay-city'
 import { inferSportsThemeTagsFromListingHaystack } from '@/lib/product-listing-kind'
 import { planCountryNameFixes } from '@/lib/country-name-canonical-1212'
 import { blankCells, optionalStructuredBlank, planDepartureAirport, planTripNights, SUPPLIER7, type FillProduct, type RawContent, type Supplier7 } from '@/lib/register-supplier7-fill'
@@ -31,7 +31,7 @@ import { keyPointsFromStoredSignals, keyPointsSourceLocation } from '@/lib/parse
 export const FIX_ALL_1212 = { requestKey: 'fix-all-1212:request', runKey: 'fix-all-1212:run', prefix: 'fix-all-1212' } as const
 /** 사장님 12/12 12:49 「삭제해」 — 이 코드 1건만 */
 export const FIX_ALL_1212_DELETE = { originSource: 'hanatour', originCode: 'AKP616261212003' } as const
-export const FIX_ALL_1212_FIELDS = ['tripNights', 'optionalTourPrice', 'highlightPoints', 'departureAirport', 'country', 'countryItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName', 'dayTourUnpublish', 'domesticDelete', 'countryTags', 'themeTag', 'mainStayCity'] as const
+export const FIX_ALL_1212_FIELDS = ['tripNights', 'optionalTourPrice', 'highlightPoints', 'departureAirport', 'country', 'countryItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName', 'dayTourUnpublish', 'domesticDelete', 'countryTags', 'themeTag', 'mainStayCity', 'hkMacauCountry'] as const
 export type FixAllField = (typeof FIX_ALL_1212_FIELDS)[number]
 export const DAY_TOUR_UNPUBLISH_REASON = 'fix-all-1212: 1일 현지 투어 수집 제외(사장님 12/11 15:17)'
 
@@ -79,6 +79,36 @@ export function themeTagsFromTitle(p: { title?: string | null; originalTitle?: s
 export function mainStayCityPlan(p: Pick<FixAllProduct, 'cityKey' | 'countryKey' | 'title' | 'schedule' | 'itineraryDays'>) {
   const need = !p.cityKey || isCountryOnlyCityKey(p.cityKey) || !isDictCityKey(p.cityKey)
   return { need, city: need ? mainStayCity(mainStayDaysFromStored(p.schedule, p.itineraryDays as any), { countryKey: p.countryKey ?? null, title: p.title }) : null }
+}
+
+const HK_MO_LABEL: Record<string, string> = { 'hong-kong': '홍콩', macau: '마카오', china: '중국' }
+const HK_MO_GROUP = (countryKey: string): string | null => (countryKey === 'hongkong' || countryKey === 'hong-kong' ? 'hong-kong' : countryKey === 'macau' ? 'macau' : countryKey === 'china' ? 'china' : null)
+/** 홍콩·마카오·중국 본토 판정: 일차마다 묵는 곳을 셈(마지막 날 제외). 홍콩·마카오가 일정에 없으면 null */
+export function hkMacauPlan(p: Pick<FixAllProduct, 'countryKey' | 'title' | 'schedule' | 'itineraryDays' | 'cityKey'>): { stored: string | null; best: string; decided: boolean; cityKey: string; nights: Record<string, number>; mixed: boolean; evidence: string } | null {
+  const stored = p.countryKey ? HK_MO_GROUP(p.countryKey === 'hong-kong' ? 'hongkong' : p.countryKey) : null
+  if (p.countryKey && !stored) return null
+  const days = mainStayDaysFromStored(p.schedule, p.itineraryDays as any).slice()
+  days.sort((a, b) => (a.day ?? 0) - (b.day ?? 0))
+  const per = days.slice(0, -1).map((d) => overnightCityOfDay(d, new Set()))
+  const nights: Record<string, number> = {}
+  const cityN: Record<string, Record<string, number>> = {}
+  const order: string[] = []
+  per.forEach((c) => {
+    const g = c ? HK_MO_GROUP(c.countryKey) : null
+    if (!c || !g || !c.cityKey) return
+    nights[g] = (nights[g] ?? 0) + 1
+    ;((cityN[g] ??= {})[c.cityKey] = (cityN[g]![c.cityKey] ?? 0) + 1)
+    if (!order.includes(g)) order.push(g)
+  })
+  if (!nights['hong-kong'] && !nights.macau) return null
+  let best = order[0]!
+  for (const g of order) if (nights[g]! > nights[best]!) best = g
+  // 묵는 곳을 모르는 날(-)이 판정을 뒤집을 수 있으면 정하지 않는다(저장 나라 유지, 감사·판단 목록에 남김). 모르는 날이 없을 때 같으면 먼저 간 곳
+  const unknown = per.length - Object.values(nights).reduce((a, n) => a + n, 0)
+  const second = Math.max(0, ...order.filter((g) => g !== best).map((g) => nights[g]!))
+  const decided = unknown === 0 || nights[best]! > second + unknown
+  const cities = Object.entries(cityN[best]!).sort((a, b) => b[1] - a[1])
+  return { stored, best, decided, cityKey: cities[0]![0], nights, mixed: order.length > 1, evidence: '일차별 묵는 곳 ' + per.map((c) => c?.label ?? '-').join(',') + ' · 박 ' + order.map((g) => HK_MO_LABEL[g] + ' ' + nights[g]).join(', ') + (unknown ? ' · 모르는 날 ' + unknown : '') }
 }
 
 export function sameTagSet(a: FixAllTagFix, b: FixAllTagFix): boolean {
@@ -371,6 +401,19 @@ export function planFixAll(p: FixAllProduct, raw: RawContent | null, itinCtx?: I
         plan.fields.push('countryTags')
         ;(plan.evidence ??= {}).countryTags = 'before ' + JSON.stringify({ cityKey: p.cityKey ?? null, ...before }) + ' → after ' + JSON.stringify({ cityKey: t.cityKey, ...after })
       }
+    }
+  }
+  // 홍콩·마카오·중국 본토는 따로: 섞인 상품은 일정 원문에서 묵는 날이 가장 많은 곳(같으면 먼저 간 곳) 나라로 (사장님 12/12 18:45)
+  if (!plan.deleteProduct && (p.travelScope ?? 'overseas') === 'overseas' && !('countryKey' in plan.data)) {
+    const hm = hkMacauPlan(p)
+    if (hm && hm.decided && hm.best !== hm.stored) {
+      const lab = HK_MO_LABEL[hm.best]!
+      plan.data.country = lab
+      plan.data.countryKey = hm.best
+      plan.data.primaryDestination = lab
+      plan.data.cityKey = hm.cityKey
+      plan.fields.push('hkMacauCountry')
+      ;(plan.evidence ??= {}).hkMacauCountry = 'before ' + JSON.stringify({ countryKey: p.countryKey ?? null, primaryDestination: p.primaryDestination ?? null, cityKey: p.cityKey ?? null }) + ' → ' + hm.best + ' · ' + hm.evidence
     }
   }
   // 카드 도시: 저장 cityKey 가 비었거나 나라 이름 항목(at·ch·it…)이거나 사전 도시가 아니면 → 일정 원문 대표 도시(가장 많이 묵는 도시, 새 상품 등록과 같은 함수)
