@@ -30,6 +30,7 @@ async function loadUncached(): Promise<OverseasListEntry[]> {
         primaryDestination: true,
         destination: true,
         cityKey: true,
+        countryKey: true,
         // 비교 페이지와 같은 근거(일정 행 수 — 일수를 못 읽을 때만 쓴다)
         itineraryDays: { select: { day: true }, orderBy: { day: 'asc' }, take: 10 },
       },
@@ -48,6 +49,7 @@ async function loadUncached(): Promise<OverseasListEntry[]> {
       primaryDestination: r.primaryDestination,
       destination: r.destination,
       cityKey: r.cityKey,
+      countryKey: r.countryKey,
       scheduleDayCount: r.itineraryDays.length || null,
     }))
     return buildOverseasListEntries(list)
@@ -60,5 +62,5 @@ async function loadUncached(): Promise<OverseasListEntry[]> {
 /** 빈 배열이면 화면은 기존 목록 그대로 */
 export async function loadOverseasListEntries(): Promise<OverseasListEntry[]> {
   if (shouldSkipDbAtBuild()) return []
-  return unstable_cache(loadUncached, ['overseas-list-entries-v2'], { revalidate: 300, tags: ['products-browse'] })()
+  return unstable_cache(loadUncached, ['overseas-list-entries-v3'], { revalidate: 300, tags: ['products-browse'] })()
 }

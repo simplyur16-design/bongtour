@@ -39,18 +39,15 @@ describe('auditOverseasListGroupSplits — 목록 묶음 쪼개짐 0', () => {
   })
 
   it('쪼개짐이 있으면 잡아낸다(같은 라벨 카드 2장)', () => {
-    const rows = fx.rows.slice(0, 1).map((r) => ({ ...r, tripNights: 3, tripDays: 4, duration: '3박 4일' }))
-    const a = rows[0]!
-    // 도시는 같게 보이지만 묶음 키가 다른 두 상품(예전 「삿포로 3박4일」 2장 상황) — 한쪽은 도시 못 정함 → 나라 줄 이름 단독 카드
-    const b: OverseasListProductRow = { ...a, id: a.id + '-b', primaryDestination: '일본', destination: '일본', title: '어딘가 4일', cityKey: null }
-    const entries = buildOverseasListEntries([a, b])
-    const city = entries[0]!.city
-    const catalog = [
-      { ...fx.catalog.find((c) => c.id === a.id)!, countryRowLabel: city },
-      { ...fx.catalog.find((c) => c.id === a.id)!, id: b.id, countryRowLabel: city },
-    ]
-    const r = auditOverseasListGroupSplits(catalog, entries)
+    // 이름은 같은데 묶음 키가 다른 두 상품(예전 「삿포로 3박4일」 2장 상황: 한쪽만 다른 키로 잡힘)
+    const entries = buildOverseasListEntries(fx.rows.slice(0, 1).map((r) => ({ ...r, tripNights: 3, tripDays: 4, duration: '3박 4일' })))
+    const a = entries[0]!
+    expect(a.city).toBeTruthy()
+    const b = { ...a, id: a.id + '-b', placeKey: 'ck:other-key-same-name' }
+    const base = fx.catalog.find((c) => c.id === a.id)!
+    const r = auditOverseasListGroupSplits([base, { ...base, id: b.id }], [a, b])
     expect(r.count).toBe(1)
     expect(r.splits[0]!.cardCount).toBe(2)
+    expect(r.splits[0]!.label).toBe(a.city + ' 3박4일')
   })
 })
