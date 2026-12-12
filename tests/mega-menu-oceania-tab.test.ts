@@ -7,12 +7,13 @@ import { OVERSEAS_MEGA_MENU_REGIONS } from '../lib/travel-landing-mega-menu-data
 import { megaMenuSubgroupLabelsInOrder } from '../lib/overseas-mega-region-city-group'
 
 describe('oceania mega menu tab', () => {
-  it('has three LC-only middle items (no city leaves)', () => {
+  it('has four LC-only middle items incl. 피지 (no city leaves)', () => {
     const tab = MEGA_MENU_TAB_DEFINITIONS.find((t) => t.id === 'oceania')
     assert.equal(tab?.label, '괌/사이판/호주/뉴질랜드')
-    assert.equal(tab?.groups.length, 3)
+    assert.equal(tab?.groups.length, 4)
     const labels = tab!.groups.map((g) => g.countryLabel)
-    assert.deepEqual(labels, ['괌', '사이판', '호주/뉴질랜드'])
+    // 사장님 2026-12-12 12:58 — 피지는 대양주(그 외 분류 교정)
+    assert.deepEqual(labels, ['괌', '사이판', '피지', '호주/뉴질랜드'])
     for (const g of tab!.groups) {
       assert.equal(g.cities.length, 1)
       assert.equal(g.cities[0]?.kind, 'country')

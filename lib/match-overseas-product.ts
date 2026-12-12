@@ -491,7 +491,8 @@ export function matchProductToOverseasNode(
   if (best) return best
 
   // REGRESSION-FREEZE[stored-country-fallback-1212]: 제목·목적지 글자로 나라를 못 찾으면 상품에 저장된 나라(countryKey·country)로 트리 나라를 찾는다 — '그 외'·권역만 0건(사장님 2026-12-12 12:58)
-  const storedCountry = matchStoredCountryToTree(product, tree)
+  // 나라 태그가 둘 이상인 다국가 상품(동유럽 3국 등)은 저장된 대표 나라 하나로 좁히지 않는다 — 아래 권역 매칭으로 동유럽 같은 묶음이 된다(12/12 pkg-yb-0175·0154·0237)
+  const storedCountry = countryTagKeyCount(product) >= 2 ? null : matchStoredCountryToTree(product, tree)
   if (storedCountry) return storedCountry
 
   for (const group of tree) {
@@ -508,6 +509,11 @@ export function matchProductToOverseasNode(
   }
 
   return best
+}
+
+/** 상품 나라 태그(ProductCountryTag)의 서로 다른 나라 수 */
+function countryTagKeyCount(product: Pick<OverseasProductMatchInput, 'countryTags'>): number {
+  return new Set((product.countryTags ?? []).map((t) => String(t.countryKey ?? '').trim().toLowerCase()).filter(Boolean)).size
 }
 
 const normCountryWord = (v: string | null | undefined) => String(v ?? '').trim().toLowerCase().replace(/[\s·_]+/g, '').replace(/-/g, '')
