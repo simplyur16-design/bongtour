@@ -26,10 +26,13 @@ export function liveFixAllDeps(prisma: PrismaClient, put: (key: string, v: unkno
     async loadProduct(id) {
       const p = (await s7.loadProduct(id)) as FillProduct | null
       if (!p) return null
-      const x = await prisma.product.findUnique({ where: { id }, select: { hasOptionalTours: true, countryKey: true } })
-      return { ...p, hasOptionalTours: x?.hasOptionalTours ?? null, countryKey: x?.countryKey ?? null } as FixAllProduct
+      const x = await prisma.product.findUnique({ where: { id }, select: { hasOptionalTours: true, countryKey: true, cityKey: true } })
+      return { ...p, hasOptionalTours: x?.hasOptionalTours ?? null, countryKey: x?.countryKey ?? null, cityKey: x?.cityKey ?? null } as FixAllProduct
     },
     listRaw: s7.listRaw,
+    async listCities() {
+      return prisma.city.findMany({ select: { cityKey: true, countryKey: true, koreanLabel: true } })
+    },
     readRaw: s7.readRaw,
     hasAdapter: s7.hasAdapter,
     normalizeRaw: s7.normalizeRaw,
@@ -41,7 +44,7 @@ export function liveFixAllDeps(prisma: PrismaClient, put: (key: string, v: unkno
         .$transaction(async (tx) => {
           const cur = await tx.product.findUnique({
             where: { id: p.id },
-            select: { tripNights: true, optionalToursStructured: true, highlightPointsRaw: true, highlightPoints: true, departureAirportLabel: true, localDepartureTag: true, country: true, countryKey: true, registrationStatus: true, departures: { select: { outboundDepartureAirport: true } } },
+            select: { tripNights: true, optionalToursStructured: true, highlightPointsRaw: true, highlightPoints: true, departureAirportLabel: true, localDepartureTag: true, country: true, countryKey: true, destination: true, primaryDestination: true, cityKey: true, registrationStatus: true, departures: { select: { outboundDepartureAirport: true } } },
           })
           if (!cur) return 0
           // 읽은 뒤 바뀐 칸이 있으면 쓰지 않는다(빈 칸만·덮어쓰기 0)
@@ -51,6 +54,8 @@ export function liveFixAllDeps(prisma: PrismaClient, put: (key: string, v: unkno
           if ('highlightPointsRaw' in d && ((cur.highlightPointsRaw ?? '').trim() || (cur.highlightPoints ?? '').trim())) return 0
           if ('departureAirportLabel' in d && !blankCells({ ...(cur as unknown as FillProduct), schedule: null, itineraryDays: [] }).departureAirport) return 0
           if ('countryKey' in d && (cur.country !== p.country || cur.countryKey !== (p.countryKey ?? null))) return 0
+          if ('country' in d && String(p.country ?? '').trim() === '' && String(cur.country ?? '').trim() !== '') return 0
+          if (('destination' in d || 'primaryDestination' in d || 'cityKey' in d) && (cur.destination !== (p.destination ?? null) || cur.primaryDestination !== (p.primaryDestination ?? null) || cur.cityKey !== (p.cityKey ?? null))) return 0
           if ('registrationStatus' in d && cur.registrationStatus !== p.registrationStatus) return 0
           const r = await tx.product.updateMany({
             where: { id: p.id, registrationStatus: p.registrationStatus ?? undefined },
@@ -127,6 +132,10 @@ export async function tickFixAll1212(prisma: PrismaClient): Promise<FixAllTickRe
     await put('table.json', table)
     await put('table.md', renderFixAllTableMd(table, { runAt, dryRun }))
     await put('results.json', results)
+    {
+      const { renderCountryItineraryMd } = await import('@/lib/itinerary-country-contradiction')
+      await put('country-itinerary.md', renderCountryItineraryMd(results.filter((r) => r.fields.includes('countryItinerary') || r.fields.includes('countryEmpty')).map((r) => ({ code: r.code, src: r.src, status: r.status, evidence: r.evidence?.countryItinerary ?? r.evidence?.countryEmpty }))))
+    }
     await put('report.json', { runAt, dryRun, finished: true, products: results.length, errors })
     return { ran: true, prefix, dryRun, table, products: results.length, errors }
   } finally {
@@ -167,7 +176,7 @@ export async function tickFixAll1212Audit(prisma: PrismaClient): Promise<{ ran: 
       const p = await deps.loadProduct(r.id)
       if (p) products.push(p)
     }
-    const report = auditOverseasProducts(products)
+    const report = auditOverseasProducts(products, { cities: deps.listCities ? await deps.listCities().catch(() => []) : [] })
     // 응답 시간 항목(우리 사이트 공개 주소만, 공급사 요청 0) — lib/fix-all-1212-audit-timing.ts
     const { timeSiteEndpointsLive, renderTimingMd, LIST_GROUP_SPLIT_HOOK } = await import('@/lib/fix-all-1212-audit-timing')
     const timing = await timeSiteEndpointsLive().catch(() => [])

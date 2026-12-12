@@ -12,7 +12,9 @@
  * REGRESSION-FREEZE[fix-all-1212]: 요청 행 있을 때만·백업 후 쓰기·칸 제한·삭제 1건(코드 고정) — manifest
  */
 import { blankCells, optionalStructuredBlank, planDepartureAirport, planTripNights, SUPPLIER7, type FillProduct, type RawContent, type Supplier7 } from '@/lib/register-supplier7-fill'
-import { earlyMatchTitleListedMainCountry } from '@/lib/match-overseas-product'
+import { earlyMatchTitleListedMainCountry, matchProductToOverseasNode } from '@/lib/match-overseas-product'
+import { fillEmptyCountry, itineraryCountryContradiction, liveItinCountryCtx, type CityRow, type ItinCountryCtx } from '@/lib/itinerary-country-contradiction'
+import { resolveProductCountryToKoreanDisplay } from '@/lib/browse-country-url-resolve'
 import { isOneDayLocalTour } from '@/lib/register-ingest-reject-day-tour'
 import { parseHanatourContentFromStored } from '@/lib/parse2/hanatour/content'
 import { parseYbtourContentFromStored } from '@/lib/parse2/ybtour/content'
@@ -26,11 +28,11 @@ import { keyPointsFromStoredSignals, keyPointsSourceLocation } from '@/lib/parse
 export const FIX_ALL_1212 = { requestKey: 'fix-all-1212:request', runKey: 'fix-all-1212:run', prefix: 'fix-all-1212' } as const
 /** 사장님 12/12 12:49 「삭제해」 — 이 코드 1건만 */
 export const FIX_ALL_1212_DELETE = { originSource: 'hanatour', originCode: 'AKP616261212003' } as const
-export const FIX_ALL_1212_FIELDS = ['tripNights', 'optionalTourPrice', 'highlightPoints', 'departureAirport', 'country', 'dayTourUnpublish', 'domesticDelete'] as const
+export const FIX_ALL_1212_FIELDS = ['tripNights', 'optionalTourPrice', 'highlightPoints', 'departureAirport', 'country', 'countryItinerary', 'countryEmpty', 'dayTourUnpublish', 'domesticDelete'] as const
 export type FixAllField = (typeof FIX_ALL_1212_FIELDS)[number]
 export const DAY_TOUR_UNPUBLISH_REASON = 'fix-all-1212: 1일 현지 투어 수집 제외(사장님 12/11 15:17)'
 
-export type FixAllProduct = FillProduct & { hasOptionalTours?: boolean | null; countryKey?: string | null }
+export type FixAllProduct = FillProduct & { hasOptionalTours?: boolean | null; countryKey?: string | null; cityKey?: string | null }
 
 const has = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0
 const isS7 = (s: string): s is Supplier7 => (SUPPLIER7 as readonly string[]).includes(s)
@@ -186,7 +188,13 @@ export type FixAllPlan = {
   evidence?: Partial<Record<FixAllField, string>>
 }
 
-export function planFixAll(p: FixAllProduct, raw: RawContent | null): FixAllPlan {
+let defaultItinCtx: ItinCountryCtx | null = null
+export function fixAllItinCtx(cities?: readonly CityRow[]): ItinCountryCtx {
+  if (cities) return liveItinCountryCtx((x) => matchProductToOverseasNode(x as never) as never, resolveProductCountryToKoreanDisplay, cities)
+  return (defaultItinCtx ??= liveItinCountryCtx((x) => matchProductToOverseasNode(x as never) as never, resolveProductCountryToKoreanDisplay))
+}
+
+export function planFixAll(p: FixAllProduct, raw: RawContent | null, itinCtx?: ItinCountryCtx): FixAllPlan {
   const plan: FixAllPlan = { data: {}, fields: [], notInRaw: {}, blankBefore: {} }
   if (p.originSource === FIX_ALL_1212_DELETE.originSource && p.originCode === FIX_ALL_1212_DELETE.originCode) {
     plan.deleteProduct = true
@@ -251,6 +259,37 @@ export function planFixAll(p: FixAllProduct, raw: RawContent | null): FixAllPlan
       plan.fields.push('country')
     }
   }
+  // 나라·목적지·cityKey 가 일정 원문 도시와 분명히 어긋남 → 일정 나라로(제목은 그대로) — lib/itinerary-country-contradiction.ts
+  {
+    // 위 오스트리아 규칙이 나라를 이미 고쳤으면 고친 나라 기준으로 목적지·cityKey 만 본다
+    const pc = 'countryKey' in plan.data ? { ...p, countryKey: String(plan.data.countryKey), country: String(plan.data.country ?? p.country ?? '') } : p
+    const f = itineraryCountryContradiction(pc, itinCtx ?? fixAllItinCtx())
+    if (f && 'countryKey' in plan.data) {
+      delete f.data.countryKey
+      delete f.data.country
+    }
+    plan.blankBefore.countryItinerary = !!f
+    if (f && Object.keys(f.data).length) {
+      Object.assign(plan.data, f.data)
+      plan.fields.push('countryItinerary')
+      const b = f.before
+      ;(plan.evidence ??= {}).countryItinerary =
+        'before ' + JSON.stringify({ countryKey: b.countryKey, country: b.country, destination: b.destination, primaryDestination: b.primaryDestination, cityKey: b.cityKey }) +
+        ' → after ' + JSON.stringify(f.data) + ' · 일정 나라 일수 ' + JSON.stringify(f.days)
+    }
+  }
+  // 저장 나라 빈 칸 → 원문 도시에서 나라가 정확히 하나일 때만(빈 칸만)
+  {
+    const e = fillEmptyCountry(p, itinCtx ?? fixAllItinCtx())
+    if (e) {
+      plan.blankBefore.countryEmpty = true
+      if (e.data) {
+        Object.assign(plan.data, e.data)
+        plan.fields.push('countryEmpty')
+        ;(plan.evidence ??= {}).countryEmpty = 'before ' + JSON.stringify({ country: p.country ?? null, countryKey: p.countryKey ?? null }) + ' → after ' + JSON.stringify(e.data) + ' · ' + e.from + ' 나라 ' + JSON.stringify(e.countries)
+      } else plan.notInRaw.countryEmpty = e.why + ' ' + JSON.stringify(e.countries) + ' (일차 title·routeText·description → 저장 목적지)'
+    }
+  }
   // 1일 현지 투어 → 자동 비공개(상태만)
   const st = p.registrationStatus ?? ''
   if (['registered', 'pending', 'pre_photo_blocked'].includes(st) && isOneDayLocalTour({ title: p.title, duration: p.duration ?? null })) {
@@ -312,6 +351,8 @@ export type FixAllDeps = {
   /** 상품 코드로 묶은 트랜잭션 삭제 — 지운 상품 수(1 아니면 되돌림) */
   deleteOne(productId: string, originSource: string, originCode: string): Promise<number>
   now(): Date
+  /** City 표(cityKey·countryKey·한글 이름) — cityKey 교정용. 없으면 cityKey 는 보지 않는다 */
+  listCities?(): Promise<CityRow[]>
 }
 
 export async function runFixAll1212(deps: FixAllDeps, opts: { dryRun?: boolean; onProgress?: (done: number, total: number) => Promise<unknown> } = {}): Promise<{ results: FixAllResult[]; table: FixAllTable; errors: number }> {
@@ -321,6 +362,7 @@ export async function runFixAll1212(deps: FixAllDeps, opts: { dryRun?: boolean; 
   const results: FixAllResult[] = []
   const blank = new Map<string, FixAllPlan['blankBefore']>()
   let errors = 0
+  const itinCtx = fixAllItinCtx(deps.listCities ? await deps.listCities().catch(() => []) : undefined)
   for (const ref of refs) {
     if (!isS7(ref.originSource)) continue
     try {
@@ -335,7 +377,7 @@ export async function runFixAll1212(deps: FixAllDeps, opts: { dryRun?: boolean; 
           if (raw) break
         }
       }
-      const plan = planFixAll(p, raw)
+      const plan = planFixAll(p, raw, itinCtx)
       blank.set(p.id, plan.blankBefore)
       const base = { id: p.id, src: p.originSource, code: p.originCode, fields: plan.fields, notInRaw: plan.notInRaw, ...(plan.evidence ? { evidence: plan.evidence } : {}) }
       if (!plan.fields.length) {
@@ -362,7 +404,7 @@ export async function runFixAll1212(deps: FixAllDeps, opts: { dryRun?: boolean; 
           id: p.id, originSource: p.originSource, originCode: p.originCode, registrationStatus: p.registrationStatus,
           tripNights: p.tripNights ?? null, tripDays: p.tripDays ?? null, optionalToursStructured: p.optionalToursStructured ?? null,
           highlightPointsRaw: p.highlightPointsRaw ?? null, departureAirportLabel: p.departureAirportLabel ?? null, localDepartureTag: p.localDepartureTag ?? [],
-          country: p.country ?? null, countryKey: p.countryKey ?? null, backedUpAt: deps.now().toISOString(),
+          country: p.country ?? null, countryKey: p.countryKey ?? null, destination: p.destination ?? null, primaryDestination: p.primaryDestination ?? null, cityKey: p.cityKey ?? null, backedUpAt: deps.now().toISOString(),
         })
       } catch (e) {
         results.push({ ...base, status: 'backup_failed', error: String(e instanceof Error ? e.message : e).slice(0, 200) })

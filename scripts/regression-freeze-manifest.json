@@ -39399,6 +39399,42 @@
           ]
         }
       ]
+    },
+    {
+      "id": "itinerary-country-contradiction-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "나라·목적지·cityKey 가 일정 원문 도시와 분명히 어긋나면 일정 나라로, 저장 나라 빈 칸은 원문 도시 나라가 하나일 때만 채움(제목 그대로)",
+      "checks": [
+        {
+          "file": "lib/itinerary-country-contradiction.ts",
+          "mustInclude": [
+            "export function itineraryCountryContradiction",
+            "export function fillEmptyCountry",
+            "if (titleMain !== top) return null",
+            "namedInTitleHead"
+          ],
+          "mustNotInclude": [
+            "data.title"
+          ]
+        },
+        {
+          "file": "lib/fix-all-1212.ts",
+          "mustInclude": [
+            "'countryItinerary'",
+            "'countryEmpty'",
+            "itineraryCountryContradiction(pc"
+          ]
+        },
+        {
+          "file": "lib/fix-all-1212-audit.ts",
+          "mustInclude": [
+            "'countryContradictsItinerary', 'countryEmpty'"
+          ]
+        }
+      ]
     }
   ],
   "vitestSuites": [

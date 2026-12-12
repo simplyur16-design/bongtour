@@ -4,6 +4,8 @@
  * 원문에 없어 빈 상품은 코드와 확인한 원문 위치로 따로 적는다. 서버 실행은 요청 행 `fix-all-1212-audit:request` 이 있을 때만(tickFixAll1212Audit).
  * REGRESSION-FREEZE[fix-all-1212-audit]
  */
+import { fillEmptyCountry, itineraryCountryContradiction, type CityRow } from '@/lib/itinerary-country-contradiction'
+import { fixAllItinCtx } from '@/lib/fix-all-1212'
 import { blankCells } from '@/lib/register-supplier7-fill'
 import { earlyMatchTitleListedMainCountry, matchProductToOverseasNode } from '@/lib/match-overseas-product'
 import { isOneDayLocalTour } from '@/lib/register-ingest-reject-day-tour'
@@ -12,7 +14,7 @@ import { optionalPriceMissing, type FixAllProduct } from '@/lib/fix-all-1212'
 import { keyPointsSourceLocation } from '@/lib/parse2/common/key-points-text'
 
 export const FIX_ALL_1212_AUDIT = { requestKey: 'fix-all-1212-audit:request', runKey: 'fix-all-1212-audit:run', prefix: 'fix-all-1212-audit' }
-export const AUDIT_ITEMS = ['nights', 'departureAirport', 'optionalTourPrice', 'keyPoints', 'austriaMainCountry', 'unclassified', 'dayTour', 'domestic'] as const
+export const AUDIT_ITEMS = ['nights', 'departureAirport', 'optionalTourPrice', 'keyPoints', 'austriaMainCountry', 'unclassified', 'dayTour', 'domestic', 'countryContradictsItinerary', 'countryEmpty'] as const
 export type AuditItem = (typeof AUDIT_ITEMS)[number]
 
 export type AuditRow = { code: string; src: string; item: AuditItem; at: string }
@@ -21,7 +23,7 @@ export type AuditReport = { products: number; missing: Record<AuditItem, Record<
 const has = (v: unknown) => typeof v === 'string' && v.trim().length > 0
 const PUBLIC = new Set(['registered', 'pending', 'pre_photo_blocked'])
 
-export function auditOverseasProducts(products: FixAllProduct[]): AuditReport {
+export function auditOverseasProducts(products: FixAllProduct[], opts?: { cities?: readonly CityRow[] }): AuditReport {
   const missing = Object.fromEntries(AUDIT_ITEMS.map((k) => [k, {} as Record<string, number>])) as AuditReport['missing']
   const rows: AuditRow[] = []
   const add = (p: FixAllProduct, item: AuditItem, at: string) => {
@@ -39,6 +41,14 @@ export function auditOverseasProducts(products: FixAllProduct[]): AuditReport {
     if (blankCells(p).departureAirport) add(p, 'departureAirport', 'originalTitle·flightAdminJson·ProductDeparture 출발공항·NCloud 가는편')
     if (optionalPriceMissing(p) || (!has(p.optionalToursStructured) && p.hasOptionalTours === true)) add(p, 'optionalTourPrice', 'optionalToursStructured[] 요금·설명 글')
     if (!has(p.highlightPointsRaw) && !has(p.highlightPoints)) add(p, 'keyPoints', keyPointsSourceLocation(p.originSource))
+    const ic = itineraryCountryContradiction(p, fixAllItinCtx(opts?.cities))
+    if (!String(p.country ?? '').trim() || !String(p.countryKey ?? '').trim()) {
+      const e = fillEmptyCountry(p, fixAllItinCtx(opts?.cities))
+      // 여러 나라로 읽히는 상품은 목록으로만 남긴다(목표 0 에서 뺌)
+      if (e && e.data === null && e.why === 'multi_country') rows.push({ code: p.originCode, src: p.originSource, item: 'countryEmpty', at: 'multi_country(예외 목록) ' + JSON.stringify(e.countries) })
+      else add(p, 'countryEmpty', 'Product.country·countryKey 빈 칸 — 일차 도시 나라 ' + JSON.stringify(e?.countries ?? {}))
+    }
+    if (ic) add(p, 'countryContradictsItinerary', '일정 일차 도시(title·routeText·description) 나라 ' + JSON.stringify(ic.days) + ' vs 저장 ' + ic.wrong.join('+'))
     const m = matchProductToOverseasNode(p as never)
     if (!m || m.scope === 'group') add(p, 'unclassified', 'matchProductToOverseasNode: ' + (m ? 'group ' + m.groupKey : 'null'))
     if (m && m.countryKey === 'austria') {
