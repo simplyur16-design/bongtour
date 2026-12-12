@@ -151,7 +151,15 @@ export type OverseasListCard<T extends OverseasListCatalogItem = OverseasListCat
   lengthSort: number
 }
 
-export type OverseasListRegionSection<T extends OverseasListCatalogItem = OverseasListCatalogItem> = { name: string; cards: OverseasListCard<T>[] }
+/** 지역 안 도시 소제목 — 그 도시 카드만(박일 순). 도시를 못 정한 카드는 카드 이름(나라 이름) 그대로 */
+export type OverseasListCitySection<T extends OverseasListCatalogItem = OverseasListCatalogItem> = { name: string; cards: OverseasListCard<T>[] }
+
+/** 지역 제목 → 도시 소제목 → 그 도시 박일 카드 (사장님 2026-12-12 17:43·17:44 「도시별로 분류」). cards 는 그 지역 카드 전부(cities 를 이은 것과 같다) */
+export type OverseasListRegionSection<T extends OverseasListCatalogItem = OverseasListCatalogItem> = {
+  name: string
+  cards: OverseasListCard<T>[]
+  cities: OverseasListCitySection<T>[]
+}
 
 export type OverseasCountryBlock<T extends OverseasListCatalogItem = OverseasListCatalogItem> = {
   country: string
@@ -334,7 +342,18 @@ export function buildOverseasCountryCityNightsView<T extends OverseasListCatalog
         if (arr) arr.push(c)
         else by.set(name, [c])
       }
-      regions = [...new Set(order)].filter((n) => by.has(n)).map((n) => ({ name: n, cards: by.get(n)! }))
+      regions = [...new Set(order)].filter((n) => by.has(n)).map((n) => {
+        const rc = by.get(n)!
+        // 도시 소제목 — 카드 순서(도시별 상품 수 → 박일) 그대로 도시가 처음 나온 순서로. 묶는 기준(도시+박일)은 그대로
+        const byCity = new Map<string, OverseasListCard<T>[]>()
+        for (const c of rc) {
+          const cn = c.city ?? shortCountry(country)
+          const arr = byCity.get(cn)
+          if (arr) arr.push(c)
+          else byCity.set(cn, [c])
+        }
+        return { name: n, cards: rc, cities: [...byCity].map(([name, cs]) => ({ name, cards: cs })) }
+      })
     }
     blocks.push({ country, productCount: rs.reduce((n, r) => n + r.card.count, 0), cards, ...(regions ? { regions } : {}) })
   }

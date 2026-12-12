@@ -52,7 +52,12 @@ export default function OverseasCountryCityNightsList({ blocks }: Props) {
             b.regions.map((r) => (
               <div key={r.name} data-overseas-list-region={r.name} className="mt-4 first:mt-3">
                 <h3 className="text-sm font-bold text-slate-700">{r.name}</h3>
-                <CardGrid cards={r.cards} />
+                {r.cities.map((c) => (
+                  <div key={c.name} data-overseas-list-city={c.name} className="mt-2 pl-2">
+                    <h4 className="text-xs font-semibold text-slate-500">{c.name}</h4>
+                    <CardGrid cards={c.cards} top="mt-1.5" />
+                  </div>
+                ))}
               </div>
             ))
           ) : (

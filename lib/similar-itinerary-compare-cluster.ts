@@ -124,6 +124,16 @@ function aliasHits(hay: string, alias: string): boolean {
   return false
 }
 
+/**
+ * 테마여행 탭(골프·러닝·트레킹…)의 leaf 는 장소가 아니다 — 비교 도시·목록 카드 도시로 쓰지 않는다
+ * (사장님 2026-12-12 17:42 「골프는 테마야」). 테마 상품은 일정 도시(저장된 cityKey 등)로 카드에 들어가고,
+ * 테마 메뉴는 기존 테마 태그(sportsThemeTags) 필터 그대로.
+ */
+// REGRESSION-FREEZE[overseas-list-group-split-audit-1212]: 테마 단어는 카드 이름·도시가 아님 — manifest
+function isThemeTab(tab: { id: string }): boolean {
+  return tab.id === 'sports_theme'
+}
+
 function leafKey(leaf: MegaMenuLeafDef): string {
   return citySlugFromTermsAndLabel(leaf.label, leaf.terms)
 }
@@ -131,7 +141,7 @@ function leafKey(leaf: MegaMenuLeafDef): string {
 function collectLeafLabels(): Set<string> {
   const labels = new Set<string>()
   for (const tab of MEGA_MENU_TAB_DEFINITIONS) {
-    if (tab.localDeparture) continue
+    if (tab.localDeparture || isThemeTab(tab)) continue
     for (const group of tab.groups) {
       for (const leaf of group.cities) labels.add(leaf.label)
     }
@@ -182,7 +192,7 @@ function buildCompareLeavesFromMegaMenu(): readonly LeafDef[] {
   const seenKey = new Set<string>()
 
   for (const tab of MEGA_MENU_TAB_DEFINITIONS) {
-    if (tab.localDeparture) continue
+    if (tab.localDeparture || isThemeTab(tab)) continue
     for (const group of tab.groups) {
       for (const leaf of group.cities) {
         const key = leafKey(leaf)
