@@ -19,6 +19,8 @@ import {
 } from '@/lib/parse2/recollect/active-1206'
 import { recollectSupplierOfUrl, RECOLLECT_FIXED_USER_AGENT } from '@/lib/parse2/recollect/guard'
 import { supplierDailySweepDueCutoff } from '@/lib/supplier-daily-sweep-due'
+import { assertPriceWindowCollectOk } from '@/lib/price-window-humanlike'
+import { clearSupplierSweepPause, createSupplierSweepPacer, getSupplierSweepPause } from '@/lib/supplier-sweep-pacing'
 
 // 공급사 실서버 호출 0 — 가짜 fetch·가짜 DB·가짜 sweep 만 쓴다.
 const URL_BY_SUPPLIER: Record<string, string> = {
@@ -38,6 +40,27 @@ function fakePrisma(initialRow: { lastStartedAt: Date | null; lastFinishedAt: Da
   })
   const findUnique = vi.fn(async ({ where }: { where: { supplierKey: string } }) => (where.supplierKey === PRICE_WINDOW_RUN_STATE_KEY ? row : null))
   return { prisma: { scraperSupplierState: { upsert, findUnique } } as never, upsert, getRow: () => row }
+}
+
+/** 실제 sweep 처럼 상품마다 페이서·수집 직후 검사(assertPriceWindowCollectOk)·onError 를 거치는 가짜 sweep */
+function pacedSweep(supplier: string, products: string[]) {
+  return async () => {
+    const pacer = createSupplierSweepPacer(supplier, { sleep: async () => {} })
+    let processed = 0
+    let written = 0
+    for (const p of products) {
+      if (!(await pacer.beforeProduct())) break
+      processed += 1
+      try {
+        await globalThis.fetch(URL_BY_SUPPLIER[supplier]! + '?' + p).catch(() => undefined)
+        assertPriceWindowCollectOk(supplier)
+        written += 1
+      } catch (err) {
+        await pacer.onError(err)
+      }
+    }
+    return { processed, written }
+  }
 }
 
 function sweepsCalling(log: string[], opts?: { onCall?: (s: string) => Promise<void> }): PriceWindowSweeps {
@@ -182,27 +205,49 @@ describe('02시 정기 가격 창', () => {
     expect(globalThis.fetch).toBe(before)
   })
 
-  it('빈 응답·5xx도 같은 공급사만 즉시 멈춘다', async () => {
-    for (const mode of ['empty', '503'] as const) {
+  it('빈 응답·5xx는 그 상품만 건너뛰고 같은 공급사 다음 상품은 계속(재시도·6시간 정지·문자 없음), 다음 공급사도 계속', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    for (const mode of ['empty', '503', '500'] as const) {
+      clearSupplierSweepPause()
       const sent: string[] = []
       const fetchImpl: typeof fetch = async (input) => {
         sent.push(String(input))
-        if (String(input).includes('hanatour')) {
-          return mode === 'empty' ? new Response('', { status: 200 }) : new Response('x', { status: 503 })
+        if (String(input).includes('hanatour') && String(input).includes('p1')) {
+          return mode === 'empty' ? new Response('', { status: 200 }) : new Response('x', { status: Number(mode) })
         }
         return new Response('{"ok":1}', { status: 200 })
       }
       const { prisma } = fakePrisma()
       const sweeps = sweepsCalling([])
-      sweeps.hanatour = async () => {
-        await globalThis.fetch(URL_BY_SUPPLIER.hanatour!).catch(() => undefined)
-        await globalThis.fetch(URL_BY_SUPPLIER.hanatour! + '?2').catch(() => undefined)
-        return null
-      }
+      sweeps.hanatour = pacedSweep('hanatour', ['p1', 'p2', 'p3'])
       const r = await runPriceWindow(prisma, { sweeps, fetchImpl, sleep: async () => {}, random: () => 0 })
-      expect(sent.filter((u) => u.includes('hanatour')), mode).toHaveLength(1)
-      expect(r.ran && r.suppliers[0]!.status, mode).toBe('stopped')
+      // p1 은 1번만(재시도 0), p2·p3 는 계속 요청된다
+      expect(sent.filter((u) => u.includes('hanatour')), mode).toEqual([URL_BY_SUPPLIER.hanatour + '?p1', URL_BY_SUPPLIER.hanatour + '?p2', URL_BY_SUPPLIER.hanatour + '?p3'])
+      expect(r.ran && r.suppliers[0], mode).toMatchObject({ status: 'done', stopReason: null, result: { processed: 3, written: 2 } })
       expect(r.ran && r.suppliers[1]!.status, mode).toBe('done')
+      expect(getSupplierSweepPause('hanatour'), mode).toBeNull()
+    }
+  })
+
+  it('403·429 는 지금처럼 그 공급사 전체를 즉시 멈춘다(다음 상품 요청 0)', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    for (const status of [403, 429] as const) {
+      clearSupplierSweepPause()
+      const sent: string[] = []
+      const fetchImpl: typeof fetch = async (input) => {
+        sent.push(String(input))
+        return String(input).includes('hanatour') && String(input).includes('p1') ? new Response('no', { status }) : new Response('{"ok":1}', { status: 200 })
+      }
+      const { prisma } = fakePrisma()
+      const sweeps = sweepsCalling([])
+      sweeps.hanatour = pacedSweep('hanatour', ['p1', 'p2', 'p3'])
+      const r = await runPriceWindow(prisma, { sweeps, fetchImpl, sleep: async () => {}, random: () => 0 })
+      expect(sent.filter((u) => u.includes('hanatour'))).toEqual([URL_BY_SUPPLIER.hanatour + '?p1'])
+      expect(r.ran && r.suppliers[0]).toMatchObject({ status: 'stopped', stopReason: 'http_' + status })
+      expect(r.ran && r.suppliers[1]!.status).toBe('done')
     }
   })
 
