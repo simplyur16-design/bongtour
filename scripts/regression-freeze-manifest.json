@@ -39164,40 +39164,6 @@
           ]
         }
       ]
-    },
-    {
-      "id": "overseas-list-region-map-1212",
-      "tier": [
-        "prebuild",
-        "ci"
-      ],
-      "summary": "사장님 12/12 16:18 — 도시 많은 나라는 나라 아래 지역 제목, 그 아래 기존 도시+박 카드. 지역 지도(일본·중국·미국) 한 파일로만 정함, 묶음 규칙·비교 페이지 그대로",
-      "checks": [
-        {
-          "file": "lib/overseas-list-region-map.ts",
-          "mustInclude": [
-            "REGRESSION-FREEZE[overseas-list-region-map-1212]",
-            "OVERSEAS_LIST_REGION_MAP",
-            "regionNameOfCity"
-          ]
-        },
-        {
-          "file": "lib/overseas-country-city-nights-list.ts",
-          "mustInclude": [
-            "regionNameOfCity",
-            "regionMap"
-          ]
-        },
-        {
-          "file": "app/components/travel/overseas/OverseasCountryCityNightsList.tsx",
-          "mustInclude": [
-            "data-overseas-list-region"
-          ]
-        }
-      ],
-      "vitestSuites": [
-        "lib/overseas-list-region-map.test.ts"
-      ]
     }
   ],
   "vitestSuites": [
@@ -39206,11 +39172,12 @@
       "tier": [
         "ci"
       ],
-      "summary": "해외여행 목록 묶음 쪼개짐 0 — 같은 나라에 같은 라벨(도시+박일) 카드 2장 이상 0(저장 칸 사본·박 리필 드라이런), 1일 투어 카드 제외, 박 모름은 일수 없는 단독 카드, 메가메뉴 도시 없으면 cityKey 묶음(group=<cityKey>)",
+      "summary": "해외여행 목록 묶음 쪼개짐 0 — 같은 나라에 같은 라벨(도시+박일) 카드 2장 이상 0(저장 칸 사본·박 리필 드라이런), 1일 투어 카드 제외, 박 모름은 일수 없는 단독 카드, 메가메뉴 도시 없으면 cityKey 묶음(group=<cityKey>) · 도시 많은 나라(일본·중국·미국) 지역 제목 지도: 한 도시 한 지역·미리보기 도시 빠짐 0·묶음 규칙 그대로(사장님 12/12 16:18)",
       "files": [
         "lib/overseas-list-group-split-audit.test.ts",
         "lib/overseas-country-city-nights-list.test.ts",
-        "lib/overseas-list-area-label.test.ts"
+        "lib/overseas-list-area-label.test.ts",
+        "lib/overseas-list-region-map.test.ts"
       ]
     },
     {
