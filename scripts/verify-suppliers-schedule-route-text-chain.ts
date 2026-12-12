@@ -3,6 +3,7 @@
  * 일정요약 routeText가 단일 지명이 아닌 `a - b - c` 체인인지 공급사별 SSOT 점검.
  * 실행: npm run verify:suppliers-schedule-route-text-chain
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'

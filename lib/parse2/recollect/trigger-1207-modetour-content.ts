@@ -7,6 +7,7 @@
 import type { PrismaClient } from '@prisma/client'
 import { createRecollectGuard } from '@/lib/parse2/recollect/guard'
 import { isRecollect1206OwnerContext, markRecollect1206Active, runAsRecollect1206Owner, waitRecollect1206End } from '@/lib/parse2/recollect/active-1206'
+import { runInApprovedOneOffSupplierJob } from '@/lib/supplier-request-gate'
 import { runModetourContent, type ModetourContentOps, type ModetourContentReport, type ModetourContentTarget } from '@/lib/parse2/recollect/run-1207-modetour-content'
 
 export const RECOLLECT_1207_MODETOUR_CONTENT_ID = 'parse2-recollect-1207-modetour-content3'
@@ -43,6 +44,23 @@ export const RECOLLECT_1207_MODETOUR_PIDCHECK = {
   targets: [] as readonly ModetourContentTarget[],
   priceCheckCode: MODETOUR_PRICE_CHECK_CODE,
   priceTarget: MODETOUR_CONTENT_TARGETS.find((t) => t.code === MODETOUR_PRICE_CHECK_CODE)!,
+}
+
+/**
+ * cmx6 1건 다시 읽기 — 사장님 2026-12-12 08:55 KST(봉실장 전달) 「재수집 장치에 이 상품 1건 넣고 차단 예외로 허용해서 다시 읽어」.
+ * 요청 행 `parse2-recollect-1212-modetour-cmx6:request` 가 있을 때만, 평생 1번. 대상은 SWZQ18KE77(cmx6) 1건, 가격 단계 끔.
+ * 간격·동시 1·막히면 정지·재시도 0 은 위 설정 그대로. DB 쓰기는 실행 행뿐(상품 칸 0), 원문은 NCloud 비공개 저장.
+ * 공급사 요청 관문(lib/supplier-request-gate.ts SUPPLIER_APPROVED_ONE_OFF_JOBS)이 이 키·이 대상만 예외로 연다.
+ */
+export const RECOLLECT_1212_MODETOUR_CMX6_ID = 'parse2-recollect-1212-modetour-cmx6'
+export const RECOLLECT_1212_MODETOUR_CMX6 = {
+  runId: RECOLLECT_1212_MODETOUR_CMX6_ID,
+  requestKey: `${RECOLLECT_1212_MODETOUR_CMX6_ID}:request`,
+  runKey: `${RECOLLECT_1212_MODETOUR_CMX6_ID}:run`,
+  reportKey: `${RECOLLECT_1212_MODETOUR_CMX6_ID}/report.json`,
+  targets: [{ code: 'SWZQ18KE77', productId: 'cmx6ohrka1ynkrparrsb2kecs', originUrl: 'https://www.modetour.com/package/111108842' }] as readonly ModetourContentTarget[],
+  /** 가격 단계 끔: 대상에 없는 코드 → runModetourContent 가 가격 확인을 하지 않는다 */
+  priceCheckCode: '',
 }
 
 /** 승인 간격: 모두투어 5~8초(사장님 지시 값) */
@@ -89,7 +107,9 @@ export async function tickRecollect1207ModetourContent(
   const prevGlobal = globalThis.fetch
   if (swap) globalThis.fetch = guard.fetch
   try {
-    const report = await runAsRecollect1206Owner(() => runModetourContent(makeOps(() => guard.callCount()), run.targets, { runId: run.runId, reportKey: run.reportKey, priceCheckCode: run.priceCheckCode, ...(run.priceTarget ? { priceTarget: run.priceTarget } : {}) }))
+    const go = () => runAsRecollect1206Owner(() => runModetourContent(makeOps(() => guard.callCount()), run.targets, { runId: run.runId, reportKey: run.reportKey, priceCheckCode: run.priceCheckCode, ...(run.priceTarget ? { priceTarget: run.priceTarget } : {}) }))
+    // 공급사 요청 관문: 승인 목록의 1회성 작업(cmx6 1건)만 문맥을 연다. 다른 키는 문맥 없이 돌아 공급사 요청이 막힌다.
+    const report = run.runId === RECOLLECT_1212_MODETOUR_CMX6_ID ? await runInApprovedOneOffSupplierJob(run, go) : await go()
     return { ran: true, report }
   } finally {
     if (swap) globalThis.fetch = prevGlobal

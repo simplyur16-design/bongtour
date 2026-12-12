@@ -6,6 +6,7 @@ import * as logStream from '@/lib/admin-log-stream'
 import { tryBeginStreamRun } from '@/lib/scheduler-run-once-gate'
 import { attachCalendarBatchFinalizeOnExit } from '@/lib/scheduler-calendar-batch-lifecycle'
 import { requireAdmin } from '@/lib/require-admin'
+import { adminSupplierCollectBlocked } from '@/lib/admin-supplier-collect-blocked'
 import {
   determineScrapeStrategy,
   type ScrapeScheduleStrategy,
@@ -53,6 +54,11 @@ async function resolveStrategyFromRequest(body: BodyJson | null): Promise<Scrape
 export async function POST(req: NextRequest) {
   const admin = await requireAdmin()
   if (!admin) return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 })
+  // 관리자 즉시 수집(가격 동기화 파이썬 배치)은 막는다 — 공급사 요청은 02:00 정기 수집에서만(사장님 2026-12-12 09:09)
+  {
+    const blocked = adminSupplierCollectBlocked('admin:scheduler-run-once(python calendar_price_scheduler)')
+    if (blocked) return blocked
+  }
   try {
     const { searchParams } = new URL(req.url)
     const stream = searchParams.get('stream') === '1'

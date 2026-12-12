@@ -1,31 +1,16 @@
 /**
- * hanjintour 일 1회 신규 수집 — KST 10:30.
- * 기존 7곳 가격 sweep과 겹치지 않는다. 지역 필터 없이 목록 상품을 그대로 넘기며, 간격·재시도 1회·실패 SKIP은 한진 수집 모듈을 그대로 쓴다.
- * 비활성화: `DISABLE_INSTRUMENTATION_HANJINTOUR_SWEEP_CRON=1`
- * REGRESSION-FREEZE[hanjin-daily-ingest-1121]: 정기 수집 등록 — manifest
+ * hanjintour 일 1회 신규 수집 — 매일 KST 02:00 정기 창 안(lib/price-window-0200-extras.ts)에서 돈다.
+ * 예전 KST 10:30 별도 cron 은 없앴다(사장님 2026-12-12 09:09 「서버 크론 3개는 02:00 안으로 옮기고」, 공급사 요청은 02:00 창 안에서만).
+ * 지역 필터 없이 목록 상품을 그대로 넘기며, 간격·재시도 1회·실패 SKIP은 한진 수집 모듈을 그대로 쓴다.
+ * 끄기: `DISABLE_INSTRUMENTATION_HANJINTOUR_SWEEP_CRON=1`(02:00 창에서 이 단계만 건너뜀)
+ * REGRESSION-FREEZE[hanjin-daily-ingest-1121]: 정기 수집 등록(02:00 창) — manifest
  */
 export const HANJINTOUR_DAILY_INGEST_LIMIT = 50
 
-export function startInstrumentationHanjintourSweepCron(): void {
-  if (process.env.DISABLE_INSTRUMENTATION_HANJINTOUR_SWEEP_CRON === '1') {
-    return
-  }
-
-  void import('node-cron')
-    .then((m) => {
-      const cron = m.default
-      cron.schedule(
-        '30 10 * * *',
-        () => {
-          void tickHanjintourSweepCron()
-        },
-        { timezone: 'Asia/Seoul' },
-      )
-      console.log('[hanjintour-sweep-cron] registered: 30 10 * * * (Asia/Seoul)')
-    })
-    .catch((e) => {
-      console.error('[hanjintour-sweep-cron] failed to load node-cron', e)
-    })
+/** 02:00 정기 창 단계 — lib/price-window-0200-extras.ts 에서만 부른다 */
+export async function runHanjintourDailyIngestInPriceWindow(): Promise<void> {
+  if (process.env.DISABLE_INSTRUMENTATION_HANJINTOUR_SWEEP_CRON === '1') return
+  await tickHanjintourSweepCron()
 }
 
 async function tickHanjintourSweepCron() {

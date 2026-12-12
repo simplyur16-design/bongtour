@@ -16,12 +16,8 @@ export function isWebSupplierSweepCronDisabled(): boolean {
  * SUPPLIER-SCHEDULE-RETIRED[naeiltour]: 사장님 2026-12-06 21:05 「내일투어는 버린다」·21:23 「내일투어 공개 60개 내려」 — 수집 일정에서 제외(코드 삭제는 정리 PR).
  */
 export async function registerSupplierSweepCrons(): Promise<void> {
-  const [{ startInstrumentationPriceWindowCron }, { startInstrumentationHanjintourSweepCron }] = await Promise.all([
-    import('@/lib/instrumentation-price-window-0200-cron'),
-    import('@/lib/instrumentation-hanjintour-sweep-cron'),
-  ])
+  const { startInstrumentationPriceWindowCron } = await import('@/lib/instrumentation-price-window-0200-cron')
 
   startInstrumentationPriceWindowCron()
-  // 한진관광 신규 수집은 7곳 가격 sweep과 따로 등록한다.
-  startInstrumentationHanjintourSweepCron()
+  // 한진관광 신규 수집(예전 10:30 별도 cron)은 02:00 창 안 단계로 옮겼다(lib/price-window-0200-extras.ts, 사장님 2026-12-12 09:09).
 }

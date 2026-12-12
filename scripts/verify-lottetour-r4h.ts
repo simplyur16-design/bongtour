@@ -2,6 +2,7 @@
  * 롯데관광 R-4-H: evtListAjax HTML 파싱·1:N evtCd dedupe(옵션 A)·정규식 검증.
  * 기본은 fixture만 사용(외부 사이트 호출 없음).
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'

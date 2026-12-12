@@ -22,6 +22,9 @@ export async function register() {
   // PM2·systemd 등에서 cwd가 앱 루트일 때도, instrumentation이 일반 서버 부팅보다 빨리 돌면
   // `.env` / `.env.production` 이 아직 process.env에 없는 경우가 있다. Next와 동일 규칙으로 한 번 더 로드한다.
   if (process.env.NEXT_RUNTIME === 'nodejs') {
+    // REGRESSION-FREEZE[supplier-request-gate-1212]: 공급사 요청은 02:00 정기 창 문맥 안에서만 — 다른 모든 일보다 먼저 건다 — manifest
+    const { installSupplierRequestGate } = await import('@/lib/supplier-request-gate')
+    installSupplierRequestGate()
     const { loadEnvConfig } = await import('@next/env')
     loadEnvConfig(process.cwd())
     logInstrumentationProcessRole()

@@ -169,10 +169,11 @@ describe('한진 02시 가격 sweep(화면 방식)', () => {
     ).toEqual([{ evtNo: 'F', date: '2099-01-02', adultPrice: 1_234_000, statusRaw: '예약가능' }])
   })
 
-  it('브라우저: 02시 창은 10:30 한진 화면 수집과 같은 크론탭(같은 worker 프로세스)에 등록되고, 이미지에 Chromium 이 설치된다', () => {
+  it('브라우저: 한진 화면 신규 수집은 02시 창 추가 단계(같은 worker 프로세스)에서 돌고, 이미지에 Chromium 이 설치된다', () => {
     const crontab = readFileSync('lib/instrumentation-supplier-sweep-crontab.ts', 'utf8')
     expect(crontab).toContain('startInstrumentationPriceWindowCron()')
-    expect(crontab).toContain('startInstrumentationHanjintourSweepCron()')
+    expect(crontab).not.toContain('startInstrumentationHanjintourSweepCron()')
+    expect(readFileSync('lib/price-window-0200-extras.ts', 'utf8')).toContain('runHanjintourDailyIngestInPriceWindow()')
     expect(readFileSync('nixpacks.toml', 'utf8')).toContain('npx playwright install chromium')
   })
 

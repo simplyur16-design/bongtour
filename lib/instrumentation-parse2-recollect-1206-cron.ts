@@ -99,18 +99,14 @@ async function tickParse2Recollect1206Cron() {
     if (r5.ran) {
       console.log('[parse2-recollect-1206-cron] 1207 ybtour content done', { jobsRun: r5.report.jobsRun, httpCalls: r5.report.httpCalls, stop: r5.report.stop?.reason ?? null, counts: r5.report.counts })
     }
-    // 모두투어 내용 전용(요청 행 parse2-recollect-1207-modetour-content3:request 가 있을 때만, 평생 1번, DB 는 실행 행만)
+    // 모두투어 내용 전용(content3)·출발별 상세 요청 확인(pidcheck)은 02:00 정기 창 안으로 옮겼다(lib/price-window-0200-extras.ts, 사장님 2026-12-12 09:09)
     const { tickRecollect1207ModetourContent } = await import('@/lib/parse2/recollect/trigger-1207-modetour-content')
     const { createLiveModetourContentOps } = await import('@/lib/parse2/recollect/ops-live-1207-modetour-content')
-    const r6 = await tickRecollect1207ModetourContent(prisma, (httpCalls) => createLiveModetourContentOps(prisma, httpCalls))
-    if (r6.ran) {
-      console.log('[parse2-recollect-1206-cron] 1207 modetour content done', { jobsRun: r6.report.jobsRun, httpCalls: r6.report.httpCalls, stop: r6.report.stop?.reason ?? null, counts: r6.report.counts })
-    }
-    // 모두투어 출발별 상세 요청 확인(요청 행 parse2-recollect-1207-modetour-pidcheck:request 가 있을 때만, 평생 1번, DB 는 실행 행만)
-    const { RECOLLECT_1207_MODETOUR_PIDCHECK } = await import('@/lib/parse2/recollect/trigger-1207-modetour-content')
-    const r6b = await tickRecollect1207ModetourContent(prisma, (httpCalls) => createLiveModetourContentOps(prisma, httpCalls), undefined, RECOLLECT_1207_MODETOUR_PIDCHECK)
-    if (r6b.ran) {
-      console.log('[parse2-recollect-1206-cron] 1207 modetour pidcheck done', { httpCalls: r6b.report.httpCalls, stop: r6b.report.stop?.reason ?? null, price: r6b.report.priceCheck?.status ?? null })
+    // 모두투어 cmx6 1건 다시 읽기(요청 행 parse2-recollect-1212-modetour-cmx6:request 가 있을 때만, 평생 1번, 가격 단계 끔, DB 는 실행 행만 — 사장님 2026-12-12 08:55)
+    const { RECOLLECT_1212_MODETOUR_CMX6 } = await import('@/lib/parse2/recollect/trigger-1207-modetour-content')
+    const r6c = await tickRecollect1207ModetourContent(prisma, (httpCalls) => createLiveModetourContentOps(prisma, httpCalls), undefined, RECOLLECT_1212_MODETOUR_CMX6)
+    if (r6c.ran) {
+      console.log('[parse2-recollect-1206-cron] 1212 modetour cmx6 done', { jobsRun: r6c.report.jobsRun, httpCalls: r6c.report.httpCalls, stop: r6c.report.stop?.reason ?? null, counts: r6c.report.counts })
     }
     // 참좋은 가격 확인(요청 행 parse2-recollect-1207-verygoodtour-content2:request 가 있을 때만, 평생 1번, DB 는 실행 행만)
     const { tickRecollect1207VerygoodPrice } = await import('@/lib/parse2/recollect/trigger-1207-verygoodtour-price')

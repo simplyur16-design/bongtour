@@ -2,6 +2,7 @@
  * 배치 JSON(routeText)만으로 일정설명 region vibe 재점수 — 라이브 재수집 없이 개선폭 추정.
  * npx tsx scripts/rescore-batch-schedule-description-vibe.ts
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import fs from 'node:fs'
 import path from 'node:path'
 import {

@@ -2,6 +2,7 @@
  * 하나투어 출발일 모달·상세 연동 수집.
  * Playwright 기반 수집은 `scripts/calendar_e2e_scraper_hanatour`가 stdout JSON으로 반환하고, 여기서는 DepartureInput으로 매핑한다.
  */
+import { assertSupplierSpawnAllowed } from '@/lib/supplier-request-gate'
 import { execFile } from 'child_process'
 import { promisify } from 'util'
 import type { DepartureInput } from '@/lib/upsert-product-departures-hanatour'
@@ -651,6 +652,8 @@ async function hanatourPythonCliSingleInvocation(params: {
     console.log(
       `[hanatour] phase=python-cli-start argv=${JSON.stringify(argv)} cwd=${cwd} timeoutMs=${timeoutMs}${targetMonthYm ? ` targetMonth=${targetMonthYm}` : ''}`
     )
+    // 공급사 요청 파이썬은 02:00 정기 창 안에서만 띄운다(lib/supplier-request-gate.ts, 사장님 2026-12-12)
+    assertSupplierSpawnAllowed('python:hanatour-departures')
     const { stdout, stderr } = await execFileAsync(pythonExe, argv, {
       cwd,
       timeout: timeoutMs,

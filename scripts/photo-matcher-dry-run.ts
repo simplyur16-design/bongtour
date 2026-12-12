@@ -8,6 +8,7 @@
  *   tsx scripts/photo-matcher-dry-run.ts run <slots.json> <search.json> <out.json> [used-ids.json]
  *     search.json: { [query]: Array<{id,w,h,alt,url,photographer,original}> }  (Pexels 검색 응답에서 뽑은 것)
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import fs from 'node:fs'
 import { findStockPhotoByChain, type ChainCandidate } from '@/lib/register-photo-source-chain'
 import { photoMatchGate, sortByMatchGateScore, type MatchGateContext } from '@/lib/register-photo-match-gate'

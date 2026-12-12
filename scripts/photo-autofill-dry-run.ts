@@ -7,6 +7,7 @@
  * 사용: npx tsx scripts/photo-autofill-dry-run.ts [--slots 15] [--nightly-window] [--head-all]
  * 결과: .review-out/photo-autofill-1114/ 아래 CSV·MD
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import fs from 'node:fs'
 import path from 'node:path'
 import { acquireVerifiedPhoto, type AcquireDeps } from '@/lib/photo-autofill-acquire'

@@ -2,6 +2,7 @@
  * 참좋은여행 상품명·목적지 붙여넣기 추출 회귀 (E2E 무관).
  * npx tsx scripts/verify-verygoodtour-listing-title-from-paste.ts
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import {
   extractVerygoodDestinationFromBracketTitle,
   extractVerygoodtourVerbatimListingTitleFromPaste,

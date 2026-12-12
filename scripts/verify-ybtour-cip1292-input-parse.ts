@@ -2,6 +2,7 @@
  * ybtour CIP1292-260521ZE00 — 항공·쇼핑·옵션 정형 입력란 결정론 파싱 스모크.
  * 실행: npx tsx scripts/verify-ybtour-cip1292-input-parse.ts
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import fs from 'fs'
 import path from 'path'
 import {

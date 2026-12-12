@@ -3,6 +3,7 @@
  * evtList(godId만) → evtCd resolve → register-facts·parse 실증.
  * npx tsx scripts/verify-register-lottetour-godid-hokkaido-live-gate.ts
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import { parseLottetourRegisterFromApi } from '@/lib/lottetour-register-api-parse'
 import './seq-gap-noop-for-live-gate'
 import { resolveLottetourRegisterOriginIdsFromUrl } from '@/lib/lottetour-register-api-detail'

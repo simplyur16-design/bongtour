@@ -27,8 +27,6 @@ import {
   shouldRegisterRegisterListingIngestNightCron,
 } from '@/lib/register-listing-ingest-cron-gate'
 import {
-  REGISTER_PRE_PHOTO_INGEST_NIGHT_CRON_EVENING,
-  REGISTER_PRE_PHOTO_INGEST_NIGHT_CRON_MORNING,
   createdTonightFillsRegisterPrePhotoIngestQuota,
   pickNextRegisterPrePhotoIngestNightSupplierAfterCooldown,
   registerPrePhotoIngestNightWindowId,
@@ -198,11 +196,8 @@ export function startInstrumentationRegisterPrePhotoSelfHealCron(): void {
         return
       }
 
-      const ingestTick = () => {
-        void tickRegisterPrePhotoIngestNightCron()
-      }
-      cron.schedule(REGISTER_PRE_PHOTO_INGEST_NIGHT_CRON_EVENING, ingestTick, { timezone: 'Asia/Seoul' })
-      cron.schedule(REGISTER_PRE_PHOTO_INGEST_NIGHT_CRON_MORNING, ingestTick, { timezone: 'Asia/Seoul' })
+      // 야간 수집(예전 22시~10시 매분 틱 cron 2개)은 02:00 정기 창 안 단계로 옮겼다
+      // (runRegisterPrePhotoIngestInPriceWindow ← lib/price-window-0200-extras.ts, 사장님 2026-12-12 09:09). 여기서는 다이제스트만 등록.
       cron.schedule(
         REGISTER_PRE_PHOTO_INGEST_DIGEST_CRON,
         () => {
@@ -213,7 +208,7 @@ export function startInstrumentationRegisterPrePhotoSelfHealCron(): void {
         { timezone: 'Asia/Seoul' },
       )
       console.log(
-        '[register-pre-photo-self-heal-cron] night ingest registered: * 22-23 * * * + * 0-9 * * * (Asia/Seoul, until-quota)',
+        '[register-pre-photo-self-heal-cron] night ingest runs inside the 02:00 price window (lib/price-window-0200-extras.ts, until-quota)',
       )
       console.log(
         `[register-pre-photo-self-heal-cron] ingest digest registered: ${REGISTER_PRE_PHOTO_INGEST_DIGEST_CRON} (Asia/Seoul)`,
@@ -370,6 +365,19 @@ async function tickRegisterPrePhotoIngestNightCron(): Promise<void> {
   } finally {
     ingestNightTickRunning = false
   }
+}
+
+/** 02:00 정기 창 안 야간 수집 — 공급사 수만큼 틱(공급사별 쿨다운으로 한 번씩), 할당량·총량 상한·eSIM 양보·힐 동시 실행 금지는 기존 틱 그대로 */
+export const REGISTER_PRE_PHOTO_INGEST_WINDOW_TICKS = 7
+export async function runRegisterPrePhotoIngestInPriceWindow(): Promise<{ ran: boolean; why?: string; ticks: number }> {
+  if (!isRegisterListingIngestCronEnabled()) return { ran: false, why: 'ingest_disabled', ticks: 0 }
+  if (!shouldRegisterRegisterListingIngestNightCron()) return { ran: false, why: 'not_worker', ticks: 0 }
+  let ticks = 0
+  for (let i = 0; i < REGISTER_PRE_PHOTO_INGEST_WINDOW_TICKS; i += 1) {
+    await tickRegisterPrePhotoIngestNightCron()
+    ticks += 1
+  }
+  return { ran: true, ticks }
 }
 
 /** 테스트·다이제스트용 — 야간 ingest tick 진입점 */

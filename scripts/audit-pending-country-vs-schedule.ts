@@ -2,6 +2,7 @@
  * Audit live 등록대기 queue: product country/geo vs schedule keywords/routes.
  * Usage: npx tsx scripts/audit-pending-country-vs-schedule.ts
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { config } from "dotenv";

@@ -2,6 +2,7 @@
  * EPP3048-260715 첨부 원문 → parseForRegisterVerygoodtour(preview) 검증
  *   npx tsx scripts/verify-epp3048-verygood.mts [path-to-body.txt]
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import { existsSync, readFileSync } from 'node:fs'
 
 function loadEnvLocal() {

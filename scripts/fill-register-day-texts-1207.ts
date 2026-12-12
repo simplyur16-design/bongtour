@@ -6,6 +6,7 @@
  *   npx tsx scripts/fill-register-day-texts-1207.ts --products=... --backup=... --apply [--concurrency=3]
  * REGRESSION-FREEZE[register-day-text-gemini-1207]: 채우기 스크립트도 공통 함수만 — manifest
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import { readFileSync, writeFileSync } from 'node:fs'
 import { prisma } from '@/lib/prisma'
 import { fillRegisterDayTexts, geminiDayTextGenerate, runRegisterDayTextsForProduct } from '@/lib/register-day-text-persist'

@@ -2,6 +2,7 @@
  * Plan B 등록 상품명 — 원문 노출·confirm 페어·마케팅 opt-in.
  * 실행: npx tsx scripts/verify-supplier-product-title-plan-b.ts
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import assert from 'node:assert/strict'
 import {
   isBongtourMarketingTitleSaveRequested,

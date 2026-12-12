@@ -133,7 +133,7 @@
     {
       "id": "ybtour-by-goods-departure-list",
       "tier": [
-        "ci"
+        "window0200"
       ],
       "script": "verify:ybtour-by-goods-price",
       "summary": "ybtour by-goods 월 API 다출발·/price 교차 검증",
@@ -6769,7 +6769,12 @@
       ],
       "summary": "하나투어 gw getPkgProdLst — URL saleProdCd anchor 가격·달력 정합성 live",
       "npmScripts": [
-        "verify:hanatour-price-api-anchor-gate"
+        {
+          "script": "verify:hanatour-price-api-anchor-gate",
+          "tier": [
+            "window0200"
+          ]
+        }
       ],
       "checks": [
         {
@@ -7249,11 +7254,11 @@
             "registerSupplierSweepCrons",
             "startInstrumentationPriceWindowCron",
             "SUPPLIER-SCHEDULE-RETIRED[naeiltour]",
-            "startInstrumentationHanjintourSweepCron",
             "7공급사"
           ],
           "mustNotInclude": [
-            "startInstrumentationNaeiltourSweepCron()"
+            "startInstrumentationNaeiltourSweepCron()",
+            "startInstrumentationHanjintourSweepCron()"
           ]
         },
         {
@@ -7271,6 +7276,12 @@
             "web-fallback",
             "DISABLE_WEB_SUPPLIER_SWEEP_CRON"
           ]
+        },
+        {
+          "file": "lib/price-window-0200-extras.ts",
+          "mustInclude": [
+            "runHanjintourDailyIngestInPriceWindow()"
+          ]
         }
       ],
       "vitestSuites": [
@@ -7283,15 +7294,24 @@
         "prebuild",
         "ci"
       ],
-      "summary": "한진관광은 worker 정기 수집에 따로 들어간다. KST 10:30, 기존 7곳에 없는 지역만, 간격·재시도는 한진 모듈, 하루 20건까지 등록대기.",
+      "summary": "한진관광은 worker 정기 수집에 따로 들어간다. KST 02:00 정기 창 추가 단계(예전 10:30 cron, 사장님 2026-12-12 09:09), 기존 7곳에 없는 지역만, 간격·재시도는 한진 모듈, 하루 20건까지 등록대기.",
       "checks": [
         {
           "file": "lib/instrumentation-hanjintour-sweep-cron.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[hanjin-daily-ingest-1121]",
-            "30 10 * * *",
+            "export async function runHanjintourDailyIngestInPriceWindow()",
             "apply: true",
             "HANJINTOUR_DAILY_INGEST_LIMIT = 50"
+          ],
+          "mustNotInclude": [
+            "cron.schedule("
+          ]
+        },
+        {
+          "file": "lib/price-window-0200-extras.ts",
+          "mustInclude": [
+            "runHanjintourDailyIngestInPriceWindow()"
           ]
         }
       ],
@@ -7857,7 +7877,12 @@
       ],
       "summary": "모두투어 SSOT 9샘플 — API parse + detail-collect live gate",
       "npmScripts": [
-        "verify:register-modetour-samples-live-gate"
+        {
+          "script": "verify:register-modetour-samples-live-gate",
+          "tier": [
+            "window0200"
+          ]
+        }
       ],
       "checks": [
         {
@@ -12056,7 +12081,12 @@
         "lib/register-schedule-image-keywords-preview.test.ts"
       ],
       "npmScripts": [
-        "verify:nz-pnp101-image-keyword-live"
+        {
+          "script": "verify:nz-pnp101-image-keyword-live",
+          "tier": [
+            "window0200"
+          ]
+        }
       ]
     },
     {
@@ -12437,7 +12467,12 @@
       ],
       "summary": "몽골 테렐지 4일 — Terelj·Rocky Hills·Zaisan POI, 관광캠프 제외",
       "npmScripts": [
-        "verify:mongolia-cqp111-image-keyword-live"
+        {
+          "script": "verify:mongolia-cqp111-image-keyword-live",
+          "tier": [
+            "window0200"
+          ]
+        }
       ],
       "checks": [
         {
@@ -13956,7 +13991,7 @@
             "나라만",
             "도시별",
             "rotateRegisterPrePhotoIngestSlots",
-            "* 22-23 * * *",
+            "runRegisterPrePhotoIngestInPriceWindow()",
             "공급사마다 하루 15건"
           ]
         }
@@ -14088,11 +14123,13 @@
           "file": "lib/instrumentation-register-pre-photo-self-heal-cron.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[register-listing-discover-playwright]",
-            "* 22-23 * * *",
-            "* 0-9 * * *",
+            "night ingest runs inside the 02:00 price window",
             "Asia/Seoul",
             "runRegisterPrePhotoDailyJob",
             "shouldRunRegisterPrePhotoIngestNightTick"
+          ],
+          "mustNotInclude": [
+            "cron.schedule(REGISTER_PRE_PHOTO_INGEST_NIGHT_CRON"
           ]
         }
       ],
@@ -14138,13 +14175,16 @@
           "file": "lib/instrumentation-register-pre-photo-self-heal-cron.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[register-pre-photo-ingest-three-per-supplier-night-window]",
-            "REGISTER_PRE_PHOTO_INGEST_NIGHT_CRON_EVENING",
-            "REGISTER_PRE_PHOTO_INGEST_NIGHT_CRON_MORNING",
+            "export async function runRegisterPrePhotoIngestInPriceWindow()",
+            "REGISTER_PRE_PHOTO_INGEST_WINDOW_TICKS = 7",
             "shouldRunRegisterPrePhotoIngestNightTick",
             "pickNextRegisterPrePhotoIngestNightSupplierAfterCooldown",
             "createdTonightFillsRegisterPrePhotoIngestQuota",
             "countRegisterPrePhotoIngestCreatedTonight",
             "onlySuppliers"
+          ],
+          "mustNotInclude": [
+            "cron.schedule(REGISTER_PRE_PHOTO_INGEST_NIGHT_CRON"
           ]
         },
         {
@@ -15409,7 +15449,7 @@
           "mustInclude": [
             "REGRESSION-FREEZE[register-pre-photo-pending-verify-gate]",
             "pre_photo_blocked",
-            "* 22-23 * * *",
+            "runRegisterPrePhotoIngestInPriceWindow()",
             "isRegisterPrePhotoPendingQueueReady",
             "occupiesRegisterPrePhotoIngestSlot(REGISTER_PRE_PHOTO_BLOCKED_STATUS), false",
             "isRegisterPrePhotoKeywordPhotoGateStatus",
@@ -15857,7 +15897,12 @@
       ],
       "summary": "modetour 105133652 항공+호텔(자유여행) — admin travelScope=air_hotel_free, Fit 이동·음식",
       "npmScripts": [
-        "verify:register-modetour-105133652-live-gate"
+        {
+          "script": "verify:register-modetour-105133652-live-gate",
+          "tier": [
+            "window0200"
+          ]
+        }
       ],
       "checks": [
         {
@@ -15879,7 +15924,12 @@
       ],
       "summary": "모두투어 103887821 다낭 — GetOptionalTourList·GetShoppingList·미리보기 live",
       "npmScripts": [
-        "verify:register-modetour-danang-live-gate"
+        {
+          "script": "verify:register-modetour-danang-live-gate",
+          "tier": [
+            "window0200"
+          ]
+        }
       ],
       "checks": [
         {
@@ -16077,7 +16127,12 @@
       ],
       "summary": "하나투어 AYP295 코타키나발루 — chcStsng 선택관광 20+·자유일 예시·귀국일 직전 관광명소 live",
       "npmScripts": [
-        "verify:register-hanatour-kk-live-gate"
+        {
+          "script": "verify:register-hanatour-kk-live-gate",
+          "tier": [
+            "window0200"
+          ]
+        }
       ],
       "checks": [
         {
@@ -16122,7 +16177,12 @@
       ],
       "summary": "하나투어 SSOT 7샘플(패키지3·자유4) — pkgAirSeqList 항공·일정·선택관광 live",
       "npmScripts": [
-        "verify:register-hanatour-samples-live-gate"
+        {
+          "script": "verify:register-hanatour-samples-live-gate",
+          "tier": [
+            "window0200"
+          ]
+        }
       ],
       "checks": [
         {
@@ -18526,7 +18586,12 @@
       ],
       "summary": "ybtour CIP1107 대만 — tour-detail 선택관광·shopInfo 쇼핑·미리보기 (2026-12-06 실서버 호출 → 녹화 원문 재생, 사장님 21:23 '저장 원문 테스트로 바꿔')",
       "npmScripts": [
-        "verify:register-ybtour-taiwan-fixture-gate"
+        {
+          "script": "verify:register-ybtour-taiwan-fixture-gate",
+          "tier": [
+            "window0200"
+          ]
+        }
       ],
       "checks": [
         {
@@ -18610,7 +18675,12 @@
       ],
       "summary": "롯데관광 C11A260707KE015 하문 — 항공 KE127/128·선택관광 표·쇼핑·imageKeyword2 live",
       "npmScripts": [
-        "verify:register-lottetour-xiamen-live-gate"
+        {
+          "script": "verify:register-lottetour-xiamen-live-gate",
+          "tier": [
+            "window0200"
+          ]
+        }
       ],
       "checks": [
         {
@@ -18639,7 +18709,12 @@
       ],
       "summary": "롯데관광 C11A260703KE006 — full parse incl/excl·opt·shop·flight·잔여석·schedule·imageKeyword live",
       "npmScripts": [
-        "verify:register-lottetour-xiamen-260703-live-gate"
+        {
+          "script": "verify:register-lottetour-xiamen-260703-live-gate",
+          "tier": [
+            "window0200"
+          ]
+        }
       ],
       "checks": [
         {
@@ -18706,7 +18781,12 @@
       ],
       "summary": "교원이지 ECP102260627OZ01 — full parse incl/excl·opt·shop·flight·잔여석·schedule·imageKeyword live",
       "npmScripts": [
-        "verify:register-kyowontour-turkey-260627-live-gate"
+        {
+          "script": "verify:register-kyowontour-turkey-260627-live-gate",
+          "tier": [
+            "window0200"
+          ]
+        }
       ],
       "checks": [
         {
@@ -18734,7 +18814,12 @@
       ],
       "summary": "참좋은여행 APP0671-260628KE — full parse incl/excl·opt·shop·flight·잔여석·schedule·imageKeyword live",
       "npmScripts": [
-        "verify:register-verygoodtour-app0671-260628-live-gate"
+        {
+          "script": "verify:register-verygoodtour-app0671-260628-live-gate",
+          "tier": [
+            "window0200"
+          ]
+        }
       ],
       "checks": [
         {
@@ -18765,7 +18850,7 @@
         {
           "script": "verify:register-naeiltour-mezz32084-live-gate",
           "tier": [
-            "ci"
+            "window0200"
           ],
           "externalNetworkSkip": true
         }
@@ -18902,7 +18987,12 @@
       ],
       "summary": "내일투어 2AZZ3346 — 자유여행 air_hotel_free parse·Fit Gemini 일정·imageKeyword live",
       "npmScripts": [
-        "verify:register-naeiltour-2azz3346-airtel-live-gate"
+        {
+          "script": "verify:register-naeiltour-2azz3346-airtel-live-gate",
+          "tier": [
+            "window0200"
+          ]
+        }
       ],
       "checks": [
         {
@@ -18924,7 +19014,12 @@
       ],
       "summary": "롯데관광 evtList godId=66176 — evtCd 자동 resolve·register-facts·parse live",
       "npmScripts": [
-        "verify:register-lottetour-godid-hokkaido-live-gate"
+        {
+          "script": "verify:register-lottetour-godid-hokkaido-live-gate",
+          "tier": [
+            "window0200"
+          ]
+        }
       ],
       "checks": [
         {
@@ -19357,7 +19452,12 @@
       ],
       "summary": "4공급사(하나투어·모두투어 제외) 운영 URL — 포함·불포함·옵션·쇼핑·imageKeyword live 게이트",
       "npmScripts": [
-        "verify:register-six-suppliers-live-gate"
+        {
+          "script": "verify:register-six-suppliers-live-gate",
+          "tier": [
+            "window0200"
+          ]
+        }
       ],
       "checks": [
         {
@@ -38972,6 +39072,98 @@
           ]
         }
       ]
+    },
+    {
+      "id": "supplier-request-gate-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "공급사 요청은 02:00 정기 창(Railway worker price-window-0200) 안에서만(사장님 2026-12-12 08:42 「코드로 같은실수 안나오게해야지」): 전역 fetch·node:http(s)·브라우저 실행 앞 관문, 문맥 밖이면 요청 전에 멈춤, 1회성 허용 목록은 비움 — 1회성 예외는 cmx6 재수집 키·대상 1건·가격 끔만(사장님 2026-12-12 08:55) — 12-12 09:09: CI 실시간 검사 18개·한진 신규·1207 재수집 기존 키·사진 전 단계 수집은 02:00 창 추가 단계, 관리자 즉시 수집 423, 파이썬 자식은 띄우기 전 확인",
+      "checks": [
+        {
+          "file": "lib/supplier-request-gate.ts",
+          "mustInclude": [
+            "export const SUPPLIER_APPROVED_ONE_OFF_JOBS: readonly SupplierOneOffJob[] = [",
+            "job: 'parse2-recollect-1212-modetour-cmx6',",
+            "urlMustIncludeAny: ['productNo=111108842'],",
+            "supplier request blocked: outside 02:00 regular job",
+            "installSupplierRequestGate()"
+          ]
+        },
+        {
+          "file": "lib/instrumentation-price-window-0200-cron.ts",
+          "mustInclude": [
+            "await runInSupplierRegularJob('price-window-0200', async () => {",
+            "const extras = await runPriceWindowExtras(prisma)"
+          ]
+        },
+        {
+          "file": "instrumentation.ts",
+          "mustInclude": [
+            "installSupplierRequestGate()"
+          ]
+        },
+        {
+          "file": "scripts/load-env-for-scripts.ts",
+          "mustInclude": [
+            "import '../lib/supplier-request-gate'"
+          ]
+        },
+        {
+          "file": "vitest.config.ts",
+          "mustInclude": [
+            "setupFiles: ['lib/supplier-request-gate.vitest-setup.ts']"
+          ]
+        },
+        {
+          "file": "lib/hanjintour-screen/collect.ts",
+          "mustInclude": [
+            "assertSupplierRequestAllowed('https://www.hanjintravel.com/', 'playwright:hanjintour-screen')"
+          ]
+        },
+        {
+          "file": "lib/parse2/recollect/trigger-1207-modetour-content.ts",
+          "mustInclude": [
+            "export const RECOLLECT_1212_MODETOUR_CMX6_ID = 'parse2-recollect-1212-modetour-cmx6'",
+            "priceCheckCode: '',",
+            "run.runId === RECOLLECT_1212_MODETOUR_CMX6_ID ? await runInApprovedOneOffSupplierJob(run, go) : await go()"
+          ]
+        },
+        {
+          "file": "lib/instrumentation-parse2-recollect-1206-cron.ts",
+          "mustInclude": [
+            "undefined, RECOLLECT_1212_MODETOUR_CMX6)"
+          ]
+        },
+        {
+          "file": "lib/price-window-0200-extras.ts",
+          "mustInclude": [
+            "export const PRICE_WINDOW_0200_EXTRA_STEPS = ['live-checks', 'hanjintour-daily-ingest', 'recollect-1207-modetour', 'register-pre-photo-ingest'] as const"
+          ]
+        },
+        {
+          "file": "lib/price-window-0200-live-checks.ts",
+          "mustInclude": [
+            "export const PRICE_WINDOW_LIVE_CHECK_GAP_MS = 5_000",
+            "issueSupplierChildTicket"
+          ]
+        },
+        {
+          "file": "lib/supplier-request-gate.ts",
+          "mustInclude": [
+            "export const SUPPLIER_CHILD_MIN_GAP_MS = 5_000",
+            "if (res.status === 403 || res.status === 429) childStop(",
+            "export function assertSupplierSpawnAllowed(via: string): void {"
+          ]
+        },
+        {
+          "file": "lib/admin-supplier-collect-blocked.ts",
+          "mustInclude": [
+            "status: 423"
+          ]
+        }
+      ]
     }
   ],
   "vitestSuites": [
@@ -39773,6 +39965,16 @@
       "files": [
         "lib/parse2-day-keyword-1211.test.ts",
         "lib/pre-photo-blocked9-pending-1211.test.ts"
+      ]
+    },
+    {
+      "id": "supplier-request-gate-1212-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "공급사 요청 관문: 문맥 밖 fetch·http(s)는 소켓 전에 막힘, 02:00 문맥 안은 허용(가짜 연결), 승인 안 된 작업 거절, freeze(문맥 여는 곳 1곳·스크립트 관문 import·저수준 우회 0·브라우저 실행 전 확인) — 네트워크 0, cmx6 1회성 예외(키·대상 1건·가격 끔만 허용, 다른 재수집 키 막힘)",
+      "files": [
+        "lib/supplier-request-gate-1212.test.ts"
       ]
     }
   ]

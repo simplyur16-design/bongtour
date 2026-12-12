@@ -6,6 +6,7 @@
  *   npx tsx scripts/backfill-product-list-destination-heal.ts --dry-run
  *   npx tsx scripts/backfill-product-list-destination-heal.ts --apply
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import { config as loadEnv } from 'dotenv'
 import path from 'path'
 

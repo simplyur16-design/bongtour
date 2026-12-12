@@ -3,6 +3,7 @@
  * REGRESSION-FREEZE[register-listing-discover-playwright]: spawn -m listing_discover_* — manifest
  * REGRESSION-FREEZE[register-listing-discover-spawn-drain-stderr]: stderr 항상 drain · 상한 — manifest
  */
+import { assertSupplierSpawnAllowed } from '@/lib/supplier-request-gate'
 import { spawn } from 'child_process'
 import { resolvePythonExecutable, resolvePythonRepoRoot } from '@/lib/resolve-python-executable'
 
@@ -33,6 +34,8 @@ export async function spawnListingDiscoverPython(args: {
 
   console.error('[listing-discover-spawn] start', args.module, 'slots', args.slots.length)
   const { stdout } = await new Promise<{ stdout: string; stderr: string }>((resolve, reject) => {
+    // 공급사 요청 파이썬은 02:00 정기 창 안에서만 띄운다(lib/supplier-request-gate.ts, 사장님 2026-12-12)
+    assertSupplierSpawnAllowed('python:register-listing-discover')
     const child = spawn(py, ['-m', args.module], {
       cwd,
       env: {

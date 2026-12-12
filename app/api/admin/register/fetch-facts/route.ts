@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { normalizeBrandKeyToCanonicalSupplierKey } from '@/lib/overseas-supplier-canonical-keys'
 import type { CanonicalOverseasSupplierKey } from '@/lib/overseas-supplier-canonical-keys'
 import { requireAdmin } from '@/lib/require-admin'
+import { adminSupplierCollectBlocked } from '@/lib/admin-supplier-collect-blocked'
 import {
   collectSupplierRegisterFacts,
   registerFactsSupportedSuppliers,
@@ -26,6 +27,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: '인증이 필요합니다.' } satisfies RegisterFetchFactsResponse, {
       status: 401,
     })
+  }
+  // 관리자 즉시 수집(등록 화면)은 막는다 — 공급사 요청은 02:00 정기 수집에서만(사장님 2026-12-12 09:09)
+  {
+    const blocked = adminSupplierCollectBlocked('admin:register-fetch-facts')
+    if (blocked) return blocked
   }
 
   try {

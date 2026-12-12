@@ -16,6 +16,8 @@ export default defineConfig({
       'apps/simplyur-mobile/src/**/*.test.ts',
     ],
     exclude: ['node_modules', 'tests/**', '.next', 'dist', '_bundle3i_tmp', '_files_zip_tmp'],
+    // REGRESSION-FREEZE[supplier-request-gate-1212]: 테스트에서 공급사 실제 요청 차단 — manifest
+    setupFiles: ['lib/supplier-request-gate.vitest-setup.ts'],
   },
   resolve: {
     alias: {

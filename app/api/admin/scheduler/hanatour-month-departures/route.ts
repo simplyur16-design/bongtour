@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireAdmin } from '@/lib/require-admin'
+import { adminSupplierCollectBlocked } from '@/lib/admin-supplier-collect-blocked'
 import { executeAdminDeparturesRescrapeCore } from '@/lib/admin-execute-departures-rescrape'
 import { normalizeBrandKeyToCanonicalSupplierKey } from '@/lib/overseas-supplier-canonical-keys'
 import { normalizeSupplierOrigin } from '@/lib/normalize-supplier-origin'
@@ -165,6 +166,11 @@ export type HanatourMonthRunItem = {
 export async function POST(req: NextRequest) {
   const admin = await requireAdmin()
   if (!admin) return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 })
+  // 관리자 즉시 수집은 막는다 — 공급사 요청은 02:00 정기 수집에서만(사장님 2026-12-12 09:09)
+  {
+    const blocked = adminSupplierCollectBlocked('admin:hanatour-month-departures')
+    if (blocked) return blocked
+  }
   try {
     const body = (await req.json().catch(() => ({}))) as {
       productIds?: unknown

@@ -3,6 +3,7 @@
  *
  * 붙여넣기 본문 vs HTTP canonical 키: `docs/register-supplier-extraction-spec.md` 「표기·키 SSOT (요약)」.
  */
+import '@/lib/supplier-request-gate' // 공급사 요청은 02:00 정기 창 안에서만(사장님 2026-12-12 08:42)
 import { parseDetailBodyStructuredHanatour } from '@/lib/detail-body-parser-hanatour'
 import { parseDetailBodyStructuredModetour } from '@/lib/detail-body-parser-modetour'
 import { parseDetailBodyStructuredVerygoodtour } from '@/lib/detail-body-parser-verygoodtour'
