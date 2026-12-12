@@ -10,7 +10,7 @@ const asProduct = (r: any) => ({ departures: [], itineraryDays: [], schedule: nu
 
 describe('fix-all-1212 전체 검사(CI, 저장 데이터)', () => {
   it('항목 목록이 고정돼 있다', () => {
-    expect(AUDIT_ITEMS).toEqual(['nights', 'departureAirport', 'optionalTourPrice', 'keyPoints', 'austriaMainCountry', 'unclassified', 'dayTour', 'domestic', 'countryContradictsItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName'])
+    expect(AUDIT_ITEMS).toEqual(['nights', 'departureAirport', 'optionalTourPrice', 'keyPoints', 'austriaMainCountry', 'unclassified', 'dayTour', 'domestic', 'countryContradictsItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName', 'countryTurkey'])
   })
   it("'그 외' 0건(원문으로도 못 정한 KW21815 만 예외)", () => {
     const r = auditOverseasProducts((uncRows as any[]).map(asProduct))
@@ -37,6 +37,7 @@ describe('fix-all-1212 전체 검사(CI, 저장 데이터)', () => {
     expect(before.total.countryAlias).toBe(1)
     expect(before.total.countryGroupName).toBe(11)
     expect(before.total.destinationName).toBe(1)
+    expect(before.total.countryTurkey).toBe(1)
     const byCode = new Map<string, any>()
     const after = (nameRows as any[]).map((r) => {
       const p = asProduct(structuredClone(r))
@@ -49,6 +50,9 @@ describe('fix-all-1212 전체 검사(CI, 저장 데이터)', () => {
     expect(r.total.countryAlias).toBe(0)
     expect(r.total.countryGroupName).toBe(0)
     expect(r.total.destinationName).toBe(0)
+    // 나라 값 '터키' 0개(사장님 12/12 15:55)
+    expect(r.total.countryTurkey).toBe(0)
+    expect(after.filter((x) => x.country === '터키')).toHaveLength(0)
     expect(byCode.get('pkg-lt-0091').country).toBe('튀르키예')
     for (const s of ['pkg-vg-0058', 'pkg-mt-0264', 'pkg-lt-0085', 'pkg-yb-0076', 'pkg-yb-0053', 'pkg-hn-0398', 'pkg-yb-0027']) expect(byCode.get(s).country, s).toBe('중남미')
     for (const s of ['pkg-ky-0020', 'pkg-yb-0063', 'pkg-hn-0006']) expect(byCode.get(s).country, s).toBe('북유럽')

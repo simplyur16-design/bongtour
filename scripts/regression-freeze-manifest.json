@@ -39247,7 +39247,7 @@
         "prebuild",
         "ci"
       ],
-      "summary": "사장님 12/12 15:44 — 터키→튀르키예, 이은 묶음 이름(중남미 · 카리브·북유럽-발트·africa-browse-countries)→짧은 묶음 이름, 나라 빈 상품 목적지의 일정 밖 말 제거(브루나이 pkg-vg-0193). fix-all-1212 채우기·전체 검사 항목. 나라 태그 2개 이상 상품은 저장 대표 나라로 좁히지 않음(동유럽 3국)",
+      "summary": "사장님 12/12 15:44 — 터키→튀르키예, 이은 묶음 이름(중남미 · 카리브·북유럽-발트·africa-browse-countries)→짧은 묶음 이름, 나라 빈 상품 목적지의 일정 밖 말 제거(브루나이 pkg-vg-0193). fix-all-1212 채우기·전체 검사 항목. 나라 태그 2개 이상 상품은 저장 대표 나라로 좁히지 않음(동유럽 3국) · 7곳 공통 등록 경로에서 '터키' → '튀르키예'(12/12 15:55), 전체 검사 '터키' 0",
       "checks": [
         {
           "file": "lib/country-name-canonical-1212.ts",
@@ -39279,10 +39279,17 @@
           "mustInclude": [
             "countryTagKeyCount(product) >= 2"
           ]
+        },
+        {
+          "file": "lib/register-parse2-geo.ts",
+          "mustInclude": [
+            "canonicalCountryName(master.countries.get(pRow.countryKey)!.koreanLabel)"
+          ]
         }
       ],
       "vitestSuites": [
-        "lib/fix-all-1212-audit.test.ts"
+        "lib/fix-all-1212-audit.test.ts",
+        "lib/register-country-turkiye-1212.test.ts"
       ]
     },
     {

@@ -15,7 +15,7 @@ import { keyPointsSourceLocation } from '@/lib/parse2/common/key-points-text'
 import { planCountryNameFixes } from '@/lib/country-name-canonical-1212'
 
 export const FIX_ALL_1212_AUDIT = { requestKey: 'fix-all-1212-audit:request', runKey: 'fix-all-1212-audit:run', prefix: 'fix-all-1212-audit' }
-export const AUDIT_ITEMS = ['nights', 'departureAirport', 'optionalTourPrice', 'keyPoints', 'austriaMainCountry', 'unclassified', 'dayTour', 'domestic', 'countryContradictsItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName'] as const
+export const AUDIT_ITEMS = ['nights', 'departureAirport', 'optionalTourPrice', 'keyPoints', 'austriaMainCountry', 'unclassified', 'dayTour', 'domestic', 'countryContradictsItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName', 'countryTurkey'] as const
 export type AuditItem = (typeof AUDIT_ITEMS)[number]
 
 export type AuditRow = { code: string; src: string; item: AuditItem; at: string }
@@ -51,6 +51,7 @@ export function auditOverseasProducts(products: FixAllProduct[], opts?: { cities
     }
     if (ic) add(p, 'countryContradictsItinerary', '일정 일차 도시(title·routeText·description) 나라 ' + JSON.stringify(ic.days) + ' vs 저장 ' + ic.wrong.join('+'))
     for (const f of planCountryNameFixes(p)) add(p, f.item, f.evidence)
+    if (String(p.country ?? '').trim() === '터키') add(p, 'countryTurkey', "Product.country '터키' — 튀르키예로 통일(사장님 12/12 15:55)")
     const m = matchProductToOverseasNode(p as never)
     if (!m || m.scope === 'group') add(p, 'unclassified', 'matchProductToOverseasNode: ' + (m ? 'group ' + m.groupKey : 'null'))
     if (m && m.countryKey === 'austria') {

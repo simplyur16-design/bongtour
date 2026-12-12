@@ -31,6 +31,19 @@ function nodes() {
   return OVERSEAS_LOCATION_TREE_CLEAN.flatMap((g) => g.countries)
 }
 
+/**
+ * 나라 이름 하나를 트리 나라 이름으로(예: 터키 → 튀르키예). 트리 나라의 다른 이름(aliases)과 정확히 같을 때만, 묶음 칸('A · B')은 바꾸지 않는다.
+ * 7곳 공통 등록 경로(planParse2Geo)가 Product 나라·목적지 칸을 만들 때 쓴다 — 사장님 12/12 15:55 「파셔에서 가져올때 튀르키예로해야지」.
+ */
+export function canonicalCountryName(v: string): string
+export function canonicalCountryName(v: string | null | undefined): string | null | undefined
+export function canonicalCountryName(v: string | null | undefined): string | null | undefined {
+  const raw = t(v)
+  if (!raw) return v
+  const node = nodes().find((c) => (c.aliases ?? []).includes(raw) && raw !== c.countryLabel && !/·/.test(c.countryLabel))
+  return node ? node.countryLabel : v
+}
+
 /** 저장 나라 → 고칠 값. 고칠 것이 없으면 [] */
 export function planCountryNameFixes(p: CountryNameInput): CountryNameFix[] {
   const out: CountryNameFix[] = []
