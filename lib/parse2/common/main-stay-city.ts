@@ -85,6 +85,12 @@ export function tourCountryKeys(input: { countryKey?: string | null; title?: str
   return out
 }
 
+/** 이동·귀국일: 묵는 도시가 없고 일정 글에 출발·공항·기내·귀국 표시만 있는 날(모르는 날로 세지 않음) */
+export function isTransitDay(d: MainStayDay): boolean {
+  const t = [d.routeText, d.title].map((x) => String(x ?? '')).join(' ')
+  return /기내|귀국|숙박\s*없음|공항|출발|도착|인천|김해|김포|비행|항공/.test(t)
+}
+
 /** 그날 묵는 도시 — 경유·공항 토큰과 여행 나라 밖 도시는 뺀다 */
 export function overnightCityOfDay(d: MainStayDay, countries: ReadonlySet<string>): DictCity | null {
   for (const t of [d.routeText, d.title, d.city]) {
@@ -107,9 +113,8 @@ export function mainStayCity(days: readonly MainStayDay[], tour: { countryKey?: 
   const sorted = [...days].sort((a, b) => (a.day ?? 0) - (b.day ?? 0))
   if (sorted.length < 2) return null
   const strict = tourCountryKeys(tour)
-  let perDay = sorted.slice(0, -1).map((d) => overnightCityOfDay(d, strict))
-  // 여행 나라 안에서 묵는 도시를 하나도 못 찾으면(예: 뉴질랜드 저장인데 일정이 호주 도시뿐) 나라 제한 없이 다시(경유 허브 나라만 뺌)
-  if (strict.size && !perDay.some((c) => c?.cityKey)) perDay = sorted.slice(0, -1).map((d) => overnightCityOfDay(d, new Set()))
+  const perDay = sorted.slice(0, -1).map((d) => overnightCityOfDay(d, strict))
+  // 여행 나라 안에서 묵는 도시를 못 찾으면 다른 나라 도시로 채우지 않는다(규칙 2 — 남의 나라 도시 카드 금지). 저장 나라가 틀린 상품은 fix-all 나라 판정이 먼저 고친다
   const count = new Map<string, { c: DictCity; n: number; first: number }>()
   perDay.forEach((c, i) => {
     if (!c || !c.cityKey) return

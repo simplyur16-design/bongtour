@@ -10,12 +10,12 @@ import { blankCells } from '@/lib/register-supplier7-fill'
 import { canadaOnlyEvidenceTerm, earlyMatchTitleListedMainCountry, matchProductToOverseasNode } from '@/lib/match-overseas-product'
 import { isOneDayLocalTour } from '@/lib/register-ingest-reject-day-tour'
 import { detectDomesticKoreaProduct } from '@/lib/register-ingest-reject-domestic-korea'
-import { hkMacauPlan, mainStayCityPlan, optionalPriceMissing, themeTagsFromTitle, type FixAllProduct } from '@/lib/fix-all-1212'
+import { countryMainStayPlan, hkMacauPlan, mainStayCityPlan, optionalPriceMissing, themeTagsFromTitle, type FixAllProduct } from '@/lib/fix-all-1212'
 import { keyPointsSourceLocation } from '@/lib/parse2/common/key-points-text'
 import { planCountryNameFixes } from '@/lib/country-name-canonical-1212'
 
 export const FIX_ALL_1212_AUDIT = { requestKey: 'fix-all-1212-audit:request', runKey: 'fix-all-1212-audit:run', prefix: 'fix-all-1212-audit' }
-export const AUDIT_ITEMS = ['nights', 'departureAirport', 'optionalTourPrice', 'keyPoints', 'austriaMainCountry', 'unclassified', 'dayTour', 'domestic', 'countryContradictsItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName', 'countryTurkey', 'niagaraBorderCountry', 'canadaTagNoEvidence', 'themeTagMissing', 'cardCityNotCity', 'cardCityNoEvidence', 'hkMacauCountry'] as const
+export const AUDIT_ITEMS = ['nights', 'departureAirport', 'optionalTourPrice', 'keyPoints', 'austriaMainCountry', 'unclassified', 'dayTour', 'domestic', 'countryContradictsItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName', 'countryTurkey', 'niagaraBorderCountry', 'canadaTagNoEvidence', 'themeTagMissing', 'cardCityNotCity', 'cardCityNoEvidence', 'hkMacauCountry', 'countryNotMainStay'] as const
 export type AuditItem = (typeof AUDIT_ITEMS)[number]
 
 export type AuditRow = { code: string; src: string; item: AuditItem; at: string }
@@ -62,6 +62,11 @@ export function auditOverseasProducts(products: FixAllProduct[], opts?: { cities
       const ms = mainStayCityPlan(p)
       if (ms.need && ms.city) add(p, 'cardCityNotCity', 'cityKey ' + (p.cityKey ?? '(빈 칸)') + ' → 일정 대표 도시 ' + ms.city.label + '(' + ms.city.nights + '박)')
       else if (ms.need) add(p, 'cardCityNoEvidence', 'cityKey ' + (p.cityKey ?? '(빈 칸)') + ' · 일정 원문 일차에 묵는 사전 도시 없음')
+    }
+    // 나라가 묶음 이름이거나 저장 나라에서 묵지 않음(규칙 2·3)
+    if ((p.travelScope ?? 'overseas') === 'overseas') {
+      const cm = countryMainStayPlan(p)
+      if (cm && cm.best !== p.countryKey) add(p, 'countryNotMainStay', (p.countryKey ?? '(빈 칸)') + (cm.decided ? ' → ' + cm.best : ' (판정 보류: 모르는 날이 뒤집을 수 있음)') + ' · ' + cm.evidence)
     }
     // 홍콩·마카오·중국 본토: 저장 나라가 일정 원문에서 가장 많이 묵는 곳과 다름
     if ((p.travelScope ?? 'overseas') === 'overseas') {
