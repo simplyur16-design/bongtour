@@ -58,6 +58,7 @@ export type HanjintourSkipReason =
   | 'no_departure'
   | 'bad_price'
   | 'already_public'
+  | 'on_hold'
   | 'domestic'
 
 export type HanjintourDepartureWrite = {
@@ -292,6 +293,8 @@ export async function applyHanjintourPendingPlan(
     select: { id: true, registrationStatus: true, schedule: true, travelScope: true, listingKind: true, productType: true },
   })
   if (existing?.registrationStatus === 'registered') return { ok: false, reason: 'already_public' }
+  // 보류(on_hold) 상품은 덮어쓰지 않고 건너뜀 — 사장님 12/12 22:57 「우선은 현지합류상품은 내리자」로 내린 상품이 02:00 수집에 pending 으로 되살아나지 않게
+  if (existing?.registrationStatus === 'on_hold') return { ok: false, reason: 'on_hold' }
 
   const brandId = await ensureBrandIdForKey(prisma, HANJINTOUR_SUPPLIER_KEY)
 
