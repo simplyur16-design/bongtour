@@ -95,12 +95,14 @@ describe('① 02:00 창 브라우저·파이썬 수집: 막지 않고 속도·�
     expect(exec).not.toHaveBeenCalled()
   })
 
-  it('자식 종료 97(403·429) → 그 공급사 멈춤 기록 + 막힘 오류, 98(연결 실패) → network_error', async () => {
+  it('자식 종료 97(403·429) → 그 공급사 멈춤 기록 + 막힘 오류, 98(연결 실패·5xx·빈 응답) → 상품 단위 network_error', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     for (const [code, stderr, reason] of [
       [PRICE_WINDOW_CHILD_STOP_EXIT, '[price-window-child-stop] http_429 www.ybtour.co.kr\n', 'http_429'],
       [PRICE_WINDOW_CHILD_STOP_EXIT, '[price-window-child-stop] http_403 www.ybtour.co.kr\n', 'http_403'],
-      [PRICE_WINDOW_CHILD_NETWORK_EXIT, '[price-window-child-network] network_error www.ybtour.co.kr\n', 'network_error'],
+      [PRICE_WINDOW_CHILD_NETWORK_EXIT, '[price-window-child-skip] network_error www.ybtour.co.kr\n', 'network_error'],
+      [PRICE_WINDOW_CHILD_NETWORK_EXIT, '[price-window-child-skip] http_5xx www.ybtour.co.kr\n', 'network_error'],
+      [PRICE_WINDOW_CHILD_NETWORK_EXIT, '[price-window-child-skip] empty_body www.ybtour.co.kr\n', 'network_error'],
     ] as const) {
       const { v, stopSupplier } = view()
       const exec = vi.fn(async () => {

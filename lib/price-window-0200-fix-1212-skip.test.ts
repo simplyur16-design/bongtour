@@ -6,6 +6,10 @@ import {
   vi,
 } from 'vitest'
 import {
+  PRICE_WINDOW_CHILD_NETWORK_EXIT,
+  PRICE_WINDOW_CHILD_STOP_EXIT,
+  assertPriceWindowCollectOk,
+  runPythonInPriceWindow,
   type PriceWindowGuardView,
 } from '@/lib/price-window-humanlike'
 import {
@@ -113,6 +117,63 @@ describe('② 상품 하나 오류로 공급사 전체를 멈추지 않는다(40
       expect(sent).toEqual(['https://www.verygoodtour.com/p1'])
       expect(r.ran && r.suppliers.find((s) => s.supplier === 'verygoodtour')).toMatchObject({ status: 'stopped', stopReason: 'http_' + status })
     }
+  })
+  describe('파이썬 자식: 5xx·빈 응답은 그 상품만 건너뛰고, 403·429 만 공급사 전체 즉시 멈춤', () => {
+    type Outcome = { code: number; stderr: string } | 'ok'
+    function pythonSweep(supplier: string, outcomes: Outcome[], ran: number[]): PriceWindowSweeps[keyof PriceWindowSweeps] {
+      return async () => {
+        const pacer = createSupplierSweepPacer(supplier, { sleep: async () => {} })
+        let processed = 0
+        for (let i = 0; i < outcomes.length; i += 1) {
+          if (!(await pacer.beforeProduct())) break
+          processed += 1
+          try {
+            // 실제 수집 함수처럼 파이썬 실패는 안쪽에서 삼키고, 수집 직후 검사(assertPriceWindowCollectOk)에서 건너뛴다
+            await runPythonInPriceWindow(supplier, ['-m', 'scripts.x', 'u'], {}, async () => {
+              ran.push(i)
+              const o = outcomes[i]!
+              if (o === 'ok') return 'ok'
+              throw Object.assign(new Error('Command failed'), o)
+            }).catch(() => undefined)
+            assertPriceWindowCollectOk(supplier)
+          } catch (err) {
+            await pacer.onError(err)
+          }
+        }
+        return { processed }
+      }
+    }
+
+    it('5xx 상품·빈 응답 상품은 건너뛰고 다음 상품이 계속 돈다(공급사 done)', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      vi.spyOn(console, 'log').mockImplementation(() => {})
+      const ran: number[] = []
+      const outcomes: Outcome[] = [
+        { code: PRICE_WINDOW_CHILD_NETWORK_EXIT, stderr: '[price-window-child-skip] http_5xx www.lottetour.com\n' },
+        { code: PRICE_WINDOW_CHILD_NETWORK_EXIT, stderr: '[price-window-child-skip] empty_body www.lottetour.com\n' },
+        'ok',
+        'ok',
+      ]
+      const r = await runPriceWindow(fakePrisma(), { sweeps: sweepsWith({ lottetour: pythonSweep('lottetour', outcomes, ran) }), fetchImpl: async () => new Response('{}'), sleep: async () => {}, random: () => 0 })
+      expect(ran).toEqual([0, 1, 2, 3])
+      const l = r.ran && r.suppliers.find((s) => s.supplier === 'lottetour')
+      expect(l).toMatchObject({ status: 'done', stopReason: null })
+      expect(l && (l.result as { processed: number }).processed).toBe(4)
+    })
+
+    it('403·429 는 그 공급사 전체를 즉시 멈춘다(다음 상품 실행 0)', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      vi.spyOn(console, 'log').mockImplementation(() => {})
+      for (const reason of ['http_403', 'http_429'] as const) {
+        clearSupplierSweepPause()
+        const ran: number[] = []
+        const outcomes: Outcome[] = [{ code: PRICE_WINDOW_CHILD_STOP_EXIT, stderr: '[price-window-child-stop] ' + reason + ' www.kyowontour.com\n' }, 'ok']
+        const r = await runPriceWindow(fakePrisma(), { sweeps: sweepsWith({ kyowontour: pythonSweep('kyowontour', outcomes, ran) }), fetchImpl: async () => new Response('{}'), sleep: async () => {}, random: () => 0 })
+        expect(ran).toEqual([0])
+        expect(r.ran && r.suppliers.find((s) => s.supplier === 'kyowontour')).toMatchObject({ status: 'stopped', stopReason: reason })
+      }
+    })
   })
 })
 

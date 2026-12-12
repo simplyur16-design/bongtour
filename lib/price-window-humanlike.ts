@@ -185,19 +185,25 @@ export const PRICE_WINDOW_PYTHON_RUNNER_MODULE = 'scripts.calendar_e2e_common.pr
 export const PRICE_WINDOW_CHILD_PACING_ENV = 'BONGTOUR_PRICE_WINDOW_CHILD_PACING'
 export const PRICE_WINDOW_CHILD_GAP_MIN_ENV = 'BONGTOUR_PRICE_WINDOW_GAP_MIN_MS'
 export const PRICE_WINDOW_CHILD_GAP_MAX_ENV = 'BONGTOUR_PRICE_WINDOW_GAP_MAX_MS'
-/** 자식이 403·429·5xx·빈 응답으로 멈출 때 종료코드(supplier-request-gate SUPPLIER_CHILD_STOP_EXIT_CODE 와 같은 값) */
+/** 자식이 403·429 로 멈출 때 종료코드 — 공급사 전체 멈춤은 403·429 만(supplier-request-gate SUPPLIER_CHILD_STOP_EXIT_CODE 와 같은 값) */
 export const PRICE_WINDOW_CHILD_STOP_EXIT = 97
-/** 자식이 연결 실패(시간 초과·연결 끊김)로 그 상품을 끝낼 때 종료코드 — 그 상품만 건너뜀 */
+/** 자식이 연결 실패(시간 초과·연결 끊김)·5xx·빈 응답으로 그 상품을 끝낼 때 종료코드 — 그 상품만 건너뜀(사장님 2026-12-12 11:19) */
 export const PRICE_WINDOW_CHILD_NETWORK_EXIT = 98
-const CHILD_STOP_REASONS = ['http_403', 'http_429', 'http_5xx', 'empty_body'] as const
+const CHILD_STOP_REASONS = ['http_403', 'http_429'] as const
+const CHILD_SKIP_REASONS = ['network_error', 'http_5xx', 'empty_body'] as const
 
 function childStopReason(stderr: string): (typeof CHILD_STOP_REASONS)[number] {
-  const m = stderr.match(/\[price-window-child-stop\]\s+(http_403|http_429|http_5xx|empty_body)\b/)
+  const m = stderr.match(/\[price-window-child-stop\]\s+(http_403|http_429)\b/)
   return (m?.[1] as (typeof CHILD_STOP_REASONS)[number] | undefined) ?? 'http_403'
 }
 
+function childSkipReason(stderr: string): (typeof CHILD_SKIP_REASONS)[number] {
+  const m = stderr.match(/\[price-window-child-skip\]\s+(network_error|http_5xx|empty_body)\b/)
+  return (m?.[1] as (typeof CHILD_SKIP_REASONS)[number] | undefined) ?? 'network_error'
+}
+
 function childStopHost(stderr: string): string {
-  const m = stderr.match(/\[price-window-child-(?:stop|network)\]\s+\S+\s+([a-z0-9.-]+)/i)
+  const m = stderr.match(/\[price-window-child-(?:stop|skip)\]\s+\S+\s+([a-z0-9.-]+)/i)
   return m?.[1] ?? 'python-child'
 }
 
@@ -207,8 +213,9 @@ function childStopHost(stderr: string): string {
  *  - 그 공급사가 이미 멈췄으면 띄우지 않고 막힘 오류(RecollectHardStopError)
  *  - 띄우기 전 사람 간격 8~20초(이 창 요청 간격과 같음, 줄이는 옵션 없음) — 동시 1(호출이 await 로 한 줄)
  *  - argv '-m <모듈> …' 을 '-m scripts.calendar_e2e_common.price_window_run <모듈> …' 로 감싸 자식 안 공급사 요청을
- *    동시 1·5초 이상·403/429/5xx/빈 응답 즉시 종료(97)·연결 실패 즉시 종료(98)·재시도 0 으로 만든다
- *  - 97 이면 가드에 그 공급사 멈춤을 남기고(이후 상품 시작 안 함), 98 이면 network_error 로 남겨 그 상품만 건너뛴다(페이서가 풂)
+ *    동시 1·5초 이상·403/429 즉시 종료(97)·연결 실패/5xx/빈 응답 즉시 종료(98)·재시도 0 으로 만든다
+ *  - 97(403·429) 이면 가드에 그 공급사 멈춤을 남기고(이후 상품 시작 안 함),
+ *    98(연결 실패·5xx·빈 응답) 이면 network_error 와 같은 상품 단위 멈춤으로 남겨 그 상품만 건너뛴다(페이서가 풀고 다음 상품 계속)
  */
 export async function runPythonInPriceWindow<T, E extends Record<string, string | undefined>>(
   supplier: string,
@@ -245,10 +252,12 @@ export async function runPythonInPriceWindow<T, E extends Record<string, string 
       throw new RecollectHardStopError(reason, url)
     }
     if (err.code === PRICE_WINDOW_CHILD_NETWORK_EXIT) {
+      const reason = childSkipReason(stderr)
       const url = `https://${childStopHost(stderr)}/`
-      console.warn('[price-window-humanlike] python-child-network-error', { supplier, host: childStopHost(stderr) })
+      console.warn('[price-window-humanlike] python-child-product-skip', { supplier, reason, host: childStopHost(stderr) })
+      // 상품 단위 멈춤(network_error 와 같은 길): 이 상품 결과는 쓰지 않고, 페이서 onError 가 풀어 다음 상품을 계속한다
       c.guard.stopSupplier?.(supplier, 'network_error', url)
-      throw new RecollectHardStopError('network_error', url, { name: 'PythonChildNetworkError', stage: 'unknown' })
+      throw new RecollectHardStopError('network_error', url, { name: `PythonChildSkip:${reason}`, stage: 'unknown' })
     }
     throw e
   }

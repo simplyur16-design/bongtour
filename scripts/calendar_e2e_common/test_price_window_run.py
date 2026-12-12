@@ -82,11 +82,34 @@ class RequestsPacingTest(unittest.TestCase):
                 self._req("https://www.kyowontour.com/x")
             self.assertEqual(cm.exception.code, pwr.STOP_EXIT)
 
-    def test_5xx_and_empty_stop(self):
-        self.statuses = [503]
-        with self.assertRaises(_Exit) as cm:
-            self._req("https://www.kyowontour.com/x")
-        self.assertEqual(cm.exception.code, pwr.STOP_EXIT)
+    def test_5xx_skips_product_only(self):
+        for st in (500, 502, 503):
+            pwr._state["last"] = None
+            self.statuses = [st]
+            with self.assertRaises(_Exit) as cm:
+                self._req("https://www.kyowontour.com/x")
+            self.assertEqual(cm.exception.code, pwr.NETWORK_EXIT)
+            self.assertNotEqual(cm.exception.code, pwr.STOP_EXIT)
+
+    def test_empty_200_skips_product_only(self):
+        with mock.patch.object(_Res, "__init__", lambda self, status, content=b"  ": (setattr(self, "status_code", status), setattr(self, "content", content))[0]):
+            self.statuses = [200]
+            with self.assertRaises(_Exit) as cm:
+                self._req("https://www.lottetour.com/x")
+        self.assertEqual(cm.exception.code, pwr.NETWORK_EXIT)
+
+    def test_skip_marker_and_stop_marker(self):
+        buf = []
+        with mock.patch.object(pwr.sys, "stderr") as err:
+            err.write.side_effect = buf.append
+            for reason, code in (("http_5xx", pwr.NETWORK_EXIT), ("empty_body", pwr.NETWORK_EXIT), ("http_429", pwr.STOP_EXIT)):
+                with self.assertRaises(_Exit):
+                    pwr.stop(reason, "www.ybtour.co.kr", code)
+        self.assertEqual(buf, [
+            "[price-window-child-skip] http_5xx www.ybtour.co.kr\n",
+            "[price-window-child-skip] empty_body www.ybtour.co.kr\n",
+            "[price-window-child-stop] http_429 www.ybtour.co.kr\n",
+        ])
 
     def test_network_error_exits_98_without_retry(self):
         self.statuses = [self.requests.exceptions.ConnectionError("reset")]

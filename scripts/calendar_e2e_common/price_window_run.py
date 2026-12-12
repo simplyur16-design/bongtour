@@ -7,9 +7,10 @@ Node(lib/price-window-humanlike.ts runPythonInPriceWindow)가 02:00 창 안에�
 
 공급사 호스트 요청(requests 의 모든 전송·리다이렉트 포함, Playwright 의 page.goto):
   - 동시 1(잠금), 요청 사이 5초 이상(부모가 준 8~20초 무작위, 5초 아래로는 못 내림)
-  - 403·429 → 즉시 종료 97(부모가 그 공급사를 멈춤). requests 는 5xx·빈 200 도 97.
+  - 403·429 → 즉시 종료 97(부모가 그 공급사 전체를 멈춤). 공급사 전체 멈춤은 403·429 만.
     Playwright 는 문서·xhr·fetch 응답의 403·429 를 보면 즉시 종료 97.
-  - 연결 실패·시간 초과(requests) → 즉시 종료 98(부모가 그 상품만 건너뜀)
+  - 연결 실패·시간 초과·5xx·빈 200(requests) → 즉시 종료 98(부모가 그 상품만 건너뜀, 공급사는 다음 상품 계속)
+    (사장님 2026-12-12 11:19 「상품 하나 오류로 공급사 전체 멈추지 말고 그 상품만 건너뛰게 해」)
   - 재시도 0: requests HTTPAdapter max_retries 를 0 으로 고정하고, 실패하면 바로 끝나므로 스크립트 안 재시도 루프도 다시 보내지 못한다.
 IP·프록시·UA 변경 없음.
 """
@@ -81,7 +82,7 @@ def _wait_needed() -> float:
 
 
 def stop(reason: str, host: str, code: int) -> None:
-    tag = "network" if code == NETWORK_EXIT else "stop"
+    tag = "skip" if code == NETWORK_EXIT else "stop"
     try:
         sys.stderr.write(f"[price-window-child-{tag}] {reason} {host}\n")
         sys.stderr.flush()
@@ -128,9 +129,9 @@ def install_requests() -> bool:
         elif status == 429:
             stop("http_429", str(host), STOP_EXIT)
         elif status >= 500:
-            stop("http_5xx", str(host), STOP_EXIT)
+            stop("http_5xx", str(host), NETWORK_EXIT)
         elif status == 200 and not (res.content or b"").strip():
-            stop("empty_body", str(host), STOP_EXIT)
+            stop("empty_body", str(host), NETWORK_EXIT)
         return res
 
     HTTPAdapter.__init__ = init
