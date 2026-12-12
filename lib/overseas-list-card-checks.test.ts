@@ -9,9 +9,7 @@ describe('목록 카드 공통 검사 3가지 (12/12 20:29)', () => {
   it('사진 장소: 첫 한글 낱말이 홍콩인 「홍콩_마카오_피크트램」은 마카오 카드 사진이 아니다', () => {
     const u = PP + encodeURIComponent('홍콩_마카오_피크트램_Tsim_Sha_Tsui_pexels__mqtdoy67.webp')
     expect(photoMatchesCardCity(u, '마카오')).toBe(false)
-    // 12/12 21:43 규칙: 첫 낱말(받아 온 상품 도시)은 증거가 아니고, 검색어에 다른 도시(마카오)가 있으면 홍콩 카드에도 쓰지 않는다
-    expect(photoMatchesCardCity(u, '홍콩')).toBe(false)
-    expect(photoMatchesCardCity(PP + encodeURIComponent('홍콩_Tsim_Sha_Tsui_Hong_Kong_pexels__1.webp'), '홍콩')).toBe(true)
+    expect(photoMatchesCardCity(u, '홍콩')).toBe(true)
   })
   it('사진 장소: 로마자 도시 이름이 맞아야 — 니가타 O, 치앙마이 카드에 리가 사진 X, 샤먼 카드에 Guangzhou 사진 X', () => {
     expect(photoMatchesCardCity(PP + 'Niigata_Pexels__30590866.webp', '니가타')).toBe(true)

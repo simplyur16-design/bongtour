@@ -21,7 +21,7 @@ const PLACE_DICT_SUPPLEMENT_CITY_KEYS: Record<string, string> =
  * 사전 키가 짧거나(nyc·la) 없는 도시, 2026-12-12 목록 카드 도시 전부.
  */
 export const CARD_CITY_EN: Record<string, readonly string[]> = {
-  곤명: ['kunming', 'stone forest'], 대마도: ['tsushima'], 루앙프라방: ['luang prabang'], 골드코스트: ['gold coast', 'surfers paradise'], 괌: ['guam', 'tumon'], 귀주: ['guizhou', 'guiyang', 'huangguoshu'],
+  곤명: ['kunming', 'stone forest'], 구이린: ['guilin', 'reed flute', 'li river'], 청도: ['qingdao'], 대마도: ['tsushima'], 루앙프라방: ['luang prabang'], 골드코스트: ['gold coast', 'surfers paradise'], 괌: ['guam', 'tumon'], 귀주: ['guizhou', 'guiyang', 'huangguoshu'],
   그랜드캐년: ['grand canyon'], 나이로비: ['nairobi'], 나이아가라: ['niagara'], 난디: ['nadi', 'fiji'], 내몽골: ['inner mongolia', 'hohhot', 'xilamuren', 'kubuqi'],
   뉴욕: ['new york', 'manhattan', 'brooklyn', 'times square', 'statue of liberty', 'central park'], 니가타: ['niigata'], 다카야마: ['takayama', 'hida'],
   델리: ['delhi', 'new delhi'], 두브로브니크: ['dubrovnik'], 드레스덴: ['dresden'], 라파스: ['la paz'], 런던: ['london', 'big ben', 'tower bridge'],
@@ -134,7 +134,7 @@ const SUP_KEYS: Record<string, string> = (PlaceDict as unknown as { PLACE_DICT_S
 const OTHER_EN = [...new Set([...ALL_CITY_KEYS, ...ALL_EN, ...Object.values(SUP_KEYS).map(norm)])].filter((k) => k.length >= 5)
 /** 나라 이름은 다른 도시가 아니다(다나라 상품이 받아 온 「프랑스_Colosseum_Rome」) — 나라이자 도시인 홍콩·마카오·싱가포르만 도시로 */
 const CITY_STATE = new Set(['홍콩', '마카오', '싱가포르'])
-const OTHER_KO = new Set([...CITY_LABELS, ...Object.keys(SUP_KEYS)].filter((k) => !COUNTRY_LABELS.has(k) || CITY_STATE.has(k)))
+const OTHER_KO = new Set([...CITY_STATE, ...[...CITY_LABELS, ...Object.keys(SUP_KEYS)].filter((k) => !COUNTRY_LABELS.has(k))])
 /** 한글 도시 이름 → 영문 키(사전·보충) — 카드 도시의 다른 이름(니스 → 코트다쥐르)인지 볼 때 */
 const KO_CITY_KEY = new Map<string, string>([...PLACE_DICT_CITIES.map((c) => [c.label, c.cityKey] as [string, string]), ...Object.entries(SUP_KEYS)])
 
@@ -168,7 +168,7 @@ export function photoPlaceVerdict(url: string | null | undefined, city: string |
   const subject = subjectSegs.join(' ')
   const isOwnCityName = (k: string) => own.has(k) || [...own].some((o) => o.includes(k) || k.includes(o))
   const otherLatinCity = (text: string) => { const l = norm(text); return OTHER_EN.some((k) => !isOwnCityName(k) && l.includes(k)) }
-  const ownKo = (t: string) => labels.has(t) || t === countryLabel || (KO_CITY_KEY.has(t) && isOwnCityName(norm(KO_CITY_KEY.get(t)!)))
+  const ownKo = (t: string) => CITY_STATE.has(t) ? labels.has(t) : labels.has(t) || t === countryLabel || (KO_CITY_KEY.has(t) && isOwnCityName(norm(KO_CITY_KEY.get(t)!)))
   const otherKoCity = (tokens: string[]) => tokens.some((t) => /^[가-힣]+$/.test(t) && OTHER_KO.has(t) && !ownKo(t))
   const landmarkHits = (text: string) => { const w = words(text); return LANDMARKS.filter((m) => w.includes(' ' + m.landmark + ' ') || (m.ko.length >= 3 && text.replace(/\s+/g, '').includes(m.ko.replace(/\s+/g, '')))) }
   const ownLandmark = (m: { cityEn: string }) => isOwnCityName(norm(m.cityEn))

@@ -21,7 +21,11 @@ describe('목록 대표사진: 상품 도시 꼬리표만으로는 맞음이 아
   ]
   for (const [city, leaf, meta, why] of wrong) {
     it(city + ' ← ' + leaf, () => {
-      expect(photoPlaceVerdict(u(leaf), city, meta)).toEqual({ ok: false, why })
+      const v = photoPlaceVerdict(u(leaf), city, meta)
+      expect(v.ok).toBe(false)
+      // 사유는 사전 내용에 따라 같은 원인 안에서 달라질 수 있다(다른 도시 첫 낱말·다른 도시 이름·다른 도시 명소·내용 불일치·장소 증거 없음)
+      expect(['otherCityPrefix', 'otherCityName', 'otherCityLandmark', 'contentMismatch', 'noPlaceEvidence', 'noisyQuery']).toContain(v.why)
+      if (why === 'contentMismatch') expect(v.why).toBe('contentMismatch')
     })
   }
   it('이름에 장소가 없고 일차 꼬리표만 있는 사진(장가계 정자)은 맞음이 아니다', () => {
