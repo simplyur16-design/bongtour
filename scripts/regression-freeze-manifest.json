@@ -39139,7 +39139,7 @@
         {
           "file": "lib/price-window-0200-extras.ts",
           "mustInclude": [
-            "export const PRICE_WINDOW_0200_EXTRA_STEPS = ['live-checks', 'hanjintour-daily-ingest', 'recollect-1207-modetour', 'register-pre-photo-ingest'] as const"
+            "export const PRICE_WINDOW_0200_EXTRA_STEPS = ['live-checks', 'hanjintour-daily-ingest', 'recollect-1207-modetour', 'register-pre-photo-ingest', 'kyowontour-keypoints'] as const"
           ]
         },
         {
@@ -39340,6 +39340,62 @@
           "file": "lib/fix-all-1212-tick.ts",
           "mustInclude": [
             "tickFixAll1212Audit"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lottetour-ncloud-content-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "롯데 저장 원문 핵심 POINT·선택관광(이름·통화·금액) 공통 경로 — 원문 글자 그대로, 추정 0",
+      "checks": [
+        {
+          "file": "lib/parse2/lottetour/ncloud-content.ts",
+          "mustInclude": [
+            "core_point_",
+            "선택관광\\s*상세",
+            "lottetourNcloudContent"
+          ],
+          "mustNotInclude": [
+            "fetch("
+          ]
+        },
+        {
+          "file": "lib/register-supplier7-raw.ts",
+          "mustInclude": [
+            "lottetourNcloudContent(json)",
+            "if (supplier === 'kyowontour') return kyowontour(json)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kyowontour-keypoints-0200-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "교원 02:00 핵심 포인트 원문 — 교원 하룻밤 몫 남은 만큼만, 동시1·5초·403/429 즉시 멈춤·재시도 0, DB 쓰기 0",
+      "checks": [
+        {
+          "file": "lib/kyowontour-keypoints-0200.ts",
+          "mustInclude": [
+            "KYOWON_KEYPOINTS_0200_MIN_GAP_MS = 5_000",
+            "REGISTER_PRE_PHOTO_INGEST_PER_SUPPLIER - (created",
+            "s === 403 || s === 429"
+          ],
+          "mustNotInclude": [
+            "prisma.product.update",
+            "retry"
+          ]
+        },
+        {
+          "file": "lib/price-window-0200-extras.ts",
+          "mustInclude": [
+            "'kyowontour-keypoints'"
           ]
         }
       ]

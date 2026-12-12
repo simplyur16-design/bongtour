@@ -128,7 +128,7 @@ describe('원문 변환기(공급사별 → 공통)', () => {
     expect(normalizeSupplier7Raw('ybtour', 'x', {})).toBeNull()
     expect(normalizeSupplier7Raw('lottetour', 'x', {})).toBeNull()
     // fix-all-1212: 롯데는 여행기간(박·일)만 내는 변환기 추가
-    expect([...SUPPLIER7_ADAPTERS].sort()).toEqual(['hanjintour', 'lottetour', 'modetour', 'ybtour'])
+    expect([...SUPPLIER7_ADAPTERS].sort()).toEqual(['hanjintour', 'kyowontour', 'lottetour', 'modetour', 'ybtour'])
   })
 })
 

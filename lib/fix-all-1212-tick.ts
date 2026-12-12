@@ -168,8 +168,11 @@ export async function tickFixAll1212Audit(prisma: PrismaClient): Promise<{ ran: 
       if (p) products.push(p)
     }
     const report = auditOverseasProducts(products)
-    await put('audit.json', report)
-    await put('audit.md', renderAuditMd(report, { runAt: now.toISOString() }))
+    // 응답 시간 항목(우리 사이트 공개 주소만, 공급사 요청 0) — lib/fix-all-1212-audit-timing.ts
+    const { timeSiteEndpointsLive, renderTimingMd, LIST_GROUP_SPLIT_HOOK } = await import('@/lib/fix-all-1212-audit-timing')
+    const timing = await timeSiteEndpointsLive().catch(() => [])
+    await put('audit.json', { ...report, timing, listGroupSplit: LIST_GROUP_SPLIT_HOOK })
+    await put('audit.md', renderAuditMd(report, { runAt: now.toISOString() }) + '\n\n' + renderTimingMd(timing))
     return { ran: true, prefix, total: report.total }
   } finally {
     await prisma.scraperSupplierState.update({ where: { supplierKey: k.runKey }, data: { lastFinishedAt: new Date() } })

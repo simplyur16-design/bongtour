@@ -11,8 +11,10 @@ import { hanjintourScheduleRow } from '@/lib/hanjintour-itinerary'
 import { modetourRawDays, modetourRawToContentRow, type ModetourRawBundle } from '@/lib/parse2/modetour/raw'
 import { ybtourRawDays, type YbtourRawBundle } from '@/lib/parse2/ybtour/content-raw'
 import { hasValue } from '@/lib/parse2/common/spec'
+import { lottetourNcloudContent } from '@/lib/parse2/lottetour/ncloud-content'
+import { parseKyowontourContent } from '@/lib/parse2/kyowontour/content'
 
-export const SUPPLIER7_ADAPTERS: ReadonlySet<Supplier7> = new Set<Supplier7>(['hanjintour', 'modetour', 'ybtour', 'lottetour'])
+export const SUPPLIER7_ADAPTERS: ReadonlySet<Supplier7> = new Set<Supplier7>(['hanjintour', 'modetour', 'ybtour', 'lottetour', 'kyowontour'])
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -149,7 +151,28 @@ export function lottetourRawPeriod(json: unknown): { nights: number; days: numbe
 function lottetour(json: unknown): RawContent | null {
   if (!isObj(json) || typeof json.evtCd !== 'string') return null
   const p = lottetourRawPeriod(json)
-  return { source: 'lottetour', product: p ? { tripNights: p.nights, tripDays: p.days } : {}, days: [] }
+  // lottetour-ncloud-content-1212: 핵심 POINT(basicAjaxHtml)·선택관광(spotListAjaxHtml) — 원문 글자 그대로
+  const c = lottetourNcloudContent(json)
+  const opts = c.optionalTours.filter((o) => o.adultPrice != null)
+  return {
+    source: 'lottetour',
+    product: {
+      ...(p ? { tripNights: p.nights, tripDays: p.days } : {}),
+      ...(c.keyPoints ? { highlightPointsRaw: c.keyPoints } : {}),
+      ...(opts.length ? { optionalToursStructured: JSON.stringify(c.optionalTours.map((o) => ({ name: o.name, adultPrice: o.adultPrice, currency: o.currency, ...(o.priceText ? { priceText: o.priceText } : {}) }))) } : {}),
+    },
+    days: [],
+  }
+}
+
+/** 교원 저장 원문(NCloud kyowontour/<code>/*.json: tourCode·hidden·tabs{core,…}) → 핵심 포인트(탭1 point[] 제목+본문). key-points-kyowon-body-1212 */
+function kyowontour(json: unknown): RawContent | null {
+  if (!isObj(json) || !isObj(json.tabs)) return null
+  const t = json.tabs as Record<string, unknown>
+  if (t.core == null) return null
+  const c = parseKyowontourContent({ core: t.core ?? null, schedule: t.schedule ?? null, reservation: t.reservation ?? null, optShop: t.optShop ?? null, detailHtml: typeof json.detailHtml === 'string' ? json.detailHtml : null })
+  const hl = c.notices.highlight
+  return { source: 'kyowontour', product: hasValue(hl) && hl.value.trim() ? { highlightPointsRaw: hl.value } : {}, days: [] }
 }
 
 /** 원문이 기대 모양이 아니면 null (호출부가 BAD_RAW_SHAPE 로 센다) */
@@ -159,6 +182,7 @@ export function normalizeSupplier7Raw(supplier: Supplier7, code: string, json: u
     if (supplier === 'modetour') return modetour(json, code)
     if (supplier === 'ybtour') return ybtour(json)
     if (supplier === 'lottetour') return lottetour(json)
+    if (supplier === 'kyowontour') return kyowontour(json)
   } catch {
     return null
   }

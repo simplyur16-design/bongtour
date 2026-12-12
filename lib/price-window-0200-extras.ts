@@ -5,12 +5,13 @@
  *  2) 한진 신규 수집(예전 KST 10:30 cron) — runHanjintourDailyIngestInPriceWindow
  *  3) 모두투어 1207 재수집 기존 키 content3·pidcheck(예전 5분 cron, 요청 행 있을 때만·평생 1번)
  *  4) 등록대기 사진 전 단계 야간 수집(예전 22시~10시 매분 cron) — runRegisterPrePhotoIngestInPriceWindow
+ *  5) 교원 핵심 포인트 원문(저장 원문 없는 교원 상품만, 교원 하룻밤 몫 남은 만큼만) — lib/kyowontour-keypoints-0200.ts
  * 한 단계가 실패해도 다음 단계는 돈다(각 단계 안의 멈춤 규칙은 그대로).
  * REGRESSION-FREEZE[supplier-request-gate-1212]: manifest
  */
 import type { PrismaClient } from '@prisma/client'
 
-export const PRICE_WINDOW_0200_EXTRA_STEPS = ['live-checks', 'hanjintour-daily-ingest', 'recollect-1207-modetour', 'register-pre-photo-ingest'] as const
+export const PRICE_WINDOW_0200_EXTRA_STEPS = ['live-checks', 'hanjintour-daily-ingest', 'recollect-1207-modetour', 'register-pre-photo-ingest', 'kyowontour-keypoints'] as const
 export type PriceWindowExtraStep = (typeof PRICE_WINDOW_0200_EXTRA_STEPS)[number]
 export type PriceWindowExtraResult = { step: PriceWindowExtraStep; ok: boolean; ms: number; note?: string }
 
@@ -41,6 +42,11 @@ const liveSteps: Required<PriceWindowExtrasDeps> = {
   'register-pre-photo-ingest': async () => {
     const { runRegisterPrePhotoIngestInPriceWindow } = await import('@/lib/instrumentation-register-pre-photo-self-heal-cron')
     return JSON.stringify(await runRegisterPrePhotoIngestInPriceWindow())
+  },
+  'kyowontour-keypoints': async (prisma) => {
+    const { runKyowonKeyPoints0200Live } = await import('@/lib/kyowontour-keypoints-0200')
+    const r = await runKyowonKeyPoints0200Live(prisma)
+    return JSON.stringify({ budget: r.budget, candidates: r.candidates, requests: r.requests, saved: r.saved.length, skipped: r.skipped.length, stop: r.stop })
   },
 }
 
