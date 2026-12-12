@@ -38,6 +38,7 @@ import {
   HUMANLIKE_HOURLY_CAP,
   HUMANLIKE_REQUEST_GAP_MS,
   runInPriceWindowHumanlike,
+  setPriceWindowSupplierDeadline,
 } from '@/lib/price-window-humanlike'
 
 export const PRICE_WINDOW_CRON = '0 2 * * *'
@@ -96,6 +97,26 @@ export const PRICE_WINDOW_WAIT_STEP_MS = 5 * 60 * 1000
  * supplier-daily-sweep-due.ts 의 기본 컷오프(24시간)는 창 밖에서 그대로다.
  */
 export const PRICE_WINDOW_DUE_SLACK_MS = 6 * 60 * 60 * 1000
+
+/**
+ * 공급사마다 시간 나눠서 02:00 창 안에 모두 돌게(사장님 2026-12-12 11:19 「공급사마다 시간 나눠서 02:00 안에 모두 돌게 해」).
+ * 코드에 창 끝 시각은 따로 없고, 창이 기대는 기준은 3시간이다(실행 행 3시간 stale — active-1206 RECOLLECT_1206_ACTIVE_STALE_MS,
+ * 다른 작업 대기 상한 PRICE_WINDOW_WAIT_MAX_MS). 그래서 가격 sweep 전체 3시간(02:00~05:00 KST)을 7곳에 나눈다.
+ * 12/12 02:00 실제: 하나투어 혼자 약 85분 → 롯데·교원·한진 0.
+ * 예산을 다 쓰면 그 공급사는 새 상품을 시작하지 않고(진행 중 상품은 끝까지) 다음 공급사로 넘어간다. 남은 상품은 다음 날 due(오래된 순).
+ * 남은 시간은 다음 공급사로 넘기지 않는다(공급사마다 고정). 환경변수·옵션 없음. 간격·동시 1·하루 상한은 그대로.
+ */
+export const PRICE_WINDOW_TOTAL_BUDGET_MS = 3 * 60 * 60 * 1000
+const MIN = 60 * 1000
+export const PRICE_WINDOW_SUPPLIER_BUDGET_MS: Record<PriceWindowSupplier, number> = {
+  hanatour: 40 * MIN,
+  modetour: 25 * MIN,
+  verygoodtour: 30 * MIN,
+  ybtour: 25 * MIN,
+  lottetour: 20 * MIN,
+  kyowontour: 15 * MIN,
+  hanjintour: 25 * MIN,
+}
 
 /** 연결 실패(network_error)로 멈춘 공급사의 쿨다운 30~60분(무작위) — 끝나면 같은 날 남은 상품을 이어서 수집(공급사당 1회) */
 export const PRICE_WINDOW_NETWORK_COOLDOWN_MS = { minMs: 30 * 60 * 1000, maxMs: 60 * 60 * 1000 } as const
@@ -225,6 +246,8 @@ export async function runPriceWindow(
             }
             // 공급사마다 실행 행 갱신 — 다른 프로세스(web)가 3시간 stale 로 오판하지 않게
             await touch(false).catch(() => undefined)
+            // 공급사 시간 예산: 이 시각부터 PRICE_WINDOW_SUPPLIER_BUDGET_MS 가 지나면 새 상품을 시작하지 않는다(페이서 'time_budget')
+            setPriceWindowSupplierDeadline(supplier, now().getTime() + PRICE_WINDOW_SUPPLIER_BUDGET_MS[supplier])
             let result: unknown = null
             let error: string | null = null
             try {
@@ -258,10 +281,19 @@ export async function runPriceWindow(
             const cd = PRICE_WINDOW_NETWORK_COOLDOWN_MS
             const cooldown = cd.minMs + Math.floor(random() * (cd.maxMs - cd.minMs + 1))
             const wait = Math.max(0, cooldown - (now().getTime() - p.stoppedAtMs))
+            // 창 전체 시간(3시간)을 넘기면 이어서 수집하지 않는다(남은 상품은 다음 날)
+            if (now().getTime() + wait >= startedAt.getTime() + PRICE_WINDOW_TOTAL_BUDGET_MS) {
+              console.log('[price-window-0200]', p.supplier, 'network cooldown 건너뜀: 창 시간 3시간 초과')
+              continue
+            }
             console.log('[price-window-0200]', p.supplier, `network cooldown ${Math.round(wait / 60000)}분 후 이어서(남은 한도 ${remaining})`)
             if (wait > 0) await sleep(wait)
             if (!guard.resumeSupplier(p.supplier)) continue
             await touch(false).catch(() => undefined)
+            setPriceWindowSupplierDeadline(
+              p.supplier,
+              Math.min(now().getTime() + PRICE_WINDOW_SUPPLIER_BUDGET_MS[p.supplier], startedAt.getTime() + PRICE_WINDOW_TOTAL_BUDGET_MS),
+            )
             const before = guard.callCount()
             const prev = suppliers[p.index]!
             let result: unknown = null

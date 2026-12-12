@@ -11,6 +11,7 @@
  *   띄우기 전 사람 간격(8~20초)·공급사 멈춤 확인, 자식 안 공급사 요청은 scripts/calendar_e2e_common/price_window_run.py 가
  *   동시 1·5초 이상(이 창 값 8~20초)·403/429 즉시 멈춤·재시도 0 으로 감싼다. 창 밖에서는 이 모듈이 아무 일도 하지 않고,
  *   공급사 요청 관문(assertSupplierSpawnAllowed)이 02:00 문맥 밖 실행을 그대로 막는다.
+ * - 공급사별 시간 예산(lib/price-window-0200.ts PRICE_WINDOW_SUPPLIER_BUDGET_MS): 다 쓰면 새 상품을 시작하지 않는다('time_budget').
  * - 창 안 재시도 1회(= 재시도 0).
  * 창 밖(관리자 수동·등록 등) 동작은 그대로다 — 이 모듈의 함수는 창 컨텍스트가 없으면 아무 일도 하지 않는다.
  */
@@ -60,6 +61,8 @@ export type PriceWindowHumanlikeDeps = {
 type Ctx = {
   guard: PriceWindowGuardView
   browserBlocked: number
+  /** 공급사별 시간 예산 끝 시각(ms) */
+  deadlines: Map<string, number>
   sleep: (ms: number) => Promise<void>
   random: () => number
   now: () => Date
@@ -79,12 +82,18 @@ export function runInPriceWindowHumanlike<T>(guard: PriceWindowGuardView, fn: ()
     {
       guard,
       browserBlocked: 0,
+      deadlines: new Map(),
       sleep: deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms))),
       random: deps.random ?? Math.random,
       now: deps.now ?? (() => new Date()),
     },
     fn,
   )
+}
+
+/** 공급사 시간 예산 끝 시각을 정한다(02:00 창이 공급사 sweep 을 시작할 때). 창 밖이면 아무 일도 하지 않는다 */
+export function setPriceWindowSupplierDeadline(supplier: string, atMs: number): void {
+  als.getStore()?.deadlines.set(supplier, atMs)
 }
 
 export function isPriceWindowHumanlikeActive(): boolean {
@@ -102,6 +111,8 @@ export function priceWindowShouldStopSupplier(supplier: string): string | null {
   if (!c) return null
   const stop = c.guard.stoppedFor(supplier)
   if (stop) return `guard_stop:${stop.reason}`
+  const deadline = c.deadlines.get(supplier)
+  if (deadline != null && c.now().getTime() >= deadline) return 'time_budget'
   const budget = (HUMANLIKE_DAILY_REQUEST_BUDGET as Record<string, number>)[supplier]
   if (budget != null && c.guard.callCountFor(supplier) >= budget) return 'daily_request_budget'
   return null

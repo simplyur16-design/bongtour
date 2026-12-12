@@ -23,6 +23,7 @@ import { parseHanjintourCalendar } from '@/lib/hanjintour-parse'
 import { upsertHanjintourDeparturePriceStatus, type HanjintourDeparturePriceStatusRow } from '@/lib/hanjintour-register'
 import { supplierDailySweepDueCutoff, supplierDailySweepDueOr, supplierDailySweepDueOrderBy } from '@/lib/supplier-daily-sweep-due'
 import { kstTodayYmd } from '@/lib/calendar-ymd'
+import { priceWindowShouldStopSupplier } from '@/lib/price-window-humanlike'
 
 export type HanjinPriceSession = Pick<HanjintourScreenSession, 'collect' | 'visit' | 'stopped' | 'close'>
 
@@ -143,7 +144,8 @@ export async function sweepDueHanjintourProducts(prisma: Db, opts: { limit: numb
   }
   try {
     for (const p of rows) {
-      if (now().getTime() - startedMs >= budgetMs) {
+      // 02:00 창 공급사 시간 예산(lib/price-window-0200.ts PRICE_WINDOW_SUPPLIER_BUDGET_MS)도 같이 본다 — 창 밖이면 null
+      if (now().getTime() - startedMs >= budgetMs || priceWindowShouldStopSupplier('hanjintour') === 'time_budget') {
         result.budgetExhausted = true
         break
       }
