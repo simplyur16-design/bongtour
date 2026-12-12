@@ -59,7 +59,7 @@ describe('fix-all-1212 서버 작업', () => {
   it('쓰는 칸은 정해진 칸만', async () => {
     const { d, log } = deps()
     await runFixAll1212(d)
-    const allowed = new Set(['tripNights', 'tripDays', 'optionalToursStructured', 'hasOptionalTours', 'highlightPointsRaw', 'departureAirportLabel', 'localDepartureTag', 'country', 'countryKey', 'primaryDestination', 'registrationStatus', 'autoUnpublishedReason', 'cityKey'])
+    const allowed = new Set(['tripNights', 'tripDays', 'optionalToursStructured', 'hasOptionalTours', 'highlightPointsRaw', 'departureAirportLabel', 'localDepartureTag', 'country', 'countryKey', 'primaryDestination', 'registrationStatus', 'autoUnpublishedReason', 'cityKey', 'destination'])
     for (const l of log.filter((x) => x.startsWith('write:'))) for (const k of l.split(':')[2]!.split(',')) expect(allowed.has(k), k).toBe(true)
   })
   it('달러는 달러 쓰는 나라만', () => {

@@ -38,7 +38,7 @@ describe('등록 경로 나라 판정(공용 함수)', () => {
     const geo = buildRegisterParse2Geo({ originSource: 'ybtour', originCode: 'T1', title: '마카오+홍콩 4일', schedule: sched(['인천 - 마카오', '마카오 - 홍콩', '홍콩', '홍콩 - 인천']) })
     const plan = planParse2Geo(geo, MASTER)
     require_(geo)
-    expect(plan.product).toMatchObject({ countryKey: 'hong-kong', country: '홍콩', cityKey: 'hongkong' })
+    expect(plan.product).toMatchObject({ countryKey: 'hong-kong', country: '홍콩', cityKey: 'hongkong', destination: '홍콩' })
   })
   it('홍콩 2박·심천 1박이면 홍콩, 중국 본토 도시(심천)는 중국으로 센다', () => {
     const geo = buildRegisterParse2Geo({ originSource: 'hanatour', originCode: 'T2', title: '홍콩/선전 4일', schedule: sched(['인천 - 홍콩', '홍콩', '홍콩 - 심천', '심천 - 인천']) })

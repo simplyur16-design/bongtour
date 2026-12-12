@@ -392,6 +392,7 @@ export function planFixAll(p: FixAllProduct, raw: RawContent | null, itinCtx?: I
       plan.data.country = lab
       plan.data.countryKey = cm.best
       plan.data.primaryDestination = lab
+      plan.data.destination = lab
       plan.data.cityKey = cm.cityKey
       const gi = plan.fields.indexOf('countryGroupName')
       if (gi >= 0) plan.fields.splice(gi, 1)
@@ -407,6 +408,7 @@ export function planFixAll(p: FixAllProduct, raw: RawContent | null, itinCtx?: I
       plan.data.country = lab
       plan.data.countryKey = hm.best
       plan.data.primaryDestination = lab
+      plan.data.destination = lab
       plan.data.cityKey = hm.cityKey
       plan.fields.push('hkMacauCountry')
       ;(plan.evidence ??= {}).hkMacauCountry = 'before ' + JSON.stringify({ countryKey: p.countryKey ?? null, primaryDestination: p.primaryDestination ?? null, cityKey: p.cityKey ?? null }) + ' → ' + hm.best + ' · ' + hm.evidence

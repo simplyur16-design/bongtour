@@ -335,7 +335,8 @@ export function planParse2Geo(geo: Parse2Geo, master: Parse2GeoMaster): Parse2Ge
   const pRow = countryTags.find((t) => t.isPrimary) ?? countryTags[0]!
   const groupKey = pRow.groupKey
   // 나라 이름은 트리 나라 이름으로(터키 → 튀르키예, 사장님 12/12 15:55) — 7곳 공통
-  const destination = canonicalCountryName(hasValue(geo.destination) ? geo.destination.value : primaryLabel)
+  // 나라 판정으로 대표 나라가 바뀌면 목적지도 그 나라(옛 목적지 「마카오」가 홍콩 상품 카드 도시로 남지 않게)
+  const destination = canonicalCountryName(stay ? stay.countryLabel : hasValue(geo.destination) ? geo.destination.value : primaryLabel)
   const countryName = canonicalCountryName(master.countries.get(pRow.countryKey)!.koreanLabel)
   const product: Parse2GeoPlan['product'] = {
     countryKey: pRow.countryKey,
