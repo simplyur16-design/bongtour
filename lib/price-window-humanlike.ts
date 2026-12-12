@@ -5,7 +5,10 @@
  * - 공급사별 하루 상품 수·하루 요청 예산 상한 — 닿으면 남은 상품은 다음 날로 넘긴다(due 는 마지막 수집이 오래된 순).
  * - 첫 막힘(403·429·5xx·빈 응답·연결 실패·시간 초과) 즉시 그 공급사 멈춤. 멈춘 뒤 같은 sweep 이 다음 상품으로 넘어가거나
  *   브라우저(E2E) 폴백으로 공급사에 다시 가지 않는다.
- * - 창 안에서는 브라우저(E2E) 폴백을 쓰지 않는다(상품당 달력 월 순회 수십 화면이 가드 밖이었음). 못 읽은 상품은 건너뛰고 쓰기 0.
+ * - 창 안 브라우저·파이썬 수집(사장님 2026-12-12 11:19 「02:00에 브라우저 수집 막히는 것 고쳐」): 막지 않고 runPythonInPriceWindow 로 띄운다.
+ *   띄우기 전 사람 간격(8~20초)·공급사 멈춤 확인, 자식 안 공급사 요청은 scripts/calendar_e2e_common/price_window_run.py 가
+ *   동시 1·5초 이상(이 창 값 8~20초)·403/429 즉시 멈춤·재시도 0 으로 감싼다. 창 밖에서는 이 모듈이 아무 일도 하지 않고,
+ *   공급사 요청 관문(assertSupplierSpawnAllowed)이 02:00 문맥 밖 실행을 그대로 막는다.
  * - 창 안 재시도 1회(= 재시도 0).
  * 창 밖(관리자 수동·등록 등) 동작은 그대로다 — 이 모듈의 함수는 창 컨텍스트가 없으면 아무 일도 하지 않는다.
  */
@@ -42,8 +45,23 @@ type StopInfo = ConstructorParameters<typeof RecollectHardStopError>
 export type PriceWindowGuardView = {
   stoppedFor: (supplier: string) => { reason: StopInfo[0]; url: string; detail?: StopInfo[2]; info?: StopInfo[3] } | null
   callCountFor: (supplier: string) => number
+  /** network_error 로 멈춘 공급사만 푼다(403·429·5xx·빈 응답은 풀지 않음) */
+  resumeSupplier?: (supplier: string) => boolean
+  /** 가드 밖(파이썬 자식)에서 온 막힘 신호로 이 공급사를 멈춘다 */
+  stopSupplier?: (supplier: string, reason: StopInfo[0], url: string) => void
 }
-type Ctx = { guard: PriceWindowGuardView; browserBlocked: number }
+export type PriceWindowHumanlikeDeps = {
+  sleep?: (ms: number) => Promise<void>
+  random?: () => number
+  now?: () => Date
+}
+type Ctx = {
+  guard: PriceWindowGuardView
+  browserBlocked: number
+  sleep: (ms: number) => Promise<void>
+  random: () => number
+  now: () => Date
+}
 
 const als = new AsyncLocalStorage<Ctx>()
 
@@ -54,8 +72,17 @@ export class PriceWindowBrowserE2eBlockedError extends Error {
   }
 }
 
-export function runInPriceWindowHumanlike<T>(guard: PriceWindowGuardView, fn: () => Promise<T>): Promise<T> {
-  return als.run({ guard, browserBlocked: 0 }, fn)
+export function runInPriceWindowHumanlike<T>(guard: PriceWindowGuardView, fn: () => Promise<T>, deps: PriceWindowHumanlikeDeps = {}): Promise<T> {
+  return als.run(
+    {
+      guard,
+      browserBlocked: 0,
+      sleep: deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms))),
+      random: deps.random ?? Math.random,
+      now: deps.now ?? (() => new Date()),
+    },
+    fn,
+  )
 }
 
 export function isPriceWindowHumanlikeActive(): boolean {
@@ -93,7 +120,10 @@ export function assertPriceWindowCollectOk(supplier: string): void {
   }
 }
 
-/** 브라우저(python/Playwright) 실행 직전 호출 — 창 안이면 막고 표시한다 */
+/**
+ * (예전 동작, 수집 경로에서는 더 이상 부르지 않음) 브라우저 실행 직전 호출 — 창 안이면 막고 표시한다.
+ * 사장님 2026-12-12 11:19 이후 수집 경로는 runPythonInPriceWindow 를 쓴다.
+ */
 export function assertPriceWindowBrowserE2eAllowed(): void {
   const c = als.getStore()
   if (!c) return
@@ -122,4 +152,79 @@ export function humanlikeMonthsForProduct(allMonths: readonly string[], knownDep
   const out = new Set(knownInAll)
   if (next) out.add(next)
   return all.filter((m) => out.has(m))
+}
+
+/** 02:00 창 파이썬 자식 실행기(이 모듈이 argv 를 감싸 부른다) — scripts/calendar_e2e_common/price_window_run.py */
+export const PRICE_WINDOW_PYTHON_RUNNER_MODULE = 'scripts.calendar_e2e_common.price_window_run'
+/** 자식에게 '02:00 창 속도·멈춤 규칙을 켜라'고 알리는 표시(부모가 창 안에서만 넣는다. 배포 환경변수 아님) */
+export const PRICE_WINDOW_CHILD_PACING_ENV = 'BONGTOUR_PRICE_WINDOW_CHILD_PACING'
+export const PRICE_WINDOW_CHILD_GAP_MIN_ENV = 'BONGTOUR_PRICE_WINDOW_GAP_MIN_MS'
+export const PRICE_WINDOW_CHILD_GAP_MAX_ENV = 'BONGTOUR_PRICE_WINDOW_GAP_MAX_MS'
+/** 자식이 403·429·5xx·빈 응답으로 멈출 때 종료코드(supplier-request-gate SUPPLIER_CHILD_STOP_EXIT_CODE 와 같은 값) */
+export const PRICE_WINDOW_CHILD_STOP_EXIT = 97
+/** 자식이 연결 실패(시간 초과·연결 끊김)로 그 상품을 끝낼 때 종료코드 — 그 상품만 건너뜀 */
+export const PRICE_WINDOW_CHILD_NETWORK_EXIT = 98
+const CHILD_STOP_REASONS = ['http_403', 'http_429', 'http_5xx', 'empty_body'] as const
+
+function childStopReason(stderr: string): (typeof CHILD_STOP_REASONS)[number] {
+  const m = stderr.match(/\[price-window-child-stop\]\s+(http_403|http_429|http_5xx|empty_body)\b/)
+  return (m?.[1] as (typeof CHILD_STOP_REASONS)[number] | undefined) ?? 'http_403'
+}
+
+function childStopHost(stderr: string): string {
+  const m = stderr.match(/\[price-window-child-(?:stop|network)\]\s+\S+\s+([a-z0-9.-]+)/i)
+  return m?.[1] ?? 'python-child'
+}
+
+/**
+ * 공급사 수집 파이썬(브라우저·HTTP)을 띄운다. 창 밖이면 exec(argv, env) 그대로(관문은 호출 쪽 assertSupplierSpawnAllowed 가 지킨다).
+ * 창 안이면:
+ *  - 그 공급사가 이미 멈췄으면 띄우지 않고 막힘 오류(RecollectHardStopError)
+ *  - 띄우기 전 사람 간격 8~20초(이 창 요청 간격과 같음, 줄이는 옵션 없음) — 동시 1(호출이 await 로 한 줄)
+ *  - argv '-m <모듈> …' 을 '-m scripts.calendar_e2e_common.price_window_run <모듈> …' 로 감싸 자식 안 공급사 요청을
+ *    동시 1·5초 이상·403/429/5xx/빈 응답 즉시 종료(97)·연결 실패 즉시 종료(98)·재시도 0 으로 만든다
+ *  - 97 이면 가드에 그 공급사 멈춤을 남기고(이후 상품 시작 안 함), 98 이면 network_error 로 남겨 그 상품만 건너뛴다(페이서가 풂)
+ */
+export async function runPythonInPriceWindow<T, E extends Record<string, string | undefined>>(
+  supplier: string,
+  argv: readonly string[],
+  env: E,
+  exec: (argv: string[], env: E) => Promise<T>,
+): Promise<T> {
+  const c = als.getStore()
+  if (!c) return exec([...argv], env)
+  const stop = c.guard.stoppedFor(supplier)
+  if (stop) throw new RecollectHardStopError(stop.reason, stop.url, stop.detail, stop.info)
+  const i = argv.indexOf('-m')
+  const mod = i >= 0 ? argv[i + 1] : undefined
+  if (i < 0 || !mod) throw new Error('price_window_python_argv_unsupported')
+  const g = HUMANLIKE_REQUEST_GAP_MS
+  await c.sleep(g.minMs + Math.floor(c.random() * (g.maxMs - g.minMs + 1)))
+  const wrapped = [...argv.slice(0, i), '-m', PRICE_WINDOW_PYTHON_RUNNER_MODULE, mod, ...argv.slice(i + 2)]
+  const childEnv = {
+    ...env,
+    [PRICE_WINDOW_CHILD_PACING_ENV]: '1',
+    [PRICE_WINDOW_CHILD_GAP_MIN_ENV]: String(g.minMs),
+    [PRICE_WINDOW_CHILD_GAP_MAX_ENV]: String(g.maxMs),
+  } as E
+  try {
+    return await exec(wrapped, childEnv)
+  } catch (e) {
+    const err = e as { code?: unknown; stderr?: unknown }
+    const stderr = err.stderr == null ? '' : String(err.stderr)
+    if (err.code === PRICE_WINDOW_CHILD_STOP_EXIT) {
+      const reason = childStopReason(stderr)
+      const url = `https://${childStopHost(stderr)}/`
+      console.warn('[price-window-humanlike] python-child-stop', { supplier, reason, host: childStopHost(stderr) })
+      c.guard.stopSupplier?.(supplier, reason, url)
+      throw new RecollectHardStopError(reason, url)
+    }
+    if (err.code === PRICE_WINDOW_CHILD_NETWORK_EXIT) {
+      const url = `https://${childStopHost(stderr)}/`
+      console.warn('[price-window-humanlike] python-child-network-error', { supplier, host: childStopHost(stderr) })
+      c.guard.stopSupplier?.(supplier, 'network_error', url)
+      throw new RecollectHardStopError('network_error', url, { name: 'PythonChildNetworkError', stage: 'unknown' })
+    }
+    throw e
+  }
 }

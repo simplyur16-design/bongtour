@@ -18,7 +18,9 @@
  *  - 창이 도는 동안 다른 정기 작업(판매정책 5분·야간 신규수집·힐·한진 10:30)은 active-1206 표시로 건너뛰고,
  *    이미 돌던 작업의 공급사 요청은 창이 끝날 때까지 붙잡아 같은 공급사에 동시에 두 요청이 나가지 않는다.
  *
- * 한계(코드 확인): E2E 브라우저 폴백(python/Playwright)은 fetch 가 아니라 가드 밖이다. 같은 sweep 안에서 한 상품씩 순서대로만 돈다.
+ * 브라우저·파이썬 수집(12/12 11:19 사장님 「02:00에 브라우저 수집 막히는 것 고쳐」): 창 안에서 막지 않고
+ *  lib/price-window-humanlike.ts runPythonInPriceWindow 로 띄운다(띄우기 전 8~20초·공급사 멈춤 확인, 자식 안 요청은
+ *  scripts/calendar_e2e_common/price_window_run.py 가 동시 1·5초 이상·403/429 즉시 멈춤·재시도 0). 같은 sweep 안에서 한 상품씩 순서대로만 돈다.
  */
 import type { PrismaClient } from '@prisma/client'
 import {
@@ -282,6 +284,7 @@ export async function runPriceWindow(
             console.log('[price-window-0200]', p.supplier, 'resumed', stop ? `stopped:${stop.reason}` : error ? 'error' : 'done')
           }
         }),
+        { ...(deps.sleep ? { sleep: deps.sleep } : {}), ...(deps.random ? { random: deps.random } : {}), now },
         ),
       )
     } finally {

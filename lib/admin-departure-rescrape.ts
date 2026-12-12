@@ -46,7 +46,7 @@ import {
   collectNaeiltourProgramProcessDeparturesForUrl,
 } from '@/lib/naeiltour-departures'
 import { parseNaeiltourGoodCdFromUrl, NAEILTOUR_BASE } from '@/lib/naeiltour-http'
-import { assertPriceWindowBrowserE2eAllowed } from '@/lib/price-window-humanlike'
+import { runPythonInPriceWindow } from '@/lib/price-window-humanlike'
 import { addDaysUtcYmd, kstTodayYmd, RULE_A_WINDOW_DAYS } from '@/lib/product-sales-policy'
 
 const execFileAsync = promisify(execFile)
@@ -341,17 +341,18 @@ export async function scrapeLiveCalendar(
   let stdout = ''
   let stderr = ''
   try {
-    // 02시 가격 창 안에서는 브라우저(E2E) 폴백을 쓰지 않는다(가드 밖 다중 화면 요청 방지)
-    assertPriceWindowBrowserE2eAllowed()
+    // 02시 가격 창 안: 브라우저·파이썬 수집을 막지 않고 runPythonInPriceWindow 로 띄운다(간격·403/429 즉시 멈춤·재시도 0, 사장님 2026-12-12 11:19)
     // 공급사 요청 파이썬은 02:00 정기 창 안에서만 띄운다(lib/supplier-request-gate.ts, 사장님 2026-12-12)
     assertSupplierSpawnAllowed('python:ybtour-calendar-scraper')
-    const r = await execFileAsync(py, argv, {
-      cwd,
-      // ybtour / 참좋은 Playwright 달력 E2E는 상품·월 루프에 따라 2~3분 이상 걸릴 수 있음.
-      timeout: site === 'ybtour' || site === 'verygoodtour' ? 300_000 : 120_000,
-      maxBuffer: 8 * 1024 * 1024,
-      env: envForChild as NodeJS.ProcessEnv,
-    })
+    const r = await runPythonInPriceWindow(site, argv, envForChild as NodeJS.ProcessEnv, (runArgv, runEnv) =>
+      execFileAsync(py, runArgv, {
+        cwd,
+        // ybtour / 참좋은 Playwright 달력 E2E는 상품·월 루프에 따라 2~3분 이상 걸릴 수 있음.
+        timeout: site === 'ybtour' || site === 'verygoodtour' ? 300_000 : 120_000,
+        maxBuffer: 8 * 1024 * 1024,
+        env: runEnv,
+      }),
+    )
     stdout = execFileIoToUtf8(r.stdout)
     stderr = execFileIoToUtf8(r.stderr)
     if (site === 'ybtour') {
