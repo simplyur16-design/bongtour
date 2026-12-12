@@ -84,7 +84,7 @@ vi.mock('@/lib/prisma', () => ({
 import { collectMegaMenuHrefs } from '@/lib/mega-menu-live-menu'
 import { TOP_NAV_MEGA_REGIONS } from '@/lib/top-nav-resolve'
 import { resolveBrowseCityKeysForFilter, resolveBrowseCountryParamToCountryKeySlugs } from '@/lib/browse-country-url-resolve'
-import { computeMegaMenuLiveCounts, countPublicProductsForMegaMenuHref, megaMenuRowMatchesGeoWhere } from '@/lib/mega-menu-live-counts'
+import { computeMegaMenuLiveCounts, countPublicProductsForMegaMenuHref } from '@/lib/mega-menu-live-counts'
 
 const NOW = new Date('2026-12-12T03:00:00Z')
 const FUTURE = new Date('2027-02-01T00:00:00Z')
@@ -147,14 +147,16 @@ describe('mega-menu-live-counts single query 1212', () => {
     vi.useFakeTimers({ now: NOW, toFake: ['Date'] })
     try {
       const old: Record<string, number> = {}
-      const tOld = performance.now()
       for (const h of fx.hrefs) old[h] = await countPublicProductsForMegaMenuHref(h)
-      const oldMs = performance.now() - tOld
       const oldCalls = { ...db.calls }
       db.calls = { count: 0, findMany: 0, cardCountry: 0, cardCity: 0 }
-      const t0 = performance.now()
+      // CPU 시간(사용자+시스템) — 가짜 DB 의 findMany 1번·geo 해석 포함, 같은 방식으로 전/후 비교
+      await computeMegaMenuLiveCounts({ now: NOW }) // 워밍(모듈·JIT)
+      db.calls = { count: 0, findMany: 0, cardCountry: 0, cardCity: 0 }
+      const cpu0 = process.cpuUsage()
       const now = await computeMegaMenuLiveCounts({ now: NOW })
-      const ms = performance.now() - t0
+      const cpu = process.cpuUsage(cpu0)
+      const cpuMs = (cpu.user + cpu.system) / 1000
       const newCalls = { ...db.calls }
       expect(now.failed).toBe(0)
       expect(now.counts).toEqual(old)
@@ -165,16 +167,40 @@ describe('mega-menu-live-counts single query 1212', () => {
       expect(newCalls.count).toBe(0)
       expect(newCalls.findMany).toBe(1)
       expect(newCalls.cardCountry + newCalls.cardCity).toBeLessThanOrEqual(oldCalls.cardCountry + oldCalls.cardCity)
-      console.log('[mega-menu-count-queries]', JSON.stringify({ links: fx.hrefs.length, old: oldCalls, new: newCalls, products: fx.products.length, oldMs: Math.round(oldMs), newMs: Math.round(ms) }))
+      console.log('[mega-menu-count-queries]', JSON.stringify({ links: fx.hrefs.length, old: oldCalls, new: newCalls, products: fx.products.length, cpuMs: Math.round(cpuMs) }))
     } finally {
       vi.useRealTimers()
     }
   })
 
-  it('모르는 where 모양이면 null(그 링크는 DB count 로 넘김)', () => {
-    const row = { id: 'a', localDepartureTag: [], sportsThemeTag: [], countryTags: [], cityTags: [] }
-    expect(megaMenuRowMatchesGeoWhere(row, { title: { contains: 'x' } })).toBeNull()
-    expect(megaMenuRowMatchesGeoWhere(row, [{ localDepartureTag: { isEmpty: true } }])).toBe(true)
-    expect(megaMenuRowMatchesGeoWhere(row, { countryTags: { some: { countryKey: { in: ['japan'] } } } })).toBe(false)
+  it('링크마다 수가 예전 링크별 DB count 와 하나도 다르지 않다(0 포함 전 링크 비교)', async () => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] })
+    try {
+      const now = await computeMegaMenuLiveCounts({ now: NOW })
+      const diffs: string[] = []
+      for (const h of fx.hrefs) {
+        const old = await countPublicProductsForMegaMenuHref(h)
+        if (now.counts[h] !== old) diffs.push(`${h}: new=${now.counts[h]} old=${old}`)
+      }
+      expect(diffs).toEqual([])
+      expect(Object.keys(now.counts)).toHaveLength(265)
+      expect(fx.products).toHaveLength(1855)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('색인 조회: 모르는 where 모양이면 null(그 링크는 DB count 로 넘김)', async () => {
+    const { buildMegaMenuCountIndex, megaMenuIndexMatch } = await import('@/lib/mega-menu-live-counts')
+    const idx = buildMegaMenuCountIndex([
+      { id: 'a', localDepartureTag: [], sportsThemeTag: [], countryTags: [{ countryKey: 'japan', nodeKey: 'osaka' }], cityTags: [] },
+      { id: 'b', localDepartureTag: ['busan'], sportsThemeTag: ['golf'], countryTags: [{ countryKey: 'italy', nodeKey: null }], cityTags: [{ cityKey: 'rome' }] },
+    ])
+    expect(megaMenuIndexMatch(idx, { title: { contains: 'x' } })).toBeNull()
+    expect(megaMenuIndexMatch(idx, { countryTags: { some: {} } })).toBeNull()
+    expect([...megaMenuIndexMatch(idx, [{ localDepartureTag: { isEmpty: true } }])!]).toEqual(['a'])
+    expect([...megaMenuIndexMatch(idx, { countryTags: { some: { countryKey: { in: ['japan'] }, nodeKey: { in: ['osaka'] } } } })!]).toEqual(['a'])
+    expect([...megaMenuIndexMatch(idx, { NOT: { countryTags: { some: { countryKey: { in: ['japan'] } } } } })!]).toEqual(['b'])
+    expect([...megaMenuIndexMatch(idx, { OR: [{ cityTags: { some: { cityKey: { in: ['rome'] } } } }, { sportsThemeTag: { isEmpty: false } }] })!]).toEqual(['b'])
   })
 })

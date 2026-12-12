@@ -6,6 +6,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { withRunScopedMemo } from '@/lib/run-scoped-memo'
 import {
   resolveBrowseCityKeysForFilter,
   resolveBrowseCountryParamToCountryKeySlugs,
@@ -39,7 +40,8 @@ const BROWSE_NONE_CITY_KEY = '__browse_none_city__'
 const geoLookupMemo = new AsyncLocalStorage<Map<string, Promise<string[]>>>()
 
 export function withBrowseGeoLookupMemo<T>(fn: () => Promise<T>): Promise<T> {
-  return geoLookupMemo.run(new Map(), fn)
+  // 메뉴 열(menuGroup) 해석 같은 순수 계산도 같은 회차 안에서 한 번만(lib/run-scoped-memo.ts)
+  return geoLookupMemo.run(new Map(), () => withRunScopedMemo(fn))
 }
 
 function memoGeoLookup(key: string, load: () => Promise<string[]>): Promise<string[]> {

@@ -103,116 +103,206 @@ export function megaMenuBaseWhere(typeParam: string | null, now: Date = new Date
   }
 }
 
-type StrFilter = { in?: unknown; equals?: unknown }
+type Ids = ReadonlySet<string>
 
-function strFieldMatches(value: string | null | undefined, cond: unknown): boolean | null {
-  if (typeof cond === 'string') return value === cond
+/**
+ * 한 번 훑어 만든 색인 — 태그·나라·도시 → 상품 id 집합. 링크마다 상품 전체를 다시 훑지 않고 집합 조회·교집합으로 센다.
+ * 2026-12-12: 링크 × 상품 판정(O(상품×링크)) → 색인 1회 O(상품) + 링크별 조회.
+ */
+export type MegaMenuCountIndex = {
+  all: Ids
+  byCountry: Map<string, Set<string>>
+  byNode: Map<string, Set<string>>
+  byCountryNode: Map<string, Set<string>>
+  byCity: Map<string, Set<string>>
+  localDep: Map<string, Set<string>>
+  localDepEmpty: Set<string>
+  sports: Map<string, Set<string>>
+  sportsEmpty: Set<string>
+}
+
+const EMPTY: Ids = new Set<string>()
+const cnKey = (c: string, n: string) => `${c}\u0001${n}`
+
+function addTo(m: Map<string, Set<string>>, k: string | null | undefined, id: string) {
+  if (k == null) return
+  let s = m.get(k)
+  if (!s) {
+    s = new Set()
+    m.set(k, s)
+  }
+  s.add(id)
+}
+
+export function buildMegaMenuCountIndex(rows: readonly MegaMenuCountRow[]): MegaMenuCountIndex {
+  const idx: MegaMenuCountIndex = {
+    all: new Set(rows.map((r) => r.id)),
+    byCountry: new Map(),
+    byNode: new Map(),
+    byCountryNode: new Map(),
+    byCity: new Map(),
+    localDep: new Map(),
+    localDepEmpty: new Set(),
+    sports: new Map(),
+    sportsEmpty: new Set(),
+  }
+  for (const r of rows) {
+    for (const t of r.countryTags) {
+      addTo(idx.byCountry, t.countryKey, r.id)
+      addTo(idx.byNode, t.nodeKey, r.id)
+      if (t.countryKey != null && t.nodeKey != null) addTo(idx.byCountryNode, cnKey(t.countryKey, t.nodeKey), r.id)
+    }
+    for (const t of r.cityTags) addTo(idx.byCity, t.cityKey, r.id)
+    const ld = r.localDepartureTag ?? []
+    if (ld.length === 0) idx.localDepEmpty.add(r.id)
+    for (const t of ld) addTo(idx.localDep, t, r.id)
+    const st = r.sportsThemeTag ?? []
+    if (st.length === 0) idx.sportsEmpty.add(r.id)
+    for (const t of st) addTo(idx.sports, t, r.id)
+  }
+  return idx
+}
+
+function intersectAll(sets: Ids[]): Ids {
+  if (sets.length === 0) return EMPTY
+  if (sets.length === 1) return sets[0]!
+  const sorted = [...sets].sort((a, b) => a.size - b.size)
+  const [small, ...rest] = sorted
+  const out = new Set<string>()
+  for (const id of small!) if (rest.every((s) => s.has(id))) out.add(id)
+  return out
+}
+
+function unionAll(sets: Ids[]): Ids {
+  if (sets.length === 0) return EMPTY
+  if (sets.length === 1) return sets[0]!
+  const out = new Set<string>()
+  for (const s of sets) for (const id of s) out.add(id)
+  return out
+}
+
+function minus(all: Ids, drop: Ids): Ids {
+  if (drop.size === 0) return all
+  const out = new Set<string>()
+  for (const id of all) if (!drop.has(id)) out.add(id)
+  return out
+}
+
+/** 문자열 칸 조건 → 허용 값 목록. 모르는 모양이면 null */
+function strValues(cond: unknown): string[] | null {
+  if (typeof cond === 'string') return [cond]
   if (!cond || typeof cond !== 'object' || Array.isArray(cond)) return null
-  const c = cond as StrFilter
+  const c = cond as { in?: unknown; equals?: unknown }
+  let vals: string[] | null = null
   for (const k of Object.keys(c)) if (k !== 'in' && k !== 'equals') return null
   if (c.in !== undefined) {
-    if (!Array.isArray(c.in)) return null
-    if (value == null || !(c.in as unknown[]).includes(value)) return false
+    if (!Array.isArray(c.in) || !c.in.every((v) => typeof v === 'string')) return null
+    vals = c.in as string[]
   }
   if (c.equals !== undefined) {
     if (typeof c.equals !== 'string') return null
-    if (value !== c.equals) return false
+    vals = vals ? vals.filter((v) => v === c.equals) : [c.equals]
   }
-  return true
+  return vals
 }
 
-function tagRowMatches(tag: Record<string, string | null>, cond: unknown, allowed: readonly string[]): boolean | null {
-  if (!cond || typeof cond !== 'object' || Array.isArray(cond)) return null
-  for (const [k, v] of Object.entries(cond as Record<string, unknown>)) {
-    if (!allowed.includes(k)) return null
-    const m = strFieldMatches(tag[k], v)
-    if (m == null) return null
-    if (!m) return false
-  }
-  return true
-}
-
-function relationSomeMatches(
-  tags: ReadonlyArray<Record<string, string | null>>,
-  cond: unknown,
-  allowed: readonly string[],
-): boolean | null {
+function relationSome(cond: unknown): Record<string, unknown> | null {
   if (!cond || typeof cond !== 'object' || Array.isArray(cond)) return null
   const keys = Object.keys(cond as object)
   if (keys.length !== 1 || keys[0] !== 'some') return null
   const inner = (cond as { some: unknown }).some
-  let any = false
-  for (const t of tags) {
-    const m = tagRowMatches(t, inner, allowed)
-    if (m == null) return null
-    if (m) any = true
-  }
-  // 빈 태그 목록이어도 inner 가 지원 형태인지 확인
-  if (tags.length === 0 && tagRowMatches({}, inner, allowed) == null) return null
-  return any
+  if (!inner || typeof inner !== 'object' || Array.isArray(inner)) return null
+  return inner as Record<string, unknown>
 }
 
-function scalarListMatches(list: readonly string[] | null, cond: unknown): boolean | null {
+function countryTagsSet(idx: MegaMenuCountIndex, cond: unknown): Ids | null {
+  const inner = relationSome(cond)
+  if (!inner) return null
+  for (const k of Object.keys(inner)) if (k !== 'countryKey' && k !== 'nodeKey') return null
+  const countries = inner.countryKey !== undefined ? strValues(inner.countryKey) : undefined
+  const nodes = inner.nodeKey !== undefined ? strValues(inner.nodeKey) : undefined
+  if (countries === null || nodes === null) return null
+  if (countries && nodes) {
+    const sets: Ids[] = []
+    for (const c of new Set(countries)) for (const n of new Set(nodes)) sets.push(idx.byCountryNode.get(cnKey(c, n)) ?? EMPTY)
+    return unionAll(sets)
+  }
+  if (countries) return unionAll([...new Set(countries)].map((c) => idx.byCountry.get(c) ?? EMPTY))
+  if (nodes) return unionAll([...new Set(nodes)].map((n) => idx.byNode.get(n) ?? EMPTY))
+  return null
+}
+
+function cityTagsSet(idx: MegaMenuCountIndex, cond: unknown): Ids | null {
+  const inner = relationSome(cond)
+  if (!inner) return null
+  const keys = Object.keys(inner)
+  if (keys.length !== 1 || keys[0] !== 'cityKey') return null
+  const cities = strValues(inner.cityKey)
+  if (!cities) return null
+  return unionAll([...new Set(cities)].map((c) => idx.byCity.get(c) ?? EMPTY))
+}
+
+function scalarListSet(idx: MegaMenuCountIndex, by: Map<string, Set<string>>, empty: Ids, cond: unknown): Ids | null {
   if (!cond || typeof cond !== 'object' || Array.isArray(cond)) return null
-  const arr = list ?? []
+  const parts: Ids[] = []
   for (const [k, v] of Object.entries(cond as Record<string, unknown>)) {
     if (k === 'has') {
       if (typeof v !== 'string') return null
-      if (!arr.includes(v)) return false
+      parts.push(by.get(v) ?? EMPTY)
     } else if (k === 'isEmpty') {
       if (typeof v !== 'boolean') return null
-      if ((arr.length === 0) !== v) return false
+      parts.push(v ? empty : minus(idx.all, empty))
     } else return null
   }
-  return true
+  return parts.length ? intersectAll(parts) : idx.all
 }
 
 /**
- * 메가메뉴 geo where(megaMenuHrefGeoWhere 가 만드는 모양)를 메모리 행 1개에 적용.
+ * 메가메뉴 geo where(megaMenuHrefGeoWhere 가 만드는 모양) → 맞는 상품 id 집합(색인 조회·교집합만).
  * 모르는 모양이면 null — 호출부는 그 링크만 예전 방식(DB count)으로 센다(수 틀릴 위험 없음).
  */
-export function megaMenuRowMatchesGeoWhere(row: MegaMenuCountRow, where: unknown): boolean | null {
+export function megaMenuIndexMatch(idx: MegaMenuCountIndex, where: unknown): Ids | null {
   if (Array.isArray(where)) {
-    let all = true
+    const sets: Ids[] = []
     for (const w of where) {
-      const m = megaMenuRowMatchesGeoWhere(row, w)
-      if (m == null) return null
-      if (!m) all = false
+      const s = megaMenuIndexMatch(idx, w)
+      if (s == null) return null
+      sets.push(s)
     }
-    return all
+    return sets.length ? intersectAll(sets) : idx.all
   }
   if (!where || typeof where !== 'object') return null
-  let ok = true
+  const parts: Ids[] = []
   for (const [k, v] of Object.entries(where as Record<string, unknown>)) {
-    let m: boolean | null
-    if (k === 'AND') m = megaMenuRowMatchesGeoWhere(row, Array.isArray(v) ? v : [v])
+    let s: Ids | null
+    if (k === 'AND') s = megaMenuIndexMatch(idx, Array.isArray(v) ? v : [v])
     else if (k === 'OR') {
       if (!Array.isArray(v)) return null
-      let any = false
+      const sets: Ids[] = []
       for (const w of v) {
-        const x = megaMenuRowMatchesGeoWhere(row, w)
+        const x = megaMenuIndexMatch(idx, w)
         if (x == null) return null
-        if (x) any = true
+        sets.push(x)
       }
-      m = any
+      s = unionAll(sets)
     } else if (k === 'NOT') {
       const list = Array.isArray(v) ? v : [v]
-      let anyHit = false
+      const sets: Ids[] = []
       for (const w of list) {
-        const x = megaMenuRowMatchesGeoWhere(row, w)
+        const x = megaMenuIndexMatch(idx, w)
         if (x == null) return null
-        if (x) anyHit = true
+        sets.push(x)
       }
-      m = !anyHit
-    } else if (k === 'countryTags') m = relationSomeMatches(row.countryTags, v, ['countryKey', 'nodeKey'])
-    else if (k === 'cityTags') m = relationSomeMatches(row.cityTags, v, ['cityKey'])
-    else if (k === 'localDepartureTag') m = scalarListMatches(row.localDepartureTag, v)
-    else if (k === 'sportsThemeTag') m = scalarListMatches(row.sportsThemeTag, v)
+      s = minus(idx.all, unionAll(sets))
+    } else if (k === 'countryTags') s = countryTagsSet(idx, v)
+    else if (k === 'cityTags') s = cityTagsSet(idx, v)
+    else if (k === 'localDepartureTag') s = scalarListSet(idx, idx.localDep, idx.localDepEmpty, v)
+    else if (k === 'sportsThemeTag') s = scalarListSet(idx, idx.sports, idx.sportsEmpty, v)
     else return null
-    if (m == null) return null
-    if (!m) ok = false
+    if (s == null) return null
+    parts.push(s)
   }
-  return ok
+  return parts.length ? intersectAll(parts) : idx.all
 }
 
 type CountDb = {
@@ -232,7 +322,7 @@ export type ComputeMegaMenuLiveCountsDeps = {
 
 /**
  * 메뉴 전체 링크 수 계산.
- * - 링크 유형(type)별 findMany 1번(보통 1번)으로 공개 해외 상품 태그를 읽고, 링크별 geo 조건은 메모리에서 센다.
+ * - 링크 유형(type)별 findMany 1번(보통 1번)으로 공개 해외 상품 태그를 읽어 색인(태그·나라·도시 → id 집합)을 한 번 만들고, 링크별 geo 조건은 색인 조회·교집합으로 센다.
  * - geo 조건 해석(메가메뉴 카드 국가·도시 조회)은 한 회차 안에서 같은 키를 다시 묻지 않는다(withBrowseGeoLookupMemo).
  * - 메모리 판정이 모르는 모양이면 그 링크만 예전처럼 DB count. 링크 하나 실패는 건너뜀(수 모름=보이게 둠).
  */
@@ -243,15 +333,16 @@ export async function computeMegaMenuLiveCounts(deps: ComputeMegaMenuLiveCountsD
   const counts: MegaMenuLiveCounts = {}
   let failed = 0
   await withBrowseGeoLookupMemo(async () => {
-    const rowsByType = new Map<string, Promise<MegaMenuCountRow[]>>()
-    const rowsFor = (typeParam: string | null) => {
+    // 링크 유형별 findMany 1번 → 색인 1번(상품 한 번 훑기)
+    const indexByType = new Map<string, Promise<MegaMenuCountIndex>>()
+    const indexFor = (typeParam: string | null) => {
       const key = typeParam ?? '\u0000'
-      let p = rowsByType.get(key)
+      let p = indexByType.get(key)
       if (!p) {
         p = db.product
           .findMany({ where: megaMenuBaseWhere(typeParam, now), select: MEGA_MENU_COUNT_ROW_SELECT })
-          .then((rows) => rows as MegaMenuCountRow[])
-        rowsByType.set(key, p)
+          .then((rows) => buildMegaMenuCountIndex(rows as MegaMenuCountRow[]))
+        indexByType.set(key, p)
       }
       return p
     }
@@ -259,18 +350,10 @@ export async function computeMegaMenuLiveCounts(deps: ComputeMegaMenuLiveCountsD
       try {
         const typeParam = new URL(h, 'https://bongtour.com').searchParams.get('type')
         const geo = await megaMenuHrefGeoWhere(h)
-        const rows = await rowsFor(typeParam)
-        let n = 0
-        let unsupported = false
-        for (const row of rows) {
-          const m = megaMenuRowMatchesGeoWhere(row, geo)
-          if (m == null) {
-            unsupported = true
-            break
-          }
-          if (m) n++
-        }
-        if (unsupported) {
+        const idx = await indexFor(typeParam)
+        const matched = megaMenuIndexMatch(idx, geo)
+        let n = matched?.size ?? 0
+        if (matched == null) {
           const base = megaMenuBaseWhere(typeParam, now)
           n = await db.product.count({
             where: { registrationStatus: 'registered', AND: [...geo, ...((base.AND as Prisma.ProductWhereInput[]) ?? [])] },

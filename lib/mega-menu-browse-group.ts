@@ -5,6 +5,7 @@
  */
 import { resolveBrowseCityKeysForFilter, resolveBrowseCountryParamToCountryKeySlugs } from '@/lib/browse-country-url-resolve'
 import { countrySlugFromLabel, citySlugFromTermsAndLabel } from '@/lib/location-url-slugs'
+import { runScopedMemoArray } from '@/lib/run-scoped-memo'
 import {
   MEGA_MENU_TAB_DEFINITIONS,
   type MegaMenuCountryGroupDef,
@@ -39,6 +40,12 @@ export function appendMenuGroupParam(params: URLSearchParams, groupCountryLabel:
 
 /** 그룹 내 도시 leaf → 마스터 cityKey (LC-only 그룹은 빈 배열) */
 export function resolveMegaMenuGroupCityKeys(regionId: string, menuGroupSlug: string): string[] {
+  return runScopedMemoArray('groupCity|' + regionId + '|' + menuGroupSlug, () =>
+    resolveMegaMenuGroupCityKeysUncached(regionId, menuGroupSlug),
+  )
+}
+
+function resolveMegaMenuGroupCityKeysUncached(regionId: string, menuGroupSlug: string): string[] {
   const g = findMegaMenuGroup(regionId, menuGroupSlug)
   if (!g) return []
   const keys = new Set<string>()
@@ -91,6 +98,12 @@ function countryKeysFromMegaMenuGroupLeaves(g: MegaMenuCountryGroupDef): string[
 
 /** 도시 leaf가 없는 그룹(알래스카·홍콩 LC-only 등) — countryKey 슬러그 */
 export function resolveMegaMenuGroupCountryKeySlugs(regionId: string, menuGroupSlug: string): string[] {
+  return runScopedMemoArray('groupCountry|' + regionId + '|' + menuGroupSlug, () =>
+    resolveMegaMenuGroupCountryKeySlugsUncached(regionId, menuGroupSlug),
+  )
+}
+
+function resolveMegaMenuGroupCountryKeySlugsUncached(regionId: string, menuGroupSlug: string): string[] {
   const g = findMegaMenuGroup(regionId, menuGroupSlug)
   if (!g) return []
 
