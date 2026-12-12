@@ -34,6 +34,9 @@ describe('지역 지도', () => {
       }
     }
   })
+  it('홍콩·마카오는 중국 본토 지역에 넣지 않는다(사장님 12/12 18:45)', () => {
+    for (const c of ['마카오', '홍콩']) expect(regionNameOfCity(OVERSEAS_LIST_REGION_MAP, '중국', c)).toBe(REGION_OTHER)
+  })
   it('지도에 없는 나라는 지역이 없고, 지도에 없는 새 도시는 그 밖의 지역', () => {
     expect(regionNameOfCity(OVERSEAS_LIST_REGION_MAP, '필리핀', '세부')).toBeNull()
     expect(regionNameOfCity(OVERSEAS_LIST_REGION_MAP, '일본', '없는도시')).toBe(REGION_OTHER)
