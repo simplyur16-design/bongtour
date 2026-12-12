@@ -24,6 +24,8 @@ export function isNonCityCardLabel(label: string | null | undefined): boolean {
   const s = String(label ?? '').trim()
   if (!s || s === '도시 미정') return true
   if (/[/·]/.test(s)) return true
+  // 묶음 이름(「코카서스 3국」「발칸 일주」「북유럽」 같은 권역)
+  if (/\d+\s*(국|개국)$|일주$|^(북|동|서|남|중)(유럽|남미)$|^중남미$|^아프리카$/.test(s)) return true
   if (COUNTRY_LABELS.has(s)) return !CITY_STATE_LABELS.has(s)
   return false
 }
