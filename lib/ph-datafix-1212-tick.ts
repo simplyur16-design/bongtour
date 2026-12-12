@@ -37,7 +37,7 @@ export async function tickPhDatafix1212(prisma: PrismaClient): Promise<DatafixTi
     })
   }
   const productIds = [...new Set([...k.airport.map((a) => a.id), ...k.schedule.map((s) => s.id)])]
-  const dayOps = [...k.itineraryCity, ...k.itinerarySummary]
+  const dayOps = [...k.itineraryCity, ...k.itinerarySummary, ...k.itineraryText]
   const dayProductIds = [...new Set(dayOps.map((c) => c.productId))]
   const dayNums = [...new Set(dayOps.map((c) => c.day))]
   try {
@@ -53,7 +53,7 @@ export async function tickPhDatafix1212(prisma: PrismaClient): Promise<DatafixTi
         })
         const days = await prisma.itineraryDay.findMany({
           where: { productId: { in: dayProductIds }, day: { in: dayNums } },
-          select: { productId: true, day: true, city: true, summaryTextRaw: true },
+          select: { productId: true, day: true, city: true, summaryTextRaw: true, rawBlock: true, heroImageBundle: true },
         })
         return {
           products: ps.map((p) => ({
@@ -98,8 +98,15 @@ export async function tickPhDatafix1212(prisma: PrismaClient): Promise<DatafixTi
                 data: { city: w.to },
               })
               itineraryDay += r.count
+            } else if (w.kind === 'itineraryText') {
+              // rawBlock·heroImageBundle — 지금 값이 확인한 옛 값과 정확히 같을 때만, 공지 글자만 뺀 값으로
+              const r =
+                w.field === 'rawBlock'
+                  ? await tx.itineraryDay.updateMany({ where: { productId: w.productId, day: w.day, rawBlock: w.from }, data: { rawBlock: w.to } })
+                  : await tx.itineraryDay.updateMany({ where: { productId: w.productId, day: w.day, heroImageBundle: w.from }, data: { heroImageBundle: w.to } })
+              itineraryDay += r.count
             } else {
-              // 1일차 설명(summaryTextRaw) — 지금 값이 정해 둔 옛 값과 정확히 같을 때만. rawBlock(원문)은 쓰지 않는다
+              // 1일차 설명(summaryTextRaw) — 지금 값이 정해 둔 옛 값과 정확히 같을 때만
               const r = await tx.itineraryDay.updateMany({
                 where: { productId: w.productId, day: w.day, summaryTextRaw: w.from },
                 data: { summaryTextRaw: w.to },

@@ -2,10 +2,13 @@
  * 필리핀 상품 저장값 고치기(사장님 2026-12-12 07:55).
  * 일정 글자는 2026-12-12 DB SELECT(읽기만)로 읽은 실제 저장값이다(옛 값 = 정해 둔 from).
  */
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
+import LT0102_FIXTURE from '@/lib/__fixtures__/ph-datafix-1212-lt0102.json'
 import { registerScheduleKeywordMatchesOwnDayRoute } from '@/lib/register-pre-photo-verify'
 import {
   applyDayOps,
+  applyTextOp,
   checkDatafix,
   planDatafixWrites,
   runDatafix,
@@ -43,6 +46,9 @@ function startRows(): { products: DatafixProductRow[]; days: DatafixItineraryRow
     day: c.day,
     city: c.from,
     summaryTextRaw: K.itinerarySummary.find((m) => m.productId === c.productId && m.day === c.day)?.from ?? '다른 일차 설명',
+    // 2026-12-12 SELECT(읽기만)로 받은 실제 저장값
+    rawBlock: c.productId === LT0102 ? (LT0102_FIXTURE.rawBlock as Record<string, string>)[String(c.day)] ?? null : null,
+    heroImageBundle: c.productId === LT0102 ? (LT0102_FIXTURE.heroImageBundle as Record<string, string>)[String(c.day)] ?? null : null,
   }))
   return { products, days }
 }
@@ -77,6 +83,9 @@ function fakeDeps(start = startRows(), opts: { failBackup?: boolean; countDelta?
           } else if (w.kind === 'itineraryCity') {
             const d = next.days.find((x) => x.productId === w.productId && x.day === w.day && x.city === w.from)
             if (d) (d.city = w.to), itineraryDay++
+          } else if (w.kind === 'itineraryText') {
+            const d = next.days.find((x) => x.productId === w.productId && x.day === w.day && x[w.field] === w.from)
+            if (d) (d[w.field] = w.to), itineraryDay++
           } else {
             const d = next.days.find((x) => x.productId === w.productId && x.day === w.day && x.summaryTextRaw === w.from)
             if (d) (d.summaryTextRaw = w.to), itineraryDay++
@@ -92,9 +101,9 @@ function fakeDeps(start = startRows(), opts: { failBackup?: boolean; countDelta?
 }
 
 describe('필리핀 상품 저장값 고치기', () => {
-  it('계획 행 수: Product 12(공항 2 + 일정 10) · ItineraryDay 5(도시 4 + 1일차 설명 1)', () => {
+  it('계획 행 수: Product 12(공항 2 + 일정 10) · ItineraryDay 쓰기 10(도시 4 + 1일차 설명 1 + rawBlock 4 + 사진 묶음 1)', () => {
     expect(K.airport.length + K.schedule.length).toBe(K.plannedProductRows)
-    expect(K.itineraryCity.length + K.itinerarySummary.length).toBe(K.plannedItineraryRows)
+    expect(K.itineraryCity.length + K.itinerarySummary.length + K.itineraryText.length).toBe(K.plannedItineraryRows)
     expect(new Set([...K.airport.map((a) => a.id), ...K.schedule.map((s) => s.id)]).size).toBe(12)
   })
 
@@ -112,7 +121,7 @@ describe('필리핀 상품 저장값 고치기', () => {
     const f = fakeDeps()
     const r = await runDatafix(f.deps)
     expect(r.status).toBe('written')
-    expect(r.written).toBe(17)
+    expect(r.written).toBe(22)
     expect(f.backups).toBe(1)
     if (r.status === 'written') expect(r.after.every((c) => c.ok)).toBe(true)
     const clark = JSON.parse(f.db.products.find((p) => p.id === 'cmwhteiz20d4hfbfnaax9uvyp')!.schedule!)
@@ -261,7 +270,87 @@ describe('필리핀 상품 저장값 고치기', () => {
     expect(f2.db).toEqual(startRows())
   })
 
-  it('계획 행 수 상수: 12·5', () => {
-    expect([K.plannedProductRows, K.plannedItineraryRows]).toEqual([12, 5])
+  it('계획 행 수 상수: 12·10', () => {
+    expect([K.plannedProductRows, K.plannedItineraryRows]).toEqual([12, 10])
+  })
+
+  // ── 12-12 08:55 추가: pkg-lt-0102 rawBlock(1~4일차)·heroImageBundle(3일차) 공지 글자 ──
+  const FX_RAW = LT0102_FIXTURE.rawBlock as Record<string, string>
+  const FX_HERO = LT0102_FIXTURE.heroImageBundle as Record<string, string>
+  const textOp = (day: number, field: 'rawBlock' | 'heroImageBundle') => K.itineraryText.find((o) => o.day === day && o.field === field)!
+
+  it('고정 값(fixture)은 작업의 길이·sha256 과 같다(= 2026-12-12 DB 저장값)', () => {
+    for (const o of K.itineraryText) {
+      const cur = (o.field === 'rawBlock' ? FX_RAW : FX_HERO)[String(o.day)]!
+      expect(cur.length).toBe(o.fromLength)
+      expect(createHash('sha256').update(cur, 'utf8').digest('hex')).toBe(o.fromSha256)
+    }
+    expect(K.itineraryText.map((o) => `${o.day}:${o.field}`)).toEqual(['1:rawBlock', '2:rawBlock', '3:rawBlock', '4:rawBlock', '3:heroImageBundle'])
+  })
+
+  it('rawBlock: 공지 글자만 빠지고 나머지 칸·글자는 그대로', () => {
+    for (const day of [1, 2, 3, 4]) {
+      const before = FX_RAW[String(day)]!
+      const a = applyTextOp(before, textOp(day, 'rawBlock'))
+      expect(a.ok).toBe(true)
+      expect(a.next).not.toMatch(/보호자|전자담배|사용금지|공지/)
+      const b = JSON.parse(before)
+      const n = JSON.parse(a.next!)
+      if (day === 1) expect(n).toEqual({ ...b, title: '', description: '첫날 리듬을 맞추며 일정을 이어갑니다.' })
+      else expect(n).toEqual({ ...b, title: '세부' })
+      expect(Object.keys(n)).toEqual(Object.keys(b))
+      // 문자열로도: 빠진 글자 말고는 같은 순서 그대로
+      if (day !== 1) expect(a.next).toBe(before.replace(' · 전자담배 사용금지 관련 공지', ''))
+    }
+  })
+
+  it('heroImageBundle(3일차): backupPlaceName 의 공지 글자만 빠지고 다른 값·모양은 그대로', () => {
+    const before = FX_HERO['3']!
+    const a = applyTextOp(before, textOp(3, 'heroImageBundle'))
+    expect(a.ok).toBe(true)
+    const b = JSON.parse(before)
+    const n = JSON.parse(a.next!)
+    expect(b.backupPlaceName).toBe('세부 · 전자담배 사용금지 관련 공지')
+    expect(n).toEqual({ ...b, backupPlaceName: '세부' })
+    expect(a.next).toBe(before.replace(' · 전자담배 사용금지 관련 공지', ''))
+    expect(a.next!.length).toBe(before.length - ' · 전자담배 사용금지 관련 공지'.length)
+  })
+
+  it('rawBlock·heroImageBundle 이 한 글자라도 다르면 아무것도 쓰지 않음(백업도 0)', async () => {
+    for (const [day, field] of [[1, 'rawBlock'], [4, 'rawBlock'], [3, 'heroImageBundle']] as const) {
+      const s = startRows()
+      const d = s.days.find((x) => x.productId === LT0102 && x.day === day)!
+      const cur = d[field]!
+      d[field] = cur.slice(0, 10) + (cur[10] === 'x' ? 'y' : 'x') + cur.slice(11) // 길이 같고 한 글자만 다름
+      const f = fakeDeps(s)
+      const r = await runDatafix(f.deps)
+      expect(r).toMatchObject({ written: 0, status: 'check_failed' })
+      expect(r.checks.find((c) => c.key === `itineraryText:${LT0102}:${day}:${field}`)!.why).toBe('text_changed')
+      expect(f.backups).toBe(0)
+      expect(f.db).toEqual(s)
+    }
+  })
+
+  it('쓰고 다시 읽으면 rawBlock 4줄·사진 묶음 1줄이 새 값, 쓴 수 Product 12 + ItineraryDay 10', async () => {
+    const f = fakeDeps()
+    const r = await runDatafix(f.deps)
+    expect(r.status).toBe('written')
+    if (r.status === 'written') {
+      expect(r.counts).toEqual({ product: 12, itineraryDay: 10 })
+      expect(r.after.filter((c) => c.key.startsWith('itineraryText:')).map((c) => c.ok)).toEqual([true, true, true, true, true])
+    }
+    const lt = f.db.days.filter((d) => d.productId === LT0102)
+    expect(lt.map((d) => JSON.parse(d.rawBlock!).title)).toEqual(['', '세부', '세부', '세부'])
+    expect(JSON.parse(lt.find((d) => d.day === 3)!.heroImageBundle!).backupPlaceName).toBe('세부')
+    expect(lt.find((d) => d.day === 2)!.heroImageBundle).toBe(null) // 대상 아닌 칸은 그대로(fixture 에 없음)
+  })
+
+  it('rawBlock·사진 묶음 추가분도: 백업 실패면 0건, 쓴 수가 계획과 다르면 되돌림', async () => {
+    const f1 = fakeDeps(startRows(), { failBackup: true })
+    expect(await runDatafix(f1.deps)).toMatchObject({ written: 0, status: 'backup_failed' })
+    expect(f1.db).toEqual(startRows())
+    const f2 = fakeDeps(startRows(), { countDelta: -1 })
+    expect(await runDatafix(f2.deps)).toMatchObject({ written: 0, status: 'rolled_back' })
+    expect(f2.db.days.find((d) => d.productId === LT0102 && d.day === 3)!.heroImageBundle).toBe(FX_HERO['3'])
   })
 })

@@ -2,17 +2,21 @@
  * 필리핀 상품 저장값 고치기(사장님 2026-12-12 07:55 「제안대로 서버 작업으로 쓰고(남은 잘못된 문구 포함) 장소 사전도 고쳐서 PR 하나로 올려」).
  * 07:53 보고 표 — 저장 원문으로 확인된 값만. 원문으로 확인 안 되는 칸(pkg-hn-0317·0370 공항, pkg-hn-0298 4일차 도시, pkg-lt-0102 1일차)은 비워 둔다.
  *  - 쓰는 칸: Product.departureAirportLabel(2개), Product.schedule JSON 안 일차 칸(title·routeText·description·cities·imageKeyword), ItineraryDay.city(pkg-lt-0102 1~4일차).
- *    제목(Product.title)·가격·스키마·상태 변경 0, DELETE 0, 원문(rawBlock·supplierOriginal·rawMeta) 변경 0.
+ *    제목(Product.title)·가격·스키마·상태 변경 0, DELETE 0, 원문(supplierOriginal·rawMeta) 변경 0(rawBlock·heroImageBundle 은 아래 12-12 08:55 공지 글자만).
  *  - 쓰기 전 확인: 칸마다 지금 값이 정해 둔 옛 값과 똑같아야 한다. 하나라도 다르면 아무것도 쓰지 않는다.
  *  - 쓰기 전 대상 행 전체(Product 전 칸·ItineraryDay 전 칸)를 NCloud 비공개 백업(`ph-datafix-1212/<run시각>/backup/...`). 백업 실패면 쓰지 않는다.
- *  - 한 트랜잭션 안에서 쓰고, 쓴 행 수가 계획(Product 11·ItineraryDay 4)과 다르면 전부 되돌린다. 쓴 뒤 다시 읽어 새 값을 확인한다.
+ *  - 한 트랜잭션 안에서 쓰고, 쓴 행 수가 계획(Product 12·ItineraryDay 쓰기 10)과 다르면 전부 되돌린다. 쓴 뒤 다시 읽어 새 값을 확인한다.
  *  - 공급사 요청 0(이 모듈에는 네트워크 호출이 없다 — deps 로 DB·NCloud 만).
  *  - 요청 행 `ph-datafix-1212:request` 가 있을 때만 한 번 돈다(배포만으로는 안 돈다).
  * 12-12 08:36 사장님 「클락 1일차는 새 문장으로 가」「원문 칸 공지 문장도 지워」 + 6일차 키워드(cmx6ohrka1ynkrparrsb2kecs 남미 상품):
  *  - 6일차 imageKeyword 가 정확히 빈 글자일 때만 「Salar de Uyuni salt flats mirror Bolivia」(저장 원문 6일차 「콜차니 마을 - 소금사막」·공급사 원문 「우유니 소금사막」). 9일차는 원문이 없어 쓰지 않는다(02:00 수집 뒤 확인).
- *  - pkg-lt-0102 1일차 ItineraryDay.summaryTextRaw 에서 보호자 입국·전자담배 공지 문장만 뺀다(다른 글자 그대로). rawBlock 은 원문이라 건드리지 않는다.
+ *  - pkg-lt-0102 1일차 ItineraryDay.summaryTextRaw 에서 보호자 입국·전자담배 공지 문장만 뺀다(다른 글자 그대로).
+ * 12-12 08:55 사장님 「rawBlock과 사진 묶음의 공지 글자도 지워」:
+ *  - pkg-lt-0102 1~4일차 ItineraryDay.rawBlock, 3일차 heroImageBundle 에서 공지 글자만 뺀다. 지금 값의 길이·sha256 이 2026-12-12 SELECT 값과 같을 때만,
+ *    정해 둔 글자 조각이 정확히 1번씩 있을 때만 쓴다(문자열 그대로 잘라 내므로 JSON 모양·다른 글자는 그대로).
  * REGRESSION-FREEZE[ph-datafix-1212]: manifest
  */
+import { createHash } from 'node:crypto'
 import { airportOfKoreanText } from '@/lib/parse2/common/departure-raw'
 
 export type DayField = 'title' | 'routeText' | 'description' | 'cities' | 'imageKeyword'
@@ -20,6 +24,17 @@ export type DayField = 'title' | 'routeText' | 'description' | 'cities' | 'image
 export type DayOp = { day: number; field: DayField; from: string | string[] | null; to: string | string[]; evidence: string }
 export type AirportOp = { id: string; slug: string; from: null; to: 'incheon'; evidence: string }
 export type ScheduleTarget = { id: string; slug: string; ops: DayOp[] }
+export type ItineraryTextField = 'rawBlock' | 'heroImageBundle'
+/** 지금 값(길이·sha256 이 정확히 같아야 씀)에서 cut 의 [찾을 글자, 바꿀 글자] 를 1번씩만 바꾼다 */
+export type ItineraryTextOp = {
+  productId: string
+  day: number
+  field: ItineraryTextField
+  fromLength: number
+  fromSha256: string
+  cut: ReadonlyArray<readonly [string, string]>
+  evidence: string
+}
 export type ItinerarySummaryOp = { productId: string; day: number; from: string; to: string; evidence: string }
 export type ItineraryCityOp = { productId: string; day: number; from: string; to: string | null; evidence: string }
 
@@ -29,6 +44,11 @@ const NOTICE_CITY = '세부 · 전자담배 사용금지 관련 공지'
 const SUMMARY_D1_FROM =
   '인천에서 출발해 아버지가 보호자로 입국할 경우에서 도착합니다. 어머니가 보호자로 입국 할 경우와 전자담배 사용금지 관련 공지를 둘러봅니다. 첫날 리듬을 맞추며 일정을 이어갑니다.'
 const SUMMARY_D1_TO = '첫날 리듬을 맞추며 일정을 이어갑니다.'
+/** ' · 전자담배 사용금지 관련 공지' */
+const NOTICE_SUFFIX = NOTICE_CITY.slice('세부'.length)
+/** 1일차 공지 두 문장(뒤 공백 포함) */
+const SUMMARY_D1_CUT = SUMMARY_D1_FROM.slice(0, SUMMARY_D1_FROM.length - SUMMARY_D1_TO.length)
+const LT0102 = 'cmv3uepe50h4sd11e4jfobdvv'
 
 export const PH_DATAFIX_1212 = {
   requestKey: 'ph-datafix-1212:request',
@@ -114,13 +134,87 @@ export const PH_DATAFIX_1212 = {
   itinerarySummary: [
     { productId: 'cmv3uepe50h4sd11e4jfobdvv', day: 1, from: SUMMARY_D1_FROM, to: SUMMARY_D1_TO, evidence: '공지 글자가 든 앞 두 문장만 뺌, 셋째 문장은 그대로(rawBlock 원문은 손대지 않음)' },
   ] as readonly ItinerarySummaryOp[],
-  /** 계획 행 수 — Product(공항 2 + 일정 10) · ItineraryDay 5(도시 4 + 1일차 설명 1) */
+  itineraryText: [
+    {
+      productId: LT0102,
+      day: 1,
+      field: 'rawBlock',
+      fromLength: 194,
+      fromSha256: '60dab3e6cb5fceea296217c8ae8e4ea3b46c93ad72fd26381ba2db57492b3998',
+      cut: [
+        [`"title":"${NOTICE_D1_TITLE}"`, '"title":""'],
+        [SUMMARY_D1_CUT, ''],
+      ],
+      evidence: '제목 공지 글자 전부·설명 앞 공지 두 문장만 뺌(imageKeyword·셋째 문장 그대로)',
+    },
+    { productId: LT0102, day: 2, field: 'rawBlock', fromLength: 130, fromSha256: '23328d34417a6313d15736c980fa97c970218a6e645cec8d7f3a72d776e5ac47', cut: [[NOTICE_SUFFIX, '']], evidence: '제목 「세부 · 전자담배 사용금지 관련 공지」→「세부」' },
+    { productId: LT0102, day: 3, field: 'rawBlock', fromLength: 139, fromSha256: 'b12a8d4e46d66329a77572ee58c60a700766e8da9ce3b548dc54a18babbc7431', cut: [[NOTICE_SUFFIX, '']], evidence: '제목 「세부 · 전자담배 사용금지 관련 공지」→「세부」' },
+    { productId: LT0102, day: 4, field: 'rawBlock', fromLength: 132, fromSha256: 'c3af7eccd1ba4faf727be628d07393ca7a5ec601f1c69af10b85b9ef72d4fc8f', cut: [[NOTICE_SUFFIX, '']], evidence: '제목 「세부 · 전자담배 사용금지 관련 공지」→「세부」' },
+    {
+      productId: LT0102,
+      day: 3,
+      field: 'heroImageBundle',
+      fromLength: 1598,
+      fromSha256: '7b77cbf072da9dc40b27b31943b752afeb9c5036645d7b87932d06444fa31449',
+      cut: [[NOTICE_SUFFIX, '']],
+      evidence: 'backupPlaceName 「세부 · 전자담배 사용금지 관련 공지」→「세부」(공지 글자는 이 한 곳뿐, 다른 칸 그대로)',
+    },
+  ] as readonly ItineraryTextOp[],
+  /** 계획 행 수 — Product(공항 2 + 일정 10) · ItineraryDay 쓰기 10(도시 4 + 1일차 설명 1 + rawBlock 4 + 3일차 사진 묶음 1, 행은 1~4일차 4줄) */
   plannedProductRows: 12,
-  plannedItineraryRows: 5,
+  plannedItineraryRows: 10,
 } as const
 
 export type DatafixProductRow = { id: string; departureAirportLabel: string | null; localDepartureTag: string[]; schedule: string | null; departureAirports: Array<string | null> }
-export type DatafixItineraryRow = { productId: string; day: number; city: string | null; summaryTextRaw: string | null }
+export type DatafixItineraryRow = {
+  productId: string
+  day: number
+  city: string | null
+  summaryTextRaw: string | null
+  rawBlock?: string | null
+  heroImageBundle?: string | null
+}
+
+const NOTICE_WORD_RE = /보호자|전자담배|사용금지/
+
+function sha256(s: string): string {
+  return createHash('sha256').update(s, 'utf8').digest('hex')
+}
+
+function countOf(hay: string, needle: string): number {
+  return needle ? hay.split(needle).length - 1 : 0
+}
+
+/** rawBlock·heroImageBundle 글자 자르기(순수). 지금 값이 정해 둔 옛 값(길이·sha256)과 다르거나 조각이 1번이 아니면 ok:false */
+export function applyTextOp(cur: string | null | undefined, op: ItineraryTextOp): { ok: boolean; why: string; next: string | null } {
+  if (typeof cur !== 'string') return { ok: false, why: 'text_missing', next: null }
+  if (cur.length !== op.fromLength || sha256(cur) !== op.fromSha256) return { ok: false, why: 'text_changed', next: null }
+  let next = cur
+  for (const [find, put] of op.cut) {
+    if (countOf(next, find) !== 1) return { ok: false, why: 'cut_not_once', next: null }
+    next = next.replace(find, () => put)
+  }
+  if (NOTICE_WORD_RE.test(next)) return { ok: false, why: 'notice_left', next: null }
+  try {
+    JSON.parse(next)
+  } catch {
+    return { ok: false, why: 'not_json_after', next: null }
+  }
+  return { ok: true, why: 'ok', next }
+}
+
+/** 다시 읽기: 잘라 낸 뒤 길이·공지 글자 없음·JSON(순수) */
+function textOpApplied(cur: string | null | undefined, op: ItineraryTextOp): boolean {
+  if (typeof cur !== 'string') return false
+  const want = op.fromLength - op.cut.reduce((n, [f, p]) => n + f.length - p.length, 0)
+  if (cur.length !== want || NOTICE_WORD_RE.test(cur)) return false
+  try {
+    JSON.parse(cur)
+    return true
+  } catch {
+    return false
+  }
+}
 
 export type DatafixCheck = { key: string; ok: boolean; why: string }
 
@@ -197,7 +291,16 @@ export function checkDatafix(products: readonly DatafixProductRow[], days: reado
     else if (hits[0]!.summaryTextRaw !== c.from) checks.push({ key, ok: false, why: 'summary_changed' })
     else checks.push({ key, ok: true, why: 'ok' })
   }
-  const want = k.airport.length + k.schedule.length + k.itineraryCity.length + k.itinerarySummary.length
+  for (const c of k.itineraryText) {
+    const hits = days.filter((d) => d.productId === c.productId && d.day === c.day)
+    const key = `itineraryText:${c.productId}:${c.day}:${c.field}`
+    if (hits.length !== 1) checks.push({ key, ok: false, why: `rows:${hits.length}` })
+    else {
+      const a = applyTextOp(hits[0]![c.field], c)
+      checks.push({ key, ok: a.ok, why: a.why })
+    }
+  }
+  const want = k.airport.length + k.schedule.length + k.itineraryCity.length + k.itinerarySummary.length + k.itineraryText.length
   return { ok: checks.length === want && checks.every((c) => c.ok), checks }
 }
 
@@ -206,9 +309,11 @@ export type DatafixWrite =
   | { kind: 'schedule'; id: string; fromSchedule: string; toSchedule: string }
   | { kind: 'itineraryCity'; productId: string; day: number; from: string; to: string | null }
   | { kind: 'itinerarySummary'; productId: string; day: number; from: string; to: string }
+  | { kind: 'itineraryText'; productId: string; day: number; field: ItineraryTextField; from: string; to: string }
 
 /** 확인이 끝난 행으로 쓸 목록(순수) */
-export function planDatafixWrites(products: readonly DatafixProductRow[]): DatafixWrite[] {
+/** days 를 안 주면 rawBlock·사진 묶음 쓰기는 목록에 넣지 않는다(그 경우 행 수가 계획과 달라 트랜잭션이 되돌려진다) */
+export function planDatafixWrites(products: readonly DatafixProductRow[], days?: readonly DatafixItineraryRow[]): DatafixWrite[] {
   const k = PH_DATAFIX_1212
   const byId = new Map(products.map((r) => [r.id, r]))
   const out: DatafixWrite[] = k.airport.map((a) => ({ kind: 'airport', id: a.id, to: a.to }))
@@ -218,6 +323,13 @@ export function planDatafixWrites(products: readonly DatafixProductRow[]): Dataf
   }
   for (const c of k.itineraryCity) out.push({ kind: 'itineraryCity', productId: c.productId, day: c.day, from: c.from, to: c.to })
   for (const c of k.itinerarySummary) out.push({ kind: 'itinerarySummary', productId: c.productId, day: c.day, from: c.from, to: c.to })
+  for (const c of days ? k.itineraryText : []) {
+    const d = days!.find((x) => x.productId === c.productId && x.day === c.day)
+    const cur = d?.[c.field]
+    const a = applyTextOp(cur, c)
+    if (!a.ok || typeof cur !== 'string') throw new Error(`ph_datafix_1212_text_plan:${c.day}:${c.field}:${a.why}`)
+    out.push({ kind: 'itineraryText', productId: c.productId, day: c.day, field: c.field, from: cur, to: a.next! })
+  }
   return out
 }
 
@@ -235,6 +347,10 @@ export function verifyDatafixAfter(products: readonly DatafixProductRow[], days:
   for (const c of k.itinerarySummary) {
     const d = days.find((x) => x.productId === c.productId && x.day === c.day)
     out.push({ key: `itinerarySummary:${c.productId}:${c.day}`, ok: !!d && d.summaryTextRaw === c.to, why: '' })
+  }
+  for (const c of k.itineraryText) {
+    const d = days.find((x) => x.productId === c.productId && x.day === c.day)
+    out.push({ key: `itineraryText:${c.productId}:${c.day}:${c.field}`, ok: !!d && textOpApplied(d[c.field], c), why: '' })
   }
   return out
 }
@@ -263,7 +379,7 @@ export async function runDatafix(deps: DatafixDeps): Promise<DatafixResult> {
   }
   let counts: { product: number; itineraryDay: number }
   try {
-    counts = await deps.writeAll(planDatafixWrites(before.products))
+    counts = await deps.writeAll(planDatafixWrites(before.products, before.days))
     if (counts.product !== k.plannedProductRows || counts.itineraryDay !== k.plannedItineraryRows) {
       return { written: 0, status: 'rolled_back', checks, error: `count:${counts.product}+${counts.itineraryDay}` }
     }
