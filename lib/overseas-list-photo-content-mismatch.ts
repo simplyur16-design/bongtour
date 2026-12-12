@@ -106,4 +106,5 @@ export const PHOTO_CONTENT_MISMATCH: ReadonlySet<string> = new Set<string>([
   '바라나시_Varanasi_Khajuraho_Temples_CC0__mx0xuabz.webp', // 바라나시 7박9일: 눈 확인
   '스페인_La_Rambla_Pexels__mwt3yu97.webp', // 라파스: 눈 확인
   'Miyakojima_Pexels__1717863.webp', // 미야코지마 6박7일: 눈 확인
+  '타이중_타이중_2_slot2_Pexels__mvzcmmcw.webp', // 타이중 3박4일: 눈 확인
 ])
