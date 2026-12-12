@@ -1,13 +1,19 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
 import type { ProductBrowseType } from '@/lib/products-browse-filter'
-import { TOP_NAV_MEGA_REGIONS } from '@/lib/top-nav-resolve'
+import { TOP_NAV_MEGA_REGIONS, buildProductsHrefRegionOnly } from '@/lib/top-nav-resolve'
 import OverseasMegaMenuHoverTrigger from '@/components/top-nav/OverseasMegaMenuHoverTrigger'
 import RegionHoverTabs from '@/components/top-nav/RegionHoverTabs'
 import CountryCityMegaPanel from '@/components/top-nav/CountryCityMegaPanel'
 import { useVisibleMegaMenuRegions } from '@/components/top-nav/use-local-departure-tab-visibility'
-import { useMegaMenuLiveRegions } from '@/components/top-nav/use-mega-menu-live-regions'
+import { useMegaMenuLiveCounts, useMegaMenuLiveRegions } from '@/components/top-nav/use-mega-menu-live-regions'
+import {
+  isContinentCountryMegaTab,
+  shrinkMegaMenuGroupsToContinentCountries,
+} from '@/lib/mega-menu-continent-country-display'
+import { prefetchPropForHref } from '@/lib/route-prefetch-policy'
 import {
   decideMegaMenu,
   matchesFineHover,
@@ -27,6 +33,7 @@ export default function TopMegaMenu() {
   // REGRESSION-FREEZE[mega-menu-live-auto-1122]: 공개 상품 수로 자동 숨김·정렬 — manifest
   const liveRegions = useMegaMenuLiveRegions(TOP_NAV_MEGA_REGIONS)
   const visibleRegions = useVisibleMegaMenuRegions(liveRegions)
+  const liveCounts = useMegaMenuLiveCounts()
 
   const openTimerRef = useRef<number | null>(null)
   const closeTimerRef = useRef<number | null>(null)
@@ -103,6 +110,14 @@ export default function TopMegaMenu() {
     visibleRegions.find((r) => r.countryGroups?.length) ??
     visibleRegions[0]
 
+  /** 대륙 탭은 대륙 + 주요 국가만 표시(도시는 목록 페이지에서) — 표시 전용, URL·분류·수 변경 없음 */
+  const activePanelGroups = useMemo(
+    () => (activeRegion ? shrinkMegaMenuGroupsToContinentCountries(activeRegion, liveCounts) : []),
+    [activeRegion, liveCounts],
+  )
+  const activeRegionAllHref =
+    activeRegion && isContinentCountryMegaTab(activeRegion) ? buildProductsHrefRegionOnly({ regionId: activeRegion.id }) : null
+
   return (
     <div ref={navRef} className="relative w-full">
       <div
@@ -127,9 +142,20 @@ export default function TopMegaMenu() {
             />
             <CountryCityMegaPanel
               regionId={activeRegion.id}
-              countryGroups={activeRegion.countryGroups}
+              countryGroups={activePanelGroups}
               activeProductType={megaBrowseType}
             />
+            {activeRegionAllHref ? (
+              <div className="border-t border-slate-100 px-5 py-3 text-center sm:px-6">
+                <Link
+                  href={activeRegionAllHref}
+                  prefetch={prefetchPropForHref(activeRegionAllHref)}
+                  className="text-sm font-semibold text-teal-700 transition hover:text-orange-500"
+                >
+                  {activeRegion.label} 전체
+                </Link>
+              </div>
+            ) : null}
           </div>
         )}
       </div>

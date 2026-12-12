@@ -24,6 +24,12 @@ function loadCounts(): Promise<MegaMenuLiveCounts | null> {
  * REGRESSION-FREEZE[mega-menu-live-auto-1122]: 클라이언트 자동 정리 훅 — manifest
  */
 export function useMegaMenuLiveRegions(regions: ReadonlyArray<MegaMenuRegion>): MegaMenuRegion[] {
+  const counts = useMegaMenuLiveCounts()
+  return useMemo(() => arrangeMegaMenuRegionsByCounts(regions, counts), [regions, counts])
+}
+
+/** 같은 페이지 단위 1회 요청 결과(추가 요청 없음) — 표시 전용 축소(대륙+주요 국가)에서 기준 수로 사용 */
+export function useMegaMenuLiveCounts(): MegaMenuLiveCounts | null {
   const [counts, setCounts] = useState<MegaMenuLiveCounts | null>(null)
   useEffect(() => {
     let alive = true
@@ -34,5 +40,5 @@ export function useMegaMenuLiveRegions(regions: ReadonlyArray<MegaMenuRegion>): 
       alive = false
     }
   }, [])
-  return useMemo(() => arrangeMegaMenuRegionsByCounts(regions, counts), [regions, counts])
+  return counts
 }
