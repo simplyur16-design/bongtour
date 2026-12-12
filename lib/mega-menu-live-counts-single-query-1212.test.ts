@@ -96,6 +96,7 @@ function buildFixture() {
   const cardCountries: Row[] = []
   const cardCities: Row[] = []
   let n = 0
+  let variantsPerLink = 0
   for (const h of hrefs) {
     const sp = new URL(h, 'https://bongtour.com').searchParams
     const region = sp.get('region') ?? ''
@@ -116,6 +117,7 @@ function buildFixture() {
       { registrationStatus: 'registered', lastFutureDepartureDate: FUTURE, localDepartureTag: [], listingKind: 'overseas_training' },
       { registrationStatus: 'registered', lastFutureDepartureDate: FUTURE, localDepartureTag: [], nodeOnly: true },
     ]
+    variantsPerLink = variants.length
     for (const v of variants) {
       const nodeOnly = v.nodeOnly === true
       products.push({
@@ -131,7 +133,7 @@ function buildFixture() {
       })
     }
   }
-  return { hrefs, products, cardCountries, cardCities }
+  return { hrefs, products, cardCountries, cardCities, variantsPerLink }
 }
 
 describe('mega-menu-live-counts single query 1212', () => {
@@ -183,8 +185,14 @@ describe('mega-menu-live-counts single query 1212', () => {
         if (now.counts[h] !== old) diffs.push(`${h}: new=${now.counts[h]} old=${old}`)
       }
       expect(diffs).toEqual([])
-      expect(Object.keys(now.counts)).toHaveLength(265)
-      expect(fx.products).toHaveLength(1855)
+      // 기대 크기는 시험이 실제로 훑는 메뉴 정의·픽스처 빌더에서 계산(메뉴 링크가 늘어도 깨지지 않게), 줄어드는 건 막는다
+      const menuHrefs = collectMegaMenuHrefs(TOP_NAV_MEGA_REGIONS)
+      expect(fx.hrefs).toEqual(menuHrefs)
+      expect(Object.keys(now.counts).sort()).toEqual([...menuHrefs].sort())
+      expect(fx.variantsPerLink).toBe(7)
+      expect(fx.products).toHaveLength(menuHrefs.length * fx.variantsPerLink)
+      expect(menuHrefs.length).toBeGreaterThanOrEqual(265)
+      expect(fx.products.length).toBeGreaterThanOrEqual(1855)
     } finally {
       vi.useRealTimers()
     }
