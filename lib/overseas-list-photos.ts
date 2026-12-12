@@ -1,0 +1,23 @@
+/**
+ * 목록 대표사진 후보 — 상품에 이미 저장된 사진(대표 bgImageUrl + 일차 사진)과 저장된 장소 메타(봉실장 12/12 20:57).
+ * 외부·공급사 요청 0, 새 사진 0. #313(전체 검사)·#314(목록 서버)가 같은 내용으로 쓴다.
+ */
+export type StoredListPhoto = { url: string; meta: string | null; hash?: string | null }
+
+export function storedPhotosOfProduct(p: { bgImageUrl?: string | null; schedule?: string | null }): StoredListPhoto[] {
+  const out: StoredListPhoto[] = []
+  const bg = String(p.bgImageUrl ?? '').trim()
+  if (bg) out.push({ url: bg, meta: null })
+  let days: unknown = null
+  try { days = p.schedule ? JSON.parse(p.schedule) : null } catch { days = null }
+  if (Array.isArray(days)) {
+    for (const d of days as Record<string, unknown>[]) {
+      const str = (k: string) => (typeof d?.[k] === 'string' ? (d[k] as string).trim() : '')
+      const m1 = [str('imageKeyword'), str('imageCityName'), str('imagePlaceName'), str('imageDisplayName')].filter(Boolean).join(' · ') || null
+      const m2 = [str('imageKeyword2'), str('imageDisplayName2')].filter(Boolean).join(' · ') || null
+      if (str('imageUrl')) out.push({ url: str('imageUrl'), meta: m1 })
+      if (str('imageUrl2')) out.push({ url: str('imageUrl2'), meta: m2 })
+    }
+  }
+  return out
+}

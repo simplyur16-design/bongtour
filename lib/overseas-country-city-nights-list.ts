@@ -18,7 +18,7 @@ import { cityKeyFromGroupKey } from '@/lib/similar-itinerary-compare-citykey-key
 import { overseasListAreaLabel } from '@/lib/overseas-list-area-label'
 import { buildSimilarItineraryCompareHref, SIMILAR_ITINERARY_COMPARE_PATH } from '@/lib/similar-itinerary-compare-href'
 import { isSimilarCompareSupplierKey, similarGroupKind } from '@/lib/similar-itinerary-group-criteria'
-import { cardCityCountryLabel, cardSubtitleOf, photoMatchesCardCity } from '@/lib/overseas-list-card-checks'
+import { cardCityCountryLabel, cardSubtitleOf, photoMatchesCardCity, sameImageHash } from '@/lib/overseas-list-card-checks'
 
 /** 서버가 DB 에서 읽어 오는 상품 한 줄 (저장된 칸만) */
 export type OverseasListProductRow = {
@@ -39,7 +39,12 @@ export type OverseasListProductRow = {
   countryKey?: string | null
   /** 일정(일차) 행 수 — 일수를 못 읽을 때만 근거 */
   scheduleDayCount: number | null
+  /** 이 상품의 저장 사진(대표·일차 사진) — 주소 · 저장된 장소 메타(imageKeyword·imageCityName 등) · 내용 지문(dHash). 서버가 채운다 */
+  photos?: readonly OverseasListPhoto[] | null
 }
+
+/** 목록 대표사진 후보 — 이미 저장된 사진만(외부 요청 0) */
+export type OverseasListPhoto = { url: string; meta: string | null; hash?: string | null }
 
 /** 상품 하나의 목록 뼈대 — 클라이언트로 넘기는 작은 JSON */
 export type OverseasListEntry = {
@@ -61,6 +66,8 @@ export type OverseasListEntry = {
   comparable: boolean
   /** 1일 투어(0박1일·당일) — 해외 목록에서 내림(사장님 2026-12-11 15:17 동의 방향, 봉실장 12/12 전달). 카드를 만들지 않는다 */
   dayTrip: boolean
+  /** 카드 도시와 맞는 이 상품 저장 사진(대표·일차, 최대 4) — 대표사진 고르기에만 */
+  photos?: OverseasListPhoto[]
 }
 
 export function listLengthOf(input: {
@@ -117,7 +124,8 @@ export function buildOverseasListEntries(rows: readonly OverseasListProductRow[]
       similarGroupKind(row) === 'package' &&
       isSimilarCompareSupplierKey(supplierKey)
     const areaLabel = city ? null : overseasListAreaLabel(row)
-    return { id: row.id, city, placeKey: place?.key ?? null, areaLabel, lengthLabel: len.label, lengthSort: len.sort, supplierKey, duration: comparable ? duration : '', comparable, dayTrip }
+    const photos = city ? (row.photos ?? []).filter((ph) => photoMatchesCardCity(ph.url, city, ph.meta)).slice(0, 2) : []
+    return { id: row.id, city, placeKey: place?.key ?? null, areaLabel, lengthLabel: len.label, lengthSort: len.sort, supplierKey, duration: comparable ? duration : '', comparable, dayTrip, ...(photos.length ? { photos } : {}) }
   })
 }
 
@@ -148,6 +156,10 @@ export type OverseasListCard<T extends OverseasListCatalogItem = OverseasListCat
   title: string | null
   href: string
   coverUrl: string | null
+  /** 고른 대표사진의 저장 장소 메타(일차 사진 imageKeyword 등) — 검사용 */
+  coverMeta?: string | null
+  /** 고른 대표사진의 내용 지문(dHash) — 중복 검사용 */
+  coverHash?: string | null
   minPriceKrw: number | null
   count: number
   items: T[]
@@ -197,23 +209,30 @@ function minPrice(items: readonly OverseasListCatalogItem[]): number | null {
   return ps.length ? Math.min(...ps) : null
 }
 
-function coverUrlsOf(items: readonly OverseasListCatalogItem[]): string[] {
+function coverPhotosOf(items: readonly OverseasListCatalogItem[], byEntry: ReadonlyMap<string, OverseasListEntry>): OverseasListPhoto[] {
   const sorted = [...items].sort((a, b) => (a.effectivePricePerPersonKrw ?? Infinity) - (b.effectivePricePerPersonKrw ?? Infinity))
-  const out: string[] = []
-  for (const i of sorted) for (const u of [i.coverImageUrl, i.bgImageUrl]) if (u && !out.includes(u)) out.push(u)
+  const out: OverseasListPhoto[] = []
+  const seen = new Set<string>()
+  const push = (ph: OverseasListPhoto) => { if (!seen.has(ph.url)) { seen.add(ph.url); out.push(ph) } }
+  for (const i of sorted) {
+    for (const u of [i.coverImageUrl, i.bgImageUrl]) if (u) push({ url: u, meta: null })
+    for (const ph of byEntry.get(i.id)?.photos ?? []) push(ph)
+  }
   return out
 }
 
 /**
- * 대표사진 공통 규칙(사장님 사진 기준 1 「그 장소와 맞는지」, 12/12 20:29): 카드 도시와 맞는 사진만.
- * 그 카드 상품 사진 → 목록에 있는 다른 상품 사진(이미 저장된 사진) 순서. 목록 카드끼리 같은 사진은 쓰지 않는다. 없으면 null.
+ * 대표사진 공통 규칙(사장님 사진 기준 1 「그 장소와 맞는지」, 12/12 20:29·20:57): 카드 도시와 맞는 사진만.
+ * 그 카드 상품 사진(대표·일차) → 목록의 다른 상품 저장 사진 순서. 목록 카드끼리 같은 사진(주소 또는 내용 지문이 거의 같음)은 쓰지 않는다. 없으면 null.
  */
-function pickCardCover(own: readonly OverseasListCatalogItem[], city: string | null, pool: readonly string[], used: Set<string>): string | null {
+function pickCardCover(cands: readonly OverseasListPhoto[], city: string | null, hashByUrl: ReadonlyMap<string, string>, usedUrls: Set<string>, usedHashes: string[]): OverseasListPhoto | null {
   if (!city) return null
-  for (const u of [...coverUrlsOf(own), ...pool]) {
-    if (used.has(u) || !photoMatchesCardCity(u, city)) continue
-    used.add(u)
-    return u
+  for (const ph of cands) {
+    const hash = ph.hash ?? hashByUrl.get(ph.url) ?? null
+    if (usedUrls.has(ph.url) || (hash && usedHashes.some((h) => sameImageHash(h, hash))) || !photoMatchesCardCity(ph.url, city, ph.meta)) continue
+    usedUrls.add(ph.url)
+    if (hash) usedHashes.push(hash)
+    return { ...ph, hash }
   }
   return null
 }
@@ -388,11 +407,15 @@ export function buildOverseasCountryCityNightsView<T extends OverseasListCatalog
   }
   blocks.sort((a, b) => b.productCount - a.productCount || a.country.localeCompare(b.country, 'ko'))
   // 대표사진 — 화면 순서대로 카드 도시와 맞는 사진을 고른다(카드끼리 중복 금지)
-  const pool = coverUrlsOf(catalog)
-  const used = new Set<string>()
+  const pool = coverPhotosOf(catalog, byEntry)
+  const hashByUrl = new Map<string, string>()
+  for (const e of entries ?? []) for (const ph of e.photos ?? []) if (ph.hash) hashByUrl.set(ph.url, ph.hash)
+  const usedUrls = new Set<string>()
+  const usedHashes: string[] = []
+  const setCover = (c: OverseasListCard<T>, ph: OverseasListPhoto | null) => { c.coverUrl = ph?.url ?? null; c.coverMeta = ph?.meta ?? null; c.coverHash = ph?.hash ?? null }
   // 1차: 카드 자기 상품 사진 중 맞는 것, 2차: 아직 비었으면 목록의 다른 저장 사진 중 안 쓴 것(남의 카드 사진을 먼저 가져가지 않게)
-  for (const b of blocks) for (const c of b.cards) c.coverUrl = pickCardCover(c.items, c.city, [], used)
-  for (const b of blocks) for (const c of b.cards) if (!c.coverUrl) c.coverUrl = pickCardCover([], c.city, pool, used)
+  for (const b of blocks) for (const c of b.cards) setCover(c, pickCardCover(coverPhotosOf(c.items, byEntry), c.city, hashByUrl, usedUrls, usedHashes))
+  for (const b of blocks) for (const c of b.cards) if (!c.coverUrl) setCover(c, pickCardCover(pool, c.city, hashByUrl, usedUrls, usedHashes))
   return blocks
 }
 

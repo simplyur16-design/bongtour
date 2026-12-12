@@ -12,6 +12,10 @@ import {
   type OverseasListEntry,
   type OverseasListProductRow,
 } from '@/lib/overseas-country-city-nights-list'
+import { imageDHashMany } from '@/lib/image-dhash-server'
+import { storedPhotosOfProduct } from '@/lib/overseas-list-photos'
+
+
 
 async function loadUncached(): Promise<OverseasListEntry[]> {
   try {
@@ -31,6 +35,9 @@ async function loadUncached(): Promise<OverseasListEntry[]> {
         destination: true,
         cityKey: true,
         countryKey: true,
+        // 대표사진 후보(저장된 대표·일차 사진과 장소 메타) — 카드 도시와 맞는 사진 고르기(12/12 20:57)
+        bgImageUrl: true,
+        schedule: true,
         // 비교 페이지와 같은 근거(일정 행 수 — 일수를 못 읽을 때만 쓴다)
         itineraryDays: { select: { day: true }, orderBy: { day: 'asc' }, take: 10 },
       },
@@ -51,8 +58,13 @@ async function loadUncached(): Promise<OverseasListEntry[]> {
       cityKey: r.cityKey,
       countryKey: r.countryKey,
       scheduleDayCount: r.itineraryDays.length || null,
+      photos: storedPhotosOfProduct(r),
     }))
-    return buildOverseasListEntries(list)
+    const entries = buildOverseasListEntries(list)
+    // 카드 도시와 맞는 사진만 내용 지문(dHash) — 주소가 달라도 같은 사진이면 목록 카드 중복으로 본다
+    const hashes = await imageDHashMany(entries.flatMap((e) => (e.photos ?? []).map((ph) => ph.url)))
+    for (const e of entries) if (e.photos) e.photos = e.photos.map((ph) => ({ ...ph, hash: hashes.get(ph.url) ?? null }))
+    return entries
   } catch (e) {
     console.error('[overseas-list-entries] DB unavailable — falling back to the existing list', e)
     return []
