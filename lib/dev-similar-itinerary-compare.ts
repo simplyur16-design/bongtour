@@ -46,6 +46,8 @@ import {
   pickGloballyCheapestDepartureRowByAdultPrice,
   publicDateKeyFromRowDate,
 } from '@/lib/public-default-departure-selection'
+import { departureAirportDisplay } from '@/lib/similar-itinerary-airport-label'
+import { isRegionalDepartureItem } from '@/lib/overseas-regional-departure'
 import {
   deriveStayCitySequence,
   parseStayScheduleRows,
@@ -82,6 +84,8 @@ export type SimilarItineraryCompareRow = {
   supplierLabel: string
   title: string
   duration: string
+  /** 출발공항 — 저장된 칸(지방출발 태그·공항 라벨·출발일 행) 그대로. 모르면 '정보 없음' */
+  airportLabel: string
   priceLabel: string
   airlineLabel: string
   shopping: TriStateFact
@@ -319,6 +323,12 @@ export async function loadSimilarItineraryCompare(opts: {
    * 기본 false — 관리자·갭 수집은 그대로.
    */
   groupWhenNoAnchor?: boolean
+  /**
+   * true = 해외여행 목록 묶음 카드에서 연 비교 페이지(사장님 2026-12-12 12:18 「나라 아래 도시별로 비슷한 일정」):
+   * 묶는 기준은 같은 도시(place)+같은 박일뿐이다 — 출발공항·도시 순서로 더 거르지 않고, 출발공항은 표의 칸으로 보여 준다.
+   * 목록 카드가 센 상품과 이 표가 같은 상품이 되도록 groupAnchor·groupWhenNoAnchor 를 쓰지 않는다.
+   */
+  listGroup?: boolean
   /** 테스트용 기준 시각 */
   baseDate?: Date
 }): Promise<SimilarItineraryCompareBundle> {
@@ -495,10 +505,17 @@ export async function loadSimilarItineraryCompare(opts: {
     : []
 
   // REGRESSION-FREEZE[similar-group-criteria-1211]: from 기준 상품이 있으면 같은 출발공항·도시 순서 대부분 같음까지 — manifest
-  const anchored = await filterCompareRowsBySimilarGroup(matched, opts.groupAnchor ?? null)
+  // 목록 묶음 카드(listGroup): 도시+박일이 같은 상품 전부(공항·도시 순서로 거르지 않음)
+  // 지방출발 상품은 해외 메인 목록에 넣지 않는다(사장님 2026-12-07 「지방출발 메뉴정리」, lib/overseas-regional-departure.ts) — 목록 카드가 센 상품과 같게.
+  const anchored =
+    opts.listGroup === true
+      ? matched.filter((p) => !isRegionalDepartureItem({ localDepartureTags: p.localDepartureTag }))
+      : await filterCompareRowsBySimilarGroup(matched, opts.groupAnchor ?? null)
   // from 이 없거나 후보에 없으면(anchored === matched) 공개 페이지는 새 기준 묶음 하나
   const grouped =
-    anchored === matched && opts.groupWhenNoAnchor === true ? await pickCompareRowsBySimilarSeries(matched) : anchored
+    opts.listGroup !== true && anchored === matched && opts.groupWhenNoAnchor === true
+      ? await pickCompareRowsBySimilarSeries(matched)
+      : anchored
 
   // REGRESSION-FREEZE[similar-itinerary-compare-week]: 같은 출발 주간 — 기본은 가까운 주, 사용자가 주를 고름 — manifest
   const weekRowsById = new Map<string, CompareWeekRow[]>(
@@ -582,6 +599,11 @@ export async function loadSimilarItineraryCompare(opts: {
         )
       })(),
       duration: tripLen.label || normalizeCompareDurationLabel(p.duration, p.title) || '정보 없음',
+      airportLabel: departureAirportDisplay({
+        localDepartureTag: p.localDepartureTag,
+        departureAirportLabel: p.departureAirportLabel,
+        departureAirports: (p.departures ?? []).map((d) => d.outboundDepartureAirport ?? null),
+      }),
       priceLabel: priceLabel(computeEffectivePricePerPersonKrwFromRow(p)),
       airlineLabel: airlineLabelForRow,
       shopping: toTriState(shop.state, shop.visitCount),
@@ -604,6 +626,10 @@ export async function loadSimilarItineraryCompare(opts: {
     ? selectVisibleCompareRows(weekFiltered, {
         excludeId: opts.excludeId,
         excludeSlug: opts.excludeSlug,
+        // 목록 묶음 카드: 출발공항이 다른 같은 여행사 상품은 다른 줄(공항은 묶음 조건이 아니라 표의 칸)
+        ...(opts.listGroup === true
+          ? { rowKey: (row: SimilarItineraryCompareRow) => (row.supplierKey || row.supplierLabel || row.id) + '|' + row.airportLabel }
+          : {}),
       })
     : weekFiltered.filter((row) => {
         if (opts.excludeId && row.id === opts.excludeId) return false

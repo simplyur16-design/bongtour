@@ -53,7 +53,7 @@ export default async function SimilarItineraryComparePage({ searchParams }: Page
   // REGRESSION-FREEZE[similar-itinerary-compare-week]: 같은 출발 주간 — week=YYYY-MM-DD, 기본 가까운 주 — manifest
   const week = String(sp.week || '').trim()
   const from = String(sp.from || '').trim()
-  // group=묶음 기준 상품(slug|id) — 해외여행 목록의 묶음 카드에서 옴. from 과 달리 그 상품을 표에서 빼지 않는다.
+  // group=1 — 해외여행 목록의 묶음 카드에서 옴. 묶는 기준은 같은 도시+같은 박일(출발공항은 아래 표의 칸) — 목록과 같은 기준.
   const group = String(sp.group || '').trim()
   const bundle = await loadSimilarItineraryCompare({
     place,
@@ -66,8 +66,8 @@ export default async function SimilarItineraryComparePage({ searchParams }: Page
     excludeSlug: from || null,
     excludeId: from || null,
     groupAnchor: from || null,
-    // 해외여행 목록 묶음 카드(group=기준 상품): 기준 상품을 표에서 빼지 않고 그 묶음만 보인다(from 이 있으면 from 이 우선)
-    ...(group && !from ? { groupAnchor: group } : {}),
+    // 해외여행 목록 묶음 카드(group): 도시+박일이 같은 상품 전부를 여행사별로(from 이 있으면 from 이 우선)
+    ...(group && !from ? { listGroup: true } : {}),
     // 기준 상품 없이 열어도 새 묶음 기준(사장님 2026-12-11 22:18 「새 기준으로 바꿔」)
     groupWhenNoAnchor: true,
   })
@@ -150,6 +150,7 @@ export default async function SimilarItineraryComparePage({ searchParams }: Page
                 <th scope="col">공급사</th>
                 <th scope="col">상품</th>
                 <th scope="col">박일</th>
+                <th scope="col">출발공항</th>
                 <th scope="col">이 주 출발가(성인)</th>
                 <th scope="col">출발일</th>
                 <th scope="col">가격대</th>
@@ -168,6 +169,9 @@ export default async function SimilarItineraryComparePage({ searchParams }: Page
                     <Link href={r.href}>{r.title}</Link>
                   </td>
                   <td data-label="박일">{r.duration}</td>
+                  <td data-label="출발공항">
+                    {r.airportLabel === '정보 없음' ? <FactCell value={r.airportLabel} /> : r.airportLabel}
+                  </td>
                   <td className="sic-price sic-week-price" data-label="이 주 출발가">{r.weekPriceLabel}</td>
                   <td className="sic-week-date" data-label="출발일">{r.weekDepartureLabel}</td>
                   <td className="sic-price" data-label="가격대">{r.priceLabel}</td>

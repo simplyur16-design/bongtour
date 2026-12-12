@@ -9,8 +9,8 @@ type Props = {
 }
 
 /**
- * 해외여행 목록 — 나라별로 나누고, 나라 아래에 「도시 + N박M일」 묶음 카드 (사장님 2026-12-12 12:18).
- * 묶음 카드(여행사 2곳 이상) → 여행사별 비교 페이지 → 상품 상세. 상품 하나짜리 카드 → 상품 상세.
+ * 해외여행 목록 — 나라별로 나누고, 나라 아래에 「도시 + N박M일」 카드 (사장님 2026-12-11·12-12).
+ * 묶음 카드(같은 나라·도시·박일, 여행사 2곳 이상) → 여행사별 비교 페이지 → 상품 상세. 상품 하나짜리 카드 → 상품 상세.
  */
 export default function OverseasCountryCityNightsList({ blocks }: Props) {
   return (
@@ -35,7 +35,6 @@ export default function OverseasCountryCityNightsList({ blocks }: Props) {
                   <div className="p-2.5">
                     <p className="text-sm font-bold text-slate-900">{c.label}</p>
                     {c.title && c.title.replace(/\s+/g, '') !== c.label.replace(/\s+/g, '') ? <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">{c.title}</p> : null}
-                    {c.note ? <p className="mt-0.5 text-[11px] text-slate-500">{c.note}</p> : null}
                     <p className="mt-1.5 text-right text-sm font-black text-slate-900">
                       {formatPublicCardFromPrice(c.minPriceKrw)}
                     </p>
