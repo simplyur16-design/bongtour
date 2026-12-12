@@ -30,7 +30,7 @@ export const OVERSEAS_LIST_REGION_MAP: OverseasListRegionMap = {
     { name: '동북', cities: ['대련', '연길', '장백산'] },
     { name: '화동', cities: ['상해', '항주', '남경', '황산', '청도', '연태', '샤먼', '푸저우'] },
     { name: '화중', cities: ['정주', '태항산', '장가계'] },
-    { name: '화남', cities: ['광주', '심천', '구이린', '마카오'] },
+    { name: '화남', cities: ['광주', '심천', '구이린'] },
     { name: '서남', cities: ['곤명', '여강', '귀주', '중경'] },
     { name: '서북', cities: ['서안'] },
     { name: REGION_UNKNOWN_CITY, cities: ['중국'] },
