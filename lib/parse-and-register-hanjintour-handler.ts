@@ -7,6 +7,7 @@
 import type { PrismaClient } from '@prisma/client'
 import { applyHanjintourPendingPlan, planHanjintourPendingEnqueue, type HanjintourRegisterInput } from '@/lib/hanjintour-register'
 import { HANJINTOUR_SUPPLIER_KEY } from '@/lib/hanjintour-supplier-key'
+import { asHanjintourEventFlight } from '@/lib/hanjintour-event-flight'
 
 function asInput(body: unknown): HanjintourRegisterInput | null {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null
@@ -24,6 +25,7 @@ function asInput(body: unknown): HanjintourRegisterInput | null {
     todayIso: typeof b.todayIso === 'string' ? b.todayIso : undefined,
     duration: typeof b.duration === 'string' ? b.duration : null,
     originUrl: typeof b.originUrl === 'string' ? b.originUrl : null,
+    eventFlight: asHanjintourEventFlight(b.eventFlight),
   }
 }
 

@@ -13,6 +13,7 @@ import { planHanjintourPendingEnqueue } from '../lib/hanjintour-register'
 import {
   fetchHanjintourCalendar,
   fetchHanjintourDisplayList,
+  fetchHanjintourEventDetail,
   fetchHanjintourEventList,
   fetchHanjintourGnbMenu,
   fetchHanjintourSchedule,
@@ -30,6 +31,7 @@ import {
 } from '../lib/hanjintour-parse'
 import { hanjinFailureName, hanjinWalkStopReason } from '../lib/hanjintour-ingest-stop'
 import { isHanjintourDomesticListing } from '../lib/hanjintour-category'
+import { hanjintourEventDetailFlight, type HanjintourEventFlight } from '../lib/hanjintour-event-flight'
 import {
   HANJINTOUR_EXISTING_SUPPLIERS,
   type ExistingProductRegionRow,
@@ -156,6 +158,17 @@ export async function runHanjintourIngestPending(opts: {
         })
       }
       const schedule = first ? parseHanjintourSchedule(await fetchHanjintourSchedule(opts.client, first.evtNo)) : { days: [] }
+      // hanjin-event-flight-1212(사장님 12/12 22:17 「진행해」): 상품마다 행사 상세 1번 — 같은 client(동시 1·간격·403/429 즉시 멈춤·재시도 0).
+      // 403·429 등 멈춤 오류는 그대로 올려 수집을 멈추고, 그 밖의 실패는 항공 칸만 비우고 상품은 계속.
+      let eventFlight: HanjintourEventFlight | null = null
+      if (first) {
+        try {
+          eventFlight = hanjintourEventDetailFlight(await fetchHanjintourEventDetail(opts.client, first.evtNo), first.evtNo)
+        } catch (e) {
+          if (hanjinWalkStopReason(e)) throw e
+          eventFlight = null
+        }
+      }
       const body = {
         gdsNo: it.gdsNo,
         title: it.title,
@@ -163,6 +176,7 @@ export async function runHanjintourIngestPending(opts: {
         duration: hanjintourListingDuration(it),
         departures: merged,
         days: schedule.days,
+        eventFlight,
         existingRows,
         todayIso,
       }
