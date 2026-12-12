@@ -323,3 +323,34 @@ export function overseasListNightsUnknownItems<T extends OverseasListCatalogItem
     return !isOverseasListDayTrip(d) && !listLengthOf({ duration: item.duration, title: item.title }).label
   })
 }
+
+/** 최종 검사 「목록 묶음 쪼개짐」 한 건 — 같은 나라 안에서 같은 라벨(도시+박일) 카드가 2장 이상 */
+export type OverseasListGroupSplit = { country: string; label: string; cardCount: number; productIds: string[] }
+
+/**
+ * 최종 검사 항목 「목록 묶음 쪼개짐」(목표 0). 목록 화면과 같은 묶음 코드(buildOverseasCountryCityNightsView)로 카드를 만든 뒤,
+ * 나라마다 화면에 보이는 라벨(도시 + N박M일)이 2장 이상인 카드를 센다. 박을 모르는 단독 카드(라벨에 박일 없음)는 세지 않는다.
+ * 서버 전체 검사 작업(fix-all-1212-audit)과 CI 테스트가 같이 쓴다. 저장된 칸만 읽는다(DB 쓰기·공급사 요청 0).
+ */
+export function auditOverseasListGroupSplits<T extends OverseasListCatalogItem>(
+  catalog: readonly T[],
+  entries: readonly OverseasListEntry[] | null | undefined,
+): { count: number; splits: OverseasListGroupSplit[] } {
+  const byEntry = new Map((entries ?? []).map((e) => [e.id, e]))
+  const splits: OverseasListGroupSplit[] = []
+  for (const block of buildOverseasCountryCityNightsView(catalog, entries)) {
+    const byLabel = new Map<string, OverseasListCard<T>[]>()
+    for (const card of block.cards) {
+      const lengthLabel = byEntry.get(card.items[0]?.id ?? '')?.lengthLabel ?? ''
+      if (!lengthLabel) continue
+      const arr = byLabel.get(card.label)
+      if (arr) arr.push(card)
+      else byLabel.set(card.label, [card])
+    }
+    for (const [label, cards] of byLabel) {
+      if (cards.length < 2) continue
+      splits.push({ country: block.country, label, cardCount: cards.length, productIds: cards.flatMap((c) => c.items.map((i) => i.id)) })
+    }
+  }
+  return { count: splits.length, splits }
+}

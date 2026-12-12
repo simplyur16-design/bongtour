@@ -39168,6 +39168,17 @@
   ],
   "vitestSuites": [
     {
+      "id": "overseas-list-group-split-audit-1212",
+      "tier": [
+        "ci"
+      ],
+      "summary": "해외여행 목록 묶음 쪼개짐 0 — 같은 나라에 같은 라벨(도시+박일) 카드 2장 이상 0(저장 칸 사본·박 리필 드라이런), 1일 투어 카드 제외, 박 모름은 일수 없는 단독 카드, 메가메뉴 도시 없으면 cityKey 묶음(group=<cityKey>)",
+      "files": [
+        "lib/overseas-list-group-split-audit.test.ts",
+        "lib/overseas-country-city-nights-list.test.ts"
+      ]
+    },
+    {
       "id": "reg2-photo-standard-1206-tests",
       "tier": [
         "ci"
