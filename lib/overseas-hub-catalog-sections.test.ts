@@ -110,7 +110,7 @@ describe('buildOverseasHubCatalogSectionsForUrl', () => {
       ],
       new URLSearchParams('scope=overseas&region=sports_theme'),
     )
-    expect(sections.map((s) => s.label)).toEqual(['러닝', '골프'])
+    expect(sections.map((s) => s.label)).toEqual(['골프', '러닝'])
     expect(sections.every((s) => s.key.startsWith('sports:'))).toBe(true)
   })
 
