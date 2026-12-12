@@ -22,7 +22,7 @@ describe('지역 지도', () => {
   it('한 도시는 한 지역에만 든다', () => {
     expect(regionMapDuplicateCities(OVERSEAS_LIST_REGION_MAP)).toEqual([])
   })
-  it('미리보기 데이터(2026-12-12)의 일본·중국·미국 도시는 하나도 빠지지 않고 지역에 든다', () => {
+  it('미리보기 데이터(2026-12-12)의 일본·중국·미국·태국·베트남 도시는 하나도 빠지지 않고 지역에 든다', () => {
     for (const [country, cities] of Object.entries(cityFixture as Record<string, string[]>)) {
       expect(OVERSEAS_LIST_REGION_MAP[country], country).toBeTruthy()
       for (const c of cities) {
@@ -33,9 +33,15 @@ describe('지역 지도', () => {
     }
   })
   it('지도에 없는 나라는 지역이 없고, 지도에 없는 새 도시는 그 밖의 지역', () => {
-    expect(regionNameOfCity(OVERSEAS_LIST_REGION_MAP, '태국', '방콕')).toBeNull()
+    expect(regionNameOfCity(OVERSEAS_LIST_REGION_MAP, '필리핀', '세부')).toBeNull()
     expect(regionNameOfCity(OVERSEAS_LIST_REGION_MAP, '일본', '없는도시')).toBe(REGION_OTHER)
     expect(regionNameOfCity(OVERSEAS_LIST_REGION_MAP, '일본', '일본')).toBe(REGION_UNKNOWN_CITY)
+  })
+  it('태국·베트남: 태국 북부/중부(방콕권)/동부/남부, 베트남 북/중/남 — 도시마다 지역 하나', () => {
+    const t = (c: string) => regionNameOfCity(OVERSEAS_LIST_REGION_MAP, '태국', c)
+    expect([t('치앙마이'), t('방콕'), t('아유타야'), t('골프'), t('파타야'), t('푸켓'), t('태국')]).toEqual(['북부', '중부(방콕권)', '중부(방콕권)', '중부(방콕권)', '동부', '남부', REGION_UNKNOWN_CITY])
+    const v = (c: string) => regionNameOfCity(OVERSEAS_LIST_REGION_MAP, '베트남', c)
+    expect([v('하노이'), v('다낭'), v('나트랑'), v('호치민'), v('푸꾸옥')]).toEqual(['북부', '중부', '중부', '남부', '남부'])
   })
   it('지역 이름 예: 삿포로=홋카이도 · 오사카=간사이 · 후쿠오카=규슈 · 오키나와=오키나와 · 도쿄=간토', () => {
     const n = (c: string) => regionNameOfCity(OVERSEAS_LIST_REGION_MAP, '일본', c)
@@ -69,8 +75,8 @@ describe('목록 지역 제목', () => {
     expect(osaka.count).toBe(2)
   })
   it('지도에 없는 나라는 지역 제목이 없다', () => {
-    const rows2 = [row('t1', '방콕')]
-    const blocks = buildOverseasCountryCityNightsView([item('t1', { browseCountry: '태국', countryRowLabel: '방콕' })], buildOverseasListEntries(rows2))
+    const rows2 = [row('t1', '세부')]
+    const blocks = buildOverseasCountryCityNightsView([item('t1', { browseCountry: '필리핀', countryRowLabel: '세부' })], buildOverseasListEntries(rows2))
     expect(blocks[0]!.regions).toBeUndefined()
   })
 })
