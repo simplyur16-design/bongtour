@@ -16,8 +16,17 @@ import {
   hostOfHttpArgs,
   insideSupplierRegularJob,
   isSupplierHost,
+  findApprovedOneOffJob,
+  runInApprovedOneOffSupplierJob,
   runInSupplierRegularJob,
 } from '@/lib/supplier-request-gate'
+import {
+  RECOLLECT_1207_MODETOUR_CONTENT,
+  RECOLLECT_1207_MODETOUR_PIDCHECK,
+  RECOLLECT_1212_MODETOUR_CMX6,
+  tickRecollect1207ModetourContent,
+} from '@/lib/parse2/recollect/trigger-1207-modetour-content'
+import type { ModetourContentOps } from '@/lib/parse2/recollect/run-1207-modetour-content'
 
 const SUPPLIER_URLS = [
   'https://www.modetour.com/package/103887821',
@@ -77,9 +86,9 @@ describe('02:00 정기 창 밖 — 요청 전에 막힘', () => {
     req.destroy()
   })
 
-  it('승인 안 된 작업 이름으로 문맥을 열 수 없음(1회성 허용 목록은 비어 있음)', () => {
-    expect(SUPPLIER_APPROVED_ONE_OFF_JOBS).toEqual([])
+  it('승인 안 된 작업 이름으로 정기 창 문맥을 열 수 없음(1회성 작업 이름으로도 안 됨)', () => {
     expect(() => runInSupplierRegularJob('trigger-1207-modetour-content', async () => 1)).toThrow(/supplier job not allowed/)
+    expect(() => runInSupplierRegularJob('parse2-recollect-1212-modetour-cmx6', async () => 1)).toThrow(/supplier job not allowed/)
   })
 })
 
@@ -96,6 +105,138 @@ describe('02:00 정기 창 안 — 허용(가짜 연결, 네트워크 0)', () =>
     })
     expect(insideSupplierRegularJob()).toBe(false)
     expect(() => assertSupplierRequestAllowed('https://www.modetour.com/x', 'fetch')).toThrow(SupplierRequestBlockedError)
+  })
+})
+
+// ── 1회성 예외: cmx6 1건 다시 읽기(사장님 2026-12-12 08:55) ──
+const CMX6_TARGET = { code: 'SWZQ18KE77', productId: 'cmx6ohrka1ynkrparrsb2kecs', originUrl: 'https://www.modetour.com/package/111108842' }
+const CMX6_URL = 'https://b2c-api.modetour.com/Package/GetScheduleList?productNo=111108842'
+
+describe('1회성 예외 — cmx6 재수집 키·대상 1건만', () => {
+  it('새 키는 대상 정확히 1건, 가격 단계 끔', () => {
+    expect(RECOLLECT_1212_MODETOUR_CMX6.runId).toBe('parse2-recollect-1212-modetour-cmx6')
+    expect(RECOLLECT_1212_MODETOUR_CMX6.requestKey).toBe('parse2-recollect-1212-modetour-cmx6:request')
+    expect(RECOLLECT_1212_MODETOUR_CMX6.targets).toEqual([CMX6_TARGET])
+    expect(RECOLLECT_1212_MODETOUR_CMX6.priceCheckCode).toBe('')
+    expect('priceTarget' in RECOLLECT_1212_MODETOUR_CMX6).toBe(false)
+    expect(RECOLLECT_1212_MODETOUR_CMX6.targets.some((t) => t.code === RECOLLECT_1212_MODETOUR_CMX6.priceCheckCode)).toBe(false)
+  })
+
+  it('허용 목록은 이 1건뿐이고, 이 키·이 대상·가격 끔일 때만 맞음', () => {
+    expect(SUPPLIER_APPROVED_ONE_OFF_JOBS).toHaveLength(1)
+    expect(SUPPLIER_APPROVED_ONE_OFF_JOBS[0]).toMatchObject({ job: 'parse2-recollect-1212-modetour-cmx6', requestKey: 'parse2-recollect-1212-modetour-cmx6:request', targets: [CMX6_TARGET], priceStepOff: true, hosts: ['b2c-api.modetour.com'], urlMustIncludeAny: ['productNo=111108842'] })
+    expect(findApprovedOneOffJob(RECOLLECT_1212_MODETOUR_CMX6)).toBe(SUPPLIER_APPROVED_ONE_OFF_JOBS[0])
+    // 다른 재수집 키
+    expect(findApprovedOneOffJob(RECOLLECT_1207_MODETOUR_CONTENT)).toBeNull()
+    expect(findApprovedOneOffJob(RECOLLECT_1207_MODETOUR_PIDCHECK)).toBeNull()
+    // 같은 키라도 대상·가격 단계가 다르면
+    const c = RECOLLECT_1212_MODETOUR_CMX6
+    expect(findApprovedOneOffJob({ ...c, targets: [...c.targets, RECOLLECT_1207_MODETOUR_CONTENT.targets[0]!] })).toBeNull()
+    expect(findApprovedOneOffJob({ ...c, targets: [{ ...CMX6_TARGET, originUrl: 'https://www.modetour.com/package/114825777' }] })).toBeNull()
+    expect(findApprovedOneOffJob({ ...c, targets: [{ ...CMX6_TARGET, productId: 'other' }] })).toBeNull()
+    expect(findApprovedOneOffJob({ ...c, priceCheckCode: 'SWZQ18KE77' })).toBeNull()
+    expect(findApprovedOneOffJob({ ...c, priceTarget: CMX6_TARGET })).toBeNull()
+    expect(findApprovedOneOffJob({ ...c, requestKey: 'parse2-recollect-1207-modetour-content3:request' })).toBeNull()
+    expect(() => runInApprovedOneOffSupplierJob(RECOLLECT_1207_MODETOUR_CONTENT, async () => 1)).toThrow(/supplier job not allowed/)
+  })
+
+  it('예외 문맥 안에서도 이 상품 번호가 든 b2c-api URL 만 통과(다른 상품·다른 공급사·다른 호스트는 막힘), 정기 창으로 취급하지 않음', async () => {
+    await runInApprovedOneOffSupplierJob(RECOLLECT_1212_MODETOUR_CMX6, async () => {
+      expect(insideSupplierRegularJob()).toBe(false)
+      await new Promise((r) => setTimeout(r, 2))
+      expect(() => assertSupplierRequestAllowed(CMX6_URL, 'fetch')).not.toThrow()
+      expect(() => assertSupplierRequestAllowed('https://b2c-api.modetour.com/Package/GetPackageInfo?productNo=111108842', 'fetch')).not.toThrow()
+      expect(() => assertSupplierRequestAllowed('https://b2c-api.modetour.com/Package/GetScheduleList?productNo=114825777', 'fetch')).toThrow(SupplierRequestBlockedError)
+      expect(() => assertSupplierRequestAllowed('https://www.modetour.com/package/111108842', 'fetch')).toThrow(SupplierRequestBlockedError)
+      expect(() => assertSupplierRequestAllowed('https://gw.hanatour.com/x?productNo=111108842', 'fetch')).toThrow(SupplierRequestBlockedError)
+      expect(() => assertSupplierRequestAllowed('b2c-api.modetour.com', 'fetch')).toThrow(SupplierRequestBlockedError)
+      await expect(fetch('https://b2c-api.modetour.com/Package/GetScheduleList?productNo=114825777')).rejects.toBeInstanceOf(SupplierRequestBlockedError)
+      // node:https 도 같은 판정(가짜 연결, 네트워크 0)
+      const req = https.request({ hostname: 'b2c-api.modetour.com', path: '/Package/GetScheduleList?productNo=111108842', createConnection: () => new PassThrough() as never })
+      req.on('error', () => undefined)
+      req.destroy()
+      expect(() => https.request({ hostname: 'b2c-api.modetour.com', path: '/Package/GetScheduleList?productNo=1', createConnection: () => new PassThrough() as never })).toThrow(SupplierRequestBlockedError)
+    })
+    expect(() => assertSupplierRequestAllowed(CMX6_URL, 'fetch')).toThrow(SupplierRequestBlockedError)
+  })
+})
+
+describe('1회성 예외 — 재수집 틱 연결(가짜 DB·가짜 네트워크, 공급사 요청 0)', () => {
+  type Row = { supplierKey: string; lastStartedAt: Date | null; lastFinishedAt: Date | null }
+  function fakeDb(requestKeys: string[]) {
+    const rows = new Map<string, Row>(requestKeys.map((k) => [k, { supplierKey: k, lastStartedAt: new Date(), lastFinishedAt: null }]))
+    return {
+      rows,
+      db: {
+        scraperSupplierState: {
+          findUnique: async ({ where }: { where: { supplierKey: string } }) => rows.get(where.supplierKey) ?? null,
+          create: async ({ data }: { data: { supplierKey: string; lastStartedAt: Date } }) => {
+            rows.set(data.supplierKey, { supplierKey: data.supplierKey, lastStartedAt: data.lastStartedAt, lastFinishedAt: null })
+          },
+          update: async ({ where, data }: { where: { supplierKey: string }; data: { lastFinishedAt: Date } }) => {
+            rows.get(where.supplierKey)!.lastFinishedAt = data.lastFinishedAt
+          },
+        },
+      } as never,
+    }
+  }
+  /** 관문을 거친 뒤 가짜 응답(실제 소켓 없음) — 운영에서 전역 fetch(관문)가 하는 일과 같은 순서 */
+  function gatedMockFetch(sent: string[]) {
+    return (async (input: Parameters<typeof fetch>[0]) => {
+      const u = String(input instanceof Request ? input.url : input)
+      assertSupplierRequestAllowed(u, 'fetch')
+      sent.push(u)
+      return new Response('{"result":{}}', { status: 200, headers: { 'content-type': 'application/json' } })
+    }) as typeof fetch
+  }
+  function ops(puts: string[], prices: string[]): (n: () => number) => ModetourContentOps {
+    return (httpCalls) => ({
+      now: () => new Date('2026-12-12T16:52:00Z'),
+      productState: async () => 'pending',
+      collectContent: async (t) => {
+        const no = t.originUrl.split('/').pop()
+        const r = await globalThis.fetch(`https://b2c-api.modetour.com/Package/GetScheduleList?productNo=${no}`)
+        return { originUrl: t.originUrl, detail: {}, schedule: await r.json(), packageInfo: {}, keyPoint: {}, optionalTours: [], shopping: [], flightRoutes: [] }
+      },
+      pickPricePids: async () => (prices.push('pids'), ['1']),
+      fetchCalendar: async () => (prices.push('calendar'), {}),
+      fetchPidDetail: async () => (prices.push('detail'), {}),
+      putPrivateJson: async (k) => void puts.push(k),
+      httpCalls,
+    })
+  }
+
+  it('cmx6 키: 예외 문맥에서 1건만 받아 비공개 저장, 가격 단계 0, DB 는 실행 행만', async () => {
+    const sent: string[] = []
+    const puts: string[] = []
+    const prices: string[] = []
+    const { db, rows } = fakeDb([RECOLLECT_1212_MODETOUR_CMX6.requestKey])
+    const r = await tickRecollect1207ModetourContent(db, ops(puts, prices), { fetchImpl: gatedMockFetch(sent), sleep: async () => undefined, random: () => 0 }, RECOLLECT_1212_MODETOUR_CMX6)
+    expect(r.ran).toBe(true)
+    if (!r.ran) return
+    expect(r.report.counts.saved).toBe(1)
+    expect(r.report.jobsPlanned).toBe(1)
+    expect(r.report.dbProductWrites).toBe(0)
+    expect(r.report.priceCheck).toBeNull()
+    expect(prices).toEqual([])
+    expect(sent).toEqual([CMX6_URL])
+    expect(puts.some((k) => k.startsWith('modetour/SWZQ18KE77'))).toBe(true)
+    expect([...rows.keys()].sort()).toEqual([RECOLLECT_1212_MODETOUR_CMX6.requestKey, RECOLLECT_1212_MODETOUR_CMX6.runKey].sort())
+    expect(rows.get(RECOLLECT_1212_MODETOUR_CMX6.runKey)?.lastFinishedAt).toBeInstanceOf(Date)
+  })
+
+  it('다른 재수집 키(1207 content3): 문맥이 없어 요청 전에 막힘 — 보낸 요청 0', async () => {
+    const sent: string[] = []
+    const { db } = fakeDb([RECOLLECT_1207_MODETOUR_CONTENT.requestKey])
+    const r = await tickRecollect1207ModetourContent(db, ops([], []), { fetchImpl: gatedMockFetch(sent), sleep: async () => undefined, random: () => 0 }, RECOLLECT_1207_MODETOUR_CONTENT)
+    expect(r.ran).toBe(true)
+    if (!r.ran) return
+    expect(sent).toEqual([])
+    expect(r.report.counts.saved).toBe(0)
+    // 첫 요청에서 관문 오류 → 재수집 가드가 즉시 정지(나머지 4건·가격 단계는 보내지 않음)
+    expect(r.report.counts).toMatchObject({ stopped: 1, not_run: 4 })
+    expect(r.report.stop?.detail).toMatchObject({ name: 'SupplierRequestBlockedError' })
+    expect(r.report.priceCheck?.status).toBe('not_run')
   })
 })
 
@@ -124,6 +265,12 @@ describe('freeze — 관문 우회 금지', () => {
     expect(read('lib/instrumentation-price-window-0200-cron.ts')).toContain(
       "runInSupplierRegularJob('price-window-0200', () => runPriceWindow(prisma))",
     )
+  })
+
+  it('1회성 예외 문맥은 모두투어 재수집 트리거 한 곳에서, cmx6 키일 때만 연다', () => {
+    const callers = SRC.filter((f) => f !== 'lib/supplier-request-gate.ts' && read(f).includes('runInApprovedOneOffSupplierJob('))
+    expect(callers).toEqual(['lib/parse2/recollect/trigger-1207-modetour-content.ts'])
+    expect(read(callers[0]!)).toContain('run.runId === RECOLLECT_1212_MODETOUR_CMX6_ID ? await runInApprovedOneOffSupplierJob(run, go) : await go()')
   })
 
   it('관문 설치: instrumentation(서버·worker 맨 앞)·스크립트 공통 env 로더·vitest setup', () => {

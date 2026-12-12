@@ -7,6 +7,7 @@
  *    (lib/instrumentation-price-window-0200-cron.ts) 한 곳뿐이고, 다른 파일이 열면 freeze 테스트가 실패한다.
  *  - 문맥이 없으면 소켓·fetch 를 만들기 전에 SupplierRequestBlockedError 를 던지고 이유를 출력한다(fail closed).
  *  - 덮는 길: 전역 fetch, node:http / node:https 의 request·get(axios 등 포함), 브라우저(playwright) 실행 직전 확인.
+ *  - 1회성 예외: SUPPLIER_APPROVED_ONE_OFF_JOBS(사장님 승인 원문·요청 키·대상·허용 URL 고정). 지금은 cmx6 재수집 1건뿐(2026-12-12 08:55).
  *  - 이 모듈을 import 하면 바로 설치된다(한 번만). 설치하는 곳: instrumentation.ts, scripts/load-env-for-scripts.ts,
  *    공급사 코드를 쓰는 scripts, vitest setup.
  * REGRESSION-FREEZE[supplier-request-gate-1212]: manifest
@@ -33,18 +34,67 @@ export const SUPPLIER_HOST_SUFFIXES = [
 export const SUPPLIER_REGULAR_JOB = 'price-window-0200' as const
 export type SupplierRegularJob = typeof SUPPLIER_REGULAR_JOB
 
-/**
- * 사장님이 따로 승인한 1회성 작업 허용 목록 — 지금은 비어 있다.
- * 넣을 때는 작업 이름 + 사장님 승인 원문·시각을 주석으로 같이 적고, 그 작업 진입점에서 runInSupplierRegularJob(이름, …) 으로 연다.
- * (예: 5분 cron 재수집 lib/parse2/recollect/trigger-1207-modetour-content.ts 는 승인 전이라 막힌다)
- */
-export const SUPPLIER_APPROVED_ONE_OFF_JOBS: readonly string[] = []
-
-export function isAllowedSupplierJob(job: string): boolean {
-  return job === SUPPLIER_REGULAR_JOB || SUPPLIER_APPROVED_ONE_OFF_JOBS.includes(job)
+/** 1회성 작업이 받을 대상(상품 1건 단위) */
+export type SupplierOneOffTarget = { readonly code: string; readonly productId: string; readonly originUrl: string }
+/** 사장님이 따로 승인한 1회성 작업 — 요청 키·대상·허용 URL 이 전부 코드에 고정된다 */
+export type SupplierOneOffJob = {
+  /** 실행 id(= 요청 행 `<job>:request` 의 앞부분) */
+  readonly job: string
+  readonly requestKey: string
+  /** 사장님 승인 원문·시각 */
+  readonly approval: string
+  /** 이 작업이 받을 수 있는 대상(정확히 이것만) */
+  readonly targets: readonly SupplierOneOffTarget[]
+  /** 가격 단계 끔 여부(true 만 허용) */
+  readonly priceStepOff: true
+  /** 허용 호스트(정확히 일치) */
+  readonly hosts: readonly string[]
+  /** 요청 URL 에 반드시 들어가야 하는 조각(대상 상품 번호) — 하나라도 들어 있어야 통과 */
+  readonly urlMustIncludeAny: readonly string[]
 }
 
-type GateContext = { job: string; startedAt: number }
+/**
+ * 사장님이 따로 승인한 1회성 작업 허용 목록(이 목록 밖 작업은 02:00 정기 창 밖에서 전부 막힌다).
+ * 넣을 때는 사장님 승인 원문·시각을 approval 에 적고, 진입점에서 runInApprovedOneOffSupplierJob(항목, 실행 설정, …) 으로 연다.
+ * 다른 재수집 키(1207 content3·pidcheck 등)는 목록에 없어 막힌다.
+ */
+export const SUPPLIER_APPROVED_ONE_OFF_JOBS: readonly SupplierOneOffJob[] = [
+  {
+    job: 'parse2-recollect-1212-modetour-cmx6',
+    requestKey: 'parse2-recollect-1212-modetour-cmx6:request',
+    approval: '사장님 2026-12-12 08:55 KST(봉실장 전달) 「재수집 장치에 이 상품 1건 넣고 차단 예외로 허용해서 다시 읽어」',
+    targets: [{ code: 'SWZQ18KE77', productId: 'cmx6ohrka1ynkrparrsb2kecs', originUrl: 'https://www.modetour.com/package/111108842' }],
+    priceStepOff: true,
+    hosts: ['b2c-api.modetour.com'],
+    urlMustIncludeAny: ['productNo=111108842'],
+  },
+]
+
+/** 실행 설정이 허용 목록 항목과 정확히 같은지(요청 키·대상 1건·가격 단계 끔) */
+export function findApprovedOneOffJob(run: {
+  runId: string
+  requestKey: string
+  targets: readonly SupplierOneOffTarget[]
+  priceCheckCode: string
+  priceTarget?: unknown
+}): SupplierOneOffJob | null {
+  const e = SUPPLIER_APPROVED_ONE_OFF_JOBS.find((j) => j.job === run.runId)
+  if (!e) return null
+  if (run.requestKey !== e.requestKey) return null
+  if (run.priceCheckCode !== '' || run.priceTarget != null) return null
+  if (run.targets.length !== e.targets.length) return null
+  const same = e.targets.every((t, i) => {
+    const r = run.targets[i]
+    return !!r && r.code === t.code && r.productId === t.productId && r.originUrl === t.originUrl
+  })
+  return same ? e : null
+}
+
+export function isAllowedSupplierJob(job: string): boolean {
+  return job === SUPPLIER_REGULAR_JOB
+}
+
+type GateContext = { job: string; startedAt: number; oneOff?: SupplierOneOffJob }
 const store = new AsyncLocalStorage<GateContext>()
 
 export class SupplierRequestBlockedError extends Error {
@@ -83,6 +133,34 @@ function hostOfUrlLike(u: unknown): string | null {
   return null
 }
 
+/** fetch 입력 → 전체 URL(호스트만 알면 null) */
+function urlOfUrlLike(u: unknown): string | null {
+  try {
+    if (typeof u === 'string') return new URL(u).href
+    if (u instanceof URL) return u.href
+    const o = u as { url?: unknown; href?: unknown } | null
+    if (o && typeof o.url === 'string') return new URL(o.url).href
+    if (o && typeof o.href === 'string') return new URL(o.href).href
+  } catch {
+    return null
+  }
+  return null
+}
+
+/** node:http(s).request/get 인자 → 전체 URL(가능할 때). 관문 판정용 */
+export function targetOfHttpArgs(args: readonly unknown[], scheme: 'http' | 'https'): string | null {
+  const host = hostOfHttpArgs(args)
+  if (!host) return null
+  const [a, b] = args
+  const opts = (a && typeof a === 'object' && !(a instanceof URL) ? a : b && typeof b === 'object' && !(b instanceof URL) ? b : null) as { path?: unknown } | null
+  if (typeof a === 'string' || a instanceof URL) {
+    const base = urlOfUrlLike(a)
+    if (base && !(opts && typeof opts.path === 'string')) return base
+  }
+  const path = opts && typeof opts.path === 'string' ? opts.path : '/'
+  return `${scheme}://${host.replace(/:\d+$/, '')}${path.startsWith('/') ? path : `/${path}`}`
+}
+
 /** node:http(s).request/get 인자 → 호스트 */
 export function hostOfHttpArgs(args: readonly unknown[]): string | null {
   const [a, b] = args
@@ -99,8 +177,18 @@ export function hostOfHttpArgs(args: readonly unknown[]): string | null {
 
 /** 지금 02:00 정기 창 문맥 안인지 */
 export function insideSupplierRegularJob(): boolean {
-  const job = store.getStore()?.job
-  return typeof job === 'string' && isAllowedSupplierJob(job)
+  const ctx = store.getStore()
+  return !!ctx && !ctx.oneOff && isAllowedSupplierJob(ctx.job)
+}
+
+/** 승인된 1회성 작업 문맥이면 그 항목(호스트·대상 URL 까지 맞을 때만 요청 허용) */
+function oneOffAllows(host: string, url: string | null): boolean {
+  const ctx = store.getStore()
+  const e = ctx?.oneOff
+  if (!e || !SUPPLIER_APPROVED_ONE_OFF_JOBS.includes(e)) return false
+  const h = host.toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '')
+  if (!e.hosts.includes(h)) return false
+  return !!url && e.urlMustIncludeAny.some((frag) => url.includes(frag))
 }
 
 /**
@@ -108,9 +196,11 @@ export function insideSupplierRegularJob(): boolean {
  * 공급사가 아닌 호스트는 그대로 통과.
  */
 export function assertSupplierRequestAllowed(target: string | URL | null | undefined, via: string): void {
-  const host = target instanceof URL ? target.hostname : typeof target === 'string' && /^[a-z]+:\/\//i.test(target) ? hostOfUrlLike(target) : target ?? null
+  const url = target instanceof URL ? target.href : typeof target === 'string' && /^[a-z]+:\/\//i.test(target) ? target : null
+  const host = target instanceof URL ? target.hostname : url ? hostOfUrlLike(url) : (target as string | null | undefined) ?? null
   if (!isSupplierHost(host)) return
   if (insideSupplierRegularJob()) return
+  if (oneOffAllows(String(host), url)) return
   const err = new SupplierRequestBlockedError(String(host), via)
   console.error(`[supplier-request-gate] ${err.message}`)
   throw err
@@ -125,6 +215,20 @@ export function runInSupplierRegularJob<T>(job: string, fn: () => Promise<T>): P
   return store.run({ job, startedAt: Date.now() }, fn)
 }
 
+/**
+ * 승인된 1회성 작업 문맥을 연다. 실행 설정이 허용 목록 항목과 정확히 같아야 하고(요청 키·대상·가격 단계 끔),
+ * 문맥 안에서도 그 항목의 호스트·대상 상품 번호가 든 URL 만 나간다. 부르는 곳은
+ * lib/parse2/recollect/trigger-1207-modetour-content.ts 한 곳(freeze 테스트).
+ */
+export function runInApprovedOneOffSupplierJob<T>(
+  run: Parameters<typeof findApprovedOneOffJob>[0],
+  fn: () => Promise<T>,
+): Promise<T> {
+  const e = findApprovedOneOffJob(run)
+  if (!e) throw new Error(`supplier job not allowed: ${String(run.runId)} (02:00 정기 창 또는 승인 목록만)`)
+  return store.run({ job: e.job, startedAt: Date.now(), oneOff: e }, fn)
+}
+
 const INSTALLED = Symbol.for('bongtour.supplierRequestGate.installed')
 
 /** 전역 fetch·node:http(s) 에 관문을 건다(한 번만). */
@@ -137,7 +241,7 @@ export function installSupplierRequestGate(): void {
   if (typeof origFetch === 'function') {
     const gatedFetch = function gatedFetch(this: unknown, input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) {
       try {
-        assertSupplierRequestAllowed(hostOfUrlLike(input), 'fetch')
+        assertSupplierRequestAllowed(urlOfUrlLike(input) ?? hostOfUrlLike(input), 'fetch')
       } catch (e) {
         return Promise.reject(e)
       }
@@ -154,11 +258,11 @@ export function installSupplierRequestGate(): void {
     const origRequest = m.request
     const origGet = m.get
     m.request = function gatedRequest(this: unknown, ...args: unknown[]) {
-      assertSupplierRequestAllowed(hostOfHttpArgs(args), `${name}.request`)
+      assertSupplierRequestAllowed(targetOfHttpArgs(args, name), `${name}.request`)
       return origRequest.apply(this, args)
     }
     m.get = function gatedGet(this: unknown, ...args: unknown[]) {
-      assertSupplierRequestAllowed(hostOfHttpArgs(args), `${name}.get`)
+      assertSupplierRequestAllowed(targetOfHttpArgs(args, name), `${name}.get`)
       return origGet.apply(this, args)
     }
   }
