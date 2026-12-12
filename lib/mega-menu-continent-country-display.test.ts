@@ -36,36 +36,36 @@ function seaCounts() {
     [megaMenuRegionHref(sea)]: 70,
     [megaMenuGroupHref(sea, g(sea, '베트남'))!]: 56,
     [megaMenuLeafHref(sea, g(sea, '베트남'), city('다낭'))]: 11,
-    [megaMenuGroupHref(sea, g(sea, '싱가포르'))!]: 4,
-    [megaMenuLeafHref(sea, g(sea, '싱가포르'), country('싱가포르'))]: 4,
-    [megaMenuGroupHref(sea, g(sea, '브루나이'))!]: 5,
-    [megaMenuLeafHref(sea, g(sea, '브루나이'), country('브루나이'))]: 5,
+    [megaMenuGroupHref(sea, g(sea, '싱가포르'))!]: 0,
+    [megaMenuLeafHref(sea, g(sea, '싱가포르'), country('싱가포르'))]: 0,
+    [megaMenuGroupHref(sea, g(sea, '브루나이'))!]: 1,
+    [megaMenuLeafHref(sea, g(sea, '브루나이'), country('브루나이'))]: 1,
   }
 }
 
 describe('mega menu continent + major country display (표시 전용)', () => {
-  it('기준은 5', () => {
-    expect(MEGA_MENU_MAJOR_COUNTRY_MIN_PRODUCTS).toBe(5)
+  it('기준은 공개 상품 1개 이상 (상품 있는 나라 모두)', () => {
+    expect(MEGA_MENU_MAJOR_COUNTRY_MIN_PRODUCTS).toBe(1)
   })
 
-  it('도시 leaf 를 빼고 국가 헤더만 남긴다 (5 이상)', () => {
+  it('도시 leaf 를 빼고 국가 헤더만 남긴다 (1개 이상이면 보이고 0개는 숨김)', () => {
     const out = shrinkMegaMenuGroupsToContinentCountries(sea, seaCounts())
     expect(out.map((x) => x.countryLabel)).toEqual(['베트남', '브루나이'])
     expect(out[0]!.cities).toEqual([])
     expect(out[1]!.cities.map((c) => c.label)).toEqual(['브루나이'])
   })
 
-  it('비링크 중분류는 기준 이상 국가 leaf 만, 도시만 있는 중분류는 국가 링크 헤더로, 남는 것 없으면 숨김', () => {
+  it('비링크 중분류는 상품 있는 국가 leaf 만, 도시만 있는 중분류는 국가 링크 헤더로, 남는 것 없으면 숨김', () => {
     const counts = {
       [megaMenuLeafHref(eu, g(eu, '서유럽'), country('프랑스'))]: 15,
-      [megaMenuLeafHref(eu, g(eu, '서유럽'), country('독일'))]: 4,
-      [megaMenuLeafHref(eu, g(eu, '튀르키예'), city('이스탄불'))]: 11,
-      [megaMenuLeafHref(eu, g(eu, '아프리카'), country('케냐'))]: 1,
+      [megaMenuLeafHref(eu, g(eu, '서유럽'), country('독일'))]: 1,
+      [megaMenuLeafHref(eu, g(eu, '튀르키예'), city('이스탄불'))]: 1,
+      [megaMenuLeafHref(eu, g(eu, '아프리카'), country('케냐'))]: 0,
     }
     const out = shrinkMegaMenuGroupsToContinentCountries(eu, counts)
     expect(out.map((x) => x.countryLabel)).toEqual(['서유럽', '튀르키예'])
     expect(out[0]!.nonLinkHeader).toBe(true)
-    expect(out[0]!.cities.map((c) => c.label)).toEqual(['프랑스'])
+    expect(out[0]!.cities.map((c) => c.label)).toEqual(['프랑스', '독일'])
     expect(out[1]!.nonLinkHeader).toBe(false)
     expect(out[1]!.cities).toEqual([])
   })
@@ -74,6 +74,23 @@ describe('mega menu continent + major country display (표시 전용)', () => {
     const out = shrinkMegaMenuGroupsToContinentCountries(sea, null)
     expect(out.map((x) => x.countryLabel)).toEqual(['베트남', '싱가포르', '브루나이'])
     expect(out.every((x) => x.cities.every((c) => c.kind === 'country'))).toBe(true)
+  })
+
+  it('메뉴 데이터에 나라가 새로 들어오면(분류 교정) 상품 1개 이상일 때 자동으로 보인다 — 이름 하드코딩 없음', () => {
+    const eu2: MegaMenuRegion = {
+      ...eu,
+      countryGroups: [{ countryLabel: '동유럽', nonLinkHeader: true, cities: [country('체코'), country('새나라')] }],
+    }
+    const grp = eu2.countryGroups![0]!
+    const without = shrinkMegaMenuGroupsToContinentCountries(eu2, {
+      [megaMenuLeafHref(eu2, grp, country('체코'))]: 40,
+    })
+    expect(without[0]!.cities.map((c) => c.label)).toEqual(['체코'])
+    const withOne = shrinkMegaMenuGroupsToContinentCountries(eu2, {
+      [megaMenuLeafHref(eu2, grp, country('체코'))]: 40,
+      [megaMenuLeafHref(eu2, grp, country('새나라'))]: 1,
+    })
+    expect(withOne[0]!.cities.map((c) => c.label)).toEqual(['체코', '새나라'])
   })
 
   it('원본 데이터(키·라벨·URL 재료)는 바꾸지 않는다', () => {

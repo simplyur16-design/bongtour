@@ -5,10 +5,11 @@ import { megaMenuGroupHref, megaMenuLeafHref, type MegaMenuLiveCounts } from '@/
  * 해외 메가메뉴 표시 축소(대륙 + 주요 국가) — 표시 전용.
  * 분류·메뉴 키·URL·상품 수는 바꾸지 않는다. arrangeMegaMenuRegionsByCounts 결과를 받아 화면에 보일 항목만 고른다.
  * - 도시 leaf(kind 'city')는 메뉴에서 뺀다(도시는 목록 페이지에서 찾는다).
- * - 국가 단위 항목(링크 중분류 헤더, kind 'country' leaf)은 공개 상품 수가 기준 이상일 때만 보인다.
+ * - 국가 단위 항목(링크 중분류 헤더, kind 'country' leaf)은 공개 상품이 1개 이상이면 모두 보인다(사장님 12/12 13:00 "상품 있는 나라 모두").
+ * - 나라 목록은 메뉴 데이터·분류 결과를 그대로 따른다(나라 이름 하드코딩 없음).
  * - 숨긴 국가·도시는 탭(대륙) 링크와 패널의 대륙 전체 링크(같은 region URL)로 그대로 들어갈 수 있다.
  */
-export const MEGA_MENU_MAJOR_COUNTRY_MIN_PRODUCTS = 5
+export const MEGA_MENU_MAJOR_COUNTRY_MIN_PRODUCTS = 1
 
 /** 대륙(권역) 탭만 축소. 테마여행·지방출발 탭은 그대로 */
 export const MEGA_MENU_CONTINENT_COUNTRY_TAB_IDS: ReadonlySet<string> = new Set([
