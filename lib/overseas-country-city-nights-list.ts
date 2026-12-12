@@ -1,8 +1,8 @@
 /**
  * 해외여행 목록 — 나라 아래 「도시 + N박M일」 묶음 (사장님 2026-12-12 12:18, 12:45).
- * 묶는 기준: 같은 도시(메가메뉴 leaf, resolveComparePlaceCluster — 나라 아래의 도시) · 같은 박일. 출발공항은 묶음 조건이 아니라
- * 비교표의 「출발공항」 칸으로 보여 준다. 박을 모르는 상품(「4일」)은 카드로 만들지 않는다 — 박은 지어내지 않고 원문에서 채운다.
- * 묶음 카드 → 비교 페이지(group=1: 도시+박일이 같은 상품을 여행사별로). 비교 페이지도 같은 기준(loadSimilarItineraryCompare listGroup).
+ * 묶는 기준: 같은 도시(메가메뉴 leaf, 없으면 저장된 cityKey 의 공용 사전 한글 이름 — resolveProductListGroupPlace) · 같은 박일.
+ * 출발공항은 묶음 조건이 아니라 비교표의 「출발공항」 칸. 박을 모르는 상품(「4일」)은 묶지 않고 일수 없는 단독 카드 — 박은 지어내지 않는다.
+ * 묶음 카드 → 비교 페이지(place=도시&group=1 또는 group=<cityKey>). 비교 페이지도 같은 키(loadSimilarItineraryCompare listGroup).
  * 저장된 칸만 읽는다(스키마·새 칸 없음, 공급사·외부 요청 0, LLM 없음).
  *
  * 서버가 `buildOverseasListEntries` 로 상품별 항목을 만들고, 클라이언트가 카탈로그(ResultItem)와 합쳐
@@ -11,8 +11,9 @@
 import { deriveTripNightsDays, formatTripNightsDaysLabel } from '@/lib/derive-trip-nights-days'
 import { normalizeSupplierOrigin } from '@/lib/normalize-supplier-origin'
 import { koreanCountryLabelFromBrowseSlug } from '@/lib/location-url-slugs'
-import { resolveProductComparePlaceCluster } from '@/lib/similar-itinerary-compare-product-place'
-import { buildSimilarItineraryCompareHref } from '@/lib/similar-itinerary-compare-href'
+import { resolveProductListGroupPlace } from '@/lib/similar-itinerary-compare-product-place'
+import { cityKeyFromGroupKey } from '@/lib/similar-itinerary-compare-citykey-key'
+import { buildSimilarItineraryCompareHref, SIMILAR_ITINERARY_COMPARE_PATH } from '@/lib/similar-itinerary-compare-href'
 import { isSimilarCompareSupplierKey, similarGroupKind } from '@/lib/similar-itinerary-group-criteria'
 
 /** 서버가 DB 에서 읽어 오는 상품 한 줄 (저장된 칸만) */
@@ -37,8 +38,10 @@ export type OverseasListProductRow = {
 /** 상품 하나의 목록 뼈대 — 클라이언트로 넘기는 작은 JSON */
 export type OverseasListEntry = {
   id: string
-  /** 메가메뉴 leaf 도시 이름. 못 정하면 null */
+  /** 도시 이름(메가메뉴 leaf, 없으면 저장된 cityKey 의 공용 사전 한글 이름). 못 정하면 null */
   city: string | null
+  /** 묶음 키 — 메가메뉴 leaf 키 또는 'ck:<cityKey>'. 못 정하면 null */
+  placeKey: string | null
   /** 예: '3박4일'. 박을 모르면 '' (박을 지어내지 않음 — 이런 상품은 카드로 만들지 않는다) */
   lengthLabel: string
   /** 정렬용: 일수 × 100 + 박수 */
@@ -65,8 +68,8 @@ export function listLengthOf(input: {
   return { label: `${d.tripNights}박${d.tripDays}일`, sort: d.tripDays * 100 + d.tripNights }
 }
 
-function clusterLabelOf(row: Pick<OverseasListProductRow, 'primaryDestination' | 'destination' | 'title' | 'cityKey'>): string | null {
-  return resolveProductComparePlaceCluster(row)?.label ?? null
+function placeOf(row: Pick<OverseasListProductRow, 'primaryDestination' | 'destination' | 'title' | 'cityKey'>) {
+  return resolveProductListGroupPlace(row)
 }
 
 /** 1일 투어: 일수가 1일(0박1일·당일). 박을 모르는 1일도 포함 */
@@ -84,7 +87,8 @@ export function buildOverseasListEntries(rows: readonly OverseasListProductRow[]
       tripDays: row.tripDays,
       scheduleDayCount: row.scheduleDayCount,
     })
-    const city = clusterLabelOf(row)
+    const place = placeOf(row)
+    const city = place?.label ?? null
     const supplierKey = normalizeSupplierOrigin(row.originSource)
     // 비교 페이지 duration — 목록이 센 박·일(저장 칸에서 읽은 값) 그대로. 원문 duration 문자열이 아니라 같은 도출 결과를 쓴다.
     const nd = deriveTripNightsDays({
@@ -104,7 +108,7 @@ export function buildOverseasListEntries(rows: readonly OverseasListProductRow[]
       !dayTrip &&
       similarGroupKind(row) === 'package' &&
       isSimilarCompareSupplierKey(supplierKey)
-    return { id: row.id, city, lengthLabel: len.label, lengthSort: len.sort, supplierKey, duration: comparable ? duration : '', comparable, dayTrip }
+    return { id: row.id, city, placeKey: place?.key ?? null, lengthLabel: len.label, lengthSort: len.sort, supplierKey, duration: comparable ? duration : '', comparable, dayTrip }
   })
 }
 
@@ -178,6 +182,21 @@ export function isOverseasCountryCityNightsListUrl(sp: URLSearchParams): boolean
 export const OVERSEAS_LIST_GROUP_COMPARE_PARAM = 'group'
 
 /**
+ * 묶음 카드 → 비교 페이지. 메가메뉴 도시면 place=도시&group=1, 메가메뉴 도시가 없으면 group=<cityKey>(저장된 대표 도시) — 둘 다 박·일 duration.
+ * 비교 페이지(loadSimilarItineraryCompare listGroup)가 같은 키(resolveProductListGroupPlace)로 상품을 모은다.
+ */
+export function groupCompareHref(entry: Pick<OverseasListEntry, 'city' | 'placeKey' | 'duration'>): string | null {
+  if (!entry.duration || !entry.placeKey) return null
+  const ck = cityKeyFromGroupKey(entry.placeKey)
+  if (ck) {
+    const qs = new URLSearchParams({ group: ck, duration: entry.duration, kind: 'package' })
+    return `${SIMILAR_ITINERARY_COMPARE_PATH}?${qs.toString()}`
+  }
+  const base = entry.city ? buildSimilarItineraryCompareHref({ place: entry.city, duration: entry.duration, kind: 'package' }) : null
+  return base ? `${base}&${OVERSEAS_LIST_GROUP_COMPARE_PARAM}=1` : null
+}
+
+/**
  * 카탈로그(화면에 나온 상품)와 서버 항목을 합쳐 나라별 카드 목록을 만든다.
  * - 같은 도시 · 같은 박일 상품이 2개 이상이면 묶음 카드 하나(비교 페이지로). 카드는 그 상품 대부분이 속한 나라 아래.
  * - 1일 투어(0박1일·당일)는 카드를 만들지 않는다.
@@ -200,6 +219,7 @@ export function buildOverseasCountryCityNightsView<T extends OverseasListCatalog
       entry = {
         id: item.id,
         city: null,
+        placeKey: null,
         lengthLabel: len.label,
         lengthSort: len.sort,
         supplierKey: normalizeSupplierOrigin(item.originSource),
@@ -244,7 +264,7 @@ export function buildOverseasCountryCityNightsView<T extends OverseasListCatalog
     }
     // 묶음 키는 도시+박일 — 비교 페이지가 도시(leaf)+박일로만 상품을 모으므로 목록 카드와 같은 상품이 되게 한다.
     // 나라는 그 묶음 상품 대부분이 속한 나라 아래에 둔다(저장된 나라 칸이 상품마다 어긋난 경우도 한 카드로).
-    const k = `${p.entry.city}|${p.entry.lengthLabel}`
+    const k = `${p.entry.placeKey ?? p.entry.city}|${p.entry.lengthLabel}`
     const arr = buckets.get(k)
     if (arr) arr.push(p)
     else buckets.set(k, [p])
@@ -255,13 +275,13 @@ export function buildOverseasCountryCityNightsView<T extends OverseasListCatalog
     for (const m of ms) countryCount.set(m.country, (countryCount.get(m.country) ?? 0) + 1)
     const country = [...countryCount.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'))[0]![0]
     // 같은 도시+박일 상품이 2개 이상이면 한 카드(여행사 수와 무관 — 같은 여행사 상품끼리도 같은 이름 카드로 쪼개지지 않게)
-    const base = ms.length >= 2 ? buildSimilarItineraryCompareHref({ place: first.entry.city!, duration: first.entry.duration, kind: 'package' }) : null
+    const base = ms.length >= 2 ? groupCompareHref(first.entry) : null
     if (!base) {
       for (const m of ms) raws.push(cardOf(m.country, `p:${m.item.id}`, m.entry.city, m.entry.lengthLabel, m.entry.lengthSort, [m.item], productHref(m.item), true))
       continue
     }
     raws.push(
-      cardOf(country, `g:${country}|${k}`, first.entry.city, first.entry.lengthLabel, first.entry.lengthSort, ms.map((m) => m.item), `${base}&${OVERSEAS_LIST_GROUP_COMPARE_PARAM}=1`, false),
+      cardOf(country, `g:${country}|${k}`, first.entry.city, first.entry.lengthLabel, first.entry.lengthSort, ms.map((m) => m.item), base, false),
     )
   }
 

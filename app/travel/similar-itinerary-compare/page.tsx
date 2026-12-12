@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { isCityKeyGroupParam } from '@/lib/similar-itinerary-compare-citykey-key'
 import {
   formatTriStateFact,
   loadSimilarItineraryCompare,
@@ -55,6 +56,8 @@ export default async function SimilarItineraryComparePage({ searchParams }: Page
   const from = String(sp.from || '').trim()
   // group=1 — 해외여행 목록의 묶음 카드에서 옴. 묶는 기준은 같은 도시+같은 박일(출발공항은 아래 표의 칸) — 목록과 같은 기준.
   const group = String(sp.group || '').trim()
+  // group=<cityKey> — 메가메뉴 도시가 없는 묶음(저장된 대표 도시). group=1 은 place(메가메뉴 도시) 묶음
+  const groupCityKey = group && group !== '1' && isCityKeyGroupParam(group) ? group : ''
   const bundle = await loadSimilarItineraryCompare({
     place,
     duration,
@@ -67,18 +70,18 @@ export default async function SimilarItineraryComparePage({ searchParams }: Page
     excludeId: from || null,
     groupAnchor: from || null,
     // 해외여행 목록 묶음 카드(group): 도시+박일이 같은 상품 전부를 여행사별로(from 이 있으면 from 이 우선)
-    ...(group && !from ? { listGroup: true } : {}),
+    ...(group && !from ? { listGroup: true, ...(groupCityKey ? { groupCityKey } : {}) } : {}),
     // 기준 상품 없이 열어도 새 묶음 기준(사장님 2026-12-11 22:18 「새 기준으로 바꿔」)
     groupWhenNoAnchor: true,
   })
   const selectedWeek = bundle.selectedWeekStartYmd
   const weekHref = (ws: string) => {
-    const qs = new URLSearchParams({ place, duration, kind, week: ws })
+    const qs = new URLSearchParams(groupCityKey ? { duration, kind, week: ws } : { place, duration, kind, week: ws })
     if (from) qs.set('from', from)
     if (group) qs.set('group', group)
     return `${SIMILAR_ITINERARY_COMPARE_PATH}?${qs.toString()}`
   }
-  const hasQuery = Boolean(place && duration)
+  const hasQuery = Boolean((place || (groupCityKey && !from)) && duration)
   const isFitKind = kind === 'fit'
   const backHref = isFitKind ? '/travel/air-hotel' : '/travel/overseas'
   const backLabel = isFitKind ? '← 자유여행' : '← 해외여행'

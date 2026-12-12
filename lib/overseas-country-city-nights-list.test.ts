@@ -125,9 +125,38 @@ describe('buildOverseasCountryCityNightsView', () => {
     expect(blocks[0]!.cards[0]!.label).toBe('삿포로 3박4일')
   })
 
-  it('메가메뉴에 없는 도시는 대표 도시 키가 있어도 지어내지 않는다(비교 대상 아님)', () => {
-    const e = buildOverseasListEntries([row({ id: 'n1', primaryDestination: '일본', destination: '일본', title: '니가타 4일', duration: '4일', tripNights: 3, tripDays: 4, cityKey: 'niigata' })])
+  it('메가메뉴 도시가 없으면 저장된 cityKey(공용 사전 한글 이름)로 묶고 비교 링크는 group=<cityKey>', () => {
+    const e = buildOverseasListEntries([
+      row({ id: 'n1', originSource: 'hanjintour', primaryDestination: '일본', destination: '일본', title: '신세계쇼핑 니가타 · 야마가타 4일', duration: '4일', tripNights: 3, tripDays: 4, cityKey: 'niigata' }),
+      row({ id: 'n2', originSource: 'hanjintour', primaryDestination: '일본', destination: '일본', title: '니가타 4일 #온천', duration: '4일', tripNights: 3, tripDays: 4, cityKey: 'niigata' }),
+    ])
+    expect(e.map((x) => [x.city, x.placeKey, x.comparable])).toEqual([
+      ['니가타', 'ck:niigata', true],
+      ['니가타', 'ck:niigata', true],
+    ])
+    const blocks = buildOverseasCountryCityNightsView([item('n1', { originSource: 'hanjintour' }), item('n2', { originSource: 'hanjintour' })], e)
+    expect(blocks[0]!.cards).toHaveLength(1)
+    const card = blocks[0]!.cards[0]!
+    expect(card.label).toBe('니가타 3박4일')
+    expect(card.count).toBe(2)
+    const q = new URL(card.href, 'https://x').searchParams
+    expect(q.get('group')).toBe('niigata')
+    expect(q.get('duration')).toBe('3박 4일')
+    expect(q.get('place')).toBeNull()
+  })
+
+  it('나라 단위 cityKey 는 사전의 나라 한글 이름 전체(줄인 나라 이름 아님)', () => {
+    const e = buildOverseasListEntries([
+      row({ id: 'f1', originSource: 'hanjintour', primaryDestination: '프랑스령 폴리네시아', destination: '프랑스령 폴리네시아', title: '타히티 무레아 보라보라 8일', duration: '8일', tripNights: 6, tripDays: 8, cityKey: 'french-polynesia' }),
+    ])
+    expect(e[0]!.city).toBe('프랑스령 폴리네시아')
+    expect(e[0]!.placeKey).toBe('ck:french-polynesia')
+  })
+
+  it('cityKey 가 사전에 없으면 지어내지 않는다(묶지 않음)', () => {
+    const e = buildOverseasListEntries([row({ id: 'z1', primaryDestination: '일본', destination: '일본', title: '어딘가 4일', duration: '4일', tripNights: 3, tripDays: 4, cityKey: 'no-such-city-key' })])
     expect(e[0]!.city).toBeNull()
+    expect(e[0]!.placeKey).toBeNull()
     expect(e[0]!.comparable).toBe(false)
   })
 

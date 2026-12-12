@@ -48,7 +48,8 @@ import {
   publicDateKeyFromRowDate,
 } from '@/lib/public-default-departure-selection'
 import { departureAirportDisplay } from '@/lib/similar-itinerary-airport-label'
-import { resolveProductComparePlaceCluster } from '@/lib/similar-itinerary-compare-product-place'
+import { resolveProductComparePlaceCluster, resolveProductListGroupPlace } from '@/lib/similar-itinerary-compare-product-place'
+import { cityKeyGroupCluster } from '@/lib/similar-itinerary-compare-citykey-group'
 import { isRegionalDepartureItem } from '@/lib/overseas-regional-departure'
 import {
   deriveStayCitySequence,
@@ -331,6 +332,11 @@ export async function loadSimilarItineraryCompare(opts: {
    * 목록 카드가 센 상품과 이 표가 같은 상품이 되도록 groupAnchor·groupWhenNoAnchor 를 쓰지 않는다.
    */
   listGroup?: boolean
+  /**
+   * listGroup 전용: 메가메뉴 도시가 없는 묶음 — 저장된 Product.cityKey(목록 카드 group=<cityKey>).
+   * 목록과 같은 키(resolveProductListGroupPlace 'ck:<cityKey>')로 모으고, 이름은 공용 사전 한글 이름. place 는 쓰지 않는다.
+   */
+  groupCityKey?: string | null
   /** 테스트용 기준 시각 */
   baseDate?: Date
 }): Promise<SimilarItineraryCompareBundle> {
@@ -348,8 +354,10 @@ export async function loadSimilarItineraryCompare(opts: {
   ).trim()
   // REGRESSION-FREEZE[similar-itinerary-compare-cluster]: 로더는 메가메뉴 leaf·박일 정규화 — manifest
   // REGRESSION-FREEZE[similar-itinerary-compare-entry]: 공개는 프리셋으로 몰지 않음 — manifest
-  const placeWant =
-    hasPlaceOpt || allowPreset
+  const cityKeyGroup = opts.listGroup === true ? cityKeyGroupCluster(opts.groupCityKey) : null
+  const placeWant = cityKeyGroup
+    ? cityKeyGroup
+    : hasPlaceOpt || allowPreset
       ? resolveComparePlaceCluster({
           placeQuery: placeRaw || (allowPreset ? DEV_COMPARE_PRESETS[0].place : ''),
         })
@@ -375,8 +383,8 @@ export async function loadSimilarItineraryCompare(opts: {
   }
 
   // REGRESSION-FREEZE[similar-itinerary-compare-cluster]: DB는 leaf alias로 좁힘 — overseas 전량 금지 — manifest
-  const placeTerms = comparePlaceDbSearchTerms(placeWant)
-  if (placeTerms.length === 0) {
+  const placeTerms = cityKeyGroup ? [] : comparePlaceDbSearchTerms(placeWant)
+  if (placeTerms.length === 0 && !cityKeyGroup) {
     return {
       placeLabel: placeWant.label,
       durationLabel: durationWant,
@@ -395,7 +403,7 @@ export async function loadSimilarItineraryCompare(opts: {
   ])
   // 목적지·제목에 도시가 없어도 저장된 대표 도시(cityKey)가 이 leaf 로 가는 상품 — resolveProductComparePlaceCluster 와 같은 근거.
   // 저장된 cityKey 값 목록(DB 읽기만)에서 이 leaf 로 가는 키만 고른다.
-  const cityKeyRows = await prisma.product.findMany({
+  const cityKeyRows = cityKeyGroup ? [] : await prisma.product.findMany({
     where: {
       registrationStatus: 'registered',
       travelScope: 'overseas',
@@ -409,6 +417,8 @@ export async function loadSimilarItineraryCompare(opts: {
     .map((r) => String(r.cityKey ?? '').trim())
     .filter((k) => k && resolveProductComparePlaceCluster({ cityKey: k })?.key === placeWant.key)
   if (placeCityKeys.length > 0) placeOr.push({ cityKey: { in: placeCityKeys } })
+  // 메가메뉴 도시가 없는 목록 묶음: 저장된 cityKey 하나로만 좁힌다(해외 전량 조회 아님)
+  if (cityKeyGroup) placeOr.push({ cityKey: String(opts.groupCityKey).trim() })
 
   const products = await prisma.product.findMany({
     where: {
@@ -497,7 +507,8 @@ export async function loadSimilarItineraryCompare(opts: {
 
   const matched = placeWant
     ? products.filter((p) => {
-        const place = resolveProductComparePlaceCluster(p)
+        // 목록 묶음(listGroup)은 목록과 같은 키(leaf → 없으면 cityKey), 그 밖은 leaf 만
+        const place = opts.listGroup === true ? resolveProductListGroupPlace(p) : resolveProductComparePlaceCluster(p)
         const scheduleDayCount = Array.isArray(p.itineraryDays) ? p.itineraryDays.length : null
         const durOk = compareProductTripLengths(
           {
