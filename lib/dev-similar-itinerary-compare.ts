@@ -222,6 +222,8 @@ type SimilarGroupCompareRow = {
   productType: string | null
   localDepartureTag: string[] | null
   departureAirportLabel: string | null
+  primaryDestination?: string | null
+  destination?: string | null
   departures: ReadonlyArray<{ outboundDepartureAirport?: string | null }>
   itineraryDays: ReadonlyArray<{ day: number; city?: string | null }>
 }
@@ -247,6 +249,7 @@ function compareGroupFacts(p: SimilarGroupCompareRow, schedule: string | null): 
       scheduleRows: parseStayScheduleRows(schedule),
       itineraryDays: p.itineraryDays.map((d) => ({ day: d.day, city: d.city ?? null })),
       tripDays: deriveTripNightsDays(length).tripDays,
+      destinationHay: [p.primaryDestination, p.destination].filter(Boolean).join(' · '),
     }),
   }
 }

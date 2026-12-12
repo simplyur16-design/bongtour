@@ -1,0 +1,12 @@
+{
+  "productId": "cmv3uepe50h4sd11e4jfobdvv",
+  "rawBlock": {
+    "1": "{\"title\":\"아버지가 보호자로 입국할 경우 · 전자담배 사용금지 관련 공지\",\"description\":\"인천에서 출발해 아버지가 보호자로 입국할 경우에서 도착합니다. 어머니가 보호자로 입국 할 경우와 전자담배 사용금지 관련 공지를 둘러봅니다. 첫날 리듬을 맞추며 일정을 이어갑니다.\",\"imageKeyword\":\"Magellan Cross\"}",
+    "2": "{\"title\":\"세부 · 전자담배 사용금지 관련 공지\",\"description\":\"세부와 재래시장, 과일가게를 둘러봅니다. 재래시장, 과일가게에서 주변을 이어서 둘러봅니다.\",\"imageKeyword\":\"Kawasan Falls\"}",
+    "3": "{\"title\":\"세부 · 전자담배 사용금지 관련 공지\",\"description\":\"세부와 아일랜드 호핑을 둘러봅니다. 아일랜드 호핑에서 주변을 이어서 둘러봅니다.\",\"imageKeyword\":\"Kota Kinabalu Island Hopping\"}",
+    "4": "{\"title\":\"세부 · 전자담배 사용금지 관련 공지\",\"description\":\"세부와 라푸라푸기념비 등을 둘러봅니다. 라푸라푸기념비 등에서 주변을 이어서 둘러봅니다.\",\"imageKeyword\":\"Oslob Whale Shark\"}"
+  },
+  "heroImageBundle": {
+    "3": "{\"heroPlaceName\":\"Kota Kinabalu Island Hopping\",\"heroPlaceReason\":\"그날 후보 중에서 가장 대표적이고 유명한 한 곳만 골랐습니다. 목표 이미지는 반드시 절경·경치일 필요는 없고, 그 명소의 대표적으로 알려진 모습을 찾는 것입니다. 한 시설 안에 여러 어트랙션이 있어도 상징적인 한 요소(stem)만 씁니다. 공항·호텔·식당·쇼핑·이동은 후순위입니다.\",\"heroPlaceQuery\":\"Kota Kinabalu Island Hopping\",\"heroPlaceSearchAliases\":[\"Kota Kinabalu Island Hopping\"],\"heroImageSource\":\"gemini\",\"heroImageUrl\":\"https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EC%84%B8%EB%B6%80_Kota_Kinabalu_Island_Hopping_Gemini__mw0rasij.webp\",\"heroImagePhotographer\":null,\"heroImageSelectionReason\":\"Pexels 후보가 없거나 품질·가로형·해상도 기준을 통과한 이미지가 없어 Imagen/Gemini 실사풍 생성으로 대체했습니다.\",\"heroImagePexelsId\":null,\"heroImageMetaRaw\":{\"queries\":{\"primaryQuery\":\"Kota Kinabalu Island Hopping\",\"secondaryQueries\":[]},\"evaluated\":[]},\"heroFallbackUsed\":true,\"backupPlaceName\":\"세부 · 전자담배 사용금지 관련 공지\",\"imageCandidateCount\":0,\"heroGeneratedPrompt\":\"Photorealistic travel photo of only this one place: Kota Kinabalu Island Hopping in Cebu. One main subject, typical visitor view (facade, gate, or street context). CRITICAL: Only ONE sightseeing place in the entire image. Aim for how that place is typically pictured (iconic angle, entrance, landmark feature)—scenic panorama or nature beauty is optional, not required. Not a day itinerary, not highlights, not multiple stops. No collage, split screen, montage, grid, multi-panel, triptych, brochure layout, travel poster, or infographic. No text, map, icons, arrows. No second temple, tower, shrine, or district shown as a separate subject. One landmark, one continuous scene, one viewpoint, one camera angle.\"}"
+  }
+}

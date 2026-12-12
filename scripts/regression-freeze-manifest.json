@@ -28738,7 +28738,9 @@
             "오클랜드",
             "퀸스타운",
             "DB는 leaf alias로 좁힘",
-            "comparePlaceDbSearchTerms"
+            "comparePlaceDbSearchTerms",
+            "머무는 도시 토큰 — 활동어·리틀 별명·다른 권역 금지",
+            "resolveStayCityClusterFromToken"
           ]
         },
         {
@@ -38972,6 +38974,74 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ph-datafix-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "필리핀 상품 저장값 고치기(사장님 2026-12-12 07:55 「제안대로 서버 작업으로 쓰고(남은 잘못된 문구 포함) 장소 사전도 고쳐서 PR 하나로 올려」): 정해 둔 12개 상품·일차 행 4줄(쓰기 10)만, 칸마다 지금 값이 옛 값과 같을 때만, 쓰기 전 대상 행 전체 NCloud 백업, 한 트랜잭션 Product 12·ItineraryDay 쓰기 10 아니면 되돌림(12-12 08:36: 남미 6일차 키워드 1·pkg-lt-0102 1일차 summaryTextRaw 공지 문장 제거 추가, 9일차는 쓰지 않음 / 08:55: pkg-lt-0102 1~4일차 rawBlock·3일차 heroImageBundle 공지 글자만 제거, 길이·sha256 같을 때만), 다시 읽기, 공급사 요청 0, 요청 행 있을 때만 한 번",
+      "checks": [
+        {
+          "file": "lib/ph-datafix-1212.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[ph-datafix-1212]",
+            "plannedProductRows: 12",
+            "plannedItineraryRows: 10",
+            "return { written: 0, status: 'backup_failed'",
+            "return { written: 0, status: 'check_failed', checks }"
+          ],
+          "mustNotInclude": [
+            "fetch(",
+            "playwright",
+            "deleteMany",
+            "priceFrom",
+            "adultPrice"
+          ]
+        },
+        {
+          "file": "lib/ph-datafix-1212-tick.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[ph-datafix-1212]",
+            "if (!req?.lastStartedAt) return { ran: false, why: 'not_requested' }",
+            "throw new Error(`ph_datafix_1212_count_mismatch:${product}+${itineraryDay}`)",
+            "where: { id: w.id, schedule: w.fromSchedule }"
+          ],
+          "mustNotInclude": [
+            "fetch(",
+            "deleteMany",
+            "title:"
+          ]
+        },
+        {
+          "file": "lib/schedule-poi-regex-ssot.ts",
+          "mustInclude": [
+            "우유니\\s*사막|Uyuni|볼리비아\\s*우유니|콜차니|Colchani"
+          ]
+        },
+        {
+          "file": "lib/ph-datafix-1212.ts",
+          "mustInclude": [
+            "to: 'Salar de Uyuni salt flats mirror Bolivia'",
+            "if (cur.length !== op.fromLength || sha256(cur) !== op.fromSha256) return { ok: false, why: 'text_changed', next: null }"
+          ]
+        },
+        {
+          "file": "lib/ph-datafix-1212-tick.ts",
+          "mustInclude": [
+            "where: { productId: w.productId, day: w.day, summaryTextRaw: w.from }",
+            "where: { productId: w.productId, day: w.day, rawBlock: w.from }",
+            "where: { productId: w.productId, day: w.day, heroImageBundle: w.from }"
+          ]
+        },
+        {
+          "file": "lib/instrumentation-supplier7-fill-cron.ts",
+          "mustInclude": [
+            "await tickPhDatafix1212Cron(prisma)"
+          ]
+        }
+      ]
     }
   ],
   "vitestSuites": [
@@ -39773,6 +39843,26 @@
       "files": [
         "lib/parse2-day-keyword-1211.test.ts",
         "lib/pre-photo-blocked9-pending-1211.test.ts"
+      ]
+    },
+    {
+      "id": "ph-datafix-1212-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "필리핀 상품 저장값 고치기: 옛 값 아니면 안 씀, 백업 실패면 0, 행 수 다르면 되돌림, 원문 미확인 칸 제외, 새 값에 공지·퍼스 없음, 6일차 키워드는 빈 칸일 때만·9일차 그대로, summaryTextRaw·rawBlock·heroImageBundle 은 공지 글자만 제거(한 글자라도 다르면 0)",
+      "files": [
+        "lib/ph-datafix-1212.test.ts"
+      ]
+    },
+    {
+      "id": "similar-itinerary-stay-city-token-1212-tests",
+      "tier": [
+        "ci"
+      ],
+      "summary": "머무는 도시 토큰: 활동어(다이빙)·「리틀 ○○」 별명·상품 권역 밖 도시(필리핀 상품의 Perth)는 도시로 받지 않음, 목적지 비교는 그대로",
+      "files": [
+        "lib/similar-itinerary-stay-city-token-1212.test.ts"
       ]
     }
   ]

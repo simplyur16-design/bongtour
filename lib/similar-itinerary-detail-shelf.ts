@@ -319,6 +319,9 @@ type ShelfLightRow = {
 
 function groupFactsFor(
   row: Pick<ShelfLightRow, 'id' | 'slug' | 'title' | 'duration' | 'tripNights' | 'tripDays' | 'listingKind' | 'productType' | 'localDepartureTag' | 'departureAirportLabel'> & {
+    primaryDestination?: string | null
+    destination?: string | null
+  } & {
     departures?: ReadonlyArray<{ outboundDepartureAirport?: string | null }> | null
     itineraryDays?: ReadonlyArray<{ day: number; city?: string | null }> | null
   },
@@ -344,6 +347,7 @@ function groupFactsFor(
       scheduleRows: parseStayScheduleRows(schedule),
       itineraryDays: (row.itineraryDays ?? []).map((d) => ({ day: d.day, city: d.city ?? null })),
       tripDays: deriveTripNightsDays(length).tripDays,
+      destinationHay: [row.primaryDestination, row.destination].filter(Boolean).join(' · '),
     }),
   }
 }

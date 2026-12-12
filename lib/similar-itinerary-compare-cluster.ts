@@ -290,6 +290,10 @@ function resolveTaiwanBare(hay: string): ComparePlaceCluster | null {
  */
 // REGRESSION-FREEZE[similar-itinerary-compare-cluster]: 일본≠나라만 · 대만↔타이베이 · 청도≠홍콩 — manifest
 export function resolveComparePlaceClusterFromHay(hayRaw: string): ComparePlaceCluster | null {
+  return resolveFromHayAmong(hayRaw, COMPARE_LEAVES)
+}
+
+function resolveFromHayAmong(hayRaw: string, leaves: readonly LeafDef[]): ComparePlaceCluster | null {
   const rawHay = normalizeHay(hayRaw)
   if (!rawHay) return null
 
@@ -306,7 +310,7 @@ export function resolveComparePlaceClusterFromHay(hayRaw: string): ComparePlaceC
   }
 
   let best: { leaf: LeafDef; aliasLen: number } | null = null
-  for (const leaf of COMPARE_LEAVES) {
+  for (const leaf of leaves) {
     for (const alias of leaf.aliases) {
       if (!aliasHits(hay, alias)) continue
       const len = alias.length
@@ -318,7 +322,7 @@ export function resolveComparePlaceClusterFromHay(hayRaw: string): ComparePlaceC
   // 동일 길이 alias로 서로 다른 leaf가 동시에 걸리면(스페인·포르투갈) 임의 선택 금지
   // REGRESSION-FREEZE[similar-itinerary-compare-cluster]: 동률 다엽 모호하면 null — manifest
   const tiedKeys = new Set<string>()
-  for (const leaf of COMPARE_LEAVES) {
+  for (const leaf of leaves) {
     for (const alias of leaf.aliases) {
       if (alias.length !== best.aliasLen) continue
       if (!aliasHits(hay, alias)) continue
@@ -328,6 +332,89 @@ export function resolveComparePlaceClusterFromHay(hayRaw: string): ComparePlaceC
   }
 
   return { key: best.leaf.key, label: best.leaf.label }
+}
+
+/**
+ * 머무는 도시(일차별) 토큰 전용 — 2026-12-12 사장님 승인 「장소 사전도 고쳐서」.
+ * 비교 사전에는 테마 탭 leaf(다이빙·골프…)와 다른 권역 도시 별칭(perth·암스테르담…)이 함께 있어
+ * 일정 경로 글자(「체험 다이빙」·「시라오 가든(리틀 암스테르담)」·「Perth Kings Park skyline」)가 도시로 잡혔다.
+ *  - 활동어: 테마 탭 leaf 는 도시 후보에서 뺀다(도시가 아니다).
+ *  - 별칭 명소: 「리틀 ○○」·「little ○○」·「작은 ○○」·「미니 ○○」는 그 도시가 아니라 명소 별명이다.
+ *  - 다른 권역: 상품 목적지(도시·나라 헤더)로 권역(메가메뉴 탭)을 알면 그 권역 leaf 만 후보로 둔다. 모르면 거르지 않는다.
+ * 기존 resolveComparePlaceClusterFromHay(목적지·제목 비교)는 그대로다.
+ */
+// REGRESSION-FREEZE[similar-itinerary-compare-cluster]: 머무는 도시 토큰 — 활동어·리틀 별명·다른 권역 금지 — manifest
+const THEME_TAB_IDS = new Set(['sports_theme'])
+
+function collectLeafTabs(): { tabsByKey: Map<string, Set<string>>; themeKeys: Set<string>; tabsByHeader: Map<string, Set<string>> } {
+  const tabsByKey = new Map<string, Set<string>>()
+  const tabsByHeader = new Map<string, Set<string>>()
+  const themeKeys = new Set<string>()
+  for (const tab of MEGA_MENU_TAB_DEFINITIONS) {
+    if (tab.localDeparture) continue
+    for (const group of tab.groups) {
+      for (const raw of [group.countryLabel, group.headerBrowseCountryLabel]) {
+        const h = String(raw || '').trim()
+        if (h.length < 2) continue
+        if (!tabsByHeader.has(h)) tabsByHeader.set(h, new Set())
+        tabsByHeader.get(h)!.add(tab.id)
+      }
+      for (const leaf of group.cities) {
+        const key = leafKey(leaf)
+        if (!tabsByKey.has(key)) tabsByKey.set(key, new Set())
+        tabsByKey.get(key)!.add(tab.id)
+        if (THEME_TAB_IDS.has(tab.id)) themeKeys.add(key)
+      }
+    }
+  }
+  return { tabsByKey, themeKeys, tabsByHeader }
+}
+
+const LEAF_TABS = collectLeafTabs()
+const STAY_LEAVES: readonly LeafDef[] = COMPARE_LEAVES.filter((l) => !LEAF_TABS.themeKeys.has(l.key))
+const stayLeavesByTab = new Map<string, readonly LeafDef[]>()
+
+/** 명소 별명(「리틀 암스테르담」) — 그 도시가 아니다 */
+const NICKNAME_PLACE_RE = /(?:리틀|little|작은|미니|mini)\s*[^\s()\[\],·/]+/gi
+
+/**
+ * 상품 목적지 글자(primaryDestination·destination)로 권역(메가메뉴 탭 id) 하나. 테마·모름·여러 권역이면 null.
+ */
+export function compareHomeTabOfDestination(hayRaw: string | null | undefined): string | null {
+  const hay = normalizeHay(String(hayRaw ?? ''))
+  if (!hay) return null
+  const tabs = new Set<string>()
+  for (const part of hay.split(/\s*(?:·|,|\/)\s*/)) {
+    const t = part.trim()
+    if (!t) continue
+    const header = LEAF_TABS.tabsByHeader.get(t)
+    if (header) {
+      for (const x of header) tabs.add(x)
+      continue
+    }
+    const c = resolveFromHayAmong(t, STAY_LEAVES)
+    if (c) for (const x of LEAF_TABS.tabsByKey.get(c.key) ?? []) tabs.add(x)
+  }
+  for (const x of THEME_TAB_IDS) tabs.delete(x)
+  return tabs.size === 1 ? [...tabs][0]! : null
+}
+
+/** 일정 경로·도시 칸 토큰 하나 → 머무는 도시 leaf. homeTab 은 compareHomeTabOfDestination 값(모르면 null). */
+export function resolveStayCityClusterFromToken(token: string, homeTab?: string | null): ComparePlaceCluster | null {
+  const t = normalizeHay(String(token || '').replace(NICKNAME_PLACE_RE, ' '))
+  if (!t) return null
+  let leaves = STAY_LEAVES
+  if (homeTab) {
+    let inTab = stayLeavesByTab.get(homeTab)
+    if (!inTab) {
+      inTab = STAY_LEAVES.filter((l) => LEAF_TABS.tabsByKey.get(l.key)?.has(homeTab))
+      stayLeavesByTab.set(homeTab, inTab)
+    }
+    leaves = inTab
+  }
+  const c = resolveFromHayAmong(t, leaves)
+  // 대만 단독 → 타이베이 같은 보정 결과도 후보 leaf 안에 있어야 한다
+  return c && leaves.some((l) => l.key === c.key) ? c : null
 }
 
 export function resolveComparePlaceCluster(input: {
