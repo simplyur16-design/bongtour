@@ -303,7 +303,7 @@ const SEA: MegaMenuCountryGroupDef[] = [
     city('페낭', ['페낭', 'penang', '말레이시아']),
   ]),
   // REGRESSION-FREEZE[mega-menu-misc6-geo]: 브루나이 leaf — 중분류「기타」금지 — manifest
-  G('브루나이', [LC('브루나이', ['브루나이', 'brunei', '반다르스리브가완', '반다르세리베가완', 'bandar seri begawan'])]),
+  G('브루나이', [LC('브루나이', ['브루나이', 'brunei', '반다르스리브가완', '반다르세리베가완', '반다르 세리 베가완', 'bandar seri begawan'])]),
   G('캄보디아', [
     city('씨엠립', ['씨엠립', 'siem reap', '앙코르', '캄보디아']),
     city('프놈펜', ['프놈펜', 'phnom penh', '캄보디아']),
