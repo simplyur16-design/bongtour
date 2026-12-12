@@ -16,6 +16,7 @@ import { placeCountryOf } from '../common/places'
 import { type Got, type RawRef, val, why } from '../common/spec'
 import { HOTEL_UNDECIDED_NOTICE_RE } from '../common/stored'
 import { readCurrencyFromPriceText } from '../ybtour/content'
+import { readOptionalTourPriceFromPriceField } from '@/lib/parse2/common/option-price-text'
 
 const PAGE: RawRef = { raw: 'db:rawMeta.flightStructured.rawFlightLines' }
 const at = (p: string): RawRef => ({ ...PAGE, path: p })
@@ -176,11 +177,13 @@ function singleRoom(text: string, inc: string[], exc: string[]): Parse2SingleRoo
 
 /* ───────────── 선택관광·쇼핑 ───────────── */
 
-export type StoredOptRow = { name?: string | null; raw?: string | null; adultPrice?: number | null; currency?: string | null }
+export type StoredOptRow = { name?: string | null; raw?: string | null; adultPrice?: number | null; currency?: string | null; priceText?: string | null }
 
 const COST_UNIT = String.raw`(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(유로|달러|엔|위안|바트|원|\$|USD|EUR|AUD|JPY|CNY|THB)`
+/** 통화 기호가 금액 앞에 오는 비용 칸('$20/인'·'USD 30') — 12/12 저장 원문 49개 상품에서 이 모양을 못 읽어 금액이 빠졌다 */
+const COST_UNIT_PREFIX = String.raw`(\$|USD|EUR|AUD|JPY|CNY|THB|€)\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)`
 /** 비용 칸 바로 뒤에 소요시간('약 1시간 30분'·'1시간')이 오는 곳 — 설명 글 속의 숫자·시간과 구분한다 */
-const COST_DUR_RE = new RegExp(String.raw`${COST_UNIT}\s+(?:약\s*)?\d+\s*(?:분|시간)`, 'gu')
+const COST_DUR_RE = new RegExp(String.raw`(?:${COST_UNIT}|${COST_UNIT_PREFIX})(?:\s*\/\s*(?:1\s*)?(?:인|명))?\s+(?:약\s*)?\d+\s*(?:분|시간)`, 'gu')
 const DURATION_RE = /약\s*\d+\s*(?:분|시간)|\d+\s*(?:분|시간)/u
 
 function optionalTours(text: string, stored: StoredOptRow[]): Parse2Content['optionalTours'] {
@@ -210,18 +213,37 @@ function optionalTours(text: string, stored: StoredOptRow[]): Parse2Content['opt
     const norm = (s: string) => s.replace(/\s+/g, '')
     const anchor = stored.map((s) => nz(s.name)).find((nm) => nm && norm(row).startsWith(norm(nm)))
     const name = anchor ?? head.slice(0, 40).trim()
-    const amount = c ? Number(c[1]!.replace(/,/g, '')) : null
-    const currency = c ? readCurrencyFromPriceText(c[2]) ?? (c[2] === '원' ? 'KRW' : null) : null
-    const costText = c ? `${c[1]}${c[2]}` : ''
+    const cNum = c ? (c[1] ?? c[4])! : ''
+    const cUnit = c ? (c[2] ?? c[3])! : ''
+    const amount = c ? Number(cNum.replace(/,/g, '')) : null
+    const currency = c ? readCurrencyFromPriceText(cUnit) ?? (cUnit === '원' ? 'KRW' : null) : null
+    const costText = c ? `${cNum}${cUnit}` : ''
     const st = stored.find((s) => nz(s.name) === name)
     const mismatches: string[] = []
     if (st && currency && nz(st.currency) && nz(st.currency) !== currency) mismatches.push(`저장 통화 '${nz(st.currency)}' ≠ 원문 '${costText}'(${currency})`)
     if (st && amount != null && typeof st.adultPrice === 'number' && st.adultPrice !== amount) mismatches.push(`저장 금액 ${st.adultPrice} ≠ 원문 ${amount}`)
+    // 페이지 글에서 비용을 못 읽었으면(소요시간이 '2~30분'·'강습 포함'·'(8인)' 등으로 비용 칸 뒤에 바로 안 붙음) 저장 행의 원문 칸(탭으로 나뉜 '번호·이름·내용·비용·시간')의 비용 칸을 글자 그대로 읽는다
+    if (amount == null && st) {
+      const cells = nz(st.raw).split('\t').map((x) => x.trim())
+      const costCell = cells.length >= 5 ? cells[3]! : nz(st.priceText)
+      const tp = readOptionalTourPriceFromPriceField(costCell)
+      const bare = !tp && /^\d{1,3}(?:,\d{3})+$|^\d+$/.test(costCell) ? Number(costCell.replace(/,/g, '')) : null
+      if (tp || bare) {
+        const RS: RawRef = { raw: 'db:Product.optionalToursStructured', path: `row(name=${name}).raw 비용 칸` }
+        return {
+          name,
+          adult: val(tp ? tp.amount : bare!, RS),
+          child: why('NOT_IN_RAW', '원문 선택관광 표에 아동 금액 칸 없음(성인 비용 한 칸)', RS),
+          currency: tp?.currency ? val(tp.currency, RS) : why('AMBIGUOUS_IN_RAW', `비용 칸 '${costCell}' 로는 통화를 정할 수 없음`, RS),
+          priceText: costCell,
+        }
+      }
+    }
     return {
       name,
       adult: amount != null ? val(amount, R) : why('NOT_IN_RAW', '비용 칸에 금액 없음', R),
       child: why('NOT_IN_RAW', '원문 선택관광 표에 아동 금액 칸 없음(성인 비용 한 칸)', R),
-      currency: currency ? val(currency, R) : c ? why('AMBIGUOUS_IN_RAW', `통화 문구 '${c[2]}' 로는 통화를 정할 수 없음`, R) : why('NOT_IN_RAW', '비용 칸에 통화 없음', R),
+      currency: currency ? val(currency, R) : c ? why('AMBIGUOUS_IN_RAW', `통화 문구 '${cUnit}' 로는 통화를 정할 수 없음`, R) : why('NOT_IN_RAW', '비용 칸에 통화 없음', R),
       ...(anchor ? {} : { storedMismatch: '이름·설명 경계가 글만으로는 불분명해 앞 40자를 이름으로 둠(저장 이름 닻 없음)' }),
       ...(mismatches.length ? { storedMismatch: mismatches.join('; ') } : {}),
     }
@@ -315,6 +337,27 @@ const MIN_DEP_RE = /최소\s*출발\s*인원(?:은|이)?\s*(\d+)\s*명(?:\s*이�
 const NO_LEADER_RE = /[^.]{0,30}인솔자(?:는|가)?\s*동반하지\s*않습니다/u
 const LEADER_RE = /인솔자\s*전\s*일정\s*(?:\([^)]{0,30}\)\s*)?동행|가이드\s*동행\s*\(\*[^)]{1,20}\)/u
 
+/**
+ * 상품 핵심 포인트 'POINT 1 … POINT N' 블록(12/12 DB 저장 페이지 글 165개 중 92개 — '추천 포인트' 머리는 3개뿐이라 나머지가 빠졌다).
+ * POINT 1 부터 번호가 이어지는 머리만 따라가고, 마지막 POINT 뒤 안내(※·참고 사항·항 공·N일차·&hearts;·POINT 아닌 ■) 앞까지 글자 그대로 둔다(끝 표시가 없으면 마지막 POINT 뒤 600자).
+ */
+export function verygoodPointBlock(textRaw: string): string | null {
+  const t = textRaw.replace(/\s+/g, ' ')
+  const heads: number[] = []
+  for (const m of t.matchAll(/(?:상품\s*CHECK\s*)?POINT\s*(\d+)/gu)) {
+    const n = Number(m[1])
+    const at0 = m.index ?? 0
+    if (n === heads.length + 1 && (heads.length === 0 || at0 - heads[heads.length - 1]! < 1500)) heads.push(at0)
+    else if (heads.length > 0 && n <= heads.length) break
+  }
+  if (heads.length === 0) return null
+  const last = heads[heads.length - 1]!
+  const tail = t.slice(last + 6)
+  const end = /\s(?:※|참고\s*사항|항\s*공\s|\d+\s*일차\s|&hearts;|♥)|\s■(?!\s*POINT)/u.exec(tail)
+  const stop = end ? last + 6 + end.index : Math.min(t.length, last + 600)
+  return t.slice(heads[0]!, stop).trim() || null
+}
+
 export function verygoodNotices(text: string, ss: Record<string, unknown>): Parse2Content['notices'] {
   const hit = (re: RegExp): RegExpExecArray | null => re.exec(text)
   const N = (d: string): Got<string> => why<string>('NOT_IN_RAW', d, PAGE)
@@ -341,11 +384,16 @@ export function verygoodNotices(text: string, ss: Record<string, unknown>): Pars
   const opt = hit(/\[선택관광\]\s*(.+?)(?=\s*가이드\s*및\s*인솔자가|\s*쇼핑\s*안내|$)/u)
   const shop = hit(/▶\s*쇼핑센터[^▶]*?(?=\s+(?:고객상품평|이\s*상품은|여행상품은|1\.\s*구입하신)|$)/u)
   const hl = hit(/추천\s*포인트\s*(.+?)(?=\s*(?:&radic;|√)?\s*Check\s*\d|$)/u)
+  const pointBlock = verygoodPointBlock(text)
   const must = (text.match(/\[필독\]/g) ?? []).length
   const ssOpt = typeof ss.optionalTourDisplayNoticeFinal === 'string' && ss.optionalTourDisplayNoticeFinal.trim() ? ss.optionalTourDisplayNoticeFinal.trim() : null
   return {
     mustKnow: must > 0 ? val(must, at('[필독] 안내')) : why<number>('NOT_IN_RAW', '원문에 [필독] 안내 없음', PAGE),
-    highlight: hl ? val(clipText(hl[1]!.replace(/&radic;|√/g, ''), 220), at('추천 포인트')) : N('원문에 추천 포인트 칸 없음'),
+    highlight: hl
+      ? val(clipText(hl[1]!.replace(/&radic;|√/g, ''), 220), at('추천 포인트'))
+      : pointBlock
+        ? val(pointBlock, at('POINT 1~N'))
+        : N('원문에 추천 포인트·POINT 칸 없음'),
     meeting,
     optionalNotice: opt ? val(clipText(opt[1]!, 260), at('선택관광 안내')) : ssOpt ? val(ssOpt, { raw: 'db:rawMeta.structuredSignals.optionalTourDisplayNoticeFinal' }) : N('선택관광 안내 없음'),
     shoppingNotice: shop ? val(clipText(shop[0], 260), at('▶쇼핑센터 안내')) : N('원문에 쇼핑센터 안내 줄 없음'),

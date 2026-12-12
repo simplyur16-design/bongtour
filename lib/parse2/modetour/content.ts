@@ -5,6 +5,7 @@
  * 모두투어 고유: 호텔 칸에 '예정 호텔(출발 전 확정)' 안내가 들어오고(일정 API scheduleHotel 문자열 1칸), 1인실 금액은 '55만원' 같은 만원 단위 문구도 읽는다
  * (옛 코드 lib/modetour-register-api-detail.ts:211 은 '55,000원'·4자리 이상 숫자만 읽는다).
  */
+import { readOptionalTourPriceFromRow } from '@/lib/parse2/common/option-price-text'
 import {
   BARE_MEAL_LABEL_RE,
   isSingleRoomSurchargeLine,
@@ -182,6 +183,7 @@ type OptRow = {
   childPrice?: number | null
   priceText?: string | null
   raw?: string | null
+  descriptionText?: string | null
   durationText?: string | null
 }
 
@@ -227,6 +229,18 @@ function optionalTours(row: ModetourContentRow): Parse2Content['optionalTours'] 
           ? val(cur, textCur ? { ...R, path: `row${i}.priceText` } : R)
           : why('AMBIGUOUS_IN_RAW', `통화 문구 없음(API 통화 칸이 비면 :313 이 기본 통화로 채움)`, R),
         ...(mismatch ? { storedMismatch: `저장 통화 ${stored} ≠ 요금 문구 '${nz(r.priceText)}' (옛 코드 :453-458 은 '$' 만 보고 USD 저장)` } : {}),
+      }
+    }
+    // 저장 금액 칸이 비었어도 요금 문구·설명 글에 금액이 통화와 함께 적혀 있으면 그 글자 그대로 읽는다(옛 저장은 '130유로'·'1인요금 60 EUR' 를 금액 칸에 못 넣음)
+    const tp = readOptionalTourPriceFromRow([r.priceText], [r.raw, r.descriptionText])
+    if (tp) {
+      const RT: RawRef = { ...S, path: `row${i}.${tp.from === 'price' ? 'priceText' : 'raw'}` }
+      return {
+        name,
+        adult: val(tp.amount, RT),
+        child: why('NOT_IN_RAW', '원문 요금 문구에 아동 금액 없음', RT),
+        currency: tp.currency ? val(tp.currency, RT) : why('AMBIGUOUS_IN_RAW', `요금 문구 '${tp.text}' 로는 통화를 정할 수 없음(달러 기호만 적힘)`, RT),
+        priceText: tp.text,
       }
     }
     const d = '금액 원문 없음(요금 문구에 금액 없음)'
