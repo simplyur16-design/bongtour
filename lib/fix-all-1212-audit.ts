@@ -10,12 +10,12 @@ import { blankCells } from '@/lib/register-supplier7-fill'
 import { canadaOnlyEvidenceTerm, earlyMatchTitleListedMainCountry, matchProductToOverseasNode } from '@/lib/match-overseas-product'
 import { isOneDayLocalTour } from '@/lib/register-ingest-reject-day-tour'
 import { detectDomesticKoreaProduct } from '@/lib/register-ingest-reject-domestic-korea'
-import { optionalPriceMissing, themeTagsFromTitle, type FixAllProduct } from '@/lib/fix-all-1212'
+import { mainStayCityPlan, optionalPriceMissing, themeTagsFromTitle, type FixAllProduct } from '@/lib/fix-all-1212'
 import { keyPointsSourceLocation } from '@/lib/parse2/common/key-points-text'
 import { planCountryNameFixes } from '@/lib/country-name-canonical-1212'
 
 export const FIX_ALL_1212_AUDIT = { requestKey: 'fix-all-1212-audit:request', runKey: 'fix-all-1212-audit:run', prefix: 'fix-all-1212-audit' }
-export const AUDIT_ITEMS = ['nights', 'departureAirport', 'optionalTourPrice', 'keyPoints', 'austriaMainCountry', 'unclassified', 'dayTour', 'domestic', 'countryContradictsItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName', 'countryTurkey', 'niagaraBorderCountry', 'canadaTagNoEvidence', 'themeTagMissing'] as const
+export const AUDIT_ITEMS = ['nights', 'departureAirport', 'optionalTourPrice', 'keyPoints', 'austriaMainCountry', 'unclassified', 'dayTour', 'domestic', 'countryContradictsItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName', 'countryTurkey', 'niagaraBorderCountry', 'canadaTagNoEvidence', 'themeTagMissing', 'cardCityNotCity', 'cardCityNoEvidence'] as const
 export type AuditItem = (typeof AUDIT_ITEMS)[number]
 
 export type AuditRow = { code: string; src: string; item: AuditItem; at: string }
@@ -56,6 +56,12 @@ export function auditOverseasProducts(products: FixAllProduct[], opts?: { cities
     {
       const itin = itineraryAllText(p.schedule)
       if (itin.trim() && (p.countryTags ?? []).some((t) => t.countryKey === 'canada') && !canadaOnlyEvidenceTerm(itin)) add(p, 'canadaTagNoEvidence', '캐나다 나라 태그 · 일정 원문에 캐나다에만 있는 말 없음')
+    }
+    // 카드 도시가 도시가 아님(저장 cityKey 빈 칸·나라 이름 항목·사전 도시 아님) — 일정 원문 대표 도시로 고칠 수 있으면 cardCityNotCity, 원문에도 없으면 cardCityNoEvidence
+    if ((p.travelScope ?? 'overseas') === 'overseas') {
+      const ms = mainStayCityPlan(p)
+      if (ms.need && ms.city) add(p, 'cardCityNotCity', 'cityKey ' + (p.cityKey ?? '(빈 칸)') + ' → 일정 대표 도시 ' + ms.city.label + '(' + ms.city.nights + '박)')
+      else if (ms.need) add(p, 'cardCityNoEvidence', 'cityKey ' + (p.cityKey ?? '(빈 칸)') + ' · 일정 원문 일차에 묵는 사전 도시 없음')
     }
     // 제목 테마어(골프 등)인데 테마 태그 빈 칸 — 테마 메뉴에서 빠짐
     if (Array.isArray(p.sportsThemeTag) && p.sportsThemeTag.length === 0 && themeTagsFromTitle(p).length) add(p, 'themeTagMissing', '제목 테마어 ' + themeTagsFromTitle(p).join(',') + ' · sportsThemeTag 빈 칸')

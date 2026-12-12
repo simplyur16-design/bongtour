@@ -10,6 +10,7 @@
  *    항공·제목·본문에 표기가 없으면 일차1 도시 줄의 한국 출발지(인천·김포·부산…)를 근거로 쓴다.
  *  - 나라: 장소 사전(place-dict)이 정한 나라만. 상품 DB 나라 칸(db:Product.countryKey)을 옮겨 적은 값·한국 출발지·나라가 아닌 묶음 이름('미국 동부' 등)은 세지 않는다.
  */
+import { mainStayCity, mainStayDaysFromStored } from './main-stay-city'
 import { applyItineraryKindToTravelScope, type ItineraryDayLike } from '@/lib/register-kind-from-itinerary'
 import { travelScopeAndListingKindFromAdminRegister } from '@/lib/register-admin-travel-category'
 import {
@@ -47,6 +48,8 @@ export type Parse2Geo = {
   departureAirport: Got<Parse2DepartureAirport>
   /** 일정 원문에서 읽은 도시(센 나라에 속한 것만, 처음 나온 순). 없으면 사유 */
   cities: Got<Parse2GeoCity[]>
+  /** 일정 원문 기준 대표 도시(가장 많이 묵는 도시, 경유·여행 나라 밖 도시 제외) — 목록 카드·비교 묶음 도시(봉실장 12/12 18:24 규칙 1). 7곳 공통 */
+  mainStayCity?: Got<{ label: string; cityKey: string; countryKey: string; nights: number }>
   /** 나라로 세지 않은 값과 이유(진단용) */
   notCounted: Array<{ day: number; value: string; why: string }>
 }
@@ -383,7 +386,11 @@ export function deriveParse2Geo(inp: Parse2GeoInput): Parse2Geo {
     const k = travelScopeAndListingKindFromAdminRegister(applyItineraryKindToTravelScope('overseas', sd)).listingKind
     listingKind = val(k === 'air_hotel_free' ? 'air_hotel_free' : 'travel', { raw: 'rule:inferProductKindFromOriginalItinerary', path: `일차 ${sd.length}개` })
   }
-  return { overseas, countries, destination, primaryDestination, listingKind, departureAirport: deriveParse2Departure(inp), cities, notCounted }
+  const ms = domestic ? null : mainStayCity(mainStayDaysFromStored(sd as unknown), { countryKey: list[0]?.key ?? null, title: inp.title })
+  const mainStay: Got<{ label: string; cityKey: string; countryKey: string; nights: number }> = ms
+    ? val({ label: ms.label, cityKey: ms.cityKey, countryKey: ms.countryKey, nights: ms.nights }, { raw: 'db:Product.schedule', path: 'days[].routeText·title 묵는 도시 ' + ms.perDay.map((c) => c ?? '-').join(',') })
+    : why(domestic ? 'NOT_TARGET_DOMESTIC' : 'NOT_IN_RAW', '일정 원문 일차에 묵는 사전 도시 없음 — 추측하지 않음')
+  return { overseas, countries, destination, primaryDestination, listingKind, departureAirport: deriveParse2Departure(inp), cities, mainStayCity: mainStay, notCounted }
 }
 
 /** 공급사 파서가 만든 상품에 지역 출력을 붙인다(다른 칸은 그대로) */

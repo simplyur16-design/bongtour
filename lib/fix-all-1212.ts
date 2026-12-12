@@ -11,6 +11,7 @@
  *  - dryRun: 읽기만(백업·쓰기 0).
  * REGRESSION-FREEZE[fix-all-1212]: 요청 행 있을 때만·백업 후 쓰기·칸 제한·삭제 1건(코드 고정) — manifest
  */
+import { isCountryOnlyCityKey, isDictCityKey, mainStayCity, mainStayDaysFromStored } from '@/lib/parse2/common/main-stay-city'
 import { inferSportsThemeTagsFromListingHaystack } from '@/lib/product-listing-kind'
 import { planCountryNameFixes } from '@/lib/country-name-canonical-1212'
 import { blankCells, optionalStructuredBlank, planDepartureAirport, planTripNights, SUPPLIER7, type FillProduct, type RawContent, type Supplier7 } from '@/lib/register-supplier7-fill'
@@ -30,7 +31,7 @@ import { keyPointsFromStoredSignals, keyPointsSourceLocation } from '@/lib/parse
 export const FIX_ALL_1212 = { requestKey: 'fix-all-1212:request', runKey: 'fix-all-1212:run', prefix: 'fix-all-1212' } as const
 /** 사장님 12/12 12:49 「삭제해」 — 이 코드 1건만 */
 export const FIX_ALL_1212_DELETE = { originSource: 'hanatour', originCode: 'AKP616261212003' } as const
-export const FIX_ALL_1212_FIELDS = ['tripNights', 'optionalTourPrice', 'highlightPoints', 'departureAirport', 'country', 'countryItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName', 'dayTourUnpublish', 'domesticDelete', 'countryTags', 'themeTag'] as const
+export const FIX_ALL_1212_FIELDS = ['tripNights', 'optionalTourPrice', 'highlightPoints', 'departureAirport', 'country', 'countryItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName', 'dayTourUnpublish', 'domesticDelete', 'countryTags', 'themeTag', 'mainStayCity'] as const
 export type FixAllField = (typeof FIX_ALL_1212_FIELDS)[number]
 export const DAY_TOUR_UNPUBLISH_REASON = 'fix-all-1212: 1일 현지 투어 수집 제외(사장님 12/11 15:17)'
 
@@ -72,6 +73,12 @@ const tagSig = (t: FixAllTagFix) => JSON.stringify({ c: t.countryTags.map((x) =>
 /** 제목(원제목 포함) 테마어 → 테마 태그. 새 상품 등록(register-pre-photo-ingest-confirm)과 같은 함수 */
 export function themeTagsFromTitle(p: { title?: string | null; originalTitle?: string | null }): string[] {
   return inferSportsThemeTagsFromListingHaystack([p.title, p.originalTitle].filter(Boolean).join(' '))
+}
+
+/** 카드 도시 계획: need = 저장 cityKey 가 카드 도시가 될 수 없음, city = 일정 원문 대표 도시 */
+export function mainStayCityPlan(p: Pick<FixAllProduct, 'cityKey' | 'countryKey' | 'title' | 'schedule' | 'itineraryDays'>) {
+  const need = !p.cityKey || isCountryOnlyCityKey(p.cityKey) || !isDictCityKey(p.cityKey)
+  return { need, city: need ? mainStayCity(mainStayDaysFromStored(p.schedule, p.itineraryDays as any), { countryKey: p.countryKey ?? null, title: p.title }) : null }
 }
 
 export function sameTagSet(a: FixAllTagFix, b: FixAllTagFix): boolean {
@@ -293,6 +300,7 @@ export function planFixAll(p: FixAllProduct, raw: RawContent | null, itinCtx?: I
       plan.data.departureAirportLabel = r.patch.departureAirportLabel
       if (r.patch.localDepartureTag?.length) plan.data.localDepartureTag = [...r.patch.localDepartureTag]
       plan.fields.push('departureAirport')
+      ;(plan.evidence ??= {}).departureAirport = r.patch.departureAirportLabel + ' · ' + String(r.basis ?? r.reason)
     } else plan.notInRaw.departureAirport = 'Product.originalTitle·rawTitle·flightAdminJson·rawMeta 항공 구조·ProductDeparture 출발공항·모임 칸' + (raw ? '·NCloud 가는편 출발공항' : '') + (r.reason === 'DEFAULT_INCHEON_NOT_STORED' ? ' (기본 규칙 인천 — 원문 표기 없음)' : '')
   }
   // 나라: 오스트리아로 분류된 상품 중 제목에 나라 이름 2개 이상
@@ -364,6 +372,16 @@ export function planFixAll(p: FixAllProduct, raw: RawContent | null, itinCtx?: I
         ;(plan.evidence ??= {}).countryTags = 'before ' + JSON.stringify({ cityKey: p.cityKey ?? null, ...before }) + ' → after ' + JSON.stringify({ cityKey: t.cityKey, ...after })
       }
     }
+  }
+  // 카드 도시: 저장 cityKey 가 비었거나 나라 이름 항목(at·ch·it…)이거나 사전 도시가 아니면 → 일정 원문 대표 도시(가장 많이 묵는 도시, 새 상품 등록과 같은 함수)
+  // REGRESSION-FREEZE[niagara-border-1212]
+  if (!plan.deleteProduct && (p.travelScope ?? 'overseas') === 'overseas' && !('cityKey' in plan.data)) {
+    const ms = mainStayCityPlan(p)
+    if (ms.need && ms.city) {
+      plan.data.cityKey = ms.city.cityKey
+      plan.fields.push('mainStayCity')
+      ;(plan.evidence ??= {}).mainStayCity = 'cityKey ' + (p.cityKey ?? '(빈 칸)') + ' → ' + ms.city.cityKey + '(' + ms.city.label + ', ' + ms.city.nights + '박) · 일차별 묵는 도시 ' + ms.city.perDay.map((c) => c ?? '-').join(',')
+    } else if (ms.need) (plan.notInRaw ??= {}).mainStayCity = '일정 원문(schedule[].routeText·title, ItineraryDay.city) 일차마다 묵는 사전 도시 없음 — 비워 둠(추측하지 않음)'
   }
   // 테마 태그 빈 칸 → 제목 테마어(공통 등록 경로와 같은 inferSportsThemeTagsFromListingHaystack)로 채움. 이미 있는 테마 태그는 그대로(사장님 12/12 17:42 「골프는 테마야」)
   if (Array.isArray(p.sportsThemeTag) && p.sportsThemeTag.length === 0) {
