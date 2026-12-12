@@ -47,7 +47,7 @@ describe('원본 페이지 이름(사진 자체 제목)으로 내용 확인 — 
     expect(photoPlaceVerdict(OKI, '오키나와', null, 'https://pixabay.com/photos/old-town-buildings-street-twilight-6300696/')).toEqual({ ok: false, why: 'sourceNoPlace' })
   })
   it('원본 페이지 이름이 카드 도시를 말하면 그대로, 다른 도시면 아님', () => {
-    const CM = 'https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EC%B9%98%EC%95%99%EB%A7%88%EC%9D%B4_Chiang_Mai_Old_City_wall_Pexels__mwrk7y7r.webp'
+    const CM = 'https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EC%B9%98%EC%95%99%EB%A7%88%EC%9D%B4_Chiang_Mai_Old_City_Pexels__t1.webp' // 내용 불일치 목록에 없는 이름
     expect(photoPlaceVerdict(CM, '치앙마이', null, 'https://www.pexels.com/photo/intricate-stone-carving-wall-in-chiang-mai-thailand-28902164/').ok).toBe(true)
     expect(photoPlaceVerdict(CM, '치앙마이', null, 'https://www.pexels.com/photo/old-street-in-prague-czech-republic-1234567/').ok).toBe(false)
     expect(sourceTitleWords('https://commons.wikimedia.org/wiki/File:Green_Lake_Park,_Kunming,_China_-_DSC01928.JPG')).toContain('Kunming')

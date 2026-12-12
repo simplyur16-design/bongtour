@@ -12,7 +12,7 @@ describe('목록 카드 공통 검사 3가지 (12/12 20:29)', () => {
     expect(photoMatchesCardCity(u, '홍콩')).toBe(true)
   })
   it('사진 장소: 로마자 도시 이름이 맞아야 — 니가타 O, 치앙마이 카드에 리가 사진 X, 샤먼 카드에 Guangzhou 사진 X', () => {
-    expect(photoMatchesCardCity(PP + 'Niigata_Pexels__30590866.webp', '니가타')).toBe(true)
+    expect(photoMatchesCardCity(PP + 'Niigata_Pexels__1.webp', '니가타')).toBe(true)
     expect(photoMatchesCardCity(PP + 'Riga_House_of_the_Blackheads_Pexels__1.webp', '치앙마이')).toBe(false)
     expect(photoMatchesCardCity(PP + encodeURIComponent('샤먼_Guangzhou_Pexels__mvwqmga8.webp'), '샤먼')).toBe(false)
     expect(photoMatchesCardCity(PP + 'Zhangye_Danxia_Pexels__27170287.webp', '내몽골')).toBe(false)
