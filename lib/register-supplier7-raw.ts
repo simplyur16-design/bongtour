@@ -46,6 +46,13 @@ function hanjin(json: unknown): RawContent | null {
       ...(typeof patch.shoppingCount === 'number' ? { shoppingCount: patch.shoppingCount } : {}),
       ...(typeof patch.shoppingItems === 'string' ? { shoppingItems: patch.shoppingItems } : {}),
       ...(hasValue(content.flight) && content.flight.value.out.airline ? { airline: content.flight.value.out.airline } : {}),
+      // fix-all-1212: 박·일(event-detail trPrdLodgNody·trPrdNody 글자 그대로)
+      ...(hasValue(content.period) ? { tripNights: content.period.value.nights, tripDays: content.period.value.days } : {}),
+      // fix-all-1212: 선택관광(optionalSubList 요금 글 그대로)·핵심 포인트(gdsCorePntKyftCntn 줄 그대로)
+      ...(hasValue(content.optionalTours) && content.optionalTours.value.length
+        ? { optionalToursStructured: JSON.stringify(content.optionalTours.value.map((o) => ({ name: o.name, adultPrice: o.price, currency: o.currency, ...(o.priceText ? { priceText: o.priceText } : {}) }))) }
+        : {}),
+      ...(hasValue(content.keyPoints) && content.keyPoints.value.length ? { highlightPointsRaw: content.keyPoints.value.join('\n') } : {}),
       // departure-airport-fill-1211: 가는편 출발공항(원문 dpfcDprtArptCd·도시명) — 출발공항 채우기의 원문 칸
       ...(hasValue(content.flight) && content.flight.value.out.depAirport
         ? { outboundDepartureAirport: [content.flight.value.out.depAirportName, `(${content.flight.value.out.depAirport})`].filter(Boolean).join(' ') }
@@ -67,6 +74,8 @@ function modetour(json: unknown, code: string): RawContent | null {
       ...(str(row.exc) ? { excludedText: str(row.exc)! } : {}),
       ...(str(row.hotelsumraw) ? { hotelSummaryRaw: str(row.hotelsumraw)! } : {}),
       ...(typeof row.shopcount === 'number' ? { shoppingCount: row.shopcount } : {}),
+      // fix-all-1212: 핵심 포인트(raw.ts hlraw = keyPoint 원문 그대로)
+      ...(str(row.hlraw) ? { highlightPointsRaw: str(row.hlraw)! } : {}),
     },
     days: sch.map((d) => ({
       day: d.day,

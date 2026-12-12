@@ -89,3 +89,18 @@ describe('요금 변경 문구 — 바뀐 금액(12/12 앤텔로프 캐년)', ()
   })
 })
 
+
+describe('노랑 요금 칸 금액 여러 개 → 파서 출력(12/12)', () => {
+  it('저장 금액이 있어도 없어도 priceAmounts 에 전부, priceText 는 요금 칸 원문 그대로', () => {
+    const optstruct = JSON.stringify([
+      { tourName: '해양스포츠', adultPrice: 20, currency: 'USD', priceText: '5분/$20, $30, $80' },
+      { tourName: '해양스포츠2', adultPrice: 0, priceText: '5분/$20, $30, $80' },
+    ])
+    const rows = parseYbtourContentFromStored({ code: 'X', optstruct, hasopt: true, ss: {} } as never).optionalTours.rows
+    for (const r of rows) {
+      expect(r.priceAmounts?.map((a) => a.amount)).toEqual([20, 30, 80])
+      expect(r.priceText).toBe('5분/$20, $30, $80')
+    }
+  })
+})
+

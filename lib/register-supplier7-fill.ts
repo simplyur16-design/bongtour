@@ -13,6 +13,7 @@ import type { RawCell } from '@/lib/parse2/common/departure-raw'
 import type { StoredItineraryDay } from '@/lib/parse2/common/stored'
 import { isAirHotelFitItineraryProduct } from '@/lib/air-hotel-product-ssot'
 import { planDayTextTargets, type DayTextScheduleRow } from '@/lib/register-day-text-gemini'
+import { extractTripNightsFromSource } from '@/lib/register-trip-nights-source'
 import { hasValue } from '@/lib/parse2/common/spec'
 
 export const SUPPLIER7 = ['hanatour', 'hanjintour', 'ybtour', 'modetour', 'verygoodtour', 'kyowontour', 'lottetour'] as const
@@ -43,6 +44,10 @@ export type FillDeparture = {
   boardingPlace?: string | null
   departureTimeText?: string | null
   transportSegmentRaw?: string | null
+  outboundDepartureAt?: Date | string | null
+  outboundArrivalAt?: Date | string | null
+  inboundDepartureAt?: Date | string | null
+  inboundArrivalAt?: Date | string | null
 }
 
 export type FillProduct = {
@@ -68,6 +73,11 @@ export type FillProduct = {
   hotelSummaryText?: string | null
   shoppingCount?: number | null
   shoppingItems?: string | null
+  tripNights?: number | null
+  tripDays?: number | null
+  optionalToursStructured?: string | null
+  highlightPointsRaw?: string | null
+  highlightPoints?: string | null
   schedule?: string | null
   rawMeta?: string | null
   flightAdminJson?: string | null
@@ -85,7 +95,7 @@ export type RawDay = { day: number; items?: RawItem[]; hotelText?: string; break
 /** 저장 원문(NCloud) 한 개를 공통 모양으로 바꾼 값 — 공급사별 변환은 lib/register-supplier7-raw.ts */
 export type RawContent = {
   source: string
-  product: Partial<{ duration: string; includedText: string; excludedText: string; hotelSummaryRaw: string; shoppingCount: number; shoppingItems: string; airline: string; outboundDepartureAirport: string }>
+  product: Partial<{ duration: string; includedText: string; excludedText: string; hotelSummaryRaw: string; shoppingCount: number; shoppingItems: string; airline: string; outboundDepartureAirport: string; tripNights: number; tripDays: number; optionalToursStructured: string; highlightPointsRaw: string }>
   days: RawDay[]
 }
 /** none: NCloud 에 이 상품 원문 없음 / no_adapter: 원문은 있으나 이 공급사 변환기가 아직 없음 / bad_shape: 원문이 기대 모양이 아님 / ok */
@@ -167,6 +177,10 @@ export type ProductPatch = Partial<{
   shoppingItems: string
   departureAirportLabel: string
   localDepartureTag: string[]
+  tripNights: number
+  tripDays: number
+  optionalToursStructured: string
+  highlightPointsRaw: string
 }>
 export type DayPatch = { items?: RawItem[]; hotelText?: string; breakfastText?: string; lunchText?: string; dinnerText?: string }
 export type FillPlan = {
@@ -250,6 +264,37 @@ export function planDepartureAirport(p: FillProduct, raw: RawContent | null = nu
   return { patch: null, reason: 'NOT_IN_RAW', basis }
 }
 
+/** 저장 선택관광 칸이 비었는지('[]'·빈 글자·깨진 JSON 포함) */
+export function optionalStructuredBlank(s: string | null | undefined): boolean {
+  if (!has(s)) return true
+  try {
+    const j = JSON.parse(s)
+    return !Array.isArray(j) || j.length === 0
+  } catch {
+    return false
+  }
+}
+
+/** 박·일 — 저장 원문에서만(lib/register-trip-nights-source.ts). 박 수가 이미 있으면 null */
+export function planTripNights(p: FillProduct, raw: RawContent | null, dayHotelPatch: Record<number, string | undefined> = {}): { patch: { tripNights: number; tripDays: number } | null; basis?: string; evidence?: string; reason?: string } {
+  if (p.tripNights != null) return { patch: null, reason: 'NOT_BLANK' }
+  const rows = parseScheduleRows(p.schedule)
+  const r = extractTripNightsFromSource({
+    title: p.title,
+    originalTitle: p.originalTitle ?? null,
+    duration: p.duration ?? null,
+    rawPeriod: raw && raw.product.tripNights != null && raw.product.tripDays != null ? { nights: raw.product.tripNights, days: raw.product.tripDays, source: "NCloud." + raw.source } : null,
+    // 같은 실행에서 원문으로 채울 일차 호텔도 함께 본다(두 번째 실행에서 박 수가 새로 생기지 않게)
+    scheduleHotels: rows.map((row, i) => ({ day: dayNo(row, i), hotel: typeof row.hotelText === 'string' && row.hotelText.trim() ? row.hotelText : dayHotelPatch[dayNo(row, i)] ?? null })),
+    itineraryHotels: p.itineraryDays.map((d) => ({ day: d.day, hotel: d.hotelText ?? null })),
+    flights: p.departures.map((d) => ({ outboundDepartureAt: d.outboundDepartureAt ?? null, outboundArrivalAt: d.outboundArrivalAt ?? null, inboundDepartureAt: d.inboundDepartureAt ?? null, inboundArrivalAt: d.inboundArrivalAt ?? null })),
+  })
+  if (!r.ok) return { patch: null, reason: r.reason }
+  // 일 수가 이미 있는데 다르면 쓰지 않는다(덮어쓰기 0)
+  if (p.tripDays != null && p.tripDays !== r.days) return { patch: null, reason: 'DAYS_DIFFER' }
+  return { patch: { tripNights: r.nights, tripDays: r.days }, basis: r.basis, evidence: r.evidence }
+}
+
 export function planFill(p: FillProduct, raw: RawContent | null, rawState: RawState, now: Date): FillPlan {
   const b = blankCells(p)
   const plan: FillPlan = { product: {}, days: {}, notFilled: [] }
@@ -281,6 +326,9 @@ export function planFill(p: FillProduct, raw: RawContent | null, rawState: RawSt
   if (!has(p.duration) && rp.duration) plan.product.duration = rp.duration
   if (p.shoppingCount == null && typeof rp.shoppingCount === 'number') plan.product.shoppingCount = rp.shoppingCount
   if (!has(p.shoppingItems) && rp.shoppingItems) plan.product.shoppingItems = rp.shoppingItems
+  // fix-all-1212: 박·일(원문만), 선택관광·핵심 포인트(빈 칸일 때만, 원문 글자 그대로) — 등록 경로 공통
+  if (optionalStructuredBlank(p.optionalToursStructured) && rp.optionalToursStructured) plan.product.optionalToursStructured = rp.optionalToursStructured
+  if (!has(p.highlightPointsRaw) && !has(p.highlightPoints) && rp.highlightPointsRaw) plan.product.highlightPointsRaw = rp.highlightPointsRaw
 
   const byDay = new Map((raw?.days ?? []).map((d) => [d.day, d]))
   const missed: Record<'dayItems' | 'dayHotel' | 'dayMeal', number[]> = { dayItems: [], dayHotel: [], dayMeal: [] }
@@ -305,6 +353,8 @@ export function planFill(p: FillProduct, raw: RawContent | null, rawState: RawSt
     } else missed.dayMeal.push(d)
   }
   for (const k of ['dayItems', 'dayHotel', 'dayMeal'] as const) if (missed[k].length) miss(k, rawReason, missed[k])
+  const tn = planTripNights(p, raw, Object.fromEntries(Object.entries(plan.days).map(([d, v]) => [Number(d), v.hotelText])))
+  if (tn.patch) Object.assign(plan.product, tn.patch)
   return plan
 }
 
@@ -357,6 +407,13 @@ export function buildWriteData(fresh: FillProduct, plan: FillPlan, source: strin
   put('duration', !has(fresh.duration), 'duration')
   put('shoppingCount', fresh.shoppingCount == null, 'shopping')
   put('shoppingItems', !has(fresh.shoppingItems), 'shopping')
+  if (fresh.tripNights == null && pp.tripNights != null && pp.tripDays != null && (fresh.tripDays == null || fresh.tripDays === pp.tripDays)) {
+    data.tripNights = pp.tripNights
+    data.tripDays = pp.tripDays
+    cells.push('tripNights')
+  }
+  put('optionalToursStructured', optionalStructuredBlank(fresh.optionalToursStructured), 'optionalTours')
+  put('highlightPointsRaw', !has(fresh.highlightPointsRaw) && !has(fresh.highlightPoints), 'highlightPoints')
   if (blankCells(fresh).departureAirport && pp.departureAirportLabel) {
     data.departureAirportLabel = pp.departureAirportLabel
     if (pp.localDepartureTag?.length) data.localDepartureTag = pp.localDepartureTag
@@ -392,6 +449,11 @@ export function backupCells(p: FillProduct): Record<string, unknown> {
     hotelSummaryText: p.hotelSummaryText ?? null,
     shoppingCount: p.shoppingCount ?? null,
     shoppingItems: p.shoppingItems ?? null,
+    tripNights: p.tripNights ?? null,
+    tripDays: p.tripDays ?? null,
+    optionalToursStructured: p.optionalToursStructured ?? null,
+    highlightPointsRaw: p.highlightPointsRaw ?? null,
+    highlightPoints: p.highlightPoints ?? null,
     departureAirportLabel: p.departureAirportLabel ?? null,
     localDepartureTag: p.localDepartureTag ?? [],
     schedule: p.schedule ?? null,

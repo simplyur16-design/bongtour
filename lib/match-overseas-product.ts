@@ -382,6 +382,50 @@ function earlyMatchShortCountryLeaf(
  * 상품 문자열과 가장 잘 맞는 트리 노드( leaf → country → group )를 역추적.
  * 큐레이션·관리자 툴·로그용. 클라이언트 필터에는 `productMatchesOverseasDestinationTerms` 권장.
  */
+/** 제목에서 나라 이름(국가 노드 한글 라벨·aliases, 하위 도시 제외)이 처음 나오는 위치 */
+function titleCountryNamePositions(title: string, tree: OverseasRegionGroupNode[]): Array<{ group: OverseasRegionGroupNode; country: OverseasCountryNode; index: number }> {
+  const t = title.toLowerCase()
+  const out: Array<{ group: OverseasRegionGroupNode; country: OverseasCountryNode; index: number }> = []
+  for (const group of tree) {
+    for (const country of group.countries) {
+      let best = -1
+      for (const term of matchTokensForCountryShallow(country)) {
+        const tt = term.trim().toLowerCase()
+        if (tt.length < 2 || !/[가-힣]/.test(tt)) continue
+        if (!termAppearsInHaystack(tt, t)) continue
+        const i = t.indexOf(tt)
+        if (i >= 0 && (best < 0 || i < best)) best = i
+      }
+      if (best >= 0) out.push({ group, country, index: best })
+    }
+  }
+  return out.sort((a, b) => a.index - b.index)
+}
+
+/** 제목에 나라 이름이 2개 이상(서로 다른 나라) 적혀 있으면 먼저 적힌 나라 — 그 나라 leaf 가 원문에 있으면 leaf, 없으면 나라 단위 */
+export function earlyMatchTitleListedMainCountry(
+  product: OverseasProductMatchInput,
+  tree: OverseasRegionGroupNode[] = OVERSEAS_LOCATION_TREE_CLEAN,
+): MatchProductToOverseasNodeResult | null {
+  const title = String(product.title ?? '').trim()
+  if (!title) return null
+  const pos = titleCountryNamePositions(title, tree)
+  const distinct = new Set(pos.map((x) => x.country.countryKey))
+  if (distinct.size < 2) return null
+  const { group, country } = pos[0]!
+  const haystack = buildOverseasProductMatchHaystack({ ...product, primaryDestination: null, destination: null, destinationRaw: null } as OverseasProductMatchInput)
+  let leafBest: { leaf: OverseasLeafNode; term: string } | null = null
+  for (const leaf of country.children) {
+    const term = bestTermInHaystack(haystack, matchTokensForLeaf(country, leaf))
+    if (term && (!leafBest || term.length > leafBest.term.length)) leafBest = { leaf, term }
+  }
+  const countryTerm = bestTermInHaystack(title.toLowerCase(), matchTokensForCountryShallow(country)) ?? country.countryLabel
+  if (leafBest) {
+    return { scope: 'leaf', groupKey: group.groupKey, groupLabel: group.groupLabel, countryKey: country.countryKey, countryLabel: country.countryLabel, leafKey: leafBest.leaf.nodeKey, leafLabel: leafBest.leaf.nodeLabel, matchedTerm: leafBest.term }
+  }
+  return { scope: 'country', groupKey: group.groupKey, groupLabel: group.groupLabel, countryKey: country.countryKey, countryLabel: country.countryLabel, matchedTerm: countryTerm }
+}
+
 export function matchProductToOverseasNode(
   product: OverseasProductMatchInput,
   tree: OverseasRegionGroupNode[] = OVERSEAS_LOCATION_TREE_CLEAN
@@ -397,6 +441,10 @@ export function matchProductToOverseasNode(
 
   const shortCountry = earlyMatchShortCountryLeaf(product)
   if (shortCountry) return shortCountry
+
+  // REGRESSION-FREEZE[multi-country-title-main-country-1212]: 제목에 나라 이름이 둘 이상 적힌 다국가 상품은 제목에 먼저 적힌 나라가 대표 — 글자 길이(잘츠부르크·부다페스트 5자)·트리 순서로 오스트리아가 이기던 문제(12/12 47개). 트리 데이터 뜻은 그대로 — manifest
+  const titleMain = earlyMatchTitleListedMainCountry(product, tree)
+  if (titleMain) return titleMain
 
   const haystack = buildOverseasProductMatchHaystack(product)
 
