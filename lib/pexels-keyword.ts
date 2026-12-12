@@ -303,7 +303,7 @@ const REGION_MAP: Record<string, string> = {
  * 일정/POI에 자주 나오는 한글 명소·구간 → Pexels용 영어(2~4단어 우선).
  * 긴 키를 먼저 매칭하도록 호출부에서 길이 내림차순 순회.
  */
-const POI_KO_TO_EN: Record<string, string> = {
+export const POI_KO_TO_EN: Record<string, string> = {
   '마이파리 열대과수원': 'Miyakojima Tropical Fruit Garden',
   마이파리: 'Miyakojima Tropical Fruit Garden',
   '미야코지마 해중공원': 'Miyakojima Haejung Park',
