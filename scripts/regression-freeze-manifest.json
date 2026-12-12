@@ -39435,6 +39435,31 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ingest-digest-korean-problem-only-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "ingest-digest 문자: 문제 없으면 안 보냄, 문제 있을 때만 한글 가져온 수·공개된 수·이유 한 줄(내부 코드값·공급사 이름 없음) — 사장님 12/12 14:34·14:35",
+      "checks": [
+        {
+          "file": "lib/register-pre-photo-ingest-digest.ts",
+          "mustInclude": [
+            "registerPrePhotoIngestDigestProblems",
+            "reason: 'no-problem'",
+            "'가져온 수 '",
+            "'공개된 수 '",
+            "'이유: '"
+          ],
+          "mustNotInclude": [
+            "'[ingest-digest]'",
+            "holdTop ${",
+            "healProcessed ${"
+          ]
+        }
+      ]
     }
   ],
   "vitestSuites": [
