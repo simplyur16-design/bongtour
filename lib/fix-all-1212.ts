@@ -12,7 +12,7 @@
  * REGRESSION-FREEZE[fix-all-1212]: 요청 행 있을 때만·백업 후 쓰기·칸 제한·삭제 1건(코드 고정) — manifest
  */
 import { PLACE_DICT_COUNTRIES } from '@/lib/parse2/common/place-dict'
-import { dictCityByName, isCountryOnlyCityKey, isDictCityKey, isTransitDay, mainStayCity, mainStayDaysFromStored, overnightCityOfDay } from '@/lib/parse2/common/main-stay-city'
+import { dictCityByKey, dictCityByName, isCountryOnlyCityKey, isDictCityKey, isTransitDay, mainStayCity, mainStayDaysFromStored, overnightCityOfDay } from '@/lib/parse2/common/main-stay-city'
 import { inferSportsThemeTagsFromListingHaystack } from '@/lib/product-listing-kind'
 import { planCountryNameFixes } from '@/lib/country-name-canonical-1212'
 import { blankCells, optionalStructuredBlank, planDepartureAirport, planTripNights, SUPPLIER7, type FillProduct, type RawContent, type Supplier7 } from '@/lib/register-supplier7-fill'
@@ -148,6 +148,13 @@ export function hkMacauPlan(p: Pick<FixAllProduct, 'countryKey' | 'title' | 'sch
   const decided = unknown === 0 ? nights[best]! >= second : nights[best]! > second + unknown
   const cities = Object.entries(cityN[best]!).sort((a, b) => b[1] - a[1])
   return { stored, best, decided, cityKey: cities[0]![0], nights, mixed: order.length > 1, evidence: '일차별 묵는 곳 ' + per.map((c) => c?.label ?? '-').join(',') + ' · 박 ' + order.map((g) => HK_MO_LABEL[g] + ' ' + nights[g]).join(', ') + (unknown ? ' · 모르는 날 ' + unknown : '') }
+}
+
+/** 사전 도시 cityKey 의 나라 */
+function dictCityCountryOf(cityKey: string | null | undefined): string | null {
+  const k = String(cityKey ?? '').trim()
+  if (!k || !isDictCityKey(k)) return null
+  return dictCityByKey(k)?.countryKey ?? null
 }
 
 export function sameTagSet(a: FixAllTagFix, b: FixAllTagFix): boolean {
@@ -474,7 +481,9 @@ export function planFixAll(p: FixAllProduct, raw: RawContent | null, itinCtx?: I
   // 카드 도시: 저장 cityKey 가 비었거나 나라 이름 항목(at·ch·it…)이거나 사전 도시가 아니면 → 일정 원문 대표 도시(가장 많이 묵는 도시, 새 상품 등록과 같은 함수)
   // REGRESSION-FREEZE[niagara-border-1212]
   if (!plan.deleteProduct && (p.travelScope ?? 'overseas') === 'overseas' && !('cityKey' in plan.data)) {
-    const ms = mainStayCityPlan(p)
+    // 나라를 고친 상품은 고친 나라 기준(저장 cityKey 가 다른 나라 도시면 다시 정함)
+    const newCk = 'countryKey' in plan.data ? String(plan.data.countryKey) : null
+    const ms = mainStayCityPlan(newCk ? { ...p, countryKey: newCk, cityKey: dictCityCountryOf(p.cityKey) === newCk ? p.cityKey : null } : p)
     if (ms.need && ms.city) {
       plan.data.cityKey = ms.city.cityKey
       plan.fields.push('mainStayCity')

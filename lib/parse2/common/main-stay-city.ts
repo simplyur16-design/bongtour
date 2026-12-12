@@ -13,7 +13,8 @@ export type MainStayCityResult = { label: string; cityKey: string; countryKey: s
 type DictCity = { label: string; cityKey: string | null; countryKey: string }
 
 const norm = (s: string) => s.replace(/\([^)]*\)/g, '').replace(/[\s·,]+/g, '').toLowerCase()
-const COUNTRY_ONLY = new Set<string>(PLACE_DICT_COUNTRY_ONLY_KEYS)
+// 나라 단위 묶음 키(uk-mix·norway-mix 등, 이름이 나라 이름)도 도시가 아니다
+const COUNTRY_ONLY = new Set<string>([...PLACE_DICT_COUNTRY_ONLY_KEYS, ...PLACE_DICT_CITIES.filter((c) => /-mix$/.test(c.cityKey)).map((c) => c.cityKey)])
 const BY_NAME = new Map<string, DictCity>()
 for (const c of PLACE_DICT_CITIES) {
   if (COUNTRY_ONLY.has(c.cityKey)) continue
@@ -32,6 +33,11 @@ export function isCountryOnlyCityKey(cityKey: string | null | undefined): boolea
 }
 
 const CITY_KEYS = new Set([...BY_NAME.values()].map((c) => c.cityKey).filter((k): k is string => !!k))
+const BY_KEY = new Map([...BY_NAME.values()].filter((c) => c.cityKey).map((c) => [c.cityKey as string, c]))
+/** cityKey → 사전 도시 */
+export function dictCityByKey(cityKey: string): DictCity | null {
+  return BY_KEY.get(cityKey) ?? null
+}
 /** 카드 도시가 될 수 있는 cityKey(사전 도시, 나라 이름 항목 아님) */
 export function isDictCityKey(cityKey: string | null | undefined): boolean {
   return CITY_KEYS.has(String(cityKey ?? '').trim())
