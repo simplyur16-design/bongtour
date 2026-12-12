@@ -3,8 +3,10 @@
  *
  * - 요청 사이 8~20초 무작위, 상품 사이 20~45초 더. 간격을 줄이는 옵션·환경변수는 없다(상수만).
  * - 공급사별 하루 상품 수·하루 요청 예산 상한 — 닿으면 남은 상품은 다음 날로 넘긴다(due 는 마지막 수집이 오래된 순).
- * - 첫 막힘(403·429·5xx·빈 응답·연결 실패·시간 초과) 즉시 그 공급사 멈춤. 멈춘 뒤 같은 sweep 이 다음 상품으로 넘어가거나
+ * - 403·429·5xx·빈 응답은 즉시 그 공급사 멈춤. 멈춘 뒤 같은 sweep 이 다음 상품으로 넘어가거나
  *   브라우저(E2E) 폴백으로 공급사에 다시 가지 않는다.
+ * - 연결 실패·시간 초과(network_error)·상품 하나의 코드 오류는 그 상품만 건너뛰고 다음 상품으로 간다
+ *   (사장님 2026-12-12 11:19 「상품 하나 오류로 공급사 전체 멈추지 말고 그 상품만 건너뛰게 해」).
  * - 창 안 브라우저·파이썬 수집(사장님 2026-12-12 11:19 「02:00에 브라우저 수집 막히는 것 고쳐」): 막지 않고 runPythonInPriceWindow 로 띄운다.
  *   띄우기 전 사람 간격(8~20초)·공급사 멈춤 확인, 자식 안 공급사 요청은 scripts/calendar_e2e_common/price_window_run.py 가
  *   동시 1·5초 이상(이 창 값 8~20초)·403/429 즉시 멈춤·재시도 0 으로 감싼다. 창 밖에서는 이 모듈이 아무 일도 하지 않고,
@@ -152,6 +154,18 @@ export function humanlikeMonthsForProduct(allMonths: readonly string[], knownDep
   const out = new Set(knownInAll)
   if (next) out.add(next)
   return all.filter((m) => out.has(m))
+}
+
+/**
+ * 상품 하나가 연결 실패(network_error)로 건너뛰어졌을 때(페이서 onError): 그 공급사의 network_error 멈춤만 풀어 다음 상품을 이어 간다.
+ * 403·429·5xx·빈 응답 멈춤은 가드가 풀지 않는다(resumeSupplier 가 false). 창 밖이면 아무 일도 하지 않는다.
+ */
+export function priceWindowResumeAfterNetworkSkip(supplier: string): boolean {
+  const c = als.getStore()
+  if (!c) return false
+  const stop = c.guard.stoppedFor(supplier)
+  if (!stop || stop.reason !== 'network_error' || !c.guard.resumeSupplier) return false
+  return c.guard.resumeSupplier(supplier)
 }
 
 /** 02:00 창 파이썬 자식 실행기(이 모듈이 argv 를 감싸 부른다) — scripts/calendar_e2e_common/price_window_run.py */
