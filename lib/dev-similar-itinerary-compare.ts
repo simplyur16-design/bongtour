@@ -5,6 +5,7 @@
  * REGRESSION-FREEZE[similar-itinerary-compare-entry]: 공개는 place+duration 필수(프리셋 폴백 금지) — manifest
  */
 
+import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import {
   productMatchesSimilarItineraryCompareKind,
@@ -47,6 +48,7 @@ import {
   publicDateKeyFromRowDate,
 } from '@/lib/public-default-departure-selection'
 import { departureAirportDisplay } from '@/lib/similar-itinerary-airport-label'
+import { resolveProductComparePlaceCluster } from '@/lib/similar-itinerary-compare-product-place'
 import { isRegionalDepartureItem } from '@/lib/overseas-regional-departure'
 import {
   deriveStayCitySequence,
@@ -386,11 +388,27 @@ export async function loadSimilarItineraryCompare(opts: {
       rowsWithoutWeekDepartureCount: 0,
     }
   }
-  const placeOr = placeTerms.flatMap((t) => [
+  const placeOr: Prisma.ProductWhereInput[] = placeTerms.flatMap((t) => [
     { primaryDestination: { contains: t } },
     { destination: { contains: t } },
     { title: { contains: t } },
   ])
+  // 목적지·제목에 도시가 없어도 저장된 대표 도시(cityKey)가 이 leaf 로 가는 상품 — resolveProductComparePlaceCluster 와 같은 근거.
+  // 저장된 cityKey 값 목록(DB 읽기만)에서 이 leaf 로 가는 키만 고른다.
+  const cityKeyRows = await prisma.product.findMany({
+    where: {
+      registrationStatus: 'registered',
+      travelScope: 'overseas',
+      cityKey: { not: null },
+      AND: [prismaWhereForSimilarItineraryCompareKind(compareKind)],
+    },
+    distinct: ['cityKey'],
+    select: { cityKey: true },
+  })
+  const placeCityKeys = cityKeyRows
+    .map((r) => String(r.cityKey ?? '').trim())
+    .filter((k) => k && resolveProductComparePlaceCluster({ cityKey: k })?.key === placeWant.key)
+  if (placeCityKeys.length > 0) placeOr.push({ cityKey: { in: placeCityKeys } })
 
   const products = await prisma.product.findMany({
     where: {
@@ -410,6 +428,7 @@ export async function loadSimilarItineraryCompare(opts: {
       tripDays: true,
       primaryDestination: true,
       destination: true,
+      cityKey: true,
       listingKind: true,
       productType: true,
       originSource: true,
@@ -478,11 +497,7 @@ export async function loadSimilarItineraryCompare(opts: {
 
   const matched = placeWant
     ? products.filter((p) => {
-        const place = resolveComparePlaceCluster({
-          primaryDestination: p.primaryDestination,
-          destination: p.destination,
-          title: p.title,
-        })
+        const place = resolveProductComparePlaceCluster(p)
         const scheduleDayCount = Array.isArray(p.itineraryDays) ? p.itineraryDays.length : null
         const durOk = compareProductTripLengths(
           {
@@ -509,7 +524,18 @@ export async function loadSimilarItineraryCompare(opts: {
   // 지방출발 상품은 해외 메인 목록에 넣지 않는다(사장님 2026-12-07 「지방출발 메뉴정리」, lib/overseas-regional-departure.ts) — 목록 카드가 센 상품과 같게.
   const anchored =
     opts.listGroup === true
-      ? matched.filter((p) => !isRegionalDepartureItem({ localDepartureTags: p.localDepartureTag }))
+      ? matched.filter(
+          (p) =>
+            !isRegionalDepartureItem({ localDepartureTags: p.localDepartureTag }) &&
+            // 1일 투어는 해외 목록에서 내림 — 목록 카드와 같게
+            deriveTripNightsDays({
+              duration: p.duration,
+              title: p.title,
+              tripNights: p.tripNights,
+              tripDays: p.tripDays,
+              scheduleDayCount: Array.isArray(p.itineraryDays) ? p.itineraryDays.length : null,
+            }).tripDays !== 1,
+        )
       : await filterCompareRowsBySimilarGroup(matched, opts.groupAnchor ?? null)
   // from 이 없거나 후보에 없으면(anchored === matched) 공개 페이지는 새 기준 묶음 하나
   const grouped =
@@ -622,14 +648,11 @@ export async function loadSimilarItineraryCompare(opts: {
     opts.applyWeekFilter === true && opts.keepRowsWithoutWeekDeparture !== true && selectedWeekStartYmd
       ? allRows.filter((r) => r.weekAdultKrw != null)
       : allRows
-  const rows = opts.dedupeBySupplier
+  // 목록 묶음 카드(listGroup): 카드가 센 상품을 모두 줄로(공급사당 1줄로 줄이지 않음 — 목록 카드와 같은 상품)
+  const rows = opts.dedupeBySupplier && opts.listGroup !== true
     ? selectVisibleCompareRows(weekFiltered, {
         excludeId: opts.excludeId,
         excludeSlug: opts.excludeSlug,
-        // 목록 묶음 카드: 출발공항이 다른 같은 여행사 상품은 다른 줄(공항은 묶음 조건이 아니라 표의 칸)
-        ...(opts.listGroup === true
-          ? { rowKey: (row: SimilarItineraryCompareRow) => (row.supplierKey || row.supplierLabel || row.id) + '|' + row.airportLabel }
-          : {}),
       })
     : weekFiltered.filter((row) => {
         if (opts.excludeId && row.id === opts.excludeId) return false

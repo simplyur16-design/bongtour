@@ -29,6 +29,7 @@ async function loadUncached(): Promise<OverseasListEntry[]> {
         originSource: true,
         primaryDestination: true,
         destination: true,
+        cityKey: true,
         // 비교 페이지와 같은 근거(일정 행 수 — 일수를 못 읽을 때만 쓴다)
         itineraryDays: { select: { day: true }, orderBy: { day: 'asc' }, take: 10 },
       },
@@ -46,6 +47,7 @@ async function loadUncached(): Promise<OverseasListEntry[]> {
       originSource: r.originSource,
       primaryDestination: r.primaryDestination,
       destination: r.destination,
+      cityKey: r.cityKey,
       scheduleDayCount: r.itineraryDays.length || null,
     }))
     return buildOverseasListEntries(list)

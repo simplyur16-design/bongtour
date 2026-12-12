@@ -11,7 +11,7 @@
 import { deriveTripNightsDays, formatTripNightsDaysLabel } from '@/lib/derive-trip-nights-days'
 import { normalizeSupplierOrigin } from '@/lib/normalize-supplier-origin'
 import { koreanCountryLabelFromBrowseSlug } from '@/lib/location-url-slugs'
-import { resolveComparePlaceCluster } from '@/lib/similar-itinerary-compare-cluster'
+import { resolveProductComparePlaceCluster } from '@/lib/similar-itinerary-compare-product-place'
 import { buildSimilarItineraryCompareHref } from '@/lib/similar-itinerary-compare-href'
 import { isSimilarCompareSupplierKey, similarGroupKind } from '@/lib/similar-itinerary-group-criteria'
 
@@ -28,6 +28,8 @@ export type OverseasListProductRow = {
   originSource: string | null
   primaryDestination: string | null
   destination: string | null
+  /** 저장된 대표 도시 키 — 목적지·제목으로 도시를 못 정할 때만(비교 페이지와 같은 규칙) */
+  cityKey: string | null
   /** 일정(일차) 행 수 — 일수를 못 읽을 때만 근거 */
   scheduleDayCount: number | null
 }
@@ -44,8 +46,10 @@ export type OverseasListEntry = {
   supplierKey: string
   /** 비교 페이지 duration 값(예: '3박 4일'). 비교 페이지로 보낼 수 없으면 '' */
   duration: string
-  /** 비교 페이지가 이 상품을 보여 줄 수 있음: 패키지 · 비교 공급사 · 도시 · 박일(박 포함) 확정 */
+  /** 비교 페이지가 이 상품을 보여 줄 수 있음: 패키지 · 비교 공급사 · 도시 · 박일(박 포함) 확정 · 1일 투어 아님 */
   comparable: boolean
+  /** 1일 투어(0박1일·당일) — 해외 목록에서 내림(사장님 2026-12-11 15:17 동의 방향, 봉실장 12/12 전달). 카드를 만들지 않는다 */
+  dayTrip: boolean
 }
 
 export function listLengthOf(input: {
@@ -61,14 +65,13 @@ export function listLengthOf(input: {
   return { label: `${d.tripNights}박${d.tripDays}일`, sort: d.tripDays * 100 + d.tripNights }
 }
 
-function clusterLabelOf(row: Pick<OverseasListProductRow, 'primaryDestination' | 'destination' | 'title'>): string | null {
-  return (
-    resolveComparePlaceCluster({
-      primaryDestination: row.primaryDestination,
-      destination: row.destination,
-      title: row.title,
-    })?.label ?? null
-  )
+function clusterLabelOf(row: Pick<OverseasListProductRow, 'primaryDestination' | 'destination' | 'title' | 'cityKey'>): string | null {
+  return resolveProductComparePlaceCluster(row)?.label ?? null
+}
+
+/** 1일 투어: 일수가 1일(0박1일·당일). 박을 모르는 1일도 포함 */
+export function isOverseasListDayTrip(d: { tripNights: number | null; tripDays: number | null }): boolean {
+  return d.tripDays === 1
 }
 
 /** 서버: 상품 → 목록 항목(상품마다 하나). 묶는 일은 화면 쪽(나라 단위)에서 한다. */
@@ -92,14 +95,16 @@ export function buildOverseasListEntries(rows: readonly OverseasListProductRow[]
       scheduleDayCount: row.scheduleDayCount,
     })
     const duration = len.label ? (formatTripNightsDaysLabel(nd.tripNights, nd.tripDays) ?? '') : ''
+    const dayTrip = isOverseasListDayTrip(nd)
     // 비교 페이지(loadSimilarItineraryCompare)가 보여 주는 상품과 같은 조건
     const comparable =
       Boolean(city) &&
       Boolean(len.label) &&
       Boolean(duration) &&
+      !dayTrip &&
       similarGroupKind(row) === 'package' &&
       isSimilarCompareSupplierKey(supplierKey)
-    return { id: row.id, city, lengthLabel: len.label, lengthSort: len.sort, supplierKey, duration: comparable ? duration : '', comparable }
+    return { id: row.id, city, lengthLabel: len.label, lengthSort: len.sort, supplierKey, duration: comparable ? duration : '', comparable, dayTrip }
   })
 }
 
@@ -174,9 +179,11 @@ export const OVERSEAS_LIST_GROUP_COMPARE_PARAM = 'group'
 
 /**
  * 카탈로그(화면에 나온 상품)와 서버 항목을 합쳐 나라별 카드 목록을 만든다.
- * - 같은 도시 · 같은 박일이고 여행사가 2곳 이상이면 묶음 카드 하나(비교 페이지로). 카드는 그 상품 대부분이 속한 나라 아래.
+ * - 같은 도시 · 같은 박일 상품이 2개 이상이면 묶음 카드 하나(비교 페이지로). 카드는 그 상품 대부분이 속한 나라 아래.
+ * - 1일 투어(0박1일·당일)는 카드를 만들지 않는다.
  * - 그 밖의 상품은 상품마다 카드(상세로).
- * - 박을 모르는 상품은 카드를 만들지 않는다(호출 쪽에서 `overseasListNightsUnknownItems` 로 센다).
+ * - 박을 모르는 상품은 묶지 않고 상품 1개 단독 카드로 둔다. 라벨에 '4일' 같은 일수만 쓰지 않는다(박을 지어내지 않음, 리필로 박이 채워지면 묶임).
+ * - 1일 투어(0박1일·당일)는 카드를 만들지 않는다.
  */
 export function buildOverseasCountryCityNightsView<T extends OverseasListCatalogItem>(
   catalog: readonly T[],
@@ -188,11 +195,20 @@ export function buildOverseasCountryCityNightsView<T extends OverseasListCatalog
   for (const item of catalog) {
     let entry = byEntry.get(item.id)
     if (!entry) {
-      // 서버 항목에 없는 상품 — 카탈로그 값만으로 단독 카드(박을 모르면 카드 없음)
+      // 서버 항목에 없는 상품 — 카탈로그 값만으로 단독 카드
       const len = listLengthOf({ duration: item.duration, title: item.title })
-      entry = { id: item.id, city: null, lengthLabel: len.label, lengthSort: len.sort, supplierKey: normalizeSupplierOrigin(item.originSource), duration: '', comparable: false }
+      entry = {
+        id: item.id,
+        city: null,
+        lengthLabel: len.label,
+        lengthSort: len.sort,
+        supplierKey: normalizeSupplierOrigin(item.originSource),
+        duration: '',
+        comparable: false,
+        dayTrip: isOverseasListDayTrip(deriveTripNightsDays({ duration: item.duration, title: item.title })),
+      }
     }
-    if (!entry.lengthLabel) continue
+    if (entry.dayTrip) continue
     placed.push({ item, entry, country: overseasListCountryLabel(item) })
   }
 
@@ -207,7 +223,8 @@ export function buildOverseasCountryCityNightsView<T extends OverseasListCatalog
       card: {
         key,
         city: cityName,
-        label: [cityName, lengthLabel].filter(Boolean).join(' ') || first.title,
+        // 박을 모르면 도시(없으면 나라)만 — '4일' 같은 일수만 라벨은 만들지 않는다
+        label: [cityName, lengthLabel].filter(Boolean).join(' ') || country,
         title: single ? first.title : null,
         href,
         coverUrl: coverOf(items),
@@ -221,7 +238,7 @@ export function buildOverseasCountryCityNightsView<T extends OverseasListCatalog
 
   const buckets = new Map<string, Placed[]>()
   for (const p of placed) {
-    if (!p.entry.comparable || !p.entry.city) {
+    if (!p.entry.lengthLabel || !p.entry.comparable || !p.entry.city) {
       raws.push(cardOf(p.country, `p:${p.item.id}`, p.entry.city, p.entry.lengthLabel, p.entry.lengthSort, [p.item], productHref(p.item), true))
       continue
     }
@@ -237,8 +254,8 @@ export function buildOverseasCountryCityNightsView<T extends OverseasListCatalog
     const countryCount = new Map<string, number>()
     for (const m of ms) countryCount.set(m.country, (countryCount.get(m.country) ?? 0) + 1)
     const country = [...countryCount.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'))[0]![0]
-    const agencies = new Set(ms.map((m) => m.entry.supplierKey))
-    const base = agencies.size >= 2 ? buildSimilarItineraryCompareHref({ place: first.entry.city!, duration: first.entry.duration, kind: 'package' }) : null
+    // 같은 도시+박일 상품이 2개 이상이면 한 카드(여행사 수와 무관 — 같은 여행사 상품끼리도 같은 이름 카드로 쪼개지지 않게)
+    const base = ms.length >= 2 ? buildSimilarItineraryCompareHref({ place: first.entry.city!, duration: first.entry.duration, kind: 'package' }) : null
     if (!base) {
       for (const m of ms) raws.push(cardOf(m.country, `p:${m.item.id}`, m.entry.city, m.entry.lengthLabel, m.entry.lengthSort, [m.item], productHref(m.item), true))
       continue
@@ -273,7 +290,7 @@ export function buildOverseasCountryCityNightsView<T extends OverseasListCatalog
   return blocks
 }
 
-/** 박을 몰라 카드를 만들지 않은 카탈로그 상품 — 숫자·ID 보고용 */
+/** 박을 몰라 묶지 못하고 단독 카드(일수 표기 없음)로 둔 카탈로그 상품 — 숫자·ID 보고용 */
 export function overseasListNightsUnknownItems<T extends OverseasListCatalogItem>(
   catalog: readonly T[],
   entries: readonly OverseasListEntry[] | null | undefined,
@@ -281,6 +298,8 @@ export function overseasListNightsUnknownItems<T extends OverseasListCatalogItem
   const byEntry = new Map((entries ?? []).map((e) => [e.id, e]))
   return catalog.filter((item) => {
     const e = byEntry.get(item.id)
-    return e ? !e.lengthLabel : !listLengthOf({ duration: item.duration, title: item.title }).label
+    if (e) return !e.dayTrip && !e.lengthLabel
+    const d = deriveTripNightsDays({ duration: item.duration, title: item.title })
+    return !isOverseasListDayTrip(d) && !listLengthOf({ duration: item.duration, title: item.title }).label
   })
 }

@@ -21,6 +21,7 @@ function row(over: Partial<OverseasListProductRow> & { id: string }): OverseasLi
     originSource: 'hanatour',
     primaryDestination: '오사카',
     destination: '오사카',
+    cityKey: null,
     scheduleDayCount: null,
     ...over,
   }
@@ -105,10 +106,41 @@ describe('buildOverseasCountryCityNightsView', () => {
     expect(blocks[0]!.cards[0]!.count).toBe(2)
   })
 
-  it('같은 여행사 상품끼리만이면 묶지 않고 상품마다 카드', () => {
+  it('같은 여행사 상품끼리여도 도시+박일이 같으면 한 카드(같은 이름 카드로 쪼개지지 않음)', () => {
     const e = buildOverseasListEntries([row({ id: 'c1' }), row({ id: 'c2' })])
     const blocks = buildOverseasCountryCityNightsView([item('c1'), item('c2')], e)
-    expect(blocks[0]!.cards.map((c) => c.href)).toEqual(['/products/c1', '/products/c2'])
+    expect(blocks[0]!.cards).toHaveLength(1)
+    expect(blocks[0]!.cards[0]!.count).toBe(2)
+    expect(blocks[0]!.cards[0]!.href.startsWith('/travel/similar-itinerary-compare?')).toBe(true)
+  })
+
+  it('목적지가 나라 이름이고 제목 도시가 모호하면 저장된 대표 도시(cityKey)로 같은 도시 묶음에 들어간다', () => {
+    const e = buildOverseasListEntries([
+      row({ id: 's1', primaryDestination: '삿포로', destination: '삿포로', title: '삿포로 3박 4일' }),
+      row({ id: 's2', originSource: 'hanjintour', primaryDestination: '일본', destination: '일본', title: '북해도 4일 후라노,오타루,삿포로', duration: '4일', tripNights: 3, tripDays: 4, cityKey: 'sapporo' }),
+    ])
+    expect(e.map((x) => x.city)).toEqual(['삿포로', '삿포로'])
+    const blocks = buildOverseasCountryCityNightsView([item('s1'), item('s2', { originSource: 'hanjintour' })], e)
+    expect(blocks[0]!.cards).toHaveLength(1)
+    expect(blocks[0]!.cards[0]!.label).toBe('삿포로 3박4일')
+  })
+
+  it('메가메뉴에 없는 도시는 대표 도시 키가 있어도 지어내지 않는다(비교 대상 아님)', () => {
+    const e = buildOverseasListEntries([row({ id: 'n1', primaryDestination: '일본', destination: '일본', title: '니가타 4일', duration: '4일', tripNights: 3, tripDays: 4, cityKey: 'niigata' })])
+    expect(e[0]!.city).toBeNull()
+    expect(e[0]!.comparable).toBe(false)
+  })
+
+  it('1일 투어(0박1일·당일)는 카드를 만들지 않고 박 모름에도 세지 않는다', () => {
+    const e = buildOverseasListEntries([
+      row({ id: 't1', title: '오키나와 0박 1일', duration: '0박 1일', tripNights: 0, tripDays: 1 }),
+      row({ id: 't2', originSource: 'ybtour', title: '오키나와 0박 1일', duration: '0박 1일', tripNights: 0, tripDays: 1 }),
+      row({ id: 't3', title: '오키나와 1일', duration: '1일', tripNights: null, tripDays: 1 }),
+    ])
+    expect(e.every((x) => x.dayTrip && !x.comparable)).toBe(true)
+    const catalog = [item('t1'), item('t2', { originSource: 'ybtour' }), item('t3'), item('t4', { duration: '0박 1일', title: '세부 0박 1일' })]
+    expect(buildOverseasCountryCityNightsView(catalog, e)).toEqual([])
+    expect(overseasListNightsUnknownItems(catalog, e)).toEqual([])
   })
 
   it('저장된 나라 칸이 상품마다 달라도 도시+박일이 같으면 한 카드 — 상품 대부분이 속한 나라 아래(비교 페이지와 같은 상품)', () => {
@@ -122,17 +154,24 @@ describe('buildOverseasCountryCityNightsView', () => {
     expect(blocks[0]!.cards[0]!.count).toBe(3)
   })
 
-  it('박을 모르는 상품(「4일」)은 카드를 만들지 않고 센다', () => {
+  it('박을 모르는 상품(「4일」)은 묶지 않고 단독 카드로 두며 라벨에 일수만(「4일」) 쓰지 않는다', () => {
     const catalog = [item('a1'), item('a2', { originSource: 'ybtour' }), item('a4', { duration: '4일', title: '오사카 여행' })]
     const blocks = buildOverseasCountryCityNightsView(catalog, entries)
-    expect(blocks.flatMap((b) => b.cards).flatMap((c) => c.items.map((i) => i.id)).sort()).toEqual(['a1', 'a2'])
+    const cards = blocks.flatMap((b) => b.cards)
+    const a4 = cards.find((c) => c.items.some((i) => i.id === 'a4'))!
+    expect(a4.count).toBe(1)
+    expect(a4.href).toBe('/products/a4')
+    expect(cards.find((c) => c.items.some((i) => i.id === 'a1'))!.items.map((i) => i.id).sort()).toEqual(['a1', 'a2'])
+    for (const c of cards) expect(c.label).not.toMatch(/(^|[^박0-9])[0-9]+일/)
     expect(overseasListNightsUnknownItems(catalog, entries).map((i) => i.id)).toEqual(['a4'])
   })
 
-  it('서버 항목에 없는 상품은 카탈로그 값으로 단독 카드(박을 알 때만)', () => {
+  it('서버 항목에 없는 상품은 카탈로그 값으로 단독 카드(박을 모르면 일수 없는 라벨)', () => {
     const catalog = [item('x1'), item('x2', { duration: '5일', title: '오사카 5일' })]
     const blocks = buildOverseasCountryCityNightsView(catalog, entries)
-    expect(blocks.flatMap((b) => b.cards).flatMap((c) => c.items.map((i) => i.id))).toEqual(['x1'])
+    const cards = blocks.flatMap((b) => b.cards)
+    expect(cards.map((c) => c.items.map((i) => i.id).join(',')).sort()).toEqual(['x1', 'x2'])
+    for (const c of cards) expect(c.label).not.toMatch(/(^|[^박0-9])[0-9]+일/)
   })
 
   it('묶음의 일부만 화면에 남으면(필터) 여행사 2곳 미만이라 단독 카드로 푼다', () => {

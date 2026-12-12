@@ -12,7 +12,7 @@ export type CompareVisibleRow = {
 
 export function selectVisibleCompareRows<T extends CompareVisibleRow>(
   rows: readonly T[],
-  opts?: { excludeId?: string | null; excludeSlug?: string | null; /** 줄을 하나로 줄이는 기준(기본: 공급사) */ rowKey?: (row: T) => string },
+  opts?: { excludeId?: string | null; excludeSlug?: string | null },
 ): T[] {
   const excludeId = String(opts?.excludeId || '').trim()
   const excludeSlug = String(opts?.excludeSlug || '').trim()
@@ -30,7 +30,7 @@ export function selectVisibleCompareRows<T extends CompareVisibleRow>(
   const seen = new Set<string>()
   const out: T[] = []
   for (const row of sorted) {
-    const key = opts?.rowKey ? opts.rowKey(row) : row.supplierKey || row.supplierLabel || row.id
+    const key = row.supplierKey || row.supplierLabel || row.id
     if (seen.has(key)) continue
     seen.add(key)
     out.push(row)
