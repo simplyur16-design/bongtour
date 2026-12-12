@@ -119,7 +119,7 @@ export const OVERSEAS_LOCATION_TREE_DATA: OverseasRegionGroupNode[] = [
         [
           L('kotakinabalu', '코타키나발루', { aliases: ['kota kinabalu', '코타키나발루', '사바'] }),
           L('kuala-lumpur', '쿠알라룸푸르', { aliases: ['kuala lumpur', 'KL', '쿠알라룸푸르'] }),
-          L('brunei', '브루나이', { aliases: ['brunei', '브루나이'] }),
+          L('brunei', '브루나이', { aliases: ['brunei', '브루나이', '반다르세리베가완', '반다르 세리 베가완', 'bandar seri begawan'] }),
         ],
         { aliases: ['말레이시아', 'malaysia', '브루나이'] }
       ),
@@ -308,7 +308,7 @@ export const OVERSEAS_LOCATION_TREE_DATA: OverseasRegionGroupNode[] = [
         'jp-shikoku-chugoku',
         '시코쿠 · 주고쿠',
         [
-          L('takamatsu-naoshima', '다카마츠 · 나오시마', { aliases: ['takamatsu', '다카마츠', 'naoshima', '나오시마'] }),
+          L('takamatsu-naoshima', '다카마츠 · 나오시마', { aliases: ['takamatsu', '다카마츠', '다카마쓰', 'naoshima', '나오시마'] }),
           L('matsuyama', '마츠야마', { aliases: ['matsuyama', '마츠야마', '마쓰야마'] }),
           L('tokushima', '도쿠시마', { aliases: ['tokushima', '도쿠시마'] }),
           L('tottori', '돗토리', { aliases: ['tottori', '돗토리'] }),
@@ -348,7 +348,7 @@ export const OVERSEAS_LOCATION_TREE_DATA: OverseasRegionGroupNode[] = [
           L('aomori', '아오모리', { aliases: ['aomori', '아오모리'] }),
           L('akita-sendai', '아키타 · 센다이', { aliases: ['akita', 'sendai', '센다이', '아키타'] }),
         ],
-        { aliases: ['도호쿠', '동북', 'tohoku'], supplierKeywords: ['도호쿠'], dbCountryValues: ['일본'] }
+        { aliases: ['도호쿠', '동북', '동북지방', 'tohoku', '야마가타', 'yamagata'], supplierKeywords: ['도호쿠'], dbCountryValues: ['일본'] }
       ),
       C(
         'jp-ferry',
@@ -447,6 +447,10 @@ export const OVERSEAS_LOCATION_TREE_DATA: OverseasRegionGroupNode[] = [
         aliases: ['체코'],
       }),
       C('hungary', '헝가리', [L('hu', '헝가리', { aliases: ['hungary', '부다페스트'] })], { aliases: ['헝가리'] }),
+      // 사장님 2026-12-12 12:58 — 루마니아는 동유럽(국가 미분류였음)
+      C('romania', '루마니아 · 불가리아', [L('ro', '루마니아 · 불가리아', { aliases: ['romania', '루마니아', '부쿠레슈티', 'bucharest', '불가리아', 'bulgaria'] })], {
+        aliases: ['루마니아', '불가리아'],
+      }),
       C(
         'poland',
         '폴란드',
@@ -660,7 +664,7 @@ export const OVERSEAS_LOCATION_TREE_DATA: OverseasRegionGroupNode[] = [
         'central-asia',
         '중앙아시아',
         [
-          L('kazakhstan', '카자흐스탄 · 알마티', { aliases: ['kazakhstan', '알마티', 'almaty'] }),
+          L('kazakhstan', '카자흐스탄 · 알마티', { aliases: ['kazakhstan', '카자흐스탄', '알마티', 'almaty'] }),
           L('kyrgyzstan', '키르기스스탄 · 비슈케크', { aliases: ['kyrgyzstan', '비슈케크', 'bishkek'] }),
           L('uzbekistan', '우즈베키스탄 · 타슈켄트', { aliases: ['uzbekistan', '타슈켄트', 'tashkent'] }),
         ],
@@ -682,6 +686,8 @@ export const OVERSEAS_LOCATION_TREE_DATA: OverseasRegionGroupNode[] = [
     [
       C('guam', '괌', [L('guam', '괌', { aliases: ['guam', '괌'] })], { aliases: ['괌'] }),
       C('saipan', '사이판', [L('saipan', '사이판', { aliases: ['saipan', '사이판'] })], { aliases: ['사이판'] }),
+      // 사장님 2026-12-12 12:58 — 피지는 대양주(국가 미분류였음)
+      C('fiji', '피지', [L('fiji', '피지 · 난디', { aliases: ['fiji', '피지', '난디', 'nadi'] })], { aliases: ['피지'] }),
       C(
         'australia',
         '호주',

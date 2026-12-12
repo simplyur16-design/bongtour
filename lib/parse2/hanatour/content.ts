@@ -2,6 +2,7 @@
  * parse2 하나투어 내용 칸 — 저장분(DB 컬럼·ItineraryDay·rawMeta.structuredSignals)만 읽는다. 공급사·DB 요청 없음.
  * 칸 목록과 기존 저장 위치(file:line)는 docs/parse2-hanatour-field-list-1207.md.
  */
+import { readOptionalTourPriceFromRow } from '@/lib/parse2/common/option-price-text'
 import { readHanatourOptionPriceFromText } from '@/lib/hanatour-option-price-text'
 import {
   BARE_MEAL_LABEL_RE,
@@ -131,7 +132,19 @@ function singleRoom(row: HanatourContentRow, inc: string[], exc: string[]): Pars
   return { surcharge, inExcluded: !!excLine, includedWrongLines: wrong }
 }
 
-type OptRow = { name?: string; currency?: string | null; priceAdult?: number | null; priceChild?: number | null; description?: string | null }
+type OptRow = {
+  name?: string
+  currency?: string | null
+  priceAdult?: number | null
+  priceChild?: number | null
+  description?: string | null
+  /** 일부 저장 행(121행, 12/12 DB)은 노랑·모두와 같은 모양(adultPrice·childPrice·priceText·raw·descriptionText)으로 들어 있다 */
+  adultPrice?: number | null
+  childPrice?: number | null
+  priceText?: string | null
+  raw?: string | null
+  descriptionText?: string | null
+}
 
 function optionalTours(row: HanatourContentRow): Parse2Content['optionalTours'] {
   const S: RawRef = { raw: 'db:Product.optionalToursStructured' }
@@ -149,17 +162,22 @@ function optionalTours(row: HanatourContentRow): Parse2Content['optionalTours'] 
   const out: Parse2OptionalTour[] = rows.map((r, i) => {
     const R: RawRef = { ...S, path: `row${i}` }
     const name = nz(r.name)
-    const sa = typeof r.priceAdult === 'number' && r.priceAdult > 0 ? r.priceAdult : null
-    const sc = typeof r.priceChild === 'number' && r.priceChild > 0 ? r.priceChild : null
+    const pa = r.priceAdult ?? r.adultPrice
+    const pc = r.priceChild ?? r.childPrice
+    const sa = typeof pa === 'number' && pa > 0 ? pa : null
+    const sc = typeof pc === 'number' && pc > 0 ? pc : null
     const cur = nz(r.currency)
-    const text = readHanatourOptionPriceFromText(r.description)
+    const desc = nz(r.description) || nz(r.descriptionText) || nz(r.raw)
+    const text = readHanatourOptionPriceFromText(desc)
     if (sa != null) {
       const dMis = text && (text.adultPrice !== sa || (cur && text.currency !== cur))
       return {
         name,
-        adult: dMis ? why('AMBIGUOUS_IN_RAW', `저장 ${sa}${cur} 와 설명 글 '${text!.matched}' 가 다름(설명에 여러 금액 가능)`, R) : val(sa, R),
+        adult: val(sa, R),
         child: sc != null ? val(sc, R) : why('NOT_IN_RAW', '아동 금액 0·없음', R),
         currency: cur ? val(cur, R) : why('RAW_NOT_STORED', '금액은 있는데 통화 칸이 비어 있음', R),
+        // 저장 금액(API 칸)은 원문 값이라 그대로 둔다. 설명 글 금액이 다르면 표시만(설명에 여러 금액 가능)
+        ...(dMis ? { storedMismatch: `저장 ${sa}${cur} 와 설명 글 '${text!.matched}' 가 다름(설명에 여러 금액 가능)` } : {}),
       }
     }
     if (text) {
@@ -172,7 +190,19 @@ function optionalTours(row: HanatourContentRow): Parse2Content['optionalTours'] 
         storedMismatch: `저장 금액 0·통화 없음 ← 설명 글 '${text.matched}'(수집 코드 lib/hanatour-register-api-detail.ts:574-576 은 adtAmt·currCd 만 읽던 것을 설명 글도 읽도록 수정)`,
       }
     }
-    const included = /스페셜\s*포함|포함\s*일정|추가\s*요금이?\s*없/.test(nz(r.description))
+    // 설명 글이 '성인 USD50' 모양이 아니어도 요금 칸·'요금·비용·1인' 표시 뒤에 금액이 통화와 함께 적혀 있으면 그 글자 그대로 읽는다(팁 금액 제외)
+    const tp = readOptionalTourPriceFromRow([r.priceText], [r.description, r.descriptionText, r.raw])
+    if (tp) {
+      const RT: RawRef = { ...R, path: `row${i}.${tp.from === 'price' ? 'priceText' : 'description'}` }
+      return {
+        name,
+        adult: val(tp.amount, RT),
+        child: why('NOT_IN_RAW', '원문 요금 문구에 아동 금액 없음', RT),
+        currency: tp.currency ? val(tp.currency, RT) : why('AMBIGUOUS_IN_RAW', `요금 문구 '${tp.text}' 로는 통화를 정할 수 없음(달러 기호만 적힘)`, RT),
+        priceText: tp.text,
+      }
+    }
+    const included = /스페셜\s*포함|포함\s*일정|추가\s*요금이?\s*없/.test(desc)
     const d = included ? '스페셜포함 등 일정 포함 — 추가요금 없음' : '금액 원문 없음(API 금액 0, 설명 글에 통화 명시 없음)'
     return {
       name,

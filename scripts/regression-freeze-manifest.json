@@ -39139,7 +39139,7 @@
         {
           "file": "lib/price-window-0200-extras.ts",
           "mustInclude": [
-            "export const PRICE_WINDOW_0200_EXTRA_STEPS = ['live-checks', 'hanjintour-daily-ingest', 'recollect-1207-modetour', 'register-pre-photo-ingest'] as const"
+            "export const PRICE_WINDOW_0200_EXTRA_STEPS = ['live-checks', 'hanjintour-daily-ingest', 'recollect-1207-modetour', 'register-pre-photo-ingest', 'kyowontour-keypoints'] as const"
           ]
         },
         {
@@ -39161,6 +39161,408 @@
           "file": "lib/admin-supplier-collect-blocked.ts",
           "mustInclude": [
             "status: 423"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fix-all-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "fix-all-1212 서버 작업(요청 행 fix-all-1212:request 이 있을 때만): 박수·선택관광 금액·핵심포인트·출발공항 빈 칸만 저장 원문으로 채움, 오스트리아 다국가 제목 나라 재계산, 하나투어 0박1일 승인 13개만 내리기(상태만), 국내 AKP616261212003 1건만 백업 뒤 상품 코드로 묶은 트랜잭션 삭제(삭제 수 1 아니면 되돌림), 쓰기 전 NCloud 백업, 칸별 전후 표",
+      "checks": [
+        {
+          "file": "lib/fix-all-1212.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[fix-all-1212]",
+            "await deps.backup(",
+            "isOneDayLocalTour(",
+            "AKP616261212003"
+          ],
+          "mustNotInclude": [
+            "fetch(",
+            "playwright",
+            "removeStorageObject"
+          ]
+        },
+        {
+          "file": "lib/fix-all-1212-tick.ts",
+          "mustInclude": [
+            "not_requested",
+            ".$transaction(",
+            "fix_all_delete_count_mismatch",
+            "originSource, originCode"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "multi-country-title-main-country-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "다국가 제목은 제목에 먼저 적힌 나라가 대표(오스트리아 47개 실제 제목 회귀)",
+      "checks": [
+        {
+          "file": "lib/match-overseas-product.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[multi-country-title-main-country-1212]",
+            "earlyMatchTitleListedMainCountry"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stored-country-fallback-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "'그 외'(국가 미분류·권역만) 0건: 글자로 못 찾으면 저장 나라(countryKey·country)로 트리 나라를 정확히 찾고 여러 칸이면 고르지 않음, 피지·루마니아·반다르세리베가완",
+      "checks": [
+        {
+          "file": "lib/match-overseas-product.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[stored-country-fallback-1212]",
+            "matchStoredCountryToTree",
+            "hits.length === 1"
+          ]
+        },
+        {
+          "file": "lib/overseas-location-tree.data.ts",
+          "mustInclude": [
+            "C('fiji'",
+            "C('romania'",
+            "반다르세리베가완"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "country-name-canonical-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "사장님 12/12 15:44 — 터키→튀르키예, 이은 묶음 이름(중남미 · 카리브·북유럽-발트·africa-browse-countries)→짧은 묶음 이름, 나라 빈 상품 목적지의 일정 밖 말 제거(브루나이 pkg-vg-0193). fix-all-1212 채우기·전체 검사 항목. 나라 태그 2개 이상 상품은 저장 대표 나라로 좁히지 않음(동유럽 3국) · 7곳 공통 등록 경로에서 '터키' → '튀르키예'(12/12 15:55), 전체 검사 '터키' 0",
+      "checks": [
+        {
+          "file": "lib/country-name-canonical-1212.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[country-name-canonical-1212]",
+            "planCountryNameFixes",
+            "countryAlias",
+            "countryGroupName",
+            "destinationName"
+          ],
+          "mustNotInclude": [
+            "fetch("
+          ]
+        },
+        {
+          "file": "lib/fix-all-1212-audit.ts",
+          "mustInclude": [
+            "planCountryNameFixes"
+          ]
+        },
+        {
+          "file": "lib/fix-all-1212.ts",
+          "mustInclude": [
+            "planCountryNameFixes"
+          ]
+        },
+        {
+          "file": "lib/match-overseas-product.ts",
+          "mustInclude": [
+            "countryTagKeyCount(product) >= 2"
+          ]
+        },
+        {
+          "file": "lib/register-parse2-geo.ts",
+          "mustInclude": [
+            "canonicalCountryName(master.countries.get(pRow.countryKey)!.koreanLabel)"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/fix-all-1212-audit.test.ts",
+        "lib/register-country-turkiye-1212.test.ts"
+      ]
+    },
+    {
+      "id": "register-ingest-reject-day-tour-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "현지 1일 투어(0박1일·당일)는 공통 등록 입구에서 막음(새 유형 없음)",
+      "checks": [
+        {
+          "file": "lib/register-pre-photo-ingest-confirm.ts",
+          "mustInclude": [
+            "REGISTER_INGEST_DAY_TOUR_REJECT_REASON"
+          ]
+        },
+        {
+          "file": "lib/register-ingest-reject-day-tour.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[register-ingest-reject-day-tour-1212]",
+            "isOneDayLocalTour"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trip-nights-from-source-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "박수는 원문에서만: 명시 박·기간(제목·duration·NCloud 한진 trPrdLodgNody·노랑 scheduleDetailTm 날짜·롯데 여행기간) → 항공 출·귀국 날짜(호텔과 다르면 항공) → 일차 숙박 줄 → 명시된 기내 박 표시+일수, 일수-1 짐작 금지(사장님 12/12 13:15)",
+      "checks": [
+        {
+          "file": "lib/register-trip-nights-source.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[trip-nights-from-source-1212]",
+            "overnightFlightMarker",
+            "basis: 'flights'"
+          ],
+          "mustNotInclude": [
+            "days - 1 as"
+          ]
+        },
+        {
+          "file": "lib/register-supplier7-raw.ts",
+          "mustInclude": [
+            "ybtourRawPeriod",
+            "lottetourRawPeriod"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "key-points-stored-text-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "핵심 포인트를 DB 저장 원문(rawMeta.structuredSignals)에서 글자 그대로: 하나 mustKnowItems 핵심포인트·노랑 여행포인트·모두 상품 핵심 포인트 탭·참좋은 핵심 포인트, 없으면 확인한 원문 위치를 남김",
+      "checks": [
+        {
+          "file": "lib/parse2/common/key-points-text.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[key-points-stored-text-1212]",
+            "keyPointsFromStoredSignals",
+            "keyPointsSourceLocation"
+          ],
+          "mustNotInclude": [
+            "fetch(",
+            "openai",
+            "gemini"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fix-all-1212-audit",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "전체 검사(요청 행 fix-all-1212-audit:request 이 있을 때만, DB 읽기만): 박·출발공항·선택관광 금액·핵심 포인트·오스트리아·'그 외'·당일투어·국내 빈 수와 코드·원문 위치",
+      "checks": [
+        {
+          "file": "lib/fix-all-1212-audit.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[fix-all-1212-audit]",
+            "auditOverseasProducts",
+            "fix-all-1212-audit:request"
+          ],
+          "mustNotInclude": [
+            "fetch(",
+            ".update(",
+            "deleteMany("
+          ]
+        },
+        {
+          "file": "lib/fix-all-1212-tick.ts",
+          "mustInclude": [
+            "tickFixAll1212Audit"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lottetour-ncloud-content-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "롯데 저장 원문 핵심 POINT·선택관광(이름·통화·금액) 공통 경로 — 원문 글자 그대로, 추정 0",
+      "checks": [
+        {
+          "file": "lib/parse2/lottetour/ncloud-content.ts",
+          "mustInclude": [
+            "core_point_",
+            "선택관광\\s*상세",
+            "lottetourNcloudContent"
+          ],
+          "mustNotInclude": [
+            "fetch("
+          ]
+        },
+        {
+          "file": "lib/register-supplier7-raw.ts",
+          "mustInclude": [
+            "lottetourNcloudContent(json)",
+            "if (supplier === 'kyowontour') return kyowontour(json)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kyowontour-keypoints-0200-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "교원 02:00 핵심 포인트 원문 — 교원 하룻밤 몫 남은 만큼만, 동시1·5초·403/429 즉시 멈춤·재시도 0, DB 쓰기 0",
+      "checks": [
+        {
+          "file": "lib/kyowontour-keypoints-0200.ts",
+          "mustInclude": [
+            "KYOWON_KEYPOINTS_0200_MIN_GAP_MS = 5_000",
+            "REGISTER_PRE_PHOTO_INGEST_PER_SUPPLIER - (created",
+            "s === 403 || s === 429"
+          ],
+          "mustNotInclude": [
+            "prisma.product.update",
+            "retry"
+          ]
+        },
+        {
+          "file": "lib/price-window-0200-extras.ts",
+          "mustInclude": [
+            "'kyowontour-keypoints'"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "itinerary-country-contradiction-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "나라·목적지·cityKey 가 일정 원문 도시와 분명히 어긋나면 일정 나라로, 저장 나라 빈 칸은 원문 도시 나라가 하나일 때만 채움(제목 그대로)",
+      "checks": [
+        {
+          "file": "lib/itinerary-country-contradiction.ts",
+          "mustInclude": [
+            "export function itineraryCountryContradiction",
+            "export function fillEmptyCountry",
+            "if (titleMain !== top) return null",
+            "namedInTitleHead"
+          ],
+          "mustNotInclude": [
+            "data.title"
+          ]
+        },
+        {
+          "file": "lib/fix-all-1212.ts",
+          "mustInclude": [
+            "'countryItinerary'",
+            "'countryEmpty'",
+            "itineraryCountryContradiction(pc"
+          ]
+        },
+        {
+          "file": "lib/fix-all-1212-audit.ts",
+          "mustInclude": [
+            "'countryContradictsItinerary', 'countryEmpty'"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "niagara-border-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "나이아가라 폭포는 미국·캐나다 양쪽: 캐나다 고유 근거(캐나다·토론토·퀘벡 등) 없이 미국 도시와 함께 적힌 나이아가라는 그 나라를 따르고, 일차 세기에서 나이아가라뿐인 일차는 캐나다 근거로 세지 않음(뉴욕·워싱턴·나이아가라 상품이 캐나다 목록에 나오던 문제). 전체 검사 항목 niagaraBorderCountry",
+      "checks": [
+        {
+          "file": "lib/match-overseas-product.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[niagara-border-1212]",
+            "niagaraBorderOnly",
+            "canadaOnlyEvidence"
+          ]
+        },
+        {
+          "file": "lib/itinerary-country-contradiction.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[niagara-border-1212]",
+            "niagaraBorderCountryMismatch",
+            "borderDays"
+          ]
+        },
+        {
+          "file": "lib/fix-all-1212-audit.ts",
+          "mustInclude": [
+            "'niagaraBorderCountry'",
+            "niagaraBorderCountryMismatch",
+            "'canadaTagNoEvidence'",
+            "canadaOnlyEvidenceTerm"
+          ]
+        },
+        {
+          "file": "lib/fix-all-1212.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[niagara-border-1212]",
+            "FIX_ALL_1212_TAG_FIX",
+            "'countryTags'"
+          ]
+        },
+        {
+          "file": "lib/fix-all-1212-tick.ts",
+          "mustInclude": [
+            "sameTagSet",
+            "fix_all_count_mismatch:tags_delete",
+            "fix_all_count_mismatch:tags_insert"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/niagara-border-1212.test.ts",
+        "lib/fix-all-1212-theme-tag.test.ts"
+      ]
+    },
+    {
+      "id": "ingest-digest-korean-problem-only-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "ingest-digest 문자: 문제 없으면 안 보냄, 문제 있을 때만 한글 가져온 수·공개된 수·이유 한 줄(내부 코드값·공급사 이름 없음) — 사장님 12/12 14:34·14:35",
+      "checks": [
+        {
+          "file": "lib/register-pre-photo-ingest-digest.ts",
+          "mustInclude": [
+            "registerPrePhotoIngestDigestProblems",
+            "reason: 'no-problem'",
+            "'가져온 수 '",
+            "'공개된 수 '",
+            "'이유: '"
+          ],
+          "mustNotInclude": [
+            "'[ingest-digest]'",
+            "holdTop ${",
+            "healProcessed ${"
           ]
         }
       ]

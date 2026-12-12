@@ -317,7 +317,11 @@ export function parseHanjintourStoredToSpec(row: HanjintourStoredRow, todayIso: 
     departures,
     ...(future.length ? {} : { departuresReason: departures.length ? 'NO_FUTURE_DEPARTURE' as const : 'RAW_NOT_STORED' as const }),
     dayCount: dayCountFrom(sch, row.title, null, S('length')),
-    nightCount: why('RAW_NOT_STORED', '목록 trPrdLodgNody 미저장(scripts/hanjintour-ingest-pending.ts:156-163)'),
+    nightCount: (() => {
+      // nights-from-hanjin-list-1212: 등록 때 목록 trPrdLodgNody 를 Product.duration 「N박 M일」로 저장 → 글자 그대로
+      const m = /^(\d+)박\s*(\d+)일$/.exec((row.duration ?? '').trim())
+      return m ? val(Number(m[1]), { raw: 'db:Product.duration', path: 'duration' }) : why('RAW_NOT_STORED', '목록 trPrdLodgNody 미저장 — Product.duration 에 「N박 M일」 없음(02:00 재수집 대상)')
+    })(),
     days,
     flights,
     ...(Object.keys(flights).length

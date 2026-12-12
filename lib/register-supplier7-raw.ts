@@ -11,8 +11,10 @@ import { hanjintourScheduleRow } from '@/lib/hanjintour-itinerary'
 import { modetourRawDays, modetourRawToContentRow, type ModetourRawBundle } from '@/lib/parse2/modetour/raw'
 import { ybtourRawDays, type YbtourRawBundle } from '@/lib/parse2/ybtour/content-raw'
 import { hasValue } from '@/lib/parse2/common/spec'
+import { lottetourNcloudContent } from '@/lib/parse2/lottetour/ncloud-content'
+import { parseKyowontourContent } from '@/lib/parse2/kyowontour/content'
 
-export const SUPPLIER7_ADAPTERS: ReadonlySet<Supplier7> = new Set<Supplier7>(['hanjintour', 'modetour', 'ybtour'])
+export const SUPPLIER7_ADAPTERS: ReadonlySet<Supplier7> = new Set<Supplier7>(['hanjintour', 'modetour', 'ybtour', 'lottetour', 'kyowontour'])
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -46,6 +48,13 @@ function hanjin(json: unknown): RawContent | null {
       ...(typeof patch.shoppingCount === 'number' ? { shoppingCount: patch.shoppingCount } : {}),
       ...(typeof patch.shoppingItems === 'string' ? { shoppingItems: patch.shoppingItems } : {}),
       ...(hasValue(content.flight) && content.flight.value.out.airline ? { airline: content.flight.value.out.airline } : {}),
+      // fix-all-1212: 박·일(event-detail trPrdLodgNody·trPrdNody 글자 그대로)
+      ...(hasValue(content.period) ? { tripNights: content.period.value.nights, tripDays: content.period.value.days } : {}),
+      // fix-all-1212: 선택관광(optionalSubList 요금 글 그대로)·핵심 포인트(gdsCorePntKyftCntn 줄 그대로)
+      ...(hasValue(content.optionalTours) && content.optionalTours.value.length
+        ? { optionalToursStructured: JSON.stringify(content.optionalTours.value.map((o) => ({ name: o.name, adultPrice: o.price, currency: o.currency, ...(o.priceText ? { priceText: o.priceText } : {}) }))) }
+        : {}),
+      ...(hasValue(content.keyPoints) && content.keyPoints.value.length ? { highlightPointsRaw: content.keyPoints.value.join('\n') } : {}),
       // departure-airport-fill-1211: 가는편 출발공항(원문 dpfcDprtArptCd·도시명) — 출발공항 채우기의 원문 칸
       ...(hasValue(content.flight) && content.flight.value.out.depAirport
         ? { outboundDepartureAirport: [content.flight.value.out.depAirportName, `(${content.flight.value.out.depAirport})`].filter(Boolean).join(' ') }
@@ -67,6 +76,8 @@ function modetour(json: unknown, code: string): RawContent | null {
       ...(str(row.exc) ? { excludedText: str(row.exc)! } : {}),
       ...(str(row.hotelsumraw) ? { hotelSummaryRaw: str(row.hotelsumraw)! } : {}),
       ...(typeof row.shopcount === 'number' ? { shoppingCount: row.shopcount } : {}),
+      // fix-all-1212: 핵심 포인트(raw.ts hlraw = keyPoint 원문 그대로)
+      ...(str(row.hlraw) ? { highlightPointsRaw: str(row.hlraw)! } : {}),
     },
     days: sch.map((d) => ({
       day: d.day,
@@ -79,12 +90,37 @@ function modetour(json: unknown, code: string): RawContent | null {
   }
 }
 
+/**
+ * 노랑풍선 원문 항공 칸(schedule.scheduleDetailTm[]: evStartDt 출발일·evArriveDt 귀국 도착일·outDayDiff 가는편 도착 +일·inDayDiff 오는편 도착 +일)
+ * → 박 = (오는편 출발일) − (가는편 도착일), 일 = 귀국 도착일 − 출발일 + 1. 글자 그대로의 날짜만(짐작 없음). fix-all-1212 사장님 12/12 13:15
+ */
+export function ybtourRawPeriod(json: unknown): { nights: number; days: number } | null {
+  if (!isObj(json) || !isObj(json.schedule)) return null
+  const tm = (json.schedule as { scheduleDetailTm?: unknown }).scheduleDetailTm
+  if (!Array.isArray(tm)) return null
+  const dnum = (v: unknown) => {
+    const m = /^(\d{4})(\d{2})(\d{2})$/.exec(String(v ?? ''))
+    return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86400000 : null
+  }
+  for (const r of tm) {
+    if (!isObj(r)) continue
+    const st = dnum(r.evStartDt), ar = dnum(r.evArriveDt)
+    const od = Number(r.outDayDiff), id = Number(r.inDayDiff)
+    if (st == null || ar == null || !Number.isInteger(od) || !Number.isInteger(id) || od < 0 || id < 0) continue
+    const days = ar - st + 1
+    const nights = (ar - id) - (st + od)
+    if (days >= 2 && days <= 40 && nights >= 0 && nights <= days - 1 && nights >= days - 3) return { nights, days }
+  }
+  return null
+}
+
 function ybtour(json: unknown): RawContent | null {
   if (!isObj(json) || !isObj(json.schedule) || !Array.isArray((json.schedule as { scheduleDetail?: unknown }).scheduleDetail)) return null
   const days = ybtourRawDays(json as unknown as YbtourRawBundle)
+  const period = ybtourRawPeriod(json)
   return {
     source: 'ybtour',
-    product: {},
+    product: period ? { tripNights: period.nights, tripDays: period.days } : {},
     days: days.map((d) => ({
       day: d.day,
       hotelText: hasValue(d.hotelName) ? d.hotelName.value : undefined,
@@ -95,12 +131,58 @@ function ybtour(json: unknown): RawContent | null {
   }
 }
 
+/**
+ * 롯데관광 원문(coreInfoHtml 「여행상품 핵심정보」 표) 여행기간 칸 'N박M일' 글자 그대로 — fix-all-1212 사장님 12/12 13:15.
+ * 이 어댑터는 박·일만 낸다(일차·다른 칸 0).
+ */
+export function lottetourRawPeriod(json: unknown): { nights: number; days: number } | null {
+  if (!isObj(json)) return null
+  for (const k of ['coreInfoHtml', 'basicAjaxHtml'] as const) {
+    const h = typeof json[k] === 'string' ? (json[k] as string) : ''
+    const m = /<th>\s*여행기간\s*<\/th>\s*<td>\s*(\d{1,2})\s*박\s*(\d{1,2})\s*일/u.exec(h)
+    if (m) {
+      const nights = Number(m[1]), days = Number(m[2])
+      if (days >= 2 && days <= 40 && nights >= 0 && nights < days) return { nights, days }
+    }
+  }
+  return null
+}
+
+function lottetour(json: unknown): RawContent | null {
+  if (!isObj(json) || typeof json.evtCd !== 'string') return null
+  const p = lottetourRawPeriod(json)
+  // lottetour-ncloud-content-1212: 핵심 POINT(basicAjaxHtml)·선택관광(spotListAjaxHtml) — 원문 글자 그대로
+  const c = lottetourNcloudContent(json)
+  const opts = c.optionalTours.filter((o) => o.adultPrice != null)
+  return {
+    source: 'lottetour',
+    product: {
+      ...(p ? { tripNights: p.nights, tripDays: p.days } : {}),
+      ...(c.keyPoints ? { highlightPointsRaw: c.keyPoints } : {}),
+      ...(opts.length ? { optionalToursStructured: JSON.stringify(c.optionalTours.map((o) => ({ name: o.name, adultPrice: o.adultPrice, currency: o.currency, ...(o.priceText ? { priceText: o.priceText } : {}) }))) } : {}),
+    },
+    days: [],
+  }
+}
+
+/** 교원 저장 원문(NCloud kyowontour/<code>/*.json: tourCode·hidden·tabs{core,…}) → 핵심 포인트(탭1 point[] 제목+본문). key-points-kyowon-body-1212 */
+function kyowontour(json: unknown): RawContent | null {
+  if (!isObj(json) || !isObj(json.tabs)) return null
+  const t = json.tabs as Record<string, unknown>
+  if (t.core == null) return null
+  const c = parseKyowontourContent({ core: t.core ?? null, schedule: t.schedule ?? null, reservation: t.reservation ?? null, optShop: t.optShop ?? null, detailHtml: typeof json.detailHtml === 'string' ? json.detailHtml : null })
+  const hl = c.notices.highlight
+  return { source: 'kyowontour', product: hasValue(hl) && hl.value.trim() ? { highlightPointsRaw: hl.value } : {}, days: [] }
+}
+
 /** 원문이 기대 모양이 아니면 null (호출부가 BAD_RAW_SHAPE 로 센다) */
 export function normalizeSupplier7Raw(supplier: Supplier7, code: string, json: unknown): RawContent | null {
   try {
     if (supplier === 'hanjintour') return hanjin(json)
     if (supplier === 'modetour') return modetour(json, code)
     if (supplier === 'ybtour') return ybtour(json)
+    if (supplier === 'lottetour') return lottetour(json)
+    if (supplier === 'kyowontour') return kyowontour(json)
   } catch {
     return null
   }

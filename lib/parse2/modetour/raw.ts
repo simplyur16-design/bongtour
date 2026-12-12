@@ -11,6 +11,7 @@
  * - 식사: 원문 listMealPlace(SSCML1·2·3) itiSummaryDes 칸 그대로(빈 칸은 빈 채로).
  * 포함·불포함·선택관광·쇼핑·유의사항·항공은 옛 추출 함수(같은 원문 칸 규칙) 그대로 쓴다.
  */
+import { formatModetourHighlightPointsFromKeyPointInfo } from '@/lib/extract-highlight-modetour'
 import {
   extractModetourIncludedExcludedFromDetailInfo,
   extractModetourMustKnowFromKeyPointInfo,
@@ -192,7 +193,8 @@ export function modetourRawToContentRow(raw: ModetourRawBundle, code: string): M
     optstruct: JSON.stringify(extractModetourOptionalToursFromApiList(raw.optionalTours ?? [])),
     shopcount: Number.isFinite(shopTimes) ? shopTimes : null,
     hotelsumraw: asList(kp.hotels).join('\n') || null,
-    hlraw: plain(det.travelRecommendNote) || null,
+    // 상품 핵심 포인트: 옛 등록과 같은 keyPoint(specialBenefits·sightseeings·hotels, lib/extract-highlight-modetour.ts:100) — 없을 때만 travelRecommendNote
+    hlraw: formatModetourHighlightPointsFromKeyPointInfo(kp as Record<string, unknown>) || plain(det.travelRecommendNote) || null,
     mindepcnt: typeof det.minimumDepartureNumberOfPeople === 'number' ? det.minimumDepartureNumberOfPeople : null,
     guidetype: leader || null,
     resvnotice: plain(det.noticeNote) || null,

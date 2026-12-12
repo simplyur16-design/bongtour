@@ -252,7 +252,7 @@ describe('1회성 예외 — 재수집 틱 연결(가짜 DB·가짜 네트워크
 // ── 사장님 2026-12-12 09:09: CI 실시간 검사·서버 크론 3개 → 02:00 창, 관리자 즉시 수집 막음, 파이썬 띄우기 전 확인 ──
 describe('02:00 창 추가 단계', () => {
   it('순서: 실시간 검사 → 한진 신규 → 1207 재수집 기존 키 → 사진 전 단계 수집, 한 단계 실패해도 다음 단계', async () => {
-    expect(PRICE_WINDOW_0200_EXTRA_STEPS).toEqual(['live-checks', 'hanjintour-daily-ingest', 'recollect-1207-modetour', 'register-pre-photo-ingest'])
+    expect(PRICE_WINDOW_0200_EXTRA_STEPS).toEqual(['live-checks', 'hanjintour-daily-ingest', 'recollect-1207-modetour', 'register-pre-photo-ingest', 'kyowontour-keypoints'])
     const seen: string[] = []
     const r = await runPriceWindowExtras({} as never, {
       'live-checks': async () => void seen.push('live'),
@@ -262,9 +262,10 @@ describe('02:00 창 추가 단계', () => {
       },
       'recollect-1207-modetour': async () => void seen.push('rc'),
       'register-pre-photo-ingest': async () => void seen.push('ing'),
+      'kyowontour-keypoints': async () => void seen.push('ky'),
     })
-    expect(seen).toEqual(['live', 'hj', 'rc', 'ing'])
-    expect(r.map((x) => [x.step, x.ok])).toEqual([['live-checks', true], ['hanjintour-daily-ingest', false], ['recollect-1207-modetour', true], ['register-pre-photo-ingest', true]])
+    expect(seen).toEqual(['live', 'hj', 'rc', 'ing', 'ky'])
+    expect(r.map((x) => [x.step, x.ok])).toEqual([['live-checks', true], ['hanjintour-daily-ingest', false], ['recollect-1207-modetour', true], ['register-pre-photo-ingest', true], ['kyowontour-keypoints', true]])
   })
 
   it('예전 창 밖 일정은 없다: 한진 10:30·사진 전 단계 22–23/0–9 cron·5분 cron 의 content3/pidcheck', () => {

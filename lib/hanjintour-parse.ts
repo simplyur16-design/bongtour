@@ -84,6 +84,18 @@ export function parseHanjintourDisplayList(body: unknown): { items: HanjintourLi
   return { items, totalCnt: Number(body.totalCnt) || items.length }
 }
 
+/**
+ * 목록 원문 trPrdLodgNody(숙박 박수)·trPrdNody(일수) → 「N박 M일」 글자. 둘 다 숫자이고 박 < 일 일 때만, 짓지 않음.
+ * nights-from-hanjin-list-1212: 사장님 12/12 21:11 「원문에 박수가 없는 이유는?」 — 등록 본문에 박·일을 실어 보낸다.
+ */
+export function hanjintourListingDuration(it: { nights?: number | null; days?: number | null }): string | null {
+  const n = it.nights
+  const d = it.days
+  if (typeof n !== 'number' || typeof d !== 'number' || !Number.isInteger(n) || !Number.isInteger(d)) return null
+  if (n < 1 || d <= n) return null
+  return n + '박 ' + d + '일'
+}
+
 export type HanjintourDeparture = {
   evtNo: string
   date: string

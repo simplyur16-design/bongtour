@@ -98,6 +98,23 @@ export function isRegisterPrePhotoIngestDigestSendWindow(now = new Date()): bool
   return false
 }
 
+/**
+ * 사장님 12/12 14:34 「한글로 가져온 수, 공개된 수, 문제 있을 때만 이유 한 줄로 바꿔」, 14:35 「문제있을때만 보내」.
+ * 문제 판정은 새로 만들지 않고 이 파일이 원래 실패·누락으로 세던 값만 쓴다(registerPrePhotoIngestDigestProblems).
+ * 문자에는 내부 코드값·공급사 이름을 넣지 않는다. 문제가 없으면 null(보내지 않음).
+ * REGRESSION-FREEZE[ingest-digest-korean-problem-only-1212]: manifest
+ */
+export function registerPrePhotoIngestDigestProblems(opts: { opsDeferred: number; dailyCapPrefix: string | null }): string[] {
+  const out: string[] = []
+  if (acc.confirmFails > 0) out.push('등록 확인 실패 ' + acc.confirmFails + '건')
+  if (acc.discoverFails > 0) out.push('상품 목록 못 가져옴 ' + acc.discoverFails + '번')
+  if (acc.modetourE2eDeferHot > 0) out.push('상세 확인이 계속 미뤄진 상품 ' + acc.modetourE2eDeferHot + '개')
+  if (opts.opsDeferred > 0) out.push('하루 문자 한도로 밀린 문자 ' + opts.opsDeferred + '통')
+  else if (opts.dailyCapPrefix) out.push('하루 문자 한도 넘음')
+  if (acc.partialMissing) out.push('서버 재시작으로 집계 일부 빠짐')
+  return out
+}
+
 export function buildRegisterPrePhotoIngestDigestText(opts: {
   createdTonight: Record<string, number>
   photoKeywordBlocked: number | null
@@ -106,39 +123,19 @@ export function buildRegisterPrePhotoIngestDigestText(opts: {
   yieldSkips: number
   opsDeferred: number
   dailyCapPrefix: string | null
-  /** 2026-12-11 ⑥: 어젯밤 수집분 단계별 수(수집 → 대기 → 사진 완결 → 공개)와 보류 사유 상위 3개 */
+  /** 2026-12-11 ⑥: 어젯밤 수집분 단계별 수(수집 → 대기 → 사진 완결 → 공개) */
   funnel?: RegisterPrePhotoDigestFunnel | null
-}): string {
+}): string | null {
+  const problems = registerPrePhotoIngestDigestProblems(opts)
+  if (problems.length === 0) return null
   const createdMerged: Record<string, number> = { ...acc.bySupplierCreated }
   for (const [k, n] of Object.entries(opts.createdTonight)) {
     createdMerged[k] = Math.max(createdMerged[k] ?? 0, Number(n) || 0)
   }
-  const supplierParts = Object.keys(createdMerged)
-    .sort()
-    .map((k) => `${k}:${createdMerged[k] ?? 0}`)
-  const lines = [
-    '[ingest-digest]',
-    `createdBySupplier ${supplierParts.join(' ') || 'none'}`,
-    `confirmFail ${acc.confirmFails}`,
-    `discoverFail ${acc.discoverFails}`,
-    `esimYieldSkip ${opts.yieldSkips}`,
-    `healProcessed ${acc.healProcessed}`,
-    `photoKeywordBlocked ${opts.photoKeywordBlocked == null ? 'n/a' : opts.photoKeywordBlocked}`,
-    ...(opts.awaitingPhotoFill === undefined
-      ? []
-      : [`pendingAwaitingPhoto ${opts.awaitingPhotoFill == null ? 'n/a' : opts.awaitingPhotoFill}`]),
-    ...(opts.funnel
-      ? [
-          `tonight created ${opts.funnel.created} pending ${opts.funnel.pending} photosDone ${opts.funnel.photosDone} registered ${opts.funnel.registered}`,
-          `holdTop ${opts.funnel.holdTop.map((h) => `${h.reason}:${h.count}`).join(' ') || 'none'}`,
-        ]
-      : []),
-    `opsSmsDailyCapDeferred ${opts.opsDeferred}`,
-    `modetourE2eDeferHot ${acc.modetourE2eDeferHot}`,
-  ]
-  if (opts.dailyCapPrefix) lines.push(opts.dailyCapPrefix)
-  if (acc.partialMissing) lines.push('note: partial aggregation missing (process restart)')
-  return lines.join('\n')
+  const createdSum = Object.values(createdMerged).reduce((x, n) => x + (Number(n) || 0), 0)
+  const fetched = opts.funnel ? Math.max(opts.funnel.created, createdSum) : createdSum
+  const published = opts.funnel ? String(opts.funnel.registered) : '확인 안 됨'
+  return ['가져온 수 ' + fetched + '개', '공개된 수 ' + (opts.funnel ? published + '개' : published), '이유: ' + problems.join(', ')].join('\n')
 }
 
 /**
@@ -257,9 +254,14 @@ export async function maybeSendRegisterPrePhotoIngestDigest(opts?: {
     funnel,
   })
 
+  digestSentDayKey = dayKey
+  // 문제가 없으면 보내지 않는다(사장님 12/12 14:35). 하루치 집계는 똑같이 0으로 되돌린다
+  if (text == null) {
+    resetRegisterPrePhotoIngestDigestCounters()
+    return { sent: false, reason: 'no-problem' }
+  }
   // URL·전화번호 패턴이 들어가면 안 됨 (테스트에서도 검증)
   const r = await enqueueOpsSms({ kind: 'ingest-digest', text })
-  digestSentDayKey = dayKey
   // 2026-12-11 ⑥: 보낸 뒤 0으로 — 다음 문자는 그 뒤 하루치만(워커 재시작 이후 누적 아님)
   resetRegisterPrePhotoIngestDigestCounters()
   return { sent: r.sent || r.dryRun || r.queued || r.deferred, reason: r.reason }

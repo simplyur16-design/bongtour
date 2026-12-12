@@ -26,6 +26,10 @@ export type Parse2OptionalTour = {
   adult: Got<number>
   child: Got<number>
   currency: Got<string>
+  /** 저장 금액 칸이 비어 원문 요금 문구·설명 글에서 금액을 읽었을 때, 읽은 그대로의 문구(예: '130유로', '1인요금 60 EUR') — lib/parse2/common/option-price-text.ts */
+  priceText?: string
+  /** 요금 칸에 통화 붙은 금액이 여러 개일 때 적힌 순서 그대로 전부(노랑 '5분/$20, $30, $80'). 이때 priceText 는 요금 칸 원문 전체 */
+  priceAmounts?: Array<{ amount: number; currency: string | null; text: string }>
   /** 새 파서가 원문 설명 글에서 읽은 값이 저장값(0·통화 없음)과 다를 때 — 재수집하면 채워지는 칸 */
   storedMismatch?: string
 }

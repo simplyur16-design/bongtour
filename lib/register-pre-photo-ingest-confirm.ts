@@ -15,6 +15,7 @@
  * REGRESSION-FREEZE[register-ingest-theme-category-slots]: 테마 시드 → sportsThemeTag — manifest
  * REGRESSION-FREEZE[register-ingest-reject-domestic-korea]: 국내여행 수집 금지 — manifest
  */
+import { isOneDayLocalTour, REGISTER_INGEST_DAY_TOUR_REJECT_REASON } from '@/lib/register-ingest-reject-day-tour'
 import { inferProductKindFromFactScheduleDays } from '@/lib/register-kind-from-itinerary'
 import { collectSupplierRegisterFacts } from '@/lib/register-facts/collect'
 import { registerFactBundleToPasteText } from '@/lib/register-facts-to-paste-text'
@@ -134,6 +135,11 @@ export async function confirmRegisterPendingFromOriginUrl(args: {
         String(bundle?.title ?? '').slice(0, 80),
       )
       return { ok: false, reason: REGISTER_INGEST_DOMESTIC_KOREA_REJECT_REASON }
+    }
+    // REGRESSION-FREEZE[register-ingest-reject-day-tour-1212]: 1일 현지 투어(0박1일·당일)는 저장 전 차단 — 사장님 12/11 15:17 — manifest
+    if (isOneDayLocalTour({ title: bundle?.title ?? null, tripNights: bundle?.nights ?? null, tripDays: bundle?.days ?? null })) {
+      console.error('[register-pre-photo-ingest-confirm]', REGISTER_INGEST_DAY_TOUR_REJECT_REASON, args.supplier, originUrl, String(bundle?.title ?? '').slice(0, 80))
+      return { ok: false, reason: REGISTER_INGEST_DAY_TOUR_REJECT_REASON }
     }
     // 패키지인데 공급사 일정 팩트가 비면 blocked stub을 만들지 않음 (ybtour PAPI scheduleDetail 공란 등)
     if (

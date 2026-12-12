@@ -89,7 +89,9 @@ export function termAppearsInHaystack(term: string, haystack: string, opts?: Ter
       tl !== '고베' &&
       // 지역분류 12/04: 「비즈니스」→니스(프랑스), 「사막사파리」→파리 — 접두 붙여쓰기로 남의 단어 속에서 맞던 오분류
       tl !== '니스' &&
-      tl !== '파리'
+      tl !== '파리' &&
+      // 12/12 규칙 3: 「썬라이즈」「사이즈」→이즈(시즈오카 · 이즈) — 태국 골프 상품(한진 mgdr02 「차층사오 썬라이즈」)이 일본 칸에 들던 원인
+      tl !== '이즈'
     ) {
       const gluePrefixRe = new RegExp(
         `(^|[^\\uac00-\\ud7a3])[\\uac00-\\ud7a3]{2,12}${escapeRegExp(tl)}([^\\uac00-\\ud7a3]|$)`,

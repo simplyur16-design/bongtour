@@ -13,6 +13,7 @@ import { planHanjintourPendingEnqueue } from '../lib/hanjintour-register'
 import {
   fetchHanjintourCalendar,
   fetchHanjintourDisplayList,
+  fetchHanjintourEventDetail,
   fetchHanjintourEventList,
   fetchHanjintourGnbMenu,
   fetchHanjintourSchedule,
@@ -25,10 +26,12 @@ import {
   parseHanjintourEventList,
   parseHanjintourPackageLeaves,
   parseHanjintourSchedule,
+  hanjintourListingDuration,
   type HanjintourDeparture,
 } from '../lib/hanjintour-parse'
 import { hanjinFailureName, hanjinWalkStopReason } from '../lib/hanjintour-ingest-stop'
 import { isHanjintourDomesticListing } from '../lib/hanjintour-category'
+import { hanjintourEventDetailFlight, type HanjintourEventFlight } from '../lib/hanjintour-event-flight'
 import {
   HANJINTOUR_EXISTING_SUPPLIERS,
   type ExistingProductRegionRow,
@@ -92,7 +95,9 @@ export async function runHanjintourIngestPending(opts: {
     return empty(hanjinWalkStopReason(e) ?? hanjinFailureName(e))
   }
   const leaves = parseHanjintourPackageLeaves(gnb)
-  const byGds = new Map<string, HanjintourListingForRegion>()
+  // nights-from-hanjin-list-1212: 목록 원문의 박·일(trPrdLodgNody·trPrdNody)을 버리지 않고 등록 본문 duration 으로 보낸다
+  type ListingWithPeriod = HanjintourListingForRegion & { nights: number | null; days: number | null }
+  const byGds = new Map<string, ListingWithPeriod>()
   const PAGE = 100
   for (const leaf of leaves) {
     let start = 0
@@ -110,7 +115,7 @@ export async function runHanjintourIngestPending(opts: {
         const prev = byGds.get(it.gdsNo)
         if (prev) {
           if (!prev.categoryPaths.some((p) => p.join('>') === leaf.path.join('>'))) prev.categoryPaths.push(leaf.path)
-        } else byGds.set(it.gdsNo, { gdsNo: it.gdsNo, title: it.title, categoryPaths: [leaf.path] })
+        } else byGds.set(it.gdsNo, { gdsNo: it.gdsNo, title: it.title, categoryPaths: [leaf.path], nights: it.nights, days: it.days })
       }
       start += PAGE
       if (start >= totalCnt || items.length === 0) break
@@ -122,7 +127,7 @@ export async function runHanjintourIngestPending(opts: {
   const excluded = 0
   // 국내 목적지는 상세 호출 전에 뺀다(사장님 11/22 00:46). 하루 한도는 해외 상품만 센다.
   const skipReasons: Record<string, number> = {}
-  const selected: HanjintourListingForRegion[] = []
+  const selected: ListingWithPeriod[] = []
   for (const it of byGds.values()) {
     if (isHanjintourDomesticListing(it.title, it.categoryPaths)) skipReasons.domestic = (skipReasons.domestic ?? 0) + 1
     else selected.push(it)
@@ -153,12 +158,25 @@ export async function runHanjintourIngestPending(opts: {
         })
       }
       const schedule = first ? parseHanjintourSchedule(await fetchHanjintourSchedule(opts.client, first.evtNo)) : { days: [] }
+      // hanjin-event-flight-1212(사장님 12/12 22:17 「진행해」): 상품마다 행사 상세 1번 — 같은 client(동시 1·간격·403/429 즉시 멈춤·재시도 0).
+      // 403·429 등 멈춤 오류는 그대로 올려 수집을 멈추고, 그 밖의 실패는 항공 칸만 비우고 상품은 계속.
+      let eventFlight: HanjintourEventFlight | null = null
+      if (first) {
+        try {
+          eventFlight = hanjintourEventDetailFlight(await fetchHanjintourEventDetail(opts.client, first.evtNo), first.evtNo)
+        } catch (e) {
+          if (hanjinWalkStopReason(e)) throw e
+          eventFlight = null
+        }
+      }
       const body = {
         gdsNo: it.gdsNo,
         title: it.title,
         categoryPaths: it.categoryPaths,
+        duration: hanjintourListingDuration(it),
         departures: merged,
         days: schedule.days,
+        eventFlight,
         existingRows,
         todayIso,
       }

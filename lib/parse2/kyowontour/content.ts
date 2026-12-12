@@ -29,6 +29,18 @@ import {
 } from '@/lib/kyowontour-tour-event-tab-data'
 
 /** detailHtml: 상세 페이지 HTML(예약현황·가격표를 읽는다 — 저장 원문에는 사진 주소가 지워진 채 들어 있다). 없으면 그 칸은 RAW_NOT_STORED */
+/** 교원 탭1 point[] → 한 줄에 하나 '제목 — 본문'(본문이 제목과 같거나 없으면 제목만). 원문 글자 그대로 — fix-all-1212 key-points-kyowon-body-1212 */
+export function kyowonKeyPointsText(points: ReadonlyArray<{ title: string; body: string }>): string {
+  return points
+    .map((p) => {
+      const t = p.title.replace(/\s+/gu, ' ').trim()
+      const b = (p.body ?? '').replace(/\s+/gu, ' ').trim()
+      return b && b !== t ? t + ' — ' + b : t
+    })
+    .filter(Boolean)
+    .join('\n')
+}
+
 export type KyowonRawTabs = { core: unknown | null; schedule: unknown | null; reservation: unknown | null; optShop: unknown | null; detailHtml?: string | null }
 
 const TAB1: RawRef = { raw: 'api:goodsEvtTab_1.detail' }
@@ -191,7 +203,7 @@ export function parseKyowontourContent(tabs: KyowonRawTabs): Parse2Content {
     },
     notices: {
       mustKnow: core ? (core.mustKnowNotes.length > 0 ? val(core.mustKnowNotes.length, at(TAB1, 'evtType[예약안내사항]')) : why('NOT_IN_RAW', undefined, TAB1)) : notStored(TAB1),
-      highlight: core ? (core.corePoints.length > 0 ? val(core.corePoints.map((p) => p.title).join(' / '), at(TAB1, 'point[].nameKo')) : why('NOT_IN_RAW', undefined, TAB1)) : notStored(TAB1),
+      highlight: core ? (core.corePoints.length > 0 ? val(kyowonKeyPointsText(core.corePoints), at(TAB1, 'point[].nameKo+descriptionShort')) : why('NOT_IN_RAW', undefined, TAB1)) : notStored(TAB1),
       meeting: sched ? (sched.meetingText ? val(sched.meetingText, at(TAB2, 'meeting')) : why('NOT_IN_RAW', undefined, at(TAB2, 'meeting'))) : notStored(TAB2),
       optionalNotice: optionalNoticeGot,
       shoppingNotice: shoppingNoticeGot,

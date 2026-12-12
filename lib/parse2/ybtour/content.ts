@@ -5,6 +5,7 @@
  * 노랑풍선 고유: 선택관광 행은 tourName·adultPrice·priceText(통화 문구 포함), 호텔은 '미정' 안내문이 칸에 들어가며,
  * 1인실 금액은 '55만원' 같은 만원 단위 문구도 읽는다(옛 코드 lib/ybtour-register-api-detail.ts:332 은 '55,000원'·4자리 이상 숫자만 읽었다).
  */
+import { readOptionalTourPriceFromPriceField, readOptionalTourPriceFromRow } from '@/lib/parse2/common/option-price-text'
 import {
   BARE_MEAL_LABEL_RE,
   isSingleRoomSurchargeLine,
@@ -147,6 +148,7 @@ type OptRow = {
   childPrice?: number | null
   priceText?: string | null
   raw?: string | null
+  descriptionText?: string | null
   durationText?: string | null
 }
 
@@ -180,6 +182,9 @@ function optionalTours(row: YbtourContentRow): Parse2Content['optionalTours'] {
     const sc = typeof r.childPrice === 'number' && r.childPrice > 0 ? r.childPrice : null
     const stored = nz(r.currency)
     const textCur = readCurrencyFromPriceText(r.priceText) ?? readCurrencyFromPriceText(r.raw)
+    // 요금 칸 금액 여러 개(12/12 노랑 해양스포츠) — 전부 적힌 그대로, priceText 는 요금 칸 원문 전체
+    const multi = readOptionalTourPriceFromPriceField(r.priceText)?.amounts
+    const multiCells = multi && multi.length > 1 ? { priceAmounts: multi, priceText: nz(r.priceText) } : {}
     if (sa != null) {
       // 통화: 원문 요금 문구에 적힌 통화가 우선. 저장은 '$' 면 무조건 USD(옛 코드 lib/ybtour-register-api-detail.ts:453-458)라 AUD 등이 USD 로 들어간다
       const cur = textCur ?? stored
@@ -191,7 +196,21 @@ function optionalTours(row: YbtourContentRow): Parse2Content['optionalTours'] {
         currency: cur
           ? val(cur, textCur ? { ...R, path: `row${i}.priceText` } : R)
           : why('AMBIGUOUS_IN_RAW', `통화 문구 없음(옛 코드는 USD 로 가정: lib/ybtour-register-api-detail.ts:453·536)`, R),
+        ...multiCells,
         ...(mismatch ? { storedMismatch: `저장 통화 ${stored} ≠ 요금 문구 '${nz(r.priceText)}' (옛 코드 :453-458 은 '$' 만 보고 USD 저장)` } : {}),
+      }
+    }
+    // 저장 금액 칸이 비었어도 요금 문구·설명 글에 금액이 통화와 함께 적혀 있으면 그 글자 그대로 읽는다(옛 저장은 '130유로'·'1인요금 60 EUR' 를 금액 칸에 못 넣음)
+    const tp = readOptionalTourPriceFromRow([r.priceText], [r.raw, r.descriptionText])
+    if (tp) {
+      const RT: RawRef = { ...S, path: `row${i}.${tp.from === 'price' ? 'priceText' : 'raw'}` }
+      return {
+        name,
+        adult: val(tp.amount, RT),
+        child: why('NOT_IN_RAW', '원문 요금 문구에 아동 금액 없음', RT),
+        currency: tp.currency ? val(tp.currency, RT) : why('AMBIGUOUS_IN_RAW', `요금 문구 '${tp.text}' 로는 통화를 정할 수 없음(달러 기호만 적힘)`, RT),
+        priceText: tp.text,
+        ...multiCells,
       }
     }
     const d = '금액 원문 없음(요금 문구에 금액 없음)'

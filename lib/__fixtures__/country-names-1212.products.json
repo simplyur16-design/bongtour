@@ -1,0 +1,1306 @@
+[
+ {
+  "id": "cmnwnmneq02zjkvo6c56iyh9k",
+  "slug": "pkg-hn-0006",
+  "originSource": "hanatour",
+  "originCode": "ENP134260502AYA",
+  "title": "북유럽 4국 9일 (덴마크/노르웨이/스웨덴/핀란드) 크루즈 2박 및 시내 호텔 숙박",
+  "duration": "6박 9일",
+  "tripNights": null,
+  "tripDays": null,
+  "country": "북유럽 · 발트 발틱3국",
+  "countryKey": "nordic-baltic",
+  "cityKey": "norway-mix",
+  "destination": "노르웨이",
+  "primaryDestination": "노르웨이",
+  "registrationStatus": "registered",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "listingKind": "travel",
+  "schedule": null,
+  "highlightPoints": null,
+  "highlightPointsRaw": null,
+  "optionalToursStructured": "[{\"name\":\"플뢰엔 산 전망대(푸니쿨라탑승)\",\"currency\":null,\"adultPrice\":null,\"childPrice\":null,\"durationText\":null,\"minPaxText\":null,\"guide同行Text\":null,\"waitingPlaceText\":null,\"raw\":\"플뢰엔 산 전망대(푸니쿨라탑승)\",\"supplierTags\":[\"스페셜포함\",\"[하나팩2.0]\"],\"includedNoExtraCharge\":true,\"noteText\":null,\"descriptionText\":null,\"priceTe",
+  "hasOptionalTours": true,
+  "departureAirportLabel": "incheon",
+  "localDepartureTag": [],
+  "itineraryDays": [
+   {
+    "day": 1,
+    "city": "인천"
+   },
+   {
+    "day": 2,
+    "city": "헬싱키 - 코펜하겐"
+   },
+   {
+    "day": 3,
+    "city": "오슬로 - 게일로"
+   },
+   {
+    "day": 4,
+    "city": "게일로 - 에이드피오르드 - 베르겐"
+   },
+   {
+    "day": 5,
+    "city": "베르겐 - 보스 - 플롬 - 구드방겐"
+   },
+   {
+    "day": 6,
+    "city": "플라 - 오슬로 - 외레브로"
+   },
+   {
+    "day": 7,
+    "city": "외레브로 - 스톡홀름"
+   },
+   {
+    "day": 8,
+    "city": "헬싱키"
+   },
+   {
+    "day": 9,
+    "city": "인천"
+   }
+  ],
+  "departures": []
+ },
+ {
+  "id": "cmx88yffl007u4mt4zhv02t7y",
+  "slug": "pkg-hn-0398",
+  "originSource": "hanatour",
+  "originCode": "SSP141270130EKR",
+  "title": "[상품노출용] 남미 핵심일주 18일 #27년 2/22 & 3/22 #에미레이트 비즈니스 탑승 #미국비자가 필요없는 #우유니 소금사막 #마추픽추 #이과수폭포 #리우 예수상 #페리토 모레노 빙하 유람",
+  "duration": "14박 18일",
+  "tripNights": null,
+  "tripDays": null,
+  "country": "중남미 · 카리브",
+  "countryKey": "latin-caribbean",
+  "cityKey": null,
+  "destination": "중남미",
+  "primaryDestination": "중남미",
+  "registrationStatus": "registered",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "listingKind": "travel",
+  "schedule": null,
+  "highlightPoints": "스페셜포함\nMACUCO SAFARI ( 마꾸꼬 사파리 )\n우유니 별빛투어\n🌞 남미 필수 4대 투어 포함\n파타고니아 페리토 모레노 빙하 유람선\n이과수 폭포에서 즐기는 마꾸꼬 사파리 투어\n우유니 사막 피크닉/선셋투어/별빛투어\n브라질 전통 라파인 디너쇼\n남미 핵심 중의 핵심! 아르헨티나 최고의 버킷리스트!\n세계에서 여전히 성장하는 몇 안 되는 빙하 중 하나\n빙하 보트 투어로 더 가까이에서 느끼는 빙하 절벽\n지구가 울리는 소리, 이과수! 120개 폭포가 만들어내는 거대한 심포니\n폭포 속으로 직접 들어가는 마꾸꼬 사파리 체험!\n🌅 낭만 끝판",
+  "highlightPointsRaw": "스페셜포함\nMACUCO SAFARI ( 마꾸꼬 사파리 )\n우유니 별빛투어\n🌞 남미 필수 4대 투어 포함\n파타고니아 페리토 모레노 빙하 유람선\n이과수 폭포에서 즐기는 마꾸꼬 사파리 투어\n우유니 사막 피크닉/선셋투어/별빛투어\n브라질 전통 라파인 디너쇼\n남미 핵심 중의 핵심! 아르헨티나 최고의 버킷리스트!\n세계에서 여전히 성장하는 몇 안 되는 빙하 중 하나\n빙하 보트 투어로 더 가까이에서 느끼는 빙하 절벽\n지구가 울리는 소리, 이과수! 120개 폭포가 만들어내는 거대한 심포니\n폭포 속으로 직접 들어가는 마꾸꼬 사파리 체험!\n🌅 낭만 끝판",
+  "optionalToursStructured": "[{\"name\":\"우유니 별빛투어\",\"currency\":null,\"priceAdult\":0,\"priceChild\":0,\"duration\":\"약 2시간 이상(이동시간 포함)\",\"alternativeProgram\":null,\"description\":\"우유니 소금사막 한 가운데서 쏟아지는 별빛을 바라보는 특별한 경험을 누려보세요. 낮과는 또 다른 매력을 가진 한 밤의 우유니는 어디에서도 볼 수 없었던 영롱한 별들로 가득합니다. *기상상황에 따라 별빛투어는 진행되지 않을 수 있으며, 미진행 시 별도 환불은 진행되지 않습니다.\"},{\"nam",
+  "hasOptionalTours": true,
+  "departureAirportLabel": "incheon",
+  "localDepartureTag": [],
+  "itineraryDays": [
+   {
+    "day": 1,
+    "city": "인천 - 두바이"
+   },
+   {
+    "day": 2,
+    "city": "두바이 - 리우데자네이루"
+   },
+   {
+    "day": 3,
+    "city": "리우데자네이루"
+   },
+   {
+    "day": 4,
+    "city": "리우데자네이루 - 리마"
+   },
+   {
+    "day": 5,
+    "city": "리마 - 쿠스코 - 우루밤바"
+   },
+   {
+    "day": 6,
+    "city": "우루밤바 - 마추픽추"
+   },
+   {
+    "day": 7,
+    "city": "우루밤바 - 쿠스코 - 라파즈"
+   },
+   {
+    "day": 8,
+    "city": "라파즈 - 우유니"
+   },
+   {
+    "day": 9,
+    "city": "우유니 - 라파즈"
+   },
+   {
+    "day": 10,
+    "city": "라파즈 - 리마 - 산티아고"
+   },
+   {
+    "day": 11,
+    "city": "산티아고 - 푸에르토 나탈레스"
+   },
+   {
+    "day": 12,
+    "city": "푸에르토 나탈레스 - 엘 칼라파테"
+   },
+   {
+    "day": 13,
+    "city": "엘 칼라파테 - 부에노스아이레스"
+   },
+   {
+    "day": 14,
+    "city": "부에노스아이레스 - 포스두이구아수"
+   },
+   {
+    "day": 15,
+    "city": "포스두이구아수 - 이과수"
+   },
+   {
+    "day": 16,
+    "city": "포스두이구아수 - 상파울로"
+   },
+   {
+    "day": 17,
+    "city": "상파울로 - 두바이"
+   },
+   {
+    "day": 18,
+    "city": "두바이 - 인천"
+   }
+  ],
+  "departures": []
+ },
+ {
+  "id": "cmrqaqnzf009cmhsynkxalr67",
+  "slug": "pkg-ky-0020",
+  "originSource": "kyowontour",
+  "originCode": "ENP121260713AY01",
+  "title": "북유럽&발트 7개국 12일 [오직여행이지/베스트셀러] #노쇼핑#노옵션#5대피오르드 # 5대 선택관광포함#크루즈 #프레이케스톨렌 #핀에어 탑승",
+  "duration": "9박 12일",
+  "tripNights": null,
+  "tripDays": null,
+  "country": "북유럽-발트",
+  "countryKey": "nordic-baltic",
+  "cityKey": null,
+  "destination": "발트3국",
+  "primaryDestination": "발트3국",
+  "registrationStatus": "registered",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "listingKind": "travel",
+  "schedule": null,
+  "highlightPoints": null,
+  "highlightPointsRaw": null,
+  "optionalToursStructured": null,
+  "hasOptionalTours": false,
+  "departureAirportLabel": "incheon",
+  "localDepartureTag": [],
+  "itineraryDays": [
+   {
+    "day": 2,
+    "city": "오슬로 시청사 · 노르웨이/비올리"
+   },
+   {
+    "day": 3,
+    "city": "노르웨이/비올리 · 노르웨이/라르달"
+   },
+   {
+    "day": 4,
+    "city": "레르달Lærdal · 헤우게순"
+   },
+   {
+    "day": 5,
+    "city": "헤우게순/프레이케스톨론트래킹/스타방에르 · 크비네스달"
+   },
+   {
+    "day": 6,
+    "city": "오르후스 · 오덴세"
+   },
+   {
+    "day": 7,
+    "city": "코펜하겐 시청 광장 · 코펜하겐 시청사"
+   },
+   {
+    "day": 8,
+    "city": "스톡홀름 시청 · 바이킹 또는 실자라인"
+   },
+   {
+    "day": 9,
+    "city": "시벨리우스 공원 · 구시가지"
+   },
+   {
+    "day": 10,
+    "city": "십자가의 언덕 · 빌뉴스"
+   },
+   {
+    "day": 11,
+    "city": "리투아니아/빌뉴스 · 헬싱키 도착 후 환승"
+   },
+   {
+    "day": 12,
+    "city": "귀국"
+   }
+  ],
+  "departures": []
+ },
+ {
+  "id": "cmtd7qg9t04mcea0fsgs4jxkz",
+  "slug": "pkg-lt-0043",
+  "originSource": "lottetour",
+  "originCode": "I02A261124EK000",
+  "title": "[비즈니스][EK]『행운의 주문, 잠보! 하쿠나마타타!』아프리카 일주 6개국 13일",
+  "duration": "10박 13일",
+  "tripNights": null,
+  "tripDays": null,
+  "country": "africa-browse-countries",
+  "countryKey": "africa",
+  "cityKey": null,
+  "destination": "아프리카",
+  "primaryDestination": "아프리카",
+  "registrationStatus": "registered",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "listingKind": "travel",
+  "schedule": null,
+  "highlightPoints": null,
+  "highlightPointsRaw": null,
+  "optionalToursStructured": "[{\"tourName\":\"빅토리아 폭포 헬기 투어\",\"currency\":\"USD\",\"adultPrice\":185,\"childPrice\":null,\"durationText\":\"약 15분\",\"minPaxText\":\"\",\"guide同行Text\":\"\",\"waitingPlaceText\":\"\",\"raw\":\"빅토리아 폭포 헬기 투어 선택관광 상세 소요시간 약 15분 1인요금 $185 대체일정 주변 자유시간 가이드 빅토리아 폭포를 한눈에 담을 수 있는 방법은 여러 가지가 있습니다. 그 중 가장 인기있고 만족도가 높은 방법은 헬기 투어입니다. 빅토",
+  "hasOptionalTours": true,
+  "departureAirportLabel": "incheon",
+  "localDepartureTag": [],
+  "itineraryDays": [
+   {
+    "day": 1,
+    "city": "포함 · 예약 시 참고사항"
+   },
+   {
+    "day": 2,
+    "city": "두바이 · NAIROBI"
+   },
+   {
+    "day": 3,
+    "city": "나이로비 · 세렝게티"
+   },
+   {
+    "day": 4,
+    "city": "세렝게티 · 자연보존지역"
+   },
+   {
+    "day": 5,
+    "city": "응고롱고 · 아루샤"
+   },
+   {
+    "day": 6,
+    "city": "아루샤 · NAIROBI"
+   },
+   {
+    "day": 7,
+    "city": "나이로비 · 빅토리아폭포"
+   },
+   {
+    "day": 8,
+    "city": "빅토리아폭포 · 리빙스턴"
+   },
+   {
+    "day": 9,
+    "city": "빅토리아폭포 · CAPETOWN"
+   },
+   {
+    "day": 10,
+    "city": "케이프타운"
+   },
+   {
+    "day": 11,
+    "city": "케이프타운"
+   },
+   {
+    "day": 12,
+    "city": "케이프타운"
+   },
+   {
+    "day": 13,
+    "city": "두바이"
+   }
+  ],
+  "departures": []
+ },
+ {
+  "id": "cmtd7xqv004tpea0fk278ipit",
+  "slug": "pkg-lt-0076",
+  "originSource": "lottetour",
+  "originCode": "E05A260902EK000",
+  "title": "[비즈니스/클래스] [EK] 『신과 인간의 경계, 카즈베기를 마주하다!』코카서스 3개국 10일",
+  "duration": "7박 10일",
+  "tripNights": null,
+  "tripDays": null,
+  "country": "caucasus",
+  "countryKey": "caucasus",
+  "cityKey": null,
+  "destination": "프랑스",
+  "primaryDestination": "프랑스",
+  "registrationStatus": "registered",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "listingKind": "travel",
+  "schedule": null,
+  "highlightPoints": null,
+  "highlightPointsRaw": null,
+  "optionalToursStructured": null,
+  "hasOptionalTours": null,
+  "departureAirportLabel": "incheon",
+  "localDepartureTag": [],
+  "itineraryDays": [
+   {
+    "day": 1,
+    "city": "예약 시 참고사항"
+   },
+   {
+    "day": 2,
+    "city": "두바이 · 바쿠"
+   },
+   {
+    "day": 3,
+    "city": "고부스탄 · 편안하고 여유로운 일정을 위한"
+   },
+   {
+    "day": 4,
+    "city": "셰키 · 편안하고 여유로운 일정을 위한"
+   },
+   {
+    "day": 5,
+    "city": "트빌리시 · 카즈베기"
+   },
+   {
+    "day": 6,
+    "city": "카즈베기 · 트빌리시"
+   },
+   {
+    "day": 7,
+    "city": "트빌리시 · 예레반"
+   },
+   {
+    "day": 8,
+    "city": "예레반 · 가르니"
+   },
+   {
+    "day": 9,
+    "city": "예레반 · 두바이 시티"
+   },
+   {
+    "day": 10,
+    "city": "두바이"
+   }
+  ],
+  "departures": []
+ },
+ {
+  "id": "cmtd82zj504w5ea0fql04shsl",
+  "slug": "pkg-lt-0085",
+  "originSource": "lottetour",
+  "originCode": "F04A260906EK000",
+  "title": "[비즈니스][지구 반대편+세상의 거울과 잉카의 숨결을 찾아서]남미 퍼펙트 일주 4개국 18일",
+  "duration": "14박 18일",
+  "tripNights": null,
+  "tripDays": null,
+  "country": "중남미 · 카리브",
+  "countryKey": "latin-caribbean",
+  "cityKey": "dubai",
+  "destination": "중남미",
+  "primaryDestination": "중남미",
+  "registrationStatus": "registered",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "listingKind": "travel",
+  "schedule": null,
+  "highlightPoints": null,
+  "highlightPointsRaw": null,
+  "optionalToursStructured": null,
+  "hasOptionalTours": false,
+  "departureAirportLabel": "incheon",
+  "localDepartureTag": [],
+  "itineraryDays": [
+   {
+    "day": 1,
+    "city": "특약에 따라 위약금이 별도 적용"
+   },
+   {
+    "day": 2,
+    "city": "두바이 · 준특급/"
+   },
+   {
+    "day": 3,
+    "city": "리우데자네이루"
+   },
+   {
+    "day": 4,
+    "city": "리우데자네이루 · 페루"
+   },
+   {
+    "day": 5,
+    "city": "리마 · 특급/"
+   },
+   {
+    "day": 6,
+    "city": "우루밤바 · 마추픽추"
+   },
+   {
+    "day": 7,
+    "city": "우루밤바 · 볼리비아"
+   },
+   {
+    "day": 8,
+    "city": "라파즈 · 볼리비아"
+   },
+   {
+    "day": 9,
+    "city": "우유니 · 볼리비아"
+   },
+   {
+    "day": 10,
+    "city": "라파즈 · 아르헨티나"
+   },
+   {
+    "day": 11,
+    "city": "부에노스아이레스 · 준특급/"
+   },
+   {
+    "day": 12,
+    "city": "칼라파테 · 소요시간 : 약 1시간"
+   },
+   {
+    "day": 13,
+    "city": "칼라파테 · 아르헨티나"
+   },
+   {
+    "day": 14,
+    "city": "부에노스아이레스 · 특급/"
+   },
+   {
+    "day": 15,
+    "city": "이과수"
+   },
+   {
+    "day": 16,
+    "city": "이과수 · Espaco Banco Safra 라운지 이용"
+   },
+   {
+    "day": 17,
+    "city": "상파울 · 아랍에미리트"
+   },
+   {
+    "day": 18,
+    "city": "두바이"
+   }
+  ],
+  "departures": []
+ },
+ {
+  "id": "cmtd8d6ow054jea0f84idj9sk",
+  "slug": "pkg-lt-0091",
+  "originSource": "lottetour",
+  "originCode": "E04A260911TK000",
+  "title": "『에게 해를 품은 두 개의 나라』그리스 + 튀르키예 11일",
+  "duration": "9박 11일",
+  "tripNights": null,
+  "tripDays": null,
+  "country": "터키",
+  "countryKey": "turkey",
+  "cityKey": "nara",
+  "destination": "아테네",
+  "primaryDestination": "아테네",
+  "registrationStatus": "registered",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "listingKind": "travel",
+  "schedule": null,
+  "highlightPoints": null,
+  "highlightPointsRaw": null,
+  "optionalToursStructured": "[{\"tourName\":\"파묵칼레 카트 투어\",\"currency\":\"\",\"adultPrice\":null,\"childPrice\":null,\"durationText\":\"약 1시간\",\"minPaxText\":\"\",\"guide同行Text\":\"\",\"waitingPlaceText\":\"\",\"raw\":\"파묵칼레 카트 투어 선택관광 상세 소요시간 약 1시간 소요 1인요금 €60 대체일정 왕복 도보 이동 가이드 파묵칼레는 눈처럼 하얀 석회층으로 유명한, 유네스코 세계문화유산에 지정된 도시이다. 칼슘을 함유한 물 때문에 지금과 같은 독특한 지형이 형성되",
+  "hasOptionalTours": true,
+  "departureAirportLabel": "incheon",
+  "localDepartureTag": [],
+  "itineraryDays": [
+   {
+    "day": 1,
+    "city": "이스탄불 · 아테네"
+   },
+   {
+    "day": 2,
+    "city": "아테네 · ATHENS"
+   },
+   {
+    "day": 3,
+    "city": "메테오라 · METEORA"
+   },
+   {
+    "day": 4,
+    "city": "차나칼레 · 파묵칼레"
+   },
+   {
+    "day": 5,
+    "city": "파묵칼레 · PAMUKKALE"
+   },
+   {
+    "day": 6,
+    "city": "안탈리아 · ANTALYA"
+   },
+   {
+    "day": 7,
+    "city": "카파토키아 · CAPPADOCIA"
+   },
+   {
+    "day": 8,
+    "city": "카파토키아 · 앙카라"
+   },
+   {
+    "day": 9,
+    "city": "앙카라 · 이스탄불"
+   },
+   {
+    "day": 10,
+    "city": "이스탄불 · ISTANBUL"
+   },
+   {
+    "day": 11,
+    "city": "귀국"
+   }
+  ],
+  "departures": []
+ },
+ {
+  "id": "cmv71lnls055n57k1l54gywj5",
+  "slug": "pkg-mt-0264",
+  "originSource": "modetour",
+  "originCode": "SWQP20KE",
+  "title": "[모두단독] 중남미 7개국 20일 <빙하투어/우유니/이과수/마추픽추/칸쿤/콜로니아>",
+  "duration": "",
+  "tripNights": null,
+  "tripDays": null,
+  "country": "중남미 · 카리브",
+  "countryKey": "latin-caribbean",
+  "cityKey": null,
+  "destination": "중남미",
+  "primaryDestination": "중남미",
+  "registrationStatus": "registered",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "listingKind": "travel",
+  "schedule": null,
+  "highlightPoints": "마꾸꼬 사파리 관광 (US$110 상당)\n우유니 사막 은하수 별빛투어 (US$90 상당)\n칼라파테 SAFARI NAUTICO 유람선 관광 (US$110 상당)\n단독기획! 콜로니아 델 사크라멘토 데이투어 왕복페리 탑승 (US$200 상당)\n과달루페 성당 성스러운 가톨릭교회와 순례지에 과달루페 성모의 모습이 발현된 외투가 소장되어 있습니다.\n달의 피라미드 높이 46m, 밑변 150*120m로 떼오띠와깐 전체를 제압하듯이 당당하게 서있으며, 350년 경에 건조된 이 피라\n치첸이사 거대한 마야 도시 발굴 유적지가 있는 고고학적 장소로 상징",
+  "highlightPointsRaw": "마꾸꼬 사파리 관광 (US$110 상당)\n우유니 사막 은하수 별빛투어 (US$90 상당)\n칼라파테 SAFARI NAUTICO 유람선 관광 (US$110 상당)\n단독기획! 콜로니아 델 사크라멘토 데이투어 왕복페리 탑승 (US$200 상당)\n과달루페 성당 성스러운 가톨릭교회와 순례지에 과달루페 성모의 모습이 발현된 외투가 소장되어 있습니다.\n달의 피라미드 높이 46m, 밑변 150*120m로 떼오띠와깐 전체를 제압하듯이 당당하게 서있으며, 350년 경에 건조된 이 피라\n치첸이사 거대한 마야 도시 발굴 유적지가 있는 고고학적 장소로 상징",
+  "optionalToursStructured": null,
+  "hasOptionalTours": null,
+  "departureAirportLabel": "incheon",
+  "localDepartureTag": [],
+  "itineraryDays": [
+   {
+    "day": 1,
+    "city": "멕시코시티"
+   },
+   {
+    "day": 2,
+    "city": null
+   },
+   {
+    "day": 3,
+    "city": "치첸이사 - 칸쿤 - 전사의 신전 - 세노테"
+   },
+   {
+    "day": 4,
+    "city": "리마 - 테오티와칸"
+   },
+   {
+    "day": 5,
+    "city": null
+   },
+   {
+    "day": 6,
+    "city": null
+   },
+   {
+    "day": 7,
+    "city": "쿠스코 - 살리네라스 - 모라이 - 친체로 마을"
+   },
+   {
+    "day": 8,
+    "city": null
+   },
+   {
+    "day": 9,
+    "city": null
+   },
+   {
+    "day": 10,
+    "city": null
+   },
+   {
+    "day": 11,
+    "city": null
+   },
+   {
+    "day": 12,
+    "city": null
+   },
+   {
+    "day": 13,
+    "city": "콜로니아 델 사크라멘토 - 부에노스아이레스"
+   },
+   {
+    "day": 14,
+    "city": null
+   },
+   {
+    "day": 15,
+    "city": null
+   },
+   {
+    "day": 16,
+    "city": "이과수 - 악마의 목구멍 - 마꾸꼬 사파리"
+   },
+   {
+    "day": 17,
+    "city": "이과수 - 이과수 폭포"
+   },
+   {
+    "day": 18,
+    "city": null
+   },
+   {
+    "day": 19,
+    "city": "테오티와칸 - 세노테"
+   },
+   {
+    "day": 20,
+    "city": null
+   }
+  ],
+  "departures": []
+ },
+ {
+  "id": "cmtlo6f7805fcqihbh8i2lwfk",
+  "slug": "pkg-vg-0045",
+  "originSource": "verygoodtour",
+  "originCode": "UPP639-261003ET13",
+  "title": "아프리카 빅토리아 폭포 & 남미 12일",
+  "duration": "9박 12일",
+  "tripNights": null,
+  "tripDays": null,
+  "country": "아프리카",
+  "countryKey": "africa",
+  "cityKey": null,
+  "destination": "짐바브웨",
+  "primaryDestination": "짐바브웨",
+  "registrationStatus": "registered",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "listingKind": "travel",
+  "schedule": null,
+  "highlightPoints": null,
+  "highlightPointsRaw": null,
+  "optionalToursStructured": null,
+  "hasOptionalTours": false,
+  "departureAirportLabel": null,
+  "localDepartureTag": [],
+  "itineraryDays": [
+   {
+    "day": 1,
+    "city": "인천 - 아디스 아바바 - 빅토리아 폴스"
+   },
+   {
+    "day": 2,
+    "city": "짐바브웨 - 보츠와나"
+   },
+   {
+    "day": 3,
+    "city": "짐바브웨 - 잠비아 - 빅토리아 폴스"
+   },
+   {
+    "day": 4,
+    "city": "아디스 아바바 - 상파울루"
+   },
+   {
+    "day": 5,
+    "city": "상파울루 - 푸에르토 이구아수"
+   },
+   {
+    "day": 6,
+    "city": "포즈 두 이구아수 - 상파울루 - 리마"
+   },
+   {
+    "day": 7,
+    "city": "리마 - 쿠스코 - 우르밤바"
+   },
+   {
+    "day": 8,
+    "city": "우르밤바 - 마추픽추"
+   },
+   {
+    "day": 9,
+    "city": "우르밤바 - 쿠스코 - 리마"
+   },
+   {
+    "day": 10,
+    "city": "리마 - 상파울루"
+   },
+   {
+    "day": 11,
+    "city": "상파울루 - 아디스 아바바"
+   },
+   {
+    "day": 12,
+    "city": "쿠알라룸푸르"
+   }
+  ],
+  "departures": []
+ },
+ {
+  "id": "cmtwps5gz02pbqh6nkuz7r5ig",
+  "slug": "pkg-vg-0051",
+  "originSource": "verygoodtour",
+  "originCode": "UPP639-261124ET13",
+  "title": "세계 3대 폭포 중 두 곳을 갑니다 / 아프리카 빅토리아 폭포&남미 12일",
+  "duration": "9박 12일",
+  "tripNights": null,
+  "tripDays": null,
+  "country": "아프리카",
+  "countryKey": "africa",
+  "cityKey": "lima",
+  "destination": "페루",
+  "primaryDestination": "페루",
+  "registrationStatus": "registered",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "listingKind": "travel",
+  "schedule": null,
+  "highlightPoints": null,
+  "highlightPointsRaw": null,
+  "optionalToursStructured": null,
+  "hasOptionalTours": false,
+  "departureAirportLabel": "incheon",
+  "localDepartureTag": [],
+  "itineraryDays": [
+   {
+    "day": 1,
+    "city": "인천 - 아디스 아바바 - 빅토리아 폴스"
+   },
+   {
+    "day": 2,
+    "city": "짐바브웨 - 보츠와나"
+   },
+   {
+    "day": 3,
+    "city": "짐바브웨 - 잠비아 - 빅토리아 폴스"
+   },
+   {
+    "day": 4,
+    "city": "아디스 아바바 - 상파울루"
+   },
+   {
+    "day": 5,
+    "city": "상파울루 - 푸에르토 이구아수"
+   },
+   {
+    "day": 6,
+    "city": "포즈 두 이구아수 - 상파울루 - 리마"
+   },
+   {
+    "day": 7,
+    "city": "리마 - 쿠스코 - 우르밤바"
+   },
+   {
+    "day": 8,
+    "city": "우르밤바 - 마추픽추"
+   },
+   {
+    "day": 9,
+    "city": "우르밤바 - 쿠스코 - 리마"
+   },
+   {
+    "day": 10,
+    "city": "리마 - 상파울루"
+   },
+   {
+    "day": 11,
+    "city": "상파울루 - 아디스 아바바"
+   },
+   {
+    "day": 12,
+    "city": "쿠알라룸푸르"
+   }
+  ],
+  "departures": []
+ },
+ {
+  "id": "cmtwxmi5t08qmp3k8uzrckpky",
+  "slug": "pkg-vg-0058",
+  "originSource": "verygoodtour",
+  "originCode": "UPP670-261204BIZ",
+  "title": "4구간 비즈니스 [UPGRADE+최다모객상품] 남미일주+파타고니아 17일 (실시간항공)",
+  "duration": "14박 17일",
+  "tripNights": null,
+  "tripDays": null,
+  "country": "중남미 · 카리브",
+  "countryKey": "latin-caribbean",
+  "cityKey": "lima",
+  "destination": "칠레",
+  "primaryDestination": "칠레",
+  "registrationStatus": "registered",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "listingKind": "travel",
+  "schedule": null,
+  "highlightPoints": null,
+  "highlightPointsRaw": null,
+  "optionalToursStructured": null,
+  "hasOptionalTours": false,
+  "departureAirportLabel": "incheon",
+  "localDepartureTag": [],
+  "itineraryDays": [
+   {
+    "day": 1,
+    "city": "인천 - 로스앤젤레스"
+   },
+   {
+    "day": 2,
+    "city": "로스앤젤레스 - 리마"
+   },
+   {
+    "day": 3,
+    "city": "리마 - 쿠스코 - 우르밤바"
+   },
+   {
+    "day": 4,
+    "city": "우르밤바 - 마추픽추 - 쿠스코"
+   },
+   {
+    "day": 5,
+    "city": "쿠스코 - 라 파스"
+   },
+   {
+    "day": 6,
+    "city": "라 파스 - 우유니"
+   },
+   {
+    "day": 7,
+    "city": "우유니 - 라 파스"
+   },
+   {
+    "day": 8,
+    "city": "라 파스 - 산타 크루스 - 부에노스 아이레스"
+   },
+   {
+    "day": 9,
+    "city": "부에노스 아이레스"
+   },
+   {
+    "day": 10,
+    "city": "부에노스 아이레스 - 엘 칼라파테"
+   },
+   {
+    "day": 11,
+    "city": "엘 칼라파테"
+   },
+   {
+    "day": 12,
+    "city": "엘 칼라파테 - 부에노스 아이레스"
+   },
+   {
+    "day": 13,
+    "city": "푸에르토 이구아수"
+   },
+   {
+    "day": 14,
+    "city": "포즈 두 이구아수 - 상파울루 - 리오 데 자네이로"
+   },
+   {
+    "day": 17,
+    "city": "쿠알라룸푸르"
+   }
+  ],
+  "departures": []
+ },
+ {
+  "id": "cmwzg4t070bprgr9az5tfezdc",
+  "slug": "pkg-vg-0193",
+  "originSource": "verygoodtour",
+  "originCode": "APP748-261201BI5",
+  "title": "7성급 엠파이어호텔 3박+시내 특급호텔 1박_54H 5일_[노쇼핑,노팁,노옵션]",
+  "duration": "4박 5일",
+  "tripNights": null,
+  "tripDays": null,
+  "country": null,
+  "countryKey": null,
+  "cityKey": null,
+  "destination": "반다르 세리 베가완 · 나이트 · 더 엠파이어 컨트리 클럽",
+  "primaryDestination": "반다르 세리 베가완 · 나이트 · 더 엠파이어 컨트리 클럽",
+  "registrationStatus": "registered",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "listingKind": "travel",
+  "schedule": "[{\"day\":1,\"title\":\"반다르 세리 베가완\",\"description\":\"인천 국제공항에서 출발하여 브루나이의 중심지인 반다르 세리 베가완에 도착합니다. 현지 도착 후에는 준비된 숙소로 이동하여 휴식을 취하며 브루나이에서의 첫날을 보냅니다.\",\"routeText\":\"반다르 세리 베가완\",\"supplierOriginal\":{\"v\":1,\"source\":\"verygoodtour\",\"capturedAt\":\"2026-11-27T20:40:40.855Z\",\"items\":[{\"label\":null,\"name\":\"인천\",\"text\":null},{\"label\":null,\"name\":\"반다르 세리 베가완\",\"text\":null}],\"hotelText\":null,\"breakfastText\":\"불포함\",\"lunchText\":null,\"dinnerText\":null},\"imageKeyword\":\"Omar Ali Saifuddien Mosque Brunei\",\"imageUrl\":\"https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%B0%98%EB%8B%A4%EB%A5%B4%EC%84%B8%EB%A6%AC%EB%B2%A0%EA%B0%80%EC%99%84_Bandar_Seri_Begawan_pexels__mq22a7wv.webp\",\"imageUrl2\":null,\"imagePhotographer\":\"AdamHillTravel\",\"imageSourcePageUrl\":null,\"imageSource\":{\"source\":\"pexels\",\"license\":null,\"sight\":\"Bandar Seri Begawan\",\"originalLink\":null,\"externalId\":null,\"cityMatch\":\"meta\",\"photographer\":null},\"imageManualSelected\":false,\"imageSelectionMode\":\"auto\",\"imageCandidateOrigin\":\"chain-pexels\",\"breakfastText\":\"불포함\",\"mealSummaryText\":\"불포함\",\"imageSourceType\":null,\"imageAlt\":\"Bandar Seri Begawan\"},{\"day\":2,\"title\":\"반다르 세리 베가완\",\"description\":\"반다르 세리 베가완을 둘러봅니다. 식사는 조식 호텔식입니다.\",\"routeText\":\"반다르 세리 베가완\",\"supplierOriginal\":{\"v\":1,\"source\":\"verygoodtour\",\"capturedAt\":\"2026-11-27T20:40:40.855Z\",\"items\":[{\"label\":null,\"name\":\"반다르 세리 베가완\",\"text\":null}],\"hotelText\":null,\"breakfastText\":\"호텔식\",\"lunchText\":null,\"dinnerText\":null},\"imageKeyword\":\"Bandar Seri Begawan Mosque Brunei\",\"imageKeyword2\":\"Omar Ali Saifuddien Mosque\",\"imageUrl\":\"https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%B8%8C%EB%A3%A8%EB%82%98%EC%9D%B4_Omar_Ali_Saifuddien_Mosque_Brunei_Pixabay__mx08mr81.webp\",\"imageUrl2\":null,\"imagePhotographer\":\"AdamHillTravel\",\"imageSourcePageUrl\":\"https://pixabay.com/photos/omar-ali-saifuddien-mosque-4528012/\",\"imageSource\":{\"source\":\"Pixabay\",\"photographer\":\"AdamHillTravel\",\"originalLink\":\"https://pixabay.com/photos/omar-ali-saifuddien-mosque-4528012/\",\"externalId\":\"pb-4528012\",\"cityMatch\":\"pool\",\"sight\":\"Omar Ali Saifuddien Mosque Brunei\",\"sightMatch\":\"core:omar+ali\"},\"imageManualSelected\":false,\"imageSelectionMode\":null,\"imageCandidateOrigin\":\"chain-pixabay\",\"breakfastText\":\"호텔식\",\"mealSummaryText\":\"호텔식\"},{\"day\":3,\"title\":\"반다르 세리 베가완 · 나이트\",\"description\":\"반다르 세리 베가완과 나이트를 둘러봅니다. 식사는 조식 호텔식입니다.\",\"routeText\":\"반다르 세리 베가완 - 나이트\",\"supplierOriginal\":{\"v\":1,\"source\":\"verygoodtour\",\"capturedAt\":\"2026-11-27T20:40:40.855Z\",\"items\":[{\"label\":null,\"name\":\"반다르 세리 베가완\",\"text\":null},{\"label\":null,\"name\":\"나이트\",\"text\":null}],\"hotelText\":null,\"breakfastText\":\"호텔식\",\"lunchText\":null,\"dinnerText\":null},\"imageKeyword\":\"Kampong Ayer Water Village Brunei\",\"imageKeyword2\":\"Brunei Bay\",\"imageUrl\":\"https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%B8%8C%EB%A3%A8%EB%82%98%EC%9D%B4_Bandar_Seri_Begawan_mosque_Brunei_Pixabay__mx08jfjp.webp\",\"imageUrl2\":null,\"imagePhotographer\":\"PublicDomainPictures\",\"imageSourcePageUrl\":\"https://pixabay.com/photos/mosque-golden-brunei-84493/\",\"imageSource\":{\"source\":\"Pixabay\",\"photographer\":\"PublicDomainPictures\",\"originalLink\":\"https://pixabay.com/photos/mosque-golden-brunei-84493/\",\"externalId\":\"pb-84493\",\"cityMatch\":\"meta\",\"sight\":\"Omar Ali Saifuddien Mosque Brunei\",\"sightMatch\":\"core:omar+ali\"},\"imageManualSelected\":false,\"imageSelectionMode\":null,\"imageCandidateOrigin\":\"chain-pixabay\",\"breakfastText\":\"호텔식\",\"mealSummaryText\":\"호텔식\"},{\"day\":4,\"title\":\"반다르 세리 베가완 · 더 엠파이어 컨트리 클럽\",\"description\":\"반다르 세리 베가완과 더 엠파이어 컨트리 클럽을 둘러봅니다. 식사는 조식 호텔식입니다.\",\"routeText\":\"반다르 세리 베가완 - 더 엠파이어 컨트리 클럽\",\"supplierOriginal\":{\"v\":1,\"source\":\"verygoodtour\",\"capturedAt\":\"2026-11-27T20:40:40.855Z\",\"items\":[{\"label\":null,\"name\":\"반다르 세리 베가완\",\"text\":null},{\"label\":null,\"name\":\"더 엠파이어 컨트리 클럽\",\"text\":null}],\"hotelText\":null,\"breakfastText\":\"호텔식\",\"lunchText\":null,\"dinnerText\":null},\"imageKeyword\":\"Brunei Bay\",\"imageUrl\":\"https://kr.object.ncloudstorage.com/bongtour/photo-pool/%EB%B8%8C%EB%A3%A8%EB%82%98%EC%9D%B4_Omar_Ali_Saifuddien_Mosque_Brunei_Pexels__mwzwuv3a.webp\",\"imageUrl2\":null,\"imagePhotographer\":\"Dian is Light\",\"imageSourcePageUrl\":\"https://www.pexels.com/photo/omar-ali-saifuddien-mosque-at-sunrise-reflection-34787043/\",\"imageSource\":{\"source\":\"Pexels\",\"photographer\":\"Dian is Light\",\"originalLink\":\"https://www.pexels.com/photo/omar-ali-saifuddien-mosque-at-sunrise-reflection-34787043/\",\"externalId\":\"34787043\",\"cityMatch\":\"pool\",\"sight\":\"Omar Ali Saifuddien Mosque Brunei\",\"sightMatch\":\"core:omar+ali\",\"license\":\"Pexels License\",\"query\":\"Omar Ali Saifuddien Mosque Brunei\",\"filledAt\":\"2026-12-06T19:44:53.216Z\",\"via\":\"pool\"},\"imageManualSelected\":false,\"imageSelectionMode\":null,\"imageCandidateOrigin\":\"itinerary_hero\",\"breakfastText\":\"호텔식\",\"mealSummaryText\":\"호텔식\"},{\"day\":5,\"title\":\"반다르 세리 베가완 출발 · 귀국\",\"description\":\"모든 여행 일정을 마무리하고 반다르 세리 베가완 공항으로 이동하여 귀국길에 오릅니다. 브루나이에서의 특별한 추억을 간직한 채 인천 국제공항으로 안전하게 귀국합니다.\",\"routeText\":\"7성급 엠파이어호텔 3박+시내 특급호텔 1박_54H 5일_[노쇼핑\",\"supplierOriginal\":null,\"imageKeyword\":\"day_5\",\"imageUrl\":null,\"imageUrl2\":null,\"imagePhotographer\":null,\"imageSourcePageUrl\":null,\"imageManualSelected\":false,\"imageSelectionMode\":null,\"imageCandidateOrigin\":null}]",
+  "highlightPoints": null,
+  "highlightPointsRaw": null,
+  "optionalToursStructured": null,
+  "hasOptionalTours": false,
+  "departureAirportLabel": "incheon",
+  "localDepartureTag": [],
+  "itineraryDays": [
+   {
+    "day": 1,
+    "city": "인천 - 반다르 세리 베가완"
+   },
+   {
+    "day": 2,
+    "city": "반다르 세리 베가완"
+   },
+   {
+    "day": 3,
+    "city": "반다르 세리 베가완"
+   },
+   {
+    "day": 4,
+    "city": "반다르 세리 베가완"
+   },
+   {
+    "day": 5,
+    "city": null
+   }
+  ],
+  "departures": []
+ },
+ {
+  "id": "cmppazsao000610668jra7tbt",
+  "slug": "pkg-yb-0027",
+  "originSource": "ybtour",
+  "originCode": "SZP5255-261017LA00",
+  "title": "아르헨티나·칠레 12일 #파타고니아 #빙하투어 #토레스델파이네",
+  "duration": "8박 12일",
+  "tripNights": null,
+  "tripDays": null,
+  "country": "중남미 · 카리브",
+  "countryKey": "latin-caribbean",
+  "cityKey": "santiago",
+  "destination": "아르헨티나",
+  "primaryDestination": "아르헨티나",
+  "registrationStatus": "registered",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "listingKind": "travel",
+  "schedule": null,
+  "highlightPoints": "아르헨티나와 칠레의 핵심 도시부터 파타고니아의 대자연까지 완벽하게 담아낸 특별한 여정입니다.\n인천-LA 구간 국적기 탑승과 효율적인 항공 동선으로 남미 일주를 더욱 편안하게 즐길 수 있습니다.\n팁, 옵션, 쇼핑이 전혀 없는 '3無' 상품으로 오직 여행의 감동에만 집중할 수 있는 시간입니다.\n페리토 모레노 빙하 유람선 투어와 토레스 델 파이네 국립공원 관광으로 파타고니아의 정수를 만납니다.\n세상의 끝 우수아이아 열차 탑승과 산티아고 와이너리 투어 등 남미만의 이색적인 체험이 가득합니다.\n탱고 디너쇼와 양고기 아사도 등 현지의 맛을 살",
+  "highlightPointsRaw": "① 아르헨티나와 칠레의 핵심 도시, 파타고니아 대자연을 한 번에 담은 노랑풍선 특별 일정\n② 인천-로스앤젤레스 구간 국적기 항공 탑승 / 효율적인 항공 동선으로 완성한 남미 완전일주\n③ 추가 부담은 줄이고 여행의 만족은 높인 NO 팁 / NO 옵션 / NO 쇼핑\n④ 아르헨티나 : 탱고의 도시 부에노스아이레스에서 보카지구, 5월 광장, 대통령궁 등 역사와 낭만이 어우러진 핵심 관광\n⑤ 우수아이아 : 세상의 끝에서 마주하는 티에라 델 푸에고 국립공원과 땅 끝 마을 열차 탑승으로 완성하는 특별한 여정\n⑥ 엘 깔라파테 : 푸른빛으로 빛나는",
+  "optionalToursStructured": null,
+  "hasOptionalTours": false,
+  "departureAirportLabel": null,
+  "localDepartureTag": [],
+  "itineraryDays": [
+   {
+    "day": 1,
+    "city": "인천 - 로스앤젤레스"
+   },
+   {
+    "day": 2,
+    "city": "로스앤젤레스 - 리마"
+   },
+   {
+    "day": 3,
+    "city": "부에노스아이레스"
+   },
+   {
+    "day": 4,
+    "city": "부에노스아이레스 - 우수아이아"
+   },
+   {
+    "day": 5,
+    "city": "우수아이아 - 엘 깔라파테"
+   },
+   {
+    "day": 6,
+    "city": "엘 깔라파테"
+   },
+   {
+    "day": 7,
+    "city": "엘 깔라파테 - 푸에르토 나탈레스"
+   },
+   {
+    "day": 8,
+    "city": "푸에르토 나탈레스"
+   },
+   {
+    "day": 9,
+    "city": "푸에르토 나탈레스 - 푼타아레나스 - 산티아고"
+   },
+   {
+    "day": 10,
+    "city": "산티아고"
+   },
+   {
+    "day": 11,
+    "city": "로스앤젤레스"
+   },
+   {
+    "day": 12,
+    "city": "인천"
+   }
+  ],
+  "departures": []
+ },
+ {
+  "id": "cmrkctvus00jg3rokvnvh5dnj",
+  "slug": "pkg-yb-0053",
+  "originSource": "ybtour",
+  "originCode": "SZP5260",
+  "title": "남미 12일 #4개국 #베스트셀러 #우유니 별빛투어 #이과수 헬기투어",
+  "duration": "",
+  "tripNights": null,
+  "tripDays": null,
+  "country": "중남미 · 카리브",
+  "countryKey": "latin-caribbean",
+  "cityKey": "lima",
+  "destination": "페루",
+  "primaryDestination": "페루",
+  "registrationStatus": "registered",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "listingKind": "travel",
+  "schedule": null,
+  "highlightPoints": null,
+  "highlightPointsRaw": null,
+  "optionalToursStructured": null,
+  "hasOptionalTours": false,
+  "departureAirportLabel": "incheon",
+  "localDepartureTag": [],
+  "itineraryDays": [
+   {
+    "day": 1,
+    "city": "인천 - 로스앤젤레스 - 리마"
+   },
+   {
+    "day": 2,
+    "city": "리마 - 쿠스코 - 우루밤바"
+   },
+   {
+    "day": 3,
+    "city": "우루밤바 - 마추픽추"
+   },
+   {
+    "day": 4,
+    "city": "우루밤바 - 쿠스코 - 라파스"
+   },
+   {
+    "day": 5,
+    "city": "라파스 - 우유니"
+   },
+   {
+    "day": 6,
+    "city": "우유니 - 라파스"
+   },
+   {
+    "day": 7,
+    "city": "라파스 - 리마 - 리오데자네이로"
+   },
+   {
+    "day": 8,
+    "city": "리오데자네이로 - 이과수"
+   },
+   {
+    "day": 9,
+    "city": "이과수 - 이과수폭포"
+   },
+   {
+    "day": 10,
+    "city": "이과수 - 상파울로"
+   },
+   {
+    "day": 11,
+    "city": "로스앤젤레스"
+   },
+   {
+    "day": 12,
+    "city": "인천"
+   }
+  ],
+  "departures": []
+ },
+ {
+  "id": "cmtd6jpjp006bea0fdhq4mc7q",
+  "slug": "pkg-yb-0063",
+  "originSource": "ybtour",
+  "originCode": "ENP3006",
+  "title": "발틱+북유럽7국12일#박종흥인솔자와함께#북유럽직항#베르겐관광#룬달레궁전식사#코펜하겐자유시간",
+  "duration": "",
+  "tripNights": null,
+  "tripDays": null,
+  "country": "북유럽 · 발트 발틱3국",
+  "countryKey": "nordic-baltic",
+  "cityKey": "denmark-mix",
+  "destination": "덴마크",
+  "primaryDestination": "덴마크",
+  "registrationStatus": "registered",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "listingKind": "travel",
+  "schedule": null,
+  "highlightPoints": "▣ 항공 : 코펜하겐 직항으로 가는 최적의 스케줄, 스칸디나비아 항공(SK) 탑승\nㄴ 인천-코펜하겐 구간 에어버스 350-900 시리즈 운항\nㄴ 3-3-3 배열로 너비 46cm,앞뒤 길이 76~79cm,리클라이닝 각도 100 &deg;/15cm\nㄴ 스카이팀으로 대한항공 마일리지 10% 적립 가능(약 900마일)\n&radic; 노랑풍선만의 오랜기간 노하우로 배정된 호텔! 전일정 1급 호텔\n&radic; 대형 크루즈 2회 탑승 (바이킹라인 또는 실자라인 / 고 노르딕 크루즈라인)\n&radic; 인천공항에서 부터 북유럽 전문 인솔자와 함",
+  "highlightPointsRaw": "▣ 항공 : 코펜하겐 직항으로 가는 최적의 스케줄, 스칸디나비아 항공(SK) 탑승\nㄴ 인천-코펜하겐 구간 에어버스 350-900 시리즈 운항\nㄴ 3-3-3 배열로 너비 46cm,앞뒤 길이 76~79cm,리클라이닝 각도 100 &deg;/15cm\nㄴ 스카이팀으로 대한항공 마일리지 10% 적립 가능(약 900마일)\n&radic; 노랑풍선만의 오랜기간 노하우로 배정된 호텔! 전일정 1급 호텔\n&radic; 대형 크루즈 2회 탑승 (바이킹라인 또는 실자라인 / 고 노르딕 크루즈라인)\n&radic; 인천공항에서 부터 북유럽 전문 인솔자와 함",
+  "optionalToursStructured": "[{\"tourName\":\"플롬산악열차 탑승\",\"currency\":\"\",\"adultPrice\":null,\"childPrice\":null,\"durationText\":\"약 1시간\",\"minPaxText\":\"\",\"guide同行Text\":\"\",\"waitingPlaceText\":\"\",\"raw\":\"플롬산악열차 탑승 플롬-뮈르달 구간 관광 산악열차를 타고 협곡 및 93m 효스폭포 등을 감상하실 수 있습니다. 미참가시 : 플롬 마을에서 자율 관광(인솔자/가이드 미동행) 110유로 \",\"priceText\":\"110유로\",\"alternateSchedu",
+  "hasOptionalTours": true,
+  "departureAirportLabel": "incheon",
+  "localDepartureTag": [],
+  "itineraryDays": [
+   {
+    "day": 1,
+    "city": "인천"
+   },
+   {
+    "day": 2,
+    "city": "코펜하겐 - 빌니우스 - 트라카이"
+   },
+   {
+    "day": 3,
+    "city": "빌니우스 - 시아울리아이 - 룬달레 - 리가"
+   },
+   {
+    "day": 4,
+    "city": "리가 - 파르누 - 탈린"
+   },
+   {
+    "day": 5,
+    "city": "탈린 - 헬싱키 - 투르크"
+   },
+   {
+    "day": 6,
+    "city": "스톡홀름 - 칼스타드"
+   },
+   {
+    "day": 7,
+    "city": "칼스타드 - 오슬로 - 릴레함메르 - 크밤"
+   },
+   {
+    "day": 8,
+    "city": "크밤 - 게이랑에르 - 뵈이야 - 송네피오르"
+   },
+   {
+    "day": 9,
+    "city": "라르달 - 플롬 - 베르겐 - 예일로"
+   },
+   {
+    "day": 10,
+    "city": "예일로 - 오슬로"
+   },
+   {
+    "day": 11,
+    "city": "코펜하겐"
+   },
+   {
+    "day": 12,
+    "city": "인천"
+   }
+  ],
+  "departures": []
+ },
+ {
+  "id": "cmtczq4fz0007g5lec5txhnsm",
+  "slug": "pkg-yb-0076",
+  "originSource": "ybtour",
+  "originCode": "SMP5226",
+  "title": "중남미 20일 #6개국 #4구간 비즈니스 #이스터섬 #모아이 #마추픽추 #이과수",
+  "duration": "",
+  "tripNights": null,
+  "tripDays": null,
+  "country": "중남미 · 카리브",
+  "countryKey": "latin-caribbean",
+  "cityKey": "cancun",
+  "destination": "페루",
+  "primaryDestination": "페루",
+  "registrationStatus": "registered",
+  "travelScope": "overseas",
+  "productType": "travel",
+  "listingKind": "travel",
+  "schedule": null,
+  "highlightPoints": null,
+  "highlightPointsRaw": null,
+  "optionalToursStructured": null,
+  "hasOptionalTours": false,
+  "departureAirportLabel": "incheon",
+  "localDepartureTag": [],
+  "itineraryDays": [
+   {
+    "day": 1,
+    "city": "인천 - 멕시코시티 - 칸쿤"
+   },
+   {
+    "day": 2,
+    "city": "칸쿤"
+   },
+   {
+    "day": 3,
+    "city": "칸쿤 - 리마"
+   },
+   {
+    "day": 4,
+    "city": "리마 - 쿠스코 - 우루밤바"
+   },
+   {
+    "day": 5,
+    "city": "우루밤바 - 마추픽추"
+   },
+   {
+    "day": 6,
+    "city": "우루밤바 - 쿠스코 - 라파스"
+   },
+   {
+    "day": 7,
+    "city": "라파스 - 우유니"
+   },
+   {
+    "day": 8,
+    "city": "우유니 - 라파스"
+   },
+   {
+    "day": 9,
+    "city": "라파스 - 리마 - 산티아고"
+   },
+   {
+    "day": 10,
+    "city": "산티아고 - Easter Island"
+   },
+   {
+    "day": 11,
+    "city": "Easter Island"
+   },
+   {
+    "day": 12,
+    "city": "Easter Island - 산티아고"
+   },
+   {
+    "day": 13,
+    "city": "산티아고 - 리오데자네이로"
+   },
+   {
+    "day": 14,
+    "city": "리오데자네이로"
+   },
+   {
+    "day": 15,
+    "city": "리오데자네이로 - 이과수"
+   },
+   {
+    "day": 16,
+    "city": "이과수 - 이과수폭포"
+   },
+   {
+    "day": 17,
+    "city": "이과수 - 상파울로 - 멕시코시티"
+   },
+   {
+    "day": 18,
+    "city": "멕시코시티 - 테오티우아칸 - 몬테레이"
+   },
+   {
+    "day": 19,
+    "city": "몬테레이"
+   },
+   {
+    "day": 20,
+    "city": "인천"
+   }
+  ],
+  "departures": []
+ }
+]

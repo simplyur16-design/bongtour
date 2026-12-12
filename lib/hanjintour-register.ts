@@ -22,6 +22,8 @@ import {
 import { deleteStaleItineraryDaysWithoutHero, insertMissingItineraryDays, upsertItineraryDays, type ItineraryDayInput } from '@/lib/upsert-itinerary-days-hanatour'
 import { ensureBrandIdForKey } from '@/lib/ensure-product-brand'
 import { computeDepartureSlotKeyFromDate } from '@/lib/departure-slot-key'
+import type { HanjintourEventFlight } from '@/lib/hanjintour-event-flight'
+import { parseDepartureDateTime } from '@/lib/upsert-product-departures-ybtour'
 import { recomputeProductDepartureCacheSafe } from '@/lib/product-departure-cache'
 import { registerGeoTagSyncOpts, resolveMegaMenuGeoForRegister } from '@/lib/register-resolve-mega-menu-geo'
 import { fireFitItineraryGenerationAfterRegisterSerial } from '@/lib/fit-itinerary-register-hook'
@@ -46,6 +48,8 @@ export type HanjintourRegisterInput = {
   todayIso?: string
   duration?: string | null
   originUrl?: string | null
+  /** hanjin-event-flight-1212: 행사 상세(첫 출발 evtNo) 항공 칸 — 같은 evtNo 출발 행에만 쓴다 */
+  eventFlight?: HanjintourEventFlight | null
 }
 
 export type HanjintourSkipReason =
@@ -54,6 +58,7 @@ export type HanjintourSkipReason =
   | 'no_departure'
   | 'bad_price'
   | 'already_public'
+  | 'on_hold'
   | 'domestic'
 
 export type HanjintourDepartureWrite = {
@@ -64,6 +69,8 @@ export type HanjintourDepartureWrite = {
   statusRaw: string | null
   evtNo: string
   airline: string | null
+  /** hanjin-event-flight-1212: 행사 상세 원문 항공 칸(이 출발 evtNo 의 것만) */
+  flight?: HanjintourEventFlight | null
 }
 
 export type HanjintourPendingPlan = {
@@ -86,6 +93,29 @@ export type HanjintourPendingPlan = {
 }
 
 export type HanjintourRegisterPlan = HanjintourPendingPlan | { ok: false; reason: HanjintourSkipReason; basis?: string }
+
+/** hanjin-event-flight-1212: 행사 상세 항공 칸 → 출발 행 칸. 원문에 있는 값만(빈 칸은 쓰지 않아 기존 값 유지) */
+export function hanjintourFlightWrite(f: HanjintourEventFlight | null | undefined): Partial<Prisma.ProductDepartureUncheckedCreateInput> {
+  if (!f) return {}
+  const out: Partial<Prisma.ProductDepartureUncheckedCreateInput> = {}
+  if (f.carrierName) out.carrierName = f.carrierName
+  if (f.outboundFlightNo) out.outboundFlightNo = f.outboundFlightNo
+  if (f.outboundDepartureAirport) out.outboundDepartureAirport = f.outboundDepartureAirport
+  if (f.outboundArrivalAirport) out.outboundArrivalAirport = f.outboundArrivalAirport
+  // 원문 현지 시각을 서버 시간대와 상관없이 같은 값으로(다른 공급사 저장과 같은 방식: 벽시계 시각을 UTC 값으로 저장)
+  const wall = (s: string | null) => {
+    const m = s ? /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})$/.exec(s.trim()) : null
+    return m ? parseDepartureDateTime(m[1] + 'T' + m[2] + ':' + m[3] + ':00.000Z') : null
+  }
+  const ob = wall(f.outboundDepartureAt)
+  if (ob) out.outboundDepartureAt = ob
+  if (f.inboundFlightNo) out.inboundFlightNo = f.inboundFlightNo
+  if (f.inboundDepartureAirport) out.inboundDepartureAirport = f.inboundDepartureAirport
+  if (f.inboundArrivalAirport) out.inboundArrivalAirport = f.inboundArrivalAirport
+  const ia = wall(f.inboundArrivalAt)
+  if (ia) out.inboundArrivalAt = ia
+  return out
+}
 
 function originalPositiveInt(n: number | null | undefined): number | null | 'bad' {
   if (n == null) return null
@@ -136,6 +166,7 @@ export function planHanjintourPendingEnqueue(input: HanjintourRegisterInput): Ha
       statusRaw: d.status,
       evtNo: d.evtNo,
       airline: d.airline ?? null,
+      flight: input.eventFlight && input.eventFlight.evtNo === d.evtNo ? input.eventFlight : null,
     })
   }
   if (departures.length === 0) return { ok: false, reason: 'no_departure', basis }
@@ -262,6 +293,8 @@ export async function applyHanjintourPendingPlan(
     select: { id: true, registrationStatus: true, schedule: true, travelScope: true, listingKind: true, productType: true },
   })
   if (existing?.registrationStatus === 'registered') return { ok: false, reason: 'already_public' }
+  // 보류(on_hold) 상품은 덮어쓰지 않고 건너뜀 — 사장님 12/12 22:57 「우선은 현지합류상품은 내리자」로 내린 상품이 02:00 수집에 pending 으로 되살아나지 않게
+  if (existing?.registrationStatus === 'on_hold') return { ok: false, reason: 'on_hold' }
 
   const brandId = await ensureBrandIdForKey(prisma, HANJINTOUR_SUPPLIER_KEY)
 
@@ -340,12 +373,14 @@ export async function applyHanjintourPendingPlan(
       statusRaw: row.statusRaw,
       supplierDepartureCodeCandidate: row.evtNo,
       carrierName: row.airline,
+      ...hanjintourFlightWrite(row.flight),
     }
     const update: Prisma.ProductDepartureUncheckedUpdateInput = {
       adultPrice: row.adultPrice,
       statusRaw: row.statusRaw,
       supplierDepartureCodeCandidate: row.evtNo,
       carrierName: row.airline,
+      ...hanjintourFlightWrite(row.flight),
       ...(row.childBedPrice != null ? { childBedPrice: row.childBedPrice } : {}),
       ...(row.infantPrice != null ? { infantPrice: row.infantPrice } : {}),
     }

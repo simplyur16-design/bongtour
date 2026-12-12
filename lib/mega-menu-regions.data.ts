@@ -108,6 +108,8 @@ const EU: MegaMenuCountryGroupDef[] = [
       LC('폴란드', ['폴란드', 'poland', '바르샤바', 'warsaw']),
       LC('크로아티아', ['크로아티아', 'croatia', '두브로브니크', '발칸']),
       LC('슬로베니아', ['슬로베니아', 'slovenia', '류블랴나']),
+      // 사장님 2026-12-12 12:58 — 루마니아는 동유럽(그 외 분류 교정)
+      LC('루마니아', ['루마니아', 'romania', '부쿠레슈티', 'bucharest', '불가리아', 'bulgaria']),
     ],
     true,
   ),
@@ -301,7 +303,7 @@ const SEA: MegaMenuCountryGroupDef[] = [
     city('페낭', ['페낭', 'penang', '말레이시아']),
   ]),
   // REGRESSION-FREEZE[mega-menu-misc6-geo]: 브루나이 leaf — 중분류「기타」금지 — manifest
-  G('브루나이', [LC('브루나이', ['브루나이', 'brunei', '반다르스리브가완', 'bandar seri begawan'])]),
+  G('브루나이', [LC('브루나이', ['브루나이', 'brunei', '반다르스리브가완', '반다르세리베가완', '반다르 세리 베가완', 'bandar seri begawan'])]),
   G('캄보디아', [
     city('씨엠립', ['씨엠립', 'siem reap', '앙코르', '캄보디아']),
     city('프놈펜', ['프놈펜', 'phnom penh', '캄보디아']),
@@ -502,6 +504,8 @@ const CN: MegaMenuCountryGroupDef[] = [
 const OC: MegaMenuCountryGroupDef[] = [
   G('괌', [LC('괌', ['괌', 'guam'], 'guam')], false, 'guam'),
   G('사이판', [LC('사이판', ['사이판', 'saipan'], 'saipan')], false, 'saipan'),
+  // 사장님 2026-12-12 12:58 — 피지는 대양주(그 외 분류 교정)
+  G('피지', [LC('피지', ['피지', 'fiji', '난디', 'nadi'], 'fiji')], false, 'fiji'),
   G(
     '호주/뉴질랜드',
     [

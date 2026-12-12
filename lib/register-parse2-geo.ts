@@ -11,6 +11,8 @@
  *  - 태그는 mode 'replace'(등록 확인: 지우고 다시 씀) / 'insert-only'(빈 칸 채우기: 없는 행만 추가, 다른 기존 행은 지우지 않음).
  * REGRESSION-FREEZE[register-parse2-geo-single-path]: 위 칸의 쓰기는 이 모듈만 — manifest
  */
+import { isCountryOnlyCityKey, isStopoverCityKey } from '@/lib/parse2/common/main-stay-city'
+import { canonicalCountryName } from '@/lib/country-name-canonical-1212'
 import type { Prisma } from '@prisma/client'
 import type { MultiCountryAutoPlan } from '@/lib/normalize-product-geo-master'
 import type { ProductLocationKeyPrismaFields } from '@/lib/product-location-key-match'
@@ -290,7 +292,10 @@ export function planParse2Geo(geo: Parse2Geo, master: Parse2GeoMaster): Parse2Ge
     return false
   })
   if (inMaster.length === 0) return { ...empty, unresolved }
-  const keys = inMaster.map((c) => c.key)
+  // 나라 판정(공용 decideCountryStay, fix-all 과 같은 함수) — 일정 원문에서 가장 많이 묵는 나라를 대표 나라로(홍콩·마카오·중국 분리 포함)
+  const stay = geo.countryStay && hasValue(geo.countryStay) && master.countries.has(geo.countryStay.value.countryKey) ? geo.countryStay.value : null
+  const keys0 = inMaster.map((c) => c.key)
+  const keys = stay ? [stay.countryKey, ...keys0.filter((k) => k !== stay.countryKey)] : keys0
 
   // 나라 태그 — 기존 다국가 태그 행 규칙(트리 groupKey·기본 nodeKey)을 그대로 쓴다
   const primaryKey = keys[0]!
@@ -329,20 +334,27 @@ export function planParse2Geo(geo: Parse2Geo, master: Parse2GeoMaster): Parse2Ge
   // 대표 나라 행 기준 Product 컬럼
   const pRow = countryTags.find((t) => t.isPrimary) ?? countryTags[0]!
   const groupKey = pRow.groupKey
-  const destination = hasValue(geo.destination) ? geo.destination.value : primaryLabel
+  // 나라 이름은 트리 나라 이름으로(터키 → 튀르키예, 사장님 12/12 15:55) — 7곳 공통
+  // 나라 판정으로 대표 나라가 바뀌면 목적지도 그 나라(옛 목적지 「마카오」가 홍콩 상품 카드 도시로 남지 않게)
+  const destination = canonicalCountryName(stay ? stay.countryLabel : hasValue(geo.destination) ? geo.destination.value : primaryLabel)
+  const countryName = canonicalCountryName(master.countries.get(pRow.countryKey)!.koreanLabel)
   const product: Parse2GeoPlan['product'] = {
     countryKey: pRow.countryKey,
-    country: master.countries.get(pRow.countryKey)!.koreanLabel,
+    country: countryName,
     continentKey: master.countries.get(pRow.countryKey)!.continentKey,
     groupKey,
     continent: continentTabIdForMatch(groupKey, pRow.countryKey),
     nodeKey: primaryCityRow && pRow.countryKey === primaryKey ? primaryCityRow.cityKey : pRow.nodeKey ?? undefined,
     ...(primaryCityRow && pRow.countryKey === primaryKey ? { cityKey: primaryCityRow.cityKey, city: primaryCityRow.koreanLabel } : {}),
+    // 마스터 도시를 못 정했거나 나라 단위 행(오스트리아·스위스 등)뿐이면 일정 원문 대표 도시(가장 많이 묵는 도시)를 cityKey 로 — 카드 이름은 도시(봉실장 12/12 18:24 규칙 1)
+    // 묶음 나라 상품의 경유지 도시(두바이 등)도 대표 도시로 두지 않는다 — fix-all 과 같은 isStopoverCityKey
+    ...((!primaryCity || isCountryOnlyCityKey(primaryCityRow?.cityKey) || isStopoverCityKey(primaryCityRow?.cityKey, { countryKey: pRow.countryKey })) && geo.mainStayCity && hasValue(geo.mainStayCity) ? { cityKey: geo.mainStayCity.value.cityKey, city: geo.mainStayCity.value.label } : {}),
+    ...(stay && pRow.countryKey === stay.countryKey ? { cityKey: stay.cityKey, city: master.cities.find((c) => c.cityKey === stay.cityKey)?.koreanLabel ?? stay.cityKey } : {}),
     locationMatchConfidence: 'high',
     locationMatchSource: 'parse2-geo',
     destination,
     destinationRaw: destination,
-    primaryDestination: master.countries.get(pRow.countryKey)!.koreanLabel,
+    primaryDestination: countryName,
   }
 
   // 도시 태그 — 일정에서 읽은 도시(마스터 이름 일치) + 센 나라마다 나라 단위 도시 행(기존 등록 상품과 같은 형식)
