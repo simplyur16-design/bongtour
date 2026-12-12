@@ -22,7 +22,7 @@ import {
   resolvePythonResolution,
 } from '@/lib/resolve-python-executable'
 import { seqAll, seqSkip, seqMap } from '@/lib/supplier-sequential'
-import { assertPriceWindowBrowserE2eAllowed } from '@/lib/price-window-humanlike'
+import { runPythonInPriceWindow } from '@/lib/price-window-humanlike'
 
 /**
  * 월별 subprocess `execFile` timeout(ms).
@@ -647,19 +647,20 @@ async function hanatourPythonCliSingleInvocation(params: {
   })
 
   try {
-    // 02시 가격 창 안에서는 브라우저(E2E) 폴백을 쓰지 않는다(가드 밖 다중 화면 요청 방지)
-    assertPriceWindowBrowserE2eAllowed()
+    // 02시 가격 창 안: 브라우저·파이썬 수집을 막지 않고 runPythonInPriceWindow 로 띄운다(간격·403/429 즉시 멈춤·재시도 0, 사장님 2026-12-12 11:19)
     console.log(
       `[hanatour] phase=python-cli-start argv=${JSON.stringify(argv)} cwd=${cwd} timeoutMs=${timeoutMs}${targetMonthYm ? ` targetMonth=${targetMonthYm}` : ''}`
     )
     // 공급사 요청 파이썬은 02:00 정기 창 안에서만 띄운다(lib/supplier-request-gate.ts, 사장님 2026-12-12)
     assertSupplierSpawnAllowed('python:hanatour-departures')
-    const { stdout, stderr } = await execFileAsync(pythonExe, argv, {
-      cwd,
-      timeout: timeoutMs,
-      maxBuffer: 16 * 1024 * 1024,
-      env: envForPython,
-    })
+    const { stdout, stderr } = await runPythonInPriceWindow('hanatour', argv, envForPython, (runArgv, runEnv) =>
+      execFileAsync(pythonExe, runArgv, {
+        cwd,
+        timeout: timeoutMs,
+        maxBuffer: 16 * 1024 * 1024,
+        env: runEnv,
+      }),
+    )
     const stderrStr = typeof stderr === 'string' ? stderr : ''
     const stdoutStr = typeof stdout === 'string' ? stdout : ''
     const endedAtOk = new Date().toISOString()

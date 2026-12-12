@@ -7,12 +7,13 @@
  *    → 해당 공급사 남은 루프 중단 + 프로세스 메모리 일시정지(기본 6h, env `SUPPLIER_SWEEP_PAUSE_MS`)
  *    → `sendAdminOperationalLms` 1회 알림 (`MASTER_INTEGRITY_ALERT_DRY_RUN` 준수).
  *  - 연결 문제(가드 network_error: 시간 초과·ECONNRESET 등 재시도 1번 뒤에도 실패)는 '거절'이 아니다 — 6시간 일시정지·문자 없음.
- *    그 상품만 건너뛰고(로그에 오류 code·단계), 02시 창이 30~60분 쿨다운 뒤 같은 날 남은 상품을 이어서 수집한다(lib/price-window-0200.ts).
+ *    그 상품만 건너뛰고(로그에 오류 code·단계) 02시 창 안에서는 같은 공급사의 다음 상품으로 바로 이어 간다(사장님 2026-12-12 11:19,
+ *    priceWindowResumeAfterNetworkSkip). 페이서를 거치지 않은 멈춤만 02시 창이 30~60분 쿨다운 뒤 이어서 수집한다(lib/price-window-0200.ts).
  *  - DB 스키마 변경 없음: 일시정지 상태는 단일 인스턴스(현 Railway) 프로세스 메모리. 재시작 시 해제.
  *  - 신규 등록 상품도 동일 sweep 루프를 타므로 자동 적용.
  */
 
-import { priceWindowProductGapMs, priceWindowShouldStopSupplier } from '@/lib/price-window-humanlike'
+import { priceWindowProductGapMs, priceWindowResumeAfterNetworkSkip, priceWindowShouldStopSupplier } from '@/lib/price-window-humanlike'
 import type { RecollectHardStopError } from '@/lib/parse2/recollect/guard'
 
 export type SupplierSweepPacerOptions = {
@@ -170,6 +171,11 @@ export function createSupplierSweepPacer(
           path: e.info?.path ?? null,
         })
         consecutiveRefusals = 0
+        // 02시 창: 상품 하나의 연결 실패로 공급사 전체를 멈추지 않는다 — 이 상품만 건너뛰고 다음 상품으로(사장님 2026-12-12 11:19).
+        // 403·429·5xx·빈 응답 멈춤은 풀리지 않는다(가드 resumeSupplier 는 network_error 만). 재시도 없음: 다음 상품은 새 요청.
+        if (priceWindowResumeAfterNetworkSkip(supplierKey)) {
+          console.warn('[supplier-sweep-pacing] network-error-product-skip-continue', { supplierKey })
+        }
         return
       }
       if (!isSupplierRefusalError(err)) {

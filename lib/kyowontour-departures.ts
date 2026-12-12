@@ -22,7 +22,7 @@ import {
   type KyowontourTripDuration,
 } from '@/lib/kyowontour-trip-duration-filter'
 import { resolvePythonExecutable } from '@/lib/resolve-python-executable'
-import { assertPriceWindowBrowserE2eAllowed, priceWindowMaxRetries } from '@/lib/price-window-humanlike'
+import { priceWindowMaxRetries, runPythonInPriceWindow } from '@/lib/price-window-humanlike'
 import type { DepartureInput } from '@/lib/upsert-product-departures-kyowontour'
 import { upsertProductDepartures } from '@/lib/upsert-product-departures-kyowontour'
 
@@ -226,16 +226,17 @@ async function collectKyowontourCalendarViaPythonE2eOnce(args: {
   let stdout = ''
   let stderr = ''
   try {
-    // 02시 가격 창 안에서는 브라우저(E2E) 폴백을 쓰지 않는다(가드 밖 다중 화면 요청 방지)
-    assertPriceWindowBrowserE2eAllowed()
+    // 02시 가격 창 안: 브라우저·파이썬 수집을 막지 않고 runPythonInPriceWindow 로 띄운다(간격·403/429 즉시 멈춤·재시도 0, 사장님 2026-12-12 11:19)
     // 공급사 요청 파이썬은 02:00 정기 창 안에서만 띄운다(lib/supplier-request-gate.ts, 사장님 2026-12-12)
     assertSupplierSpawnAllowed('python:kyowontour-departures')
-    const r = await execFileAsync(py, argv, {
-      cwd,
-      timeout: args.timeoutMs,
-      maxBuffer: 12 * 1024 * 1024,
-      env: envForChild as NodeJS.ProcessEnv,
-    })
+    const r = await runPythonInPriceWindow('kyowontour', argv, envForChild as NodeJS.ProcessEnv, (runArgv, runEnv) =>
+      execFileAsync(py, runArgv, {
+        cwd,
+        timeout: args.timeoutMs,
+        maxBuffer: 12 * 1024 * 1024,
+        env: runEnv,
+      }),
+    )
     stdout = r.stdout == null ? '' : Buffer.isBuffer(r.stdout) ? r.stdout.toString('utf8') : String(r.stdout)
     stderr = r.stderr == null ? '' : Buffer.isBuffer(r.stderr) ? r.stderr.toString('utf8') : String(r.stderr)
   } catch (e: unknown) {

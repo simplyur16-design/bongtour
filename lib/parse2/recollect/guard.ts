@@ -327,6 +327,17 @@ export function createRecollectGuard(deps: RecollectGuardDeps) {
       if (stopped && stopped.reason === 'network_error' && (recollectSupplierOfUrl(stopped.url) ?? '') === supplier) stopped = null
       return true
     },
+    /**
+     * 가드 밖(02:00 창 파이썬 자식: lib/price-window-humanlike.ts runPythonInPriceWindow)에서 온 막힘 신호로 이 공급사를 멈춘다.
+     * 요청은 보내지 않는다. 이미 멈춘 공급사는 첫 기록을 그대로 둔다(network_error 는 resumeSupplier 로만 풀림).
+     */
+    stopSupplier: (supplier: string, reason: RecollectStopReason, url: string): void => {
+      const info: RecollectStopInfo = { seq: calls, path: recollectEndpointPath(url), at: now().toISOString() }
+      const rec: StopRec = { reason, url, info }
+      if (!stopped) stopped = rec
+      if (!stoppedBySupplier.has(supplier)) stoppedBySupplier.set(supplier, rec)
+      log.push({ url, status: null, at: info.at, stop: reason })
+    },
     /** 막힌 공급사별 정지 사유 */
     stops: () => Object.fromEntries(stoppedBySupplier),
     log: () => [...log],
