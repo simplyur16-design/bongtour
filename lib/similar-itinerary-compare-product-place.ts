@@ -7,7 +7,7 @@
  */
 import { megaMenuClickLabelForCityKey } from '@/lib/mega-menu-click-label'
 import { resolveComparePlaceCluster, type ComparePlaceCluster } from '@/lib/similar-itinerary-compare-cluster'
-import { cityKeyGroupCluster } from '@/lib/similar-itinerary-compare-citykey-group'
+import { cityKeyGroupCluster, isNonCityCardLabel } from '@/lib/similar-itinerary-compare-citykey-group'
 
 export function resolveProductComparePlaceCluster(p: {
   primaryDestination?: string | null
@@ -38,5 +38,12 @@ export function resolveProductListGroupPlace(p: {
   title?: string | null
   cityKey?: string | null
 }): ComparePlaceCluster | null {
-  return resolveProductComparePlaceCluster(p) ?? cityKeyGroupCluster(p.cityKey)
+  // 메가메뉴 leaf 가 나라 단위(스위스·호주/뉴질랜드 등)거나 테마면 도시가 아니다 → 저장 대표 도시(cityKey, 일정 원문 가장 많이 묵는 도시)로. 그것도 없으면 null
+  // (봉실장 12/12 18:24 규칙 1 — 카드 이름은 도시). REGRESSION-FREEZE[overseas-list-group-split-audit-1212]
+  const leaf = resolveProductComparePlaceCluster(p)
+  if (leaf && !isNonCityCardLabel(leaf.label)) return leaf
+  const ck = cityKeyGroupCluster(p.cityKey)
+  if (ck && !isNonCityCardLabel(ck.label)) return ck
+  // 도시를 못 정한 상품(일정 원문에도 묵는 도시 없음): 나라 단위 cityKey 묶음으로 두고 감사(cardCityNoEvidence)에 남긴다 — 지어내지 않음
+  return ck ?? leaf
 }
