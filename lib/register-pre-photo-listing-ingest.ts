@@ -25,6 +25,10 @@
  * REGRESSION-FREEZE[register-ingest-reject-domestic-korea]: 국내여행 confirm 스킵 — manifest
  */
 import { prisma } from '@/lib/prisma'
+import {
+  buildRegisterIngestCompareGapScores,
+  prioritizeRegisterIngestSlotsByCompareGap,
+} from '@/lib/register-ingest-compare-gap-score'
 import { normalizeSupplierOrigin } from '@/lib/normalize-supplier-origin'
 import { extractRegisterProductDedupeKeys } from '@/lib/register-product-duplicate-guard'
 import { parseYbtourEvCdFromUrl, parseYbtourGoodsCdFromUrl } from '@/lib/ybtour-api-departures'
@@ -266,6 +270,11 @@ export async function ingestUnregisteredRegisterPendingPrePhoto(
       listingKind: true,
       productType: true,
       sportsThemeTag: true,
+      // 비교 묶음 빈자리 우선(12/12) — 읽기만
+      priceFrom: true,
+      tripNights: true,
+      duration: true,
+      title: true,
     },
   })
   console.error('[register-pre-photo-listing-ingest] known-products', products.length)
@@ -281,6 +290,8 @@ export async function ingestUnregisteredRegisterPendingPrePhoto(
   }
 
   const slots = buildRegisterPrePhotoIngestGeoSlots(products)
+  // 같은 도시·박수 가격 있는 상품 2개 미만 묶음이 있는 칸을 앞으로(순서만, 칸 수·상한 그대로)
+  const compareGapScores = buildRegisterIngestCompareGapScores(products)
   const maxListingPages = registerPrePhotoIngestMaxSlotsPerSupplier()
   const dayKey = kstTodayYmd()
   const selected: RegisterPrePhotoIngestGeoSlot[] = []
@@ -294,8 +305,14 @@ export async function ingestUnregisteredRegisterPendingPrePhoto(
       supplier,
       orderRegisterPrePhotoIngestSlotsForSupplier(
         supplier,
-        rotateRegisterPrePhotoIngestSlots(pkg, `${dayKey}::${supplier}::package`, pkg.length),
-        rotateRegisterPrePhotoIngestSlots(fit, `${dayKey}::${supplier}::air_hotel_free`, fit.length),
+        prioritizeRegisterIngestSlotsByCompareGap(
+          rotateRegisterPrePhotoIngestSlots(pkg, `${dayKey}::${supplier}::package`, pkg.length),
+          compareGapScores,
+        ),
+        prioritizeRegisterIngestSlotsByCompareGap(
+          rotateRegisterPrePhotoIngestSlots(fit, `${dayKey}::${supplier}::air_hotel_free`, fit.length),
+          compareGapScores,
+        ),
       ),
     )
     selected.push(...ordered.slice(0, take))

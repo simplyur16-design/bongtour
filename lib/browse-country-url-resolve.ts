@@ -7,6 +7,7 @@ import { expandBrowseCityFilterKeys, menuCityKeysOnly } from '@/lib/cluster-city
 import { OVERSEAS_LOCATION_TREE_DATA } from '@/lib/overseas-location-tree.data'
 import type { OverseasCountryNode, OverseasLeafNode } from '@/lib/overseas-location-tree.types'
 import { collectLeafTerms } from '@/lib/unified-location-tree'
+import { runScopedMemoArray } from '@/lib/run-scoped-memo'
 
 /** 운영 `Product.country` (해외 + 국내 지역 라벨) */
 const OVERSEAS_AND_DB_COUNTRY_LABELS = new Set<string>([
@@ -1332,6 +1333,11 @@ export function resolveBrowseCityKeysFromLocationTree(cityParam: string | null |
 /** browse city URL → `ProductCityTag.cityKey` 후보 */
 // REGRESSION-FREEZE[japan-mega-menu-browse-cluster-keys]: expand cluster slugs for Japan leaves — manifest
 export function resolveBrowseCityKeysForFilter(cityParam: string | null | undefined): string[] {
+  // 메가메뉴 수 계산 회차 안에서는 같은 도시 슬러그를 한 번만 푼다(회차 밖은 매번 계산, lib/run-scoped-memo.ts)
+  return runScopedMemoArray('cityKeysForFilter|' + String(cityParam ?? ''), () => resolveBrowseCityKeysForFilterUncached(cityParam))
+}
+
+function resolveBrowseCityKeysForFilterUncached(cityParam: string | null | undefined): string[] {
   const keys = new Set<string>()
   for (const nk of resolveBrowseCityParamToCountryTagNodeKeys(cityParam)) {
     if (nk) keys.add(nk)

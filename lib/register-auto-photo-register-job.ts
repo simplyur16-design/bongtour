@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client'
 /**
  * 등록대기 → 사진 자동 채움(03·04) → 자동 검사(05) → 등록 완료 — 끊긴 사슬 재연결.
  * - 셀프힐(02)과 분리된 작업: REGRESSION-FREEZE[register-pre-photo-self-heal] "셀프힐 cron 사진 생성 금지" 유지.
@@ -202,6 +203,15 @@ async function probeManyInto(
   })
 }
 
+/**
+ * 등록대기 자동 검사 대상 고르는 순서 — autoRegisterCheckedAt 없음(한 번도 안 봄) 먼저, 그다음 오래전에 본 순, 같으면 updatedAt 오래된 순.
+ * 상한(limit 20~100)은 그대로.
+ */
+export const AUTO_PHOTO_PENDING_PICK_ORDER_BY: readonly Prisma.ProductOrderByWithRelationInput[] = [
+  { autoRegisterCheckedAt: { sort: 'asc', nulls: 'first' } },
+  { updatedAt: 'asc' },
+]
+
 export async function runAutoPhotoRegisterJob(opts?: {
   limit?: number
   env?: Env
@@ -276,7 +286,8 @@ export async function runAutoPhotoRegisterJob(opts?: {
       ],
     },
     select: { id: true, bgImageUrl: true, schedule: true, destination: true, title: true, countryKey: true, originSource: true, originCode: true },
-    orderBy: { updatedAt: 'asc' },
+    // 한 번도 자동 검사 안 받은 등록대기 먼저, 그다음 검사한 지 오래된 순(같은 상한 limit). 12/12 — updatedAt 만 보면 저장이 잦은 상품이 계속 뒤로 밀림
+    orderBy: [...AUTO_PHOTO_PENDING_PICK_ORDER_BY],
     take: limit,
   })
   // REGRESSION-FREEZE[domestic-pending-exclude-1127]: 국내여행 대기 상품은 사진 채움·자동 등록 대상이 아니다(사장님 11/27 21:31 '국내 6개는 등록대기에서 빼라') — manifest

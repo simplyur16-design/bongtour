@@ -147,16 +147,26 @@ export default function AdminPendingPage() {
   }
 
   const handleHold = async (productId: string) => {
+    // 보류는 사유 필수(12/12) — 비우면 요청하지 않는다. 서버도 같은 검사(lib/admin-hold-reason.ts)
+    const input = typeof window !== 'undefined' ? window.prompt('보류 사유를 입력하세요(필수)') : null
+    const holdReason = (input ?? '').trim()
+    if (!holdReason) {
+      if (input != null) alert('보류 사유를 입력해야 보류할 수 있습니다.')
+      return
+    }
     setHoldingId(productId)
     try {
       const res = await fetch(`/api/admin/products/${productId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ registrationStatus: 'on_hold' }),
+        body: JSON.stringify({ registrationStatus: 'on_hold', holdReason }),
       })
       if (res.ok) {
         setList((prev) => prev.filter((p) => p.id !== productId))
         setSelectedId(null)
+      } else {
+        const json = await readAdminResponseJson(res).catch(() => ({}))
+        alert((json as { error?: string }).error ?? '보류 처리에 실패했습니다.')
       }
     } finally {
       setHoldingId(null)
