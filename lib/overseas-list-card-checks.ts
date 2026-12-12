@@ -155,15 +155,21 @@ export function photoPlaceVerdict(url: string | null | undefined, city: string |
   // 원본 페이지 이름이 있으면 그 이름이 카드 도시·그 도시 명소를 말해야 맞음. 다른 도시면 아님.
   const st = sourceTitleWords(source)
   if (!st) return v
+  const t = sourceTitleVerdict(st, city)
+  return t === 'ok' ? v : no0(t)
+}
+
+/** 사진 제목 글(원본 페이지 제목·꼬리표)이 카드 도시를 말하는지 — 'ok' · 다른 곳('sourceOtherPlace') · 장소 없음('sourceNoPlace'). 외부 사진 채우기 작업도 같은 기준 */
+export function sourceTitleVerdict(st: string, city: string | null | undefined): 'ok' | 'sourceOtherPlace' | 'sourceNoPlace' {
   const names = enNamesOf(city)
   const own = new Set(names.map(norm))
   const isOwn = (k: string) => own.has(k) || [...own].some((o) => o.includes(k) || k.includes(o))
   const l = norm(st)
   const w = words(st)
   const lms = LANDMARKS.filter((m) => w.includes(' ' + m.landmark + ' '))
-  if (OTHER_EN.some((k) => !isOwn(k) && l.includes(k)) || lms.some((m) => !isOwn(norm(m.cityEn)))) return no0('sourceOtherPlace')
-  if (textMatchesEn(st, names) || lms.some((m) => isOwn(norm(m.cityEn)))) return v
-  return no0('sourceNoPlace')
+  if (OTHER_EN.some((k) => !isOwn(k) && l.includes(k)) || lms.some((m) => !isOwn(norm(m.cityEn)))) return 'sourceOtherPlace'
+  if (textMatchesEn(st, names) || lms.some((m) => isOwn(norm(m.cityEn)))) return 'ok'
+  return 'sourceNoPlace'
 }
 
 /** 원본 페이지 주소 → 사진 제목 낱말. pixabay.com/photos/<제목>-<id>/ · pexels.com/photo/<제목>-<id>/ · unsplash.com/photos/<제목>-<id> · commons.wikimedia.org/wiki/File:<파일 이름>. 그 밖·제목 없음은 '' */

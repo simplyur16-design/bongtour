@@ -4,9 +4,8 @@
  * DB 읽기만 + 우리 NCloud 사진 지문 읽기. 공급사·외부 요청 0, DB 쓰기 0.
  */
 import type { PrismaClient } from '@prisma/client'
-import { buildOverseasCountryCityNightsView, buildOverseasListEntries, type OverseasListCatalogItem, type OverseasListEntry, type OverseasListProductRow } from '@/lib/overseas-country-city-nights-list'
+import { buildOverseasCountryCityNightsView, type OverseasListCatalogItem, type OverseasListEntry } from '@/lib/overseas-country-city-nights-list'
 import { auditOverseasListCards } from '@/lib/overseas-list-card-checks'
-import { storedPhotosOfProduct } from '@/lib/overseas-list-photos'
 
 export const LIST_CARD_AUDIT_ITEMS = ['listSubtitleNotCity', 'listCityNotInBlock', 'listPhotoNotCity', 'listDuplicatePhoto', 'listNoPhoto'] as const
 export type ListCardAuditItem = (typeof LIST_CARD_AUDIT_ITEMS)[number]
@@ -14,7 +13,10 @@ export type ListCardAudit = { blocks: number; cards: number; total: Record<ListC
 
 /** 카탈로그(공개 목록 상품) + 서버 항목 → 카드 검사 요약 — 순수 함수(CI 테스트) */
 export function summarizeListCardAudit(catalog: readonly OverseasListCatalogItem[], entries: readonly OverseasListEntry[]): ListCardAudit {
-  const blocks = buildOverseasCountryCityNightsView(catalog, entries)
+  return summarizeBlocks(buildOverseasCountryCityNightsView(catalog, entries))
+}
+
+function summarizeBlocks(blocks: ReturnType<typeof buildOverseasCountryCityNightsView>): ListCardAudit {
   const a = auditOverseasListCards(blocks as never)
   const rows: ListCardAudit['rows'] = [
     ...a.subtitleNotCity.map((x) => ({ item: 'listSubtitleNotCity' as const, country: x.country, label: x.label, at: '작은 글씨 ' + x.subtitle })),
@@ -27,25 +29,22 @@ export function summarizeListCardAudit(catalog: readonly OverseasListCatalogItem
   return { blocks: blocks.length, cards: blocks.reduce((n, b) => n + b.cards.length, 0), total, rows }
 }
 
-/** 서버 실행 — 공개 해외 패키지 상품(목록과 같은 where)과 허브 카탈로그(목록과 같은 browse 조립)로 */
-export async function auditOverseasListCardsLive(prisma: PrismaClient): Promise<ListCardAudit> {
-  const { publicProductSsrIndexWhere } = await import('@/lib/public-product-ssr-index')
+/** 서버: 목록 화면과 같은 카드(항목은 목록 서버와 같은 loadOverseasListEntriesFresh — 저장 사진 ① 붙이기·내용 지문 포함) */
+export async function listCardsLive(_prisma: PrismaClient) {
+  const { loadOverseasListEntriesFresh } = await import('@/lib/overseas-list-entries-server')
   const { productsBrowseBuildPayload } = await import('@/lib/products-browse-build-payload')
   const { filterOverseasHubCatalogByUrl } = await import('@/lib/overseas-hub-client-catalog-filter')
-  const { imageDHashMany } = await import('@/lib/image-dhash-server')
-  const rows = await prisma.product.findMany({
-    where: publicProductSsrIndexWhere('overseas_package'),
-    select: { id: true, slug: true, title: true, duration: true, tripNights: true, tripDays: true, listingKind: true, productType: true, originSource: true, primaryDestination: true, destination: true, cityKey: true, countryKey: true, bgImageUrl: true, bgImageSourceUrl: true, schedule: true, itineraryDays: { select: { day: true }, orderBy: { day: 'asc' }, take: 10 } },
-    take: 3000,
-  })
-  // photos 칸은 목록 서버(lib/overseas-list-entries-server.ts)와 같은 저장 사진 후보 — 목록 코드가 그 칸을 읽는다
-  const list = rows.map((r) => ({ id: r.id, slug: r.slug, title: r.title, duration: r.duration, tripNights: r.tripNights, tripDays: r.tripDays, listingKind: r.listingKind, productType: r.productType, originSource: r.originSource, primaryDestination: r.primaryDestination, destination: r.destination, cityKey: r.cityKey, countryKey: r.countryKey, scheduleDayCount: r.itineraryDays.length || null, photos: storedPhotosOfProduct(r) })) as unknown as OverseasListProductRow[]
-  const entries = buildOverseasListEntries(list) as (OverseasListEntry & { photos?: { url: string; meta: string | null; hash?: string | null }[] })[]
-  const hashes = await imageDHashMany(entries.flatMap((e) => (e.photos ?? []).map((ph) => ph.url)), 60_000)
-  for (const e of entries) if (e.photos) e.photos = e.photos.map((ph) => ({ ...ph, hash: hashes.get(ph.url) ?? null }))
+  const entries = await loadOverseasListEntriesFresh()
   const payload = (await productsBrowseBuildPayload('scope=overseas&hubCatalog=15&limit=10000')) as { items?: unknown[] }
   const catalog = filterOverseasHubCatalogByUrl((payload.items ?? []) as never, new URLSearchParams('')) as unknown as OverseasListCatalogItem[]
-  return summarizeListCardAudit(catalog, entries)
+  return buildOverseasCountryCityNightsView(catalog, entries)
+}
+
+/** 서버 실행 — 목록 화면과 같은 카드로 검사 */
+export async function auditOverseasListCardsLive(prisma: PrismaClient): Promise<ListCardAudit> {
+  const blocks = await listCardsLive(prisma)
+  const a = summarizeBlocks(blocks)
+  return a
 }
 
 export function renderListCardAuditMd(a: ListCardAudit): string {

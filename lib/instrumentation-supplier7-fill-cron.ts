@@ -37,6 +37,8 @@ async function tickSupplier7FillCron() {
     await tickDepartureAirportIncheon5Cron(prisma)
     // 차단 상태만 남은 9개 → 등록대기(사장님 2026-12-11 22:48 ⑤) — 자기 요청 행이 있을 때만 한 번
     await tickPrePhotoBlocked9PendingCron(prisma)
+    // 목록 카드 외부 사진 채우기(봉실장 12/13 00:40) — 자기 요청 행 'list-cover-external-fill-1213:request' 이 있을 때만
+    await tickListCoverExternalFillCron(prisma)
   } catch (e) {
     console.error('[supplier7-fill-cron] error', e instanceof Error ? e.message : String(e))
   } finally {
@@ -71,5 +73,15 @@ async function tickPrePhotoBlocked9PendingCron(prisma: import('@prisma/client').
     if (d.ran) console.log('[pre-photo-blocked9-pending-1211] done', { prefix: d.prefix, status: d.result.status, written: d.result.written })
   } catch (e) {
     console.error('[pre-photo-blocked9-pending-1211] error', e instanceof Error ? e.message : String(e))
+  }
+}
+
+async function tickListCoverExternalFillCron(prisma: import('@prisma/client').PrismaClient) {
+  try {
+    const { tickListCoverExternalFill1213 } = await import('@/lib/list-cover-external-fill-1213-tick')
+    const d = await tickListCoverExternalFill1213(prisma)
+    if (d.ran) console.log('[list-cover-external-fill-1213] done', { prefix: d.prefix, filled: d.filled, empty: d.empty, dryRun: d.dryRun })
+  } catch (e) {
+    console.error('[list-cover-external-fill-1213] error', e instanceof Error ? e.message : String(e))
   }
 }

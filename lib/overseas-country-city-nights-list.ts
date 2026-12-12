@@ -67,6 +67,8 @@ export type OverseasListEntry = {
   /** 1일 투어(0박1일·당일) — 해외 목록에서 내림(사장님 2026-12-11 15:17 동의 방향, 봉실장 12/12 전달). 카드를 만들지 않는다 */
   dayTrip: boolean
   /** 카드 도시와 맞는 이 상품 저장 사진(대표·일차, 최대 4) — 대표사진 고르기에만 */
+  /** 원본 제목까지 보고 카드 도시와 안 맞아 뺀 저장 사진 주소(카탈로그 대표 주소로도 쓰지 않음) */
+  rejectedPhotoUrls?: string[]
   photos?: OverseasListPhoto[]
 }
 
@@ -102,7 +104,22 @@ export function attachPoolPhotosToEntries(entries: OverseasListEntry[], pool: re
   for (const e of entries) {
     if (!e.city || (e.photos && e.photos.length)) continue
     let c = byCity.get(e.city)
-    if (!c) { c = pool.filter((ph) => !!ph.source && photoMatchesCardCity(ph.url, e.city, ph.meta, ph.source)).slice(0, 3); byCity.set(e.city, c) }
+    if (!c) {
+      const seen = new Set<string>()
+      const hashes: string[] = []
+      c = []
+      for (const ph of pool) {
+        if (c.length >= 3) break
+        // Gemini 생성 사진·원본 주소 없는 사진 제외, 같은 주소·같은 내용 지문은 한 번만, 내용 불일치 목록·도시 검사는 photoMatchesCardCity
+        if (!ph.source || /gemini/i.test(ph.url) || seen.has(ph.url)) continue
+        if (ph.hash && hashes.some((h) => sameImageHash(h, ph.hash))) continue
+        if (!photoMatchesCardCity(ph.url, e.city, ph.meta, ph.source)) continue
+        seen.add(ph.url)
+        if (ph.hash) hashes.push(ph.hash)
+        c.push(ph)
+      }
+      byCity.set(e.city, c)
+    }
     if (c.length) { e.photos = c; n++ }
   }
   return n
@@ -140,8 +157,11 @@ export function buildOverseasListEntries(rows: readonly OverseasListProductRow[]
       similarGroupKind(row) === 'package' &&
       isSimilarCompareSupplierKey(supplierKey)
     const areaLabel = city ? null : overseasListAreaLabel(row)
-    const photos = city ? (row.photos ?? []).filter((ph) => photoMatchesCardCity(ph.url, city, ph.meta, ph.source)).slice(0, 2) : []
-    return { id: row.id, city, placeKey: place?.key ?? null, areaLabel, lengthLabel: len.label, lengthSort: len.sort, supplierKey, duration: comparable ? duration : '', comparable, dayTrip, ...(photos.length ? { photos } : {}) }
+    const ok = city ? (row.photos ?? []).filter((ph) => photoMatchesCardCity(ph.url, city, ph.meta, ph.source)) : []
+    const photos = ok.slice(0, 2)
+    // 원본 제목까지 보고 떨어진 저장 사진 주소 — 화면 쪽 카탈로그 대표 주소(출처 칸 없음)로 같은 사진이 다시 들어오지 않게(미야코지마 버섯바위 12/12 23:55)
+    const rejectedPhotoUrls = city ? [...new Set((row.photos ?? []).filter((ph) => !ok.includes(ph)).map((ph) => ph.url))] : []
+    return { id: row.id, city, placeKey: place?.key ?? null, areaLabel, lengthLabel: len.label, lengthSort: len.sort, supplierKey, duration: comparable ? duration : '', comparable, dayTrip, ...(photos.length ? { photos } : {}), ...(rejectedPhotoUrls.length ? { rejectedPhotoUrls } : {}) }
   })
 }
 
@@ -234,7 +254,8 @@ function coverPhotosOf(items: readonly OverseasListCatalogItem[], byEntry: Reado
   // 상품 저장 사진(원본 페이지 주소가 붙은 것)을 먼저 — 같은 주소의 카탈로그 대표 주소(출처 없음)가 먼저 들어가면 원본 제목 검사를 건너뛴다
   // (봉실장 12/12 23:4x 미야코지마 「Miyakojima_Pexels__1717863」 = pexels brown-rock-formation-above-body-of-water, 샤오류추 화병암)
   for (const i of sorted) for (const ph of byEntry.get(i.id)?.photos ?? []) push(ph)
-  for (const i of sorted) for (const u of [i.coverImageUrl, i.bgImageUrl]) if (u) push({ url: u, meta: null })
+  // 상품 저장 사진 검사(원본 제목 포함)에서 떨어진 주소는 카탈로그 대표 주소로도 쓰지 않는다
+  for (const i of sorted) for (const u of [i.coverImageUrl, i.bgImageUrl]) if (u && !byEntry.get(i.id)?.rejectedPhotoUrls?.includes(u)) push({ url: u, meta: null })
   return out
 }
 

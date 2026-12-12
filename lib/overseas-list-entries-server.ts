@@ -17,6 +17,11 @@ import { storedPhotosOfProduct, STORED_PHOTO_PREFIX } from '@/lib/overseas-list-
 
 
 
+/** 캐시 없이 한 번 계산(목록 서버·전체 검사·외부 사진 채우기 작업이 같은 항목을 쓴다) */
+export async function loadOverseasListEntriesFresh(): Promise<OverseasListEntry[]> {
+  return loadUncached()
+}
+
 async function loadUncached(): Promise<OverseasListEntry[]> {
   try {
     const rows = await prisma.product.findMany({
