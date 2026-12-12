@@ -3,6 +3,7 @@
  * `Product.continent`·한글 `Product.country` 레거시 필드는 browse where에 쓰지 않는다.
  * REGRESSION-FREEZE[europe-western-eastern-exclusive]: 서유럽·동유럽·북유럽 menuGroup 상호 배제 — manifest
  */
+import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import {
@@ -31,28 +32,54 @@ export {
 const BROWSE_NONE_COUNTRY_KEY = '__browse_none__'
 const BROWSE_NONE_CITY_KEY = '__browse_none_city__'
 
+/**
+ * 한 회차(메가메뉴 수 계산 등) 안에서 같은 카드·탭 조회를 다시 DB 에 묻지 않는다(N+1 방지, 2026-12-12).
+ * 회차 밖(일반 browse 요청)에서는 메모 없이 매번 조회 — 관리자 카드 변경이 바로 반영되는 동작 그대로.
+ */
+const geoLookupMemo = new AsyncLocalStorage<Map<string, Promise<string[]>>>()
+
+export function withBrowseGeoLookupMemo<T>(fn: () => Promise<T>): Promise<T> {
+  return geoLookupMemo.run(new Map(), fn)
+}
+
+function memoGeoLookup(key: string, load: () => Promise<string[]>): Promise<string[]> {
+  const m = geoLookupMemo.getStore()
+  if (!m) return load()
+  let p = m.get(key)
+  if (!p) {
+    p = load()
+    m.set(key, p)
+    p.catch(() => m.delete(key))
+  }
+  return p.then((r) => [...r])
+}
+
 /** 메가메뉴 SSOT 카드 → 연결된 마스터 도시 키 */
 export async function resolveBrowseCardKeyToCityKeys(cardKey: string | null | undefined): Promise<string[]> {
   const k = (cardKey ?? '').trim()
   if (!k) return []
-  const rows = await prisma.megaMenuGroupCardCity.findMany({
-    where: { cardKey: k, card: { isActive: true } },
-    select: { cityKey: true },
-    orderBy: { sortOrder: 'asc' },
+  return memoGeoLookup(`cardCity:${k}`, async () => {
+    const rows = await prisma.megaMenuGroupCardCity.findMany({
+      where: { cardKey: k, card: { isActive: true } },
+      select: { cityKey: true },
+      orderBy: { sortOrder: 'asc' },
+    })
+    return rows.map((r) => r.cityKey)
   })
-  return rows.map((r) => r.cityKey)
 }
 
 /** 메가메뉴 SSOT 카드 → 연결된 마스터 국가 키 */
 export async function resolveBrowseCardKeyToCountryKeys(cardKey: string | null | undefined): Promise<string[]> {
   const k = (cardKey ?? '').trim()
   if (!k) return []
-  const rows = await prisma.megaMenuGroupCardCountry.findMany({
-    where: { cardKey: k, card: { isActive: true } },
-    select: { countryKey: true },
-    orderBy: { sortOrder: 'asc' },
+  return memoGeoLookup(`cardCountry:${k}`, async () => {
+    const rows = await prisma.megaMenuGroupCardCountry.findMany({
+      where: { cardKey: k, card: { isActive: true } },
+      select: { countryKey: true },
+      orderBy: { sortOrder: 'asc' },
+    })
+    return rows.map((r) => r.countryKey)
   })
-  return rows.map((r) => r.countryKey)
 }
 
 /**
@@ -62,26 +89,30 @@ export async function resolveBrowseCardKeyToCountryKeys(cardKey: string | null |
 async function countryKeysFromMegaMenuCardKeys(cardKeys: string[]): Promise<string[]> {
   const keys = uniqueNonEmpty(cardKeys)
   if (keys.length === 0) return []
-  const rows = await prisma.megaMenuGroupCardCountry.findMany({
-    where: { cardKey: { in: keys }, card: { isActive: true } },
-    select: { countryKey: true },
-    distinct: ['countryKey'],
-    orderBy: { countryKey: 'asc' },
+  return memoGeoLookup(`cardsCountry:${keys.join(',')}`, async () => {
+    const rows = await prisma.megaMenuGroupCardCountry.findMany({
+      where: { cardKey: { in: keys }, card: { isActive: true } },
+      select: { countryKey: true },
+      distinct: ['countryKey'],
+      orderBy: { countryKey: 'asc' },
+    })
+    return rows.map((r) => r.countryKey)
   })
-  return rows.map((r) => r.countryKey)
 }
 
 /** SSOT 탭 id → 해당 탭에 묶인 모든 카드의 cityKey */
 export async function resolveBrowseTabIdToCityKeys(regionId: string | null | undefined): Promise<string[]> {
   const cardKeys = browseTabIdToMegaMenuCardKeys(regionId)
   if (cardKeys.length === 0) return []
-  const rows = await prisma.megaMenuGroupCardCity.findMany({
-    where: { cardKey: { in: cardKeys }, card: { isActive: true } },
-    select: { cityKey: true },
-    distinct: ['cityKey'],
-    orderBy: { cityKey: 'asc' },
+  return memoGeoLookup(`tabCity:${cardKeys.join(',')}`, async () => {
+    const rows = await prisma.megaMenuGroupCardCity.findMany({
+      where: { cardKey: { in: cardKeys }, card: { isActive: true } },
+      select: { cityKey: true },
+      distinct: ['cityKey'],
+      orderBy: { cityKey: 'asc' },
+    })
+    return rows.map((r) => r.cityKey)
   })
-  return rows.map((r) => r.cityKey)
 }
 
 export async function resolveBrowseRegionToCountryKeys(region: string | null | undefined): Promise<string[]> {
@@ -104,15 +135,17 @@ export async function resolveBrowseRegionToCountryKeys(region: string | null | u
   const masterContinentKeys = masterContinentKeysFromBrowseRegion(k)
   if (masterContinentKeys.length === 0) return []
 
-  const rows = await prisma.megaMenuGroupCardCountry.findMany({
-    where: {
-      card: { isActive: true, continentKey: { in: masterContinentKeys } },
-    },
-    select: { countryKey: true },
-    distinct: ['countryKey'],
-    orderBy: { countryKey: 'asc' },
+  return memoGeoLookup(`continentCountry:${masterContinentKeys.join(',')}`, async () => {
+    const rows = await prisma.megaMenuGroupCardCountry.findMany({
+      where: {
+        card: { isActive: true, continentKey: { in: masterContinentKeys } },
+      },
+      select: { countryKey: true },
+      distinct: ['countryKey'],
+      orderBy: { countryKey: 'asc' },
+    })
+    return rows.map((r) => r.countryKey)
   })
-  return rows.map((r) => r.countryKey)
 }
 
 /** 매칭 불가(빈 IN) — registered 풀에서 제외 */
@@ -221,6 +254,10 @@ export async function buildOverseasBrowseGeoResolution(input: {
   const mg = (input.menuGroup ?? '').trim().toLowerCase()
   const whereClauses: Prisma.ProductWhereInput[] = []
   let regionCountryKeys: string[] = []
+  // 도시 목록(캐시 미스) 경로: 권역 국가 조회와 카드 도시 조회를 차례로 기다리지 않고 함께 시작한다(2026-12-12).
+  // 실패는 아래 await 지점에서 예전과 같이 던진다.
+  const cardCityKeysEarly: Promise<string[]> | null = r && ct ? resolveBrowseCardKeyToCityKeys(r) : null
+  cardCityKeysEarly?.catch(() => undefined)
 
   if (r) {
     regionCountryKeys = await resolveBrowseRegionToCountryKeys(r)
@@ -248,7 +285,7 @@ export async function buildOverseasBrowseGeoResolution(input: {
   if (ct) {
     let cityKeys = resolveBrowseCityKeysForFilter(ct)
     if (r) {
-      let cardCityKeys = await resolveBrowseCardKeyToCityKeys(r)
+      let cardCityKeys = await (cardCityKeysEarly ?? resolveBrowseCardKeyToCityKeys(r))
       if (cardCityKeys.length === 0) {
         cardCityKeys = await resolveBrowseTabIdToCityKeys(r)
       }

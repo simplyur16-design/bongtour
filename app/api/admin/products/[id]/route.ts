@@ -1,4 +1,5 @@
 import { loadRegisterPublishFacts } from '@/lib/register-publish-facts'
+import { adminHoldReasonFromBody, ADMIN_HOLD_REASON_REQUIRED_ERROR } from '@/lib/admin-hold-reason'
 import { registerPublishBlockReasons } from '@/lib/register-auto-register-gate'
 import { after, NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
@@ -529,6 +530,13 @@ export async function PATCH(request: Request, { params }: RouteParams) {
       const v = body.registrationStatus
       const allowed = ['pending', 'registered', 'on_hold', 'rejected', 'pre_photo_blocked'] as const
       data.registrationStatus = typeof v === 'string' && allowed.includes(v as (typeof allowed)[number]) ? v : null
+      // 보류는 사유 필수(12/12). 저장할 전용 칸이 없어 검사만 한다 — lib/admin-hold-reason.ts
+      if (data.registrationStatus === 'on_hold' && !adminHoldReasonFromBody(body)) {
+        return NextResponse.json(
+          { error: ADMIN_HOLD_REASON_REQUIRED_ERROR, missing: { holdReason: true } },
+          { status: 400 },
+        )
+      }
       if (data.registrationStatus === 'registered') {
         // REGRESSION-FREEZE[pending-approve-photos-ready]: registered 전 photosReady — manifest
         // REGRESSION-FREEZE[pre-photo-keyword-verify-before-photos]: registered 전 키워드 검증 — manifest
