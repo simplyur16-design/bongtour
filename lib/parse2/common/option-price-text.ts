@@ -11,6 +11,8 @@ export type OptionalTourPriceFromText = {
   currency: string | null
   /** 글에서 읽은 그대로의 금액 문구(예: '130유로', '1인요금 60 EUR') */
   text: string
+  /** 요금 칸에 통화 붙은 금액이 여러 개면 적힌 순서 그대로 전부(예: '5분/$20, $30, $80' → 20·30·80). 하나면 없음 */
+  amounts?: Array<{ amount: number; currency: string | null; text: string }>
 }
 
 const CUR = '(?:AUD\\s*\\$|NZD\\s*\\$|CAD\\s*\\$|HKD\\s*\\$|SGD\\s*\\$|USD|EUR|JPY|CNY|RMB|AUD|NZD|CAD|GBP|CHF|THB|VND|PHP|SGD|HKD|TWD|IDR|MYR|KRW|US\\$|\\$|€|¥|£|유로|달러|불|엔|위안|바트|페소|원)'
@@ -41,12 +43,27 @@ function amountAt(s: string): { amount: number; currency: string | null; matched
   return { amount, currency: currencyCode(sym), matched: m[0], index: m.index }
 }
 
+/** 요금 칸의 통화 붙은 금액 전부(적힌 순서, 글자 그대로) */
+function allAmountsIn(s: string): Array<{ amount: number; currency: string | null; text: string }> {
+  const out: Array<{ amount: number; currency: string | null; text: string }> = []
+  const re = new RegExp(AMOUNT_RE.source, 'giu')
+  for (const m of s.matchAll(re)) {
+    const amount = Number((m[2] ?? m[3] ?? '').replace(/,/g, ''))
+    if (!Number.isFinite(amount) || amount <= 0) continue
+    out.push({ amount, currency: currencyCode(m[1] ?? m[4] ?? ''), text: m[0].trim().replace(/,+$/, '') })
+  }
+  return out
+}
+
 /** 요금 칸(priceText) — 통화가 붙은 첫 금액 */
 export function readOptionalTourPriceFromPriceField(text: string | null | undefined): OptionalTourPriceFromText | null {
   const s = String(text ?? '').replace(/\s+/g, ' ').trim()
   if (!s || TIP_RE.test(s)) return null
   const a = amountAt(s)
-  if (a) return { amount: a.amount, currency: a.currency, text: a.matched.trim() }
+  if (a) {
+    const all = allAmountsIn(s)
+    return { amount: a.amount, currency: a.currency, text: a.matched.trim(), ...(all.length > 1 ? { amounts: all } : {}) }
+  }
   // '9만원' — 만 단위 원화(글자 그대로의 단위만 곱한다)
   const man = /(\d[\d,]*)\s*만\s*원/u.exec(s)
   if (man) return { amount: Number(man[1]!.replace(/,/g, '')) * 10000, currency: 'KRW', text: man[0] }

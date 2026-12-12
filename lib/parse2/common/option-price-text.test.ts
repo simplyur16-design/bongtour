@@ -65,3 +65,16 @@ describe('공급사 파서 — 저장 원문에 금액이 있으면 빠짐 0', (
     expect(tr.optionalTours.rows[0]!.currency).toMatchObject({ value: 'EUR' })
   })
 })
+
+describe('요금 칸 금액 여러 개 (노랑 해양스포츠 12/12)', () => {
+  it('적힌 금액을 순서대로 전부 읽고 첫 금액·문구는 그대로', () => {
+    const r = readOptionalTourPriceFromPriceField('5분/$20, $30, $80')
+    expect(r?.amount).toBe(20)
+    expect(r?.amounts?.map((a) => a.amount)).toEqual([20, 30, 80])
+    expect(r?.amounts?.map((a) => a.text)).toEqual(['$20', '$30', '$80'])
+    expect(r?.amounts?.every((a) => a.currency === null)).toBe(true)
+  })
+  it('금액 하나면 amounts 없음', () => {
+    expect(readOptionalTourPriceFromPriceField('130유로')?.amounts).toBeUndefined()
+  })
+})

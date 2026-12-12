@@ -390,7 +390,7 @@ export function verygoodNotices(text: string, ss: Record<string, unknown>): Pars
   return {
     mustKnow: must > 0 ? val(must, at('[필독] 안내')) : why<number>('NOT_IN_RAW', '원문에 [필독] 안내 없음', PAGE),
     highlight: hl
-      ? val(clipText(hl[1]!.replace(/&radic;|√/g, ''), 220), at('추천 포인트'))
+      ? val(hl[1]!.replace(/&radic;|√/g, '').trim(), at('추천 포인트'))
       : pointBlock
         ? val(pointBlock, at('POINT 1~N'))
         : N('원문에 추천 포인트·POINT 칸 없음'),
