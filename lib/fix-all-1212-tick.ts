@@ -9,7 +9,7 @@ import type { PrismaClient } from '@prisma/client'
 import { reclaimStaleRun } from '@/lib/scraper-state-stale-reclaim'
 import { blankCells, optionalStructuredBlank, SUPPLIER7, type FillProduct } from '@/lib/register-supplier7-fill'
 import { liveSupplier7Deps } from '@/lib/register-supplier7-fill-tick'
-import { FIX_ALL_1212, renderFixAllTableMd, runFixAll1212, type FixAllDeps, type FixAllProduct, type FixAllTable } from '@/lib/fix-all-1212'
+import { FIX_ALL_1212, renderFixAllTableMd, runFixAll1212, sameTagSet, type FixAllDeps, type FixAllProduct, type FixAllTable } from '@/lib/fix-all-1212'
 
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 
@@ -26,8 +26,18 @@ export function liveFixAllDeps(prisma: PrismaClient, put: (key: string, v: unkno
     async loadProduct(id) {
       const p = (await s7.loadProduct(id)) as FillProduct | null
       if (!p) return null
-      const x = await prisma.product.findUnique({ where: { id }, select: { hasOptionalTours: true, countryKey: true, cityKey: true } })
-      return { ...p, hasOptionalTours: x?.hasOptionalTours ?? null, countryKey: x?.countryKey ?? null, cityKey: x?.cityKey ?? null } as FixAllProduct
+      const x = await prisma.product.findUnique({
+        where: { id },
+        select: {
+          hasOptionalTours: true,
+          sportsThemeTag: true,
+          countryKey: true,
+          cityKey: true,
+          countryTags: { select: { countryKey: true, nodeKey: true, groupKey: true, isPrimary: true, sortOrder: true }, orderBy: { sortOrder: 'asc' } },
+          cityTags: { select: { cityKey: true, isPrimary: true, sortOrder: true }, orderBy: { sortOrder: 'asc' } },
+        },
+      })
+      return { ...p, hasOptionalTours: x?.hasOptionalTours ?? null, countryKey: x?.countryKey ?? null, cityKey: x?.cityKey ?? null, countryTags: x?.countryTags ?? [], cityTags: x?.cityTags ?? [], sportsThemeTag: x?.sportsThemeTag ?? [] } as FixAllProduct
     },
     listRaw: s7.listRaw,
     async listCities() {
@@ -44,7 +54,7 @@ export function liveFixAllDeps(prisma: PrismaClient, put: (key: string, v: unkno
         .$transaction(async (tx) => {
           const cur = await tx.product.findUnique({
             where: { id: p.id },
-            select: { tripNights: true, optionalToursStructured: true, highlightPointsRaw: true, highlightPoints: true, departureAirportLabel: true, localDepartureTag: true, country: true, countryKey: true, destination: true, primaryDestination: true, cityKey: true, registrationStatus: true, departures: { select: { outboundDepartureAirport: true } } },
+            select: { sportsThemeTag: true, tripNights: true, optionalToursStructured: true, highlightPointsRaw: true, highlightPoints: true, departureAirportLabel: true, localDepartureTag: true, country: true, countryKey: true, destination: true, primaryDestination: true, cityKey: true, registrationStatus: true, departures: { select: { outboundDepartureAirport: true } } },
           })
           if (!cur) return 0
           // 읽은 뒤 바뀐 칸이 있으면 쓰지 않는다(빈 칸만·덮어쓰기 0)
@@ -58,6 +68,22 @@ export function liveFixAllDeps(prisma: PrismaClient, put: (key: string, v: unkno
           if ('country' in d && (cur.country ?? null) !== (p.country ?? null)) return 0
           if (('destination' in d || 'primaryDestination' in d || 'cityKey' in d) && (cur.destination !== (p.destination ?? null) || cur.primaryDestination !== (p.primaryDestination ?? null) || cur.cityKey !== (p.cityKey ?? null))) return 0
           if ('registrationStatus' in d && cur.registrationStatus !== p.registrationStatus) return 0
+          if ('sportsThemeTag' in d && (cur.sportsThemeTag ?? []).length > 0) return 0
+          // 나라·도시 태그 교정(FIX_ALL_1212_TAG_FIX 1건): 읽은 뒤 태그가 바뀌었으면 쓰지 않고, 그 상품 태그만 지우고 새로 넣는다(지운 수·넣은 수가 다르면 되돌림)
+          if (plan.tags) {
+            const [ct, yt] = await Promise.all([
+              tx.productCountryTag.findMany({ where: { productId: p.id }, select: { countryKey: true, nodeKey: true, groupKey: true, isPrimary: true, sortOrder: true }, orderBy: { sortOrder: 'asc' } }),
+              tx.productCityTag.findMany({ where: { productId: p.id }, select: { cityKey: true, isPrimary: true, sortOrder: true }, orderBy: { sortOrder: 'asc' } }),
+            ])
+            if (!sameTagSet({ countryTags: ct, cityTags: yt }, plan.tags.before)) return 0
+            const dc = await tx.productCountryTag.deleteMany({ where: { productId: p.id } })
+            const dy = await tx.productCityTag.deleteMany({ where: { productId: p.id } })
+            if (dc.count !== plan.tags.before.countryTags.length || dy.count !== plan.tags.before.cityTags.length) throw new Error('fix_all_count_mismatch:tags_delete')
+            const ic = await tx.productCountryTag.createMany({ data: plan.tags.after.countryTags.map((t) => ({ productId: p.id, ...t })) })
+            const iy = await tx.productCityTag.createMany({ data: plan.tags.after.cityTags.map((t) => ({ productId: p.id, ...t })) })
+            if (ic.count !== plan.tags.after.countryTags.length || iy.count !== plan.tags.after.cityTags.length) throw new Error('fix_all_count_mismatch:tags_insert')
+          }
+          if (!Object.keys(d).length) return plan.tags ? 1 : 0
           const r = await tx.product.updateMany({
             where: { id: p.id, registrationStatus: p.registrationStatus ?? undefined },
             data: { ...d, ...('registrationStatus' in d ? { autoUnpublishedAt: new Date() } : {}) } as never,
@@ -135,7 +161,7 @@ export async function tickFixAll1212(prisma: PrismaClient): Promise<FixAllTickRe
     await put('results.json', results)
     {
       const { renderCountryItineraryMd } = await import('@/lib/itinerary-country-contradiction')
-      await put('country-itinerary.md', renderCountryItineraryMd(results.filter((r) => r.fields.includes('countryItinerary') || r.fields.includes('countryEmpty')).map((r) => ({ code: r.code, src: r.src, status: r.status, evidence: r.evidence?.countryItinerary ?? r.evidence?.countryEmpty }))))
+      await put('country-itinerary.md', renderCountryItineraryMd(results.filter((r) => r.fields.includes('countryItinerary') || r.fields.includes('countryEmpty') || r.fields.includes('countryTags')).map((r) => ({ code: r.code, src: r.src, status: r.status, evidence: [r.evidence?.countryItinerary ?? r.evidence?.countryEmpty, r.evidence?.countryTags].filter(Boolean).join(' · ') }))))
     }
     await put('report.json', { runAt, dryRun, finished: true, products: results.length, errors })
     return { ran: true, prefix, dryRun, table, products: results.length, errors }

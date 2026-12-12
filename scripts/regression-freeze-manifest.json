@@ -39515,12 +39515,31 @@
           "file": "lib/fix-all-1212-audit.ts",
           "mustInclude": [
             "'niagaraBorderCountry'",
-            "niagaraBorderCountryMismatch"
+            "niagaraBorderCountryMismatch",
+            "'canadaTagNoEvidence'",
+            "canadaOnlyEvidenceTerm"
+          ]
+        },
+        {
+          "file": "lib/fix-all-1212.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[niagara-border-1212]",
+            "FIX_ALL_1212_TAG_FIX",
+            "'countryTags'"
+          ]
+        },
+        {
+          "file": "lib/fix-all-1212-tick.ts",
+          "mustInclude": [
+            "sameTagSet",
+            "fix_all_count_mismatch:tags_delete",
+            "fix_all_count_mismatch:tags_insert"
           ]
         }
       ],
       "vitestSuites": [
-        "lib/niagara-border-1212.test.ts"
+        "lib/niagara-border-1212.test.ts",
+        "lib/fix-all-1212-theme-tag.test.ts"
       ]
     },
     {

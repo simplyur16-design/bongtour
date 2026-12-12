@@ -452,11 +452,9 @@ export function matchProductToOverseasNode(
 
   let best: MatchProductToOverseasNodeResult | null = null
   const leafHits: MatchProductToOverseasNodeResult[] = []
-  let canadaCountryTerm: string | null = null
 
   for (const group of tree) {
     for (const country of group.countries) {
-      if (country.countryKey === 'canada') canadaCountryTerm = bestTermInHaystack(haystack, matchTokensForCountryShallow(country))
       for (const leaf of country.children) {
         const term = bestTermInHaystack(haystack, matchTokensForLeaf(country, leaf))
         if (!term) continue
@@ -479,7 +477,7 @@ export function matchProductToOverseasNode(
   // 캐나다 나이아가라로 잡혀 캐나다 목록에 뉴욕 카드가 생겼다(사장님 12/12 17:00). 캐나다 고유 근거(캐나다·토론토·퀘벡·밴쿠버 …)가 없으면
   // 나이아가라는 다른 나라 도시가 함께 있을 때 그 나라를 따르고, 나이아가라뿐이면 기존대로 캐나다(약한 근거 표시).
   if (best && best.countryKey === 'canada' && best.leafKey === 'niagara') {
-    const canadaOnlyEvidence = !!canadaCountryTerm || leafHits.some((h) => h.countryKey === 'canada' && h.leafKey !== 'niagara')
+    const canadaOnlyEvidence = !!canadaOnlyEvidenceTerm(haystack, tree)
     if (!canadaOnlyEvidence) {
       const others = leafHits.filter((h) => h.countryKey !== 'canada')
       const alt = others.reduce<MatchProductToOverseasNodeResult | null>((a, h) => (!a || h.matchedTerm.length > a.matchedTerm.length ? h : a), null)
@@ -525,6 +523,28 @@ export function matchProductToOverseasNode(
   }
 
   return best
+}
+
+/**
+ * 캐나다를 직접 가리키는 글자(트리 캐나다 나라 이름 토큰 또는 나이아가라가 아닌 캐나다 도시 토큰)가 글 안에 있으면 그 글자, 없으면 null.
+ * 나이아가라는 미국·캐나다 양쪽이라 캐나다 근거로 세지 않는다 — 제목 매칭·전체 검사(캐나다 태그 근거)가 같은 규칙을 쓴다(niagara-border-1212).
+ */
+export function canadaOnlyEvidenceTerm(text: string, tree: OverseasRegionGroupNode[] = OVERSEAS_LOCATION_TREE_CLEAN): string | null {
+  const hay = String(text ?? '').toLowerCase()
+  if (!hay.trim()) return null
+  for (const group of tree) {
+    for (const country of group.countries) {
+      if (country.countryKey !== 'canada') continue
+      const ct = bestTermInHaystack(hay, matchTokensForCountryShallow(country))
+      if (ct) return ct
+      for (const leaf of country.children) {
+        if (leaf.nodeKey === 'niagara') continue
+        const lt = bestTermInHaystack(hay, matchTokensForLeaf(country, leaf))
+        if (lt) return lt
+      }
+    }
+  }
+  return null
 }
 
 /** 상품 나라 태그(ProductCountryTag)의 서로 다른 나라 수 */

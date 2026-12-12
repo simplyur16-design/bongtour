@@ -4,18 +4,18 @@
  * 원문에 없어 빈 상품은 코드와 확인한 원문 위치로 따로 적는다. 서버 실행은 요청 행 `fix-all-1212-audit:request` 이 있을 때만(tickFixAll1212Audit).
  * REGRESSION-FREEZE[fix-all-1212-audit]
  */
-import { fillEmptyCountry, itineraryCountryContradiction, niagaraBorderCountryMismatch, type CityRow } from '@/lib/itinerary-country-contradiction'
+import { fillEmptyCountry, itineraryAllText, itineraryCountryContradiction, niagaraBorderCountryMismatch, type CityRow } from '@/lib/itinerary-country-contradiction'
 import { fixAllItinCtx } from '@/lib/fix-all-1212'
 import { blankCells } from '@/lib/register-supplier7-fill'
-import { earlyMatchTitleListedMainCountry, matchProductToOverseasNode } from '@/lib/match-overseas-product'
+import { canadaOnlyEvidenceTerm, earlyMatchTitleListedMainCountry, matchProductToOverseasNode } from '@/lib/match-overseas-product'
 import { isOneDayLocalTour } from '@/lib/register-ingest-reject-day-tour'
 import { detectDomesticKoreaProduct } from '@/lib/register-ingest-reject-domestic-korea'
-import { optionalPriceMissing, type FixAllProduct } from '@/lib/fix-all-1212'
+import { optionalPriceMissing, themeTagsFromTitle, type FixAllProduct } from '@/lib/fix-all-1212'
 import { keyPointsSourceLocation } from '@/lib/parse2/common/key-points-text'
 import { planCountryNameFixes } from '@/lib/country-name-canonical-1212'
 
 export const FIX_ALL_1212_AUDIT = { requestKey: 'fix-all-1212-audit:request', runKey: 'fix-all-1212-audit:run', prefix: 'fix-all-1212-audit' }
-export const AUDIT_ITEMS = ['nights', 'departureAirport', 'optionalTourPrice', 'keyPoints', 'austriaMainCountry', 'unclassified', 'dayTour', 'domestic', 'countryContradictsItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName', 'countryTurkey', 'niagaraBorderCountry'] as const
+export const AUDIT_ITEMS = ['nights', 'departureAirport', 'optionalTourPrice', 'keyPoints', 'austriaMainCountry', 'unclassified', 'dayTour', 'domestic', 'countryContradictsItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName', 'countryTurkey', 'niagaraBorderCountry', 'canadaTagNoEvidence', 'themeTagMissing'] as const
 export type AuditItem = (typeof AUDIT_ITEMS)[number]
 
 export type AuditRow = { code: string; src: string; item: AuditItem; at: string }
@@ -51,6 +51,14 @@ export function auditOverseasProducts(products: FixAllProduct[], opts?: { cities
     }
     const nb = niagaraBorderCountryMismatch(p, fixAllItinCtx(opts?.cities))
     if (nb) add(p, 'niagaraBorderCountry', '저장 나라 캐나다인데 캐나다를 가리킨 일차 없음(나이아가라 ' + nb.borderDays + '일은 미국·캐나다 양쪽) · 다른 나라 일차 ' + JSON.stringify(nb.days))
+    // 캐나다 태그인데 일정 원문에 캐나다 근거 없음(캐나다에만 있는 말 기준 — 나이아가라 단독은 근거 아님, 사장님 12/12 17:00 「캐나다 안 뉴욕 카드」)
+    // REGRESSION-FREEZE[niagara-border-1212]
+    {
+      const itin = itineraryAllText(p.schedule)
+      if (itin.trim() && (p.countryTags ?? []).some((t) => t.countryKey === 'canada') && !canadaOnlyEvidenceTerm(itin)) add(p, 'canadaTagNoEvidence', '캐나다 나라 태그 · 일정 원문에 캐나다에만 있는 말 없음')
+    }
+    // 제목 테마어(골프 등)인데 테마 태그 빈 칸 — 테마 메뉴에서 빠짐
+    if (Array.isArray(p.sportsThemeTag) && p.sportsThemeTag.length === 0 && themeTagsFromTitle(p).length) add(p, 'themeTagMissing', '제목 테마어 ' + themeTagsFromTitle(p).join(',') + ' · sportsThemeTag 빈 칸')
     if (ic) add(p, 'countryContradictsItinerary', '일정 일차 도시(title·routeText·description) 나라 ' + JSON.stringify(ic.days) + ' vs 저장 ' + ic.wrong.join('+'))
     for (const f of planCountryNameFixes(p)) add(p, f.item, f.evidence)
     if (String(p.country ?? '').trim() === '터키') add(p, 'countryTurkey', "Product.country '터키' — 튀르키예로 통일(사장님 12/12 15:55)")

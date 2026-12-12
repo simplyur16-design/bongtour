@@ -11,6 +11,7 @@
  *  - dryRun: 읽기만(백업·쓰기 0).
  * REGRESSION-FREEZE[fix-all-1212]: 요청 행 있을 때만·백업 후 쓰기·칸 제한·삭제 1건(코드 고정) — manifest
  */
+import { inferSportsThemeTagsFromListingHaystack } from '@/lib/product-listing-kind'
 import { planCountryNameFixes } from '@/lib/country-name-canonical-1212'
 import { blankCells, optionalStructuredBlank, planDepartureAirport, planTripNights, SUPPLIER7, type FillProduct, type RawContent, type Supplier7 } from '@/lib/register-supplier7-fill'
 import { earlyMatchTitleListedMainCountry, matchProductToOverseasNode } from '@/lib/match-overseas-product'
@@ -29,11 +30,53 @@ import { keyPointsFromStoredSignals, keyPointsSourceLocation } from '@/lib/parse
 export const FIX_ALL_1212 = { requestKey: 'fix-all-1212:request', runKey: 'fix-all-1212:run', prefix: 'fix-all-1212' } as const
 /** 사장님 12/12 12:49 「삭제해」 — 이 코드 1건만 */
 export const FIX_ALL_1212_DELETE = { originSource: 'hanatour', originCode: 'AKP616261212003' } as const
-export const FIX_ALL_1212_FIELDS = ['tripNights', 'optionalTourPrice', 'highlightPoints', 'departureAirport', 'country', 'countryItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName', 'dayTourUnpublish', 'domesticDelete'] as const
+export const FIX_ALL_1212_FIELDS = ['tripNights', 'optionalTourPrice', 'highlightPoints', 'departureAirport', 'country', 'countryItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName', 'dayTourUnpublish', 'domesticDelete', 'countryTags', 'themeTag'] as const
 export type FixAllField = (typeof FIX_ALL_1212_FIELDS)[number]
 export const DAY_TOUR_UNPUBLISH_REASON = 'fix-all-1212: 1일 현지 투어 수집 제외(사장님 12/11 15:17)'
 
-export type FixAllProduct = FillProduct & { hasOptionalTours?: boolean | null; countryKey?: string | null; cityKey?: string | null }
+export type FixAllCountryTag = { countryKey: string; nodeKey: string | null; groupKey: string | null; isPrimary: boolean; sortOrder: number }
+export type FixAllCityTag = { cityKey: string; isPrimary: boolean; sortOrder: number }
+export type FixAllTagFix = { countryTags: FixAllCountryTag[]; cityTags: FixAllCityTag[] }
+export type FixAllProduct = FillProduct & {
+  hasOptionalTours?: boolean | null
+  countryKey?: string | null
+  cityKey?: string | null
+  /** 나라·도시 태그(ProductCountryTag·ProductCityTag, sortOrder 순) — 태그 교정·전체 검사용. 안 읽었으면 undefined */
+  countryTags?: FixAllCountryTag[] | null
+  cityTags?: FixAllCityTag[] | null
+  /** 테마 태그(Product.sportsThemeTag) — 안 읽었으면 undefined */
+  sportsThemeTag?: string[] | null
+}
+
+/**
+ * REGRESSION-FREEZE[niagara-border-1212]: 태그 교정은 코드로 고정한 이 1건만(사장님 12/12 17:00 「캐나다 안 뉴욕 카드도 같이 고쳐」, 봉실장 17:45 메가메뉴 캐나다 필터에도 안 나오게).
+ * NEP1015(pkg-yb-0117) 뉴욕·워싱턴·나이아가라 7일 — 일정은 뉴욕·워싱턴 D.C.·나이아가라 폭포(해리스버그 경유)·뉴욕이고 캐나다 글자 없음.
+ * 미국 동부 상품과 같은 태그 틀(나라 united-states/nyc/americas, 도시 nyc·washington·dc). 미국 트리에는 나이아가라 칸이 없고 도시 태그 niagara 는
+ * 메가메뉴 캐나다 > 나이아가라 칸에 걸리므로 넣지 않는다. Product.cityKey 도 niagara → nyc(대표 도시 태그와 같게).
+ */
+export const FIX_ALL_1212_TAG_FIX: ReadonlyArray<{ originSource: string; originCode: string; cityKey: string } & FixAllTagFix> = [
+  {
+    originSource: 'ybtour',
+    originCode: 'NEP1015',
+    cityKey: 'nyc',
+    countryTags: [{ countryKey: 'united-states', nodeKey: 'nyc', groupKey: 'americas', isPrimary: true, sortOrder: 0 }],
+    cityTags: [
+      { cityKey: 'nyc', isPrimary: true, sortOrder: 0 },
+      { cityKey: 'washington', isPrimary: false, sortOrder: 1 },
+      { cityKey: 'dc', isPrimary: false, sortOrder: 2 },
+    ],
+  },
+]
+const tagSig = (t: FixAllTagFix) => JSON.stringify({ c: t.countryTags.map((x) => [x.countryKey, x.nodeKey, x.groupKey, x.isPrimary, x.sortOrder]), y: t.cityTags.map((x) => [x.cityKey, x.isPrimary, x.sortOrder]) })
+/** 저장 태그가 교정 대상과 같은지(같으면 쓰지 않음) */
+/** 제목(원제목 포함) 테마어 → 테마 태그. 새 상품 등록(register-pre-photo-ingest-confirm)과 같은 함수 */
+export function themeTagsFromTitle(p: { title?: string | null; originalTitle?: string | null }): string[] {
+  return inferSportsThemeTagsFromListingHaystack([p.title, p.originalTitle].filter(Boolean).join(' '))
+}
+
+export function sameTagSet(a: FixAllTagFix, b: FixAllTagFix): boolean {
+  return tagSig(a) === tagSig(b)
+}
 
 const has = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0
 const isS7 = (s: string): s is Supplier7 => (SUPPLIER7 as readonly string[]).includes(s)
@@ -185,6 +228,8 @@ export type FixAllPlan = {
   notInRaw: Partial<Record<FixAllField, string>>
   blankBefore: Partial<Record<FixAllField, boolean>>
   deleteProduct?: boolean
+  /** 나라·도시 태그 교정(FIX_ALL_1212_TAG_FIX 의 1건만) — 같은 트랜잭션에서 그 상품 태그만 지우고 새로 넣는다 */
+  tags?: { before: FixAllTagFix; after: FixAllTagFix }
   /** 칸별 근거(원문 칸·위치) — 박 수 근거 기록(사장님 12/12 13:15) */
   evidence?: Partial<Record<FixAllField, string>>
 }
@@ -303,6 +348,32 @@ export function planFixAll(p: FixAllProduct, raw: RawContent | null, itinCtx?: I
       ;(plan.evidence ??= {})[f.item] = f.evidence
     }
   }
+  // 나라·도시 태그: 코드로 고정한 1건만(FIX_ALL_1212_TAG_FIX). 태그를 읽은 경우에만 본다.
+  {
+    const t = FIX_ALL_1212_TAG_FIX.find((x) => x.originSource === p.originSource && x.originCode === p.originCode)
+    if (t && p.countryTags && p.cityTags) {
+      const before: FixAllTagFix = { countryTags: p.countryTags, cityTags: p.cityTags }
+      const after: FixAllTagFix = { countryTags: [...t.countryTags], cityTags: [...t.cityTags] }
+      const tagsDiffer = !sameTagSet(before, after)
+      plan.blankBefore.countryTags = tagsDiffer || (p.cityKey ?? null) !== t.cityKey
+      if (plan.blankBefore.countryTags) {
+        if (tagsDiffer) plan.tags = { before, after }
+        if ((p.cityKey ?? null) !== t.cityKey) plan.data.cityKey = t.cityKey
+        else delete plan.data.cityKey
+        plan.fields.push('countryTags')
+        ;(plan.evidence ??= {}).countryTags = 'before ' + JSON.stringify({ cityKey: p.cityKey ?? null, ...before }) + ' → after ' + JSON.stringify({ cityKey: t.cityKey, ...after })
+      }
+    }
+  }
+  // 테마 태그 빈 칸 → 제목 테마어(공통 등록 경로와 같은 inferSportsThemeTagsFromListingHaystack)로 채움. 이미 있는 테마 태그는 그대로(사장님 12/12 17:42 「골프는 테마야」)
+  if (Array.isArray(p.sportsThemeTag) && p.sportsThemeTag.length === 0) {
+    const th = themeTagsFromTitle(p)
+    if (th.length) {
+      plan.data.sportsThemeTag = th
+      plan.fields.push('themeTag')
+      ;(plan.evidence ??= {}).themeTag = '제목 테마어 → ' + th.join(',')
+    }
+  }
   // 1일 현지 투어 → 자동 비공개(상태만)
   const st = p.registrationStatus ?? ''
   if (['registered', 'pending', 'pre_photo_blocked'].includes(st) && isOneDayLocalTour({ title: p.title, duration: p.duration ?? null })) {
@@ -314,7 +385,7 @@ export function planFixAll(p: FixAllProduct, raw: RawContent | null, itinCtx?: I
   return plan
 }
 
-export type FixAllResult = { id: string; src: string; code: string; status: 'written' | 'dry_run' | 'nothing' | 'backup_failed' | 'write_skipped' | 'deleted' | 'delete_refused' | 'error'; fields: FixAllField[]; notInRaw: Partial<Record<FixAllField, string>>; error?: string; values?: Record<string, unknown>; evidence?: Partial<Record<FixAllField, string>> }
+export type FixAllResult = { id: string; src: string; code: string; status: 'written' | 'dry_run' | 'nothing' | 'backup_failed' | 'write_skipped' | 'deleted' | 'delete_refused' | 'error'; fields: FixAllField[]; notInRaw: Partial<Record<FixAllField, string>>; error?: string; values?: Record<string, unknown>; tags?: FixAllPlan['tags']; evidence?: Partial<Record<FixAllField, string>> }
 
 export type FixAllTable = {
   products: number
@@ -398,7 +469,7 @@ export async function runFixAll1212(deps: FixAllDeps, opts: { dryRun?: boolean; 
         continue
       }
       if (opts.dryRun) {
-        results.push({ ...base, status: 'dry_run', values: plan.data })
+        results.push({ ...base, status: 'dry_run', values: plan.data, ...(plan.tags ? { tags: plan.tags } : {}) })
         continue
       }
       if (plan.deleteProduct) {
@@ -416,15 +487,16 @@ export async function runFixAll1212(deps: FixAllDeps, opts: { dryRun?: boolean; 
         await deps.backup(p.id, {
           id: p.id, originSource: p.originSource, originCode: p.originCode, registrationStatus: p.registrationStatus,
           tripNights: p.tripNights ?? null, tripDays: p.tripDays ?? null, optionalToursStructured: p.optionalToursStructured ?? null,
-          highlightPointsRaw: p.highlightPointsRaw ?? null, departureAirportLabel: p.departureAirportLabel ?? null, localDepartureTag: p.localDepartureTag ?? [],
-          country: p.country ?? null, countryKey: p.countryKey ?? null, destination: p.destination ?? null, primaryDestination: p.primaryDestination ?? null, cityKey: p.cityKey ?? null, backedUpAt: deps.now().toISOString(),
+          highlightPointsRaw: p.highlightPointsRaw ?? null, sportsThemeTag: p.sportsThemeTag ?? null, departureAirportLabel: p.departureAirportLabel ?? null, localDepartureTag: p.localDepartureTag ?? [],
+          country: p.country ?? null, countryKey: p.countryKey ?? null, destination: p.destination ?? null, primaryDestination: p.primaryDestination ?? null, cityKey: p.cityKey ?? null,
+          ...(plan.tags ? { countryTags: plan.tags.before.countryTags, cityTags: plan.tags.before.cityTags } : {}), backedUpAt: deps.now().toISOString(),
         })
       } catch (e) {
         results.push({ ...base, status: 'backup_failed', error: String(e instanceof Error ? e.message : e).slice(0, 200) })
         continue
       }
       const n = await deps.write(p, plan)
-      results.push({ ...base, status: n === 1 ? 'written' : 'write_skipped', values: plan.data })
+      results.push({ ...base, status: n === 1 ? 'written' : 'write_skipped', values: plan.data, ...(plan.tags ? { tags: plan.tags } : {}) })
     } catch (e) {
       errors++
       results.push({ id: ref.id, src: ref.originSource, code: ref.originCode, status: 'error', fields: [], notInRaw: {}, error: String(e instanceof Error ? e.message : e).slice(0, 200) })

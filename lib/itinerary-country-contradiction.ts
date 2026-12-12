@@ -44,6 +44,11 @@ export type ItinCountryFinding = {
   data: Record<string, string | null>
 }
 
+/** 일정 원문 일차 글(제목·routeText·설명 앞 160자)을 한 덩어리로 — 전체 검사의 캐나다 근거 확인용 */
+export function itineraryAllText(schedule: string | null | undefined): string {
+  return scheduleDayTexts(schedule).map((t) => t.join(' ')).join('\n')
+}
+
 function scheduleDayTexts(schedule: string | null | undefined): string[][] {
   try {
     const a = JSON.parse(String(schedule ?? '[]')) as unknown

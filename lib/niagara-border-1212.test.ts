@@ -38,19 +38,27 @@ describe('niagara-border-1212', () => {
     const codes = (r: typeof before, item: string) => r.rows.filter((x) => x.item === item).map((x) => x.code)
     expect(codes(before, 'niagaraBorderCountry')).toEqual(['NEP1015'])
     expect(codes(before, 'countryContradictsItinerary')).toEqual(['NEP1015'])
+    expect(codes(before, 'canadaTagNoEvidence')).toEqual(['NEP1015'])
     const byCode = new Map<string, any>()
     const after = (rows as any[]).map((r) => {
       const p = asProduct(structuredClone(r))
       const plan = planFixAll(p, null)
       const q = { ...p, ...plan.data }
-      byCode.set(r.originCode, { q, fields: plan.fields })
-      return q
+      byCode.set(r.originCode, { q: { ...q, ...(plan.tags ? { countryTags: plan.tags.after.countryTags, cityTags: plan.tags.after.cityTags } : {}) }, fields: plan.fields, plan })
+      return byCode.get(r.originCode).q
     })
     const n = byCode.get('NEP1015')
     expect(n.fields).toContain('countryItinerary')
     expect(n.q.country).toBe('미국')
     expect(n.q.countryKey).toBe('united-states')
     expect(n.q.primaryDestination).toBe('뉴욕')
+    // 캐나다 안 뉴욕 카드(사장님 12/12 17:00): 이 상품 태그만 미국 동부로 — 캐나다 태그·나이아가라 도시 태그 0(메가메뉴 캐나다 필터에서 빠짐)
+    expect(n.fields).toContain('countryTags')
+    expect(n.plan.tags.before.countryTags.map((t: any) => t.countryKey)).toEqual(['canada'])
+    expect(n.plan.tags.after.countryTags).toEqual([{ countryKey: 'united-states', nodeKey: 'nyc', groupKey: 'americas', isPrimary: true, sortOrder: 0 }])
+    expect(n.plan.tags.after.cityTags.map((t: any) => t.cityKey)).not.toContain('niagara')
+    expect(n.q.cityKey).toBe('nyc')
+    for (const c of ['HEP141260803YPM', 'HCU133270107KE1', 'HCP187270105TW7']) expect(byCode.get(c).plan.tags, c).toBeUndefined()
     for (const c of ['HEP141260803YPM', 'HCU133270107KE1', 'HCP187270105TW7']) {
       expect(byCode.get(c).fields.filter((f: string) => f.startsWith('country')), c).toEqual([])
       expect(byCode.get(c).q.country, c).toBe('캐나다')
@@ -58,5 +66,6 @@ describe('niagara-border-1212', () => {
     const r = auditOverseasProducts(after)
     expect(r.total.niagaraBorderCountry).toBe(0)
     expect(r.total.countryContradictsItinerary).toBe(0)
+    expect(r.total.canadaTagNoEvidence).toBe(0)
   })
 })
