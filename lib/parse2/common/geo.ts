@@ -11,6 +11,7 @@
  *  - 나라: 장소 사전(place-dict)이 정한 나라만. 상품 DB 나라 칸(db:Product.countryKey)을 옮겨 적은 값·한국 출발지·나라가 아닌 묶음 이름('미국 동부' 등)은 세지 않는다.
  */
 import { mainStayCity, mainStayDaysFromStored } from './main-stay-city'
+import { decideCountryStay } from './country-stay'
 import { applyItineraryKindToTravelScope, type ItineraryDayLike } from '@/lib/register-kind-from-itinerary'
 import { travelScopeAndListingKindFromAdminRegister } from '@/lib/register-admin-travel-category'
 import {
@@ -50,6 +51,8 @@ export type Parse2Geo = {
   cities: Got<Parse2GeoCity[]>
   /** 일정 원문 기준 대표 도시(가장 많이 묵는 도시, 경유·여행 나라 밖 도시 제외) — 목록 카드·비교 묶음 도시(봉실장 12/12 18:24 규칙 1). 7곳 공통 */
   mainStayCity?: Got<{ label: string; cityKey: string; countryKey: string; nights: number }>
+  /** 나라 판정(공용 decideCountryStay — fix-all 과 같은 함수): 홍콩·마카오·중국 분리, 묶음 이름·저장 나라 0박 → 가장 많이 묵는 나라. 판정 보류·같으면 값 없음 */
+  countryStay?: Got<{ kind: 'hkMacauCountry' | 'countryMainStay'; countryKey: string; countryLabel: string; cityKey: string }>
   /** 나라로 세지 않은 값과 이유(진단용) */
   notCounted: Array<{ day: number; value: string; why: string }>
 }
@@ -390,7 +393,12 @@ export function deriveParse2Geo(inp: Parse2GeoInput): Parse2Geo {
   const mainStay: Got<{ label: string; cityKey: string; countryKey: string; nights: number }> = ms
     ? val({ label: ms.label, cityKey: ms.cityKey, countryKey: ms.countryKey, nights: ms.nights }, { raw: 'db:Product.schedule', path: 'days[].routeText·title 묵는 도시 ' + ms.perDay.map((c) => c ?? '-').join(',') })
     : why(domestic ? 'NOT_TARGET_DOMESTIC' : 'NOT_IN_RAW', '일정 원문 일차에 묵는 사전 도시 없음 — 추측하지 않음')
-  return { overseas, countries, destination, primaryDestination, listingKind, departureAirport: deriveParse2Departure(inp), cities, mainStayCity: mainStay, notCounted }
+  const cs = domestic ? null : decideCountryStay({ countryKey: list[0]?.key ?? null, title: inp.title, schedule: sd as unknown, itineraryDays: [] })
+  const countryStay: Got<{ kind: 'hkMacauCountry' | 'countryMainStay'; countryKey: string; countryLabel: string; cityKey: string }> =
+    cs && cs.decided
+      ? val({ kind: cs.kind, countryKey: cs.countryKey, countryLabel: cs.countryLabel, cityKey: cs.cityKey }, { raw: 'db:Product.schedule', path: cs.evidence })
+      : why(domestic ? 'NOT_TARGET_DOMESTIC' : 'NOT_IN_RAW', cs ? '판정 보류(모르는 날이 뒤집을 수 있음) · ' + cs.evidence : '저장 나라 그대로(일정 원문과 어긋남 없음)')
+  return { overseas, countries, destination, primaryDestination, listingKind, departureAirport: deriveParse2Departure(inp), cities, mainStayCity: mainStay, countryStay, notCounted }
 }
 
 /** 공급사 파서가 만든 상품에 지역 출력을 붙인다(다른 칸은 그대로) */

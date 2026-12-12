@@ -292,7 +292,10 @@ export function planParse2Geo(geo: Parse2Geo, master: Parse2GeoMaster): Parse2Ge
     return false
   })
   if (inMaster.length === 0) return { ...empty, unresolved }
-  const keys = inMaster.map((c) => c.key)
+  // 나라 판정(공용 decideCountryStay, fix-all 과 같은 함수) — 일정 원문에서 가장 많이 묵는 나라를 대표 나라로(홍콩·마카오·중국 분리 포함)
+  const stay = geo.countryStay && hasValue(geo.countryStay) && master.countries.has(geo.countryStay.value.countryKey) ? geo.countryStay.value : null
+  const keys0 = inMaster.map((c) => c.key)
+  const keys = stay ? [stay.countryKey, ...keys0.filter((k) => k !== stay.countryKey)] : keys0
 
   // 나라 태그 — 기존 다국가 태그 행 규칙(트리 groupKey·기본 nodeKey)을 그대로 쓴다
   const primaryKey = keys[0]!
@@ -344,6 +347,7 @@ export function planParse2Geo(geo: Parse2Geo, master: Parse2GeoMaster): Parse2Ge
     ...(primaryCityRow && pRow.countryKey === primaryKey ? { cityKey: primaryCityRow.cityKey, city: primaryCityRow.koreanLabel } : {}),
     // 마스터 도시를 못 정했거나 나라 단위 행(오스트리아·스위스 등)뿐이면 일정 원문 대표 도시(가장 많이 묵는 도시)를 cityKey 로 — 카드 이름은 도시(봉실장 12/12 18:24 규칙 1)
     ...((!primaryCity || isCountryOnlyCityKey(primaryCityRow?.cityKey)) && geo.mainStayCity && hasValue(geo.mainStayCity) ? { cityKey: geo.mainStayCity.value.cityKey, city: geo.mainStayCity.value.label } : {}),
+    ...(stay && pRow.countryKey === stay.countryKey ? { cityKey: stay.cityKey, city: master.cities.find((c) => c.cityKey === stay.cityKey)?.koreanLabel ?? stay.cityKey } : {}),
     locationMatchConfidence: 'high',
     locationMatchSource: 'parse2-geo',
     destination,
