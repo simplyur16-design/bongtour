@@ -1,0 +1,135 @@
+/**
+ * fix-all-1212 서버 실행(요청 행이 있을 때만) — lib/fix-all-1212.ts. departure-airport-fill-1211 과 같은 틀.
+ * 요청 행 `fix-all-1212:request`(scraperSupplierState.lastStartedAt) → 실행 행 `…:run` 선점. 배포만으로는 돌지 않는다.
+ * 요청 행의 lastFinishedAt 이 채워져 있으면 dry-run(쓰기 0)으로만 돈다 — 실제 쓰기는 lastFinishedAt 이 빈 요청 행일 때.
+ * 백업: NCloud 비공개 `fix-all-1212/<run시각>/backup/<productId>.json`(삭제 1건은 상품+딸린 행 전부). 결과: table.md·table.json·results.json·report.json.
+ * REGRESSION-FREEZE[fix-all-1212]: manifest
+ */
+import type { PrismaClient } from '@prisma/client'
+import { reclaimStaleRun } from '@/lib/scraper-state-stale-reclaim'
+import { blankCells, optionalStructuredBlank, SUPPLIER7, type FillProduct } from '@/lib/register-supplier7-fill'
+import { liveSupplier7Deps } from '@/lib/register-supplier7-fill-tick'
+import { FIX_ALL_1212, renderFixAllTableMd, runFixAll1212, type FixAllDeps, type FixAllProduct, type FixAllTable } from '@/lib/fix-all-1212'
+
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+
+export function liveFixAllDeps(prisma: PrismaClient, put: (key: string, v: unknown) => Promise<unknown>): FixAllDeps {
+  const s7 = liveSupplier7Deps(prisma, put)
+  return {
+    async listProducts() {
+      return prisma.product.findMany({
+        where: { originSource: { in: [...SUPPLIER7] }, travelScope: 'overseas', registrationStatus: { in: ['registered', 'pending', 'pre_photo_blocked', 'auto_unpublished', 'rejected', 'on_hold'] } },
+        select: { id: true, originSource: true, originCode: true },
+        orderBy: [{ originSource: 'asc' }, { originCode: 'asc' }],
+      })
+    },
+    async loadProduct(id) {
+      const p = (await s7.loadProduct(id)) as FillProduct | null
+      if (!p) return null
+      const x = await prisma.product.findUnique({ where: { id }, select: { hasOptionalTours: true, countryKey: true } })
+      return { ...p, hasOptionalTours: x?.hasOptionalTours ?? null, countryKey: x?.countryKey ?? null } as FixAllProduct
+    },
+    listRaw: s7.listRaw,
+    readRaw: s7.readRaw,
+    hasAdapter: s7.hasAdapter,
+    normalizeRaw: s7.normalizeRaw,
+    async backup(productId, data) {
+      await put(`backup/${productId}.json`, data)
+    },
+    async write(p, plan) {
+      return prisma
+        .$transaction(async (tx) => {
+          const cur = await tx.product.findUnique({
+            where: { id: p.id },
+            select: { tripNights: true, optionalToursStructured: true, highlightPointsRaw: true, highlightPoints: true, departureAirportLabel: true, localDepartureTag: true, country: true, countryKey: true, registrationStatus: true, departures: { select: { outboundDepartureAirport: true } } },
+          })
+          if (!cur) return 0
+          // 읽은 뒤 바뀐 칸이 있으면 쓰지 않는다(빈 칸만·덮어쓰기 0)
+          const d = plan.data
+          if ('tripNights' in d && cur.tripNights != null) return 0
+          if ('optionalToursStructured' in d && !sameJson(cur.optionalToursStructured, p.optionalToursStructured ?? null) && !optionalStructuredBlank(cur.optionalToursStructured)) return 0
+          if ('highlightPointsRaw' in d && ((cur.highlightPointsRaw ?? '').trim() || (cur.highlightPoints ?? '').trim())) return 0
+          if ('departureAirportLabel' in d && !blankCells({ ...(cur as unknown as FillProduct), schedule: null, itineraryDays: [] }).departureAirport) return 0
+          if ('countryKey' in d && (cur.country !== p.country || cur.countryKey !== (p.countryKey ?? null))) return 0
+          if ('registrationStatus' in d && cur.registrationStatus !== p.registrationStatus) return 0
+          const r = await tx.product.updateMany({
+            where: { id: p.id, registrationStatus: p.registrationStatus ?? undefined },
+            data: { ...d, ...('registrationStatus' in d ? { autoUnpublishedAt: new Date() } : {}) } as never,
+          })
+          if (r.count !== 1) throw new Error(`fix_all_count_mismatch:${r.count}`)
+          return r.count
+        })
+        .catch((e: unknown) => {
+          if (e instanceof Error && e.message.startsWith('fix_all_count_mismatch')) return 0
+          throw e
+        })
+    },
+    async loadForDelete(productId) {
+      return prisma.product.findUnique({
+        where: { id: productId },
+        include: { departures: true, prices: true, itineraries: true, itineraryDays: true, optionalTours: true, countryTags: true, cityTags: true, bongSpots: true, bookings: true, inquiries: true, monthlyCurationItems: true, assetUsageLogs: true },
+      })
+    },
+    async deleteOne(productId, originSource, originCode) {
+      return prisma
+        .$transaction(async (tx) => {
+          const p = await tx.product.findFirst({ where: { id: productId, originSource, originCode }, select: { id: true, _count: { select: { bookings: true, inquiries: true } } } })
+          // 예약·문의가 딸린 상품은 지우지 않는다
+          if (!p || p._count.bookings > 0 || p._count.inquiries > 0) return 0
+          const r = await tx.product.deleteMany({ where: { id: productId, originSource, originCode } })
+          if (r.count !== 1) throw new Error(`fix_all_delete_count_mismatch:${r.count}`)
+          return r.count
+        })
+        .catch(() => 0)
+    },
+    now: () => new Date(),
+  }
+}
+
+export type FixAllTickResult = { ran: false; why: string } | { ran: true; prefix: string; dryRun: boolean; table: FixAllTable; products: number; errors: number }
+
+export async function tickFixAll1212(prisma: PrismaClient): Promise<FixAllTickResult> {
+  const k = FIX_ALL_1212
+  const req = await prisma.scraperSupplierState.findUnique({ where: { supplierKey: k.requestKey } })
+  if (!req?.lastStartedAt) return { ran: false, why: 'not_requested' }
+  const dryRun = req.lastFinishedAt != null
+  const now = new Date()
+  const prev = await prisma.scraperSupplierState.findUnique({ where: { supplierKey: k.runKey } })
+  if (!prev) {
+    try {
+      await prisma.scraperSupplierState.create({ data: { supplierKey: k.runKey, lastStartedAt: now } })
+    } catch {
+      return { ran: false, why: 'already_claimed' }
+    }
+  } else {
+    const c = await prisma.scraperSupplierState.updateMany({
+      where: { supplierKey: k.runKey, lastFinishedAt: { not: null }, lastStartedAt: { lt: req.lastStartedAt } },
+      data: { lastStartedAt: now, lastFinishedAt: null },
+    })
+    if (c.count !== 1 && !(await reclaimStaleRun(prisma, k.runKey, prev, now))) return { ran: false, why: 'already_claimed' }
+  }
+  const { uploadStorageObjectPrivate } = await import('@/lib/object-storage')
+  const prefix = `${k.prefix}/${now.toISOString().replace(/[:.]/g, '-')}`
+  const put = (key: string, v: unknown) =>
+    uploadStorageObjectPrivate({
+      objectKey: `${prefix}/${key}`,
+      body: Buffer.from(typeof v === 'string' ? v : JSON.stringify(v), 'utf8'),
+      contentType: typeof v === 'string' ? 'text/markdown; charset=utf-8' : 'application/json; charset=utf-8',
+    })
+  const runAt = now.toISOString()
+  try {
+    const { results, table, errors } = await runFixAll1212(liveFixAllDeps(prisma, put), {
+      dryRun,
+      onProgress: async (done, total) => {
+        await put('report.json', { runAt, dryRun, finished: false, done, total })
+      },
+    })
+    await put('table.json', table)
+    await put('table.md', renderFixAllTableMd(table, { runAt, dryRun }))
+    await put('results.json', results)
+    await put('report.json', { runAt, dryRun, finished: true, products: results.length, errors })
+    return { ran: true, prefix, dryRun, table, products: results.length, errors }
+  } finally {
+    await prisma.scraperSupplierState.update({ where: { supplierKey: k.runKey }, data: { lastFinishedAt: new Date() } })
+  }
+}

@@ -490,6 +490,10 @@ export function matchProductToOverseasNode(
   }
   if (best) return best
 
+  // REGRESSION-FREEZE[stored-country-fallback-1212]: 제목·목적지 글자로 나라를 못 찾으면 상품에 저장된 나라(countryKey·country)로 트리 나라를 찾는다 — '그 외'·권역만 0건(사장님 2026-12-12 12:58)
+  const storedCountry = matchStoredCountryToTree(product, tree)
+  if (storedCountry) return storedCountry
+
   for (const group of tree) {
     const term = bestTermInHaystack(haystack, matchTokensForGroupShallow(group))
     if (!term) continue
@@ -504,4 +508,40 @@ export function matchProductToOverseasNode(
   }
 
   return best
+}
+
+const normCountryWord = (v: string | null | undefined) => String(v ?? '').trim().toLowerCase().replace(/[\s·_]+/g, '').replace(/-/g, '')
+
+/** 저장된 countryKey·country 가 트리 나라(키·이름·별칭·dbCountryValues) 또는 나라 안 지역(키·별칭)과 정확히 같을 때만 — 부분 일치·추정 없음 */
+export function matchStoredCountryToTree(
+  product: Pick<OverseasProductMatchInput, 'countryKey' | 'country'>,
+  tree: OverseasRegionGroupNode[] = OVERSEAS_LOCATION_TREE_CLEAN
+): MatchProductToOverseasNodeResult | null {
+  const want = [product.countryKey, product.country].map(normCountryWord).filter((v) => v.length >= 2)
+  if (!want.length) return null
+  for (const w of want) {
+    const hits: MatchProductToOverseasNodeResult[] = []
+    for (const group of tree) {
+      for (const country of group.countries) {
+        const names = [country.countryKey, country.countryLabel, ...(country.aliases ?? []), ...(country.dbCountryValues ?? [])].map(normCountryWord)
+        if (names.includes(w) && !['동유럽', '서유럽', '북유럽', '남유럽'].includes(w)) {
+          hits.push({ scope: 'country', groupKey: group.groupKey, groupLabel: group.groupLabel, countryKey: country.countryKey, countryLabel: country.countryLabel, matchedTerm: w })
+        }
+      }
+    }
+    // 같은 이름이 여러 나라 칸에 걸리면(예: 일본 → 지방 여러 칸) 고르지 않는다 — 짐작 금지
+    if (hits.length === 1) return hits[0]!
+    if (hits.length > 1) continue
+    for (const group of tree) {
+      for (const country of group.countries) {
+        for (const leaf of country.children) {
+          const names = [leaf.nodeKey, leaf.nodeLabel, ...(leaf.aliases ?? [])].map(normCountryWord)
+          if (names.includes(w)) {
+            return { scope: 'leaf', groupKey: group.groupKey, groupLabel: group.groupLabel, countryKey: country.countryKey, countryLabel: country.countryLabel, leafKey: leaf.nodeKey, leafLabel: leaf.nodeLabel, matchedTerm: w } as MatchProductToOverseasNodeResult
+          }
+        }
+      }
+    }
+  }
+  return null
 }

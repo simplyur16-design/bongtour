@@ -39164,6 +39164,125 @@
           ]
         }
       ]
+    },
+    {
+      "id": "fix-all-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "fix-all-1212 서버 작업(요청 행 fix-all-1212:request 이 있을 때만): 박수·선택관광 금액·핵심포인트·출발공항 빈 칸만 저장 원문으로 채움, 오스트리아 다국가 제목 나라 재계산, 하나투어 0박1일 승인 13개만 내리기(상태만), 국내 AKP616261212003 1건만 백업 뒤 상품 코드로 묶은 트랜잭션 삭제(삭제 수 1 아니면 되돌림), 쓰기 전 NCloud 백업, 칸별 전후 표",
+      "checks": [
+        {
+          "file": "lib/fix-all-1212.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[fix-all-1212]",
+            "await deps.backup(",
+            "FIX_ALL_1212_DAY_TOUR_CODES",
+            "AKP616261212003"
+          ],
+          "mustNotInclude": [
+            "fetch(",
+            "playwright",
+            "removeStorageObject"
+          ]
+        },
+        {
+          "file": "lib/fix-all-1212-tick.ts",
+          "mustInclude": [
+            "not_requested",
+            ".$transaction(",
+            "fix_all_delete_count_mismatch",
+            "originSource, originCode"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "multi-country-title-main-country-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "다국가 제목은 제목에 먼저 적힌 나라가 대표(오스트리아 47개 실제 제목 회귀)",
+      "checks": [
+        {
+          "file": "lib/match-overseas-product.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[multi-country-title-main-country-1212]",
+            "earlyMatchTitleListedMainCountry"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stored-country-fallback-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "'그 외'(국가 미분류·권역만) 0건: 글자로 못 찾으면 저장 나라(countryKey·country)로 트리 나라를 정확히 찾고 여러 칸이면 고르지 않음, 피지·루마니아·반다르세리베가완",
+      "checks": [
+        {
+          "file": "lib/match-overseas-product.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[stored-country-fallback-1212]",
+            "matchStoredCountryToTree",
+            "hits.length === 1"
+          ]
+        },
+        {
+          "file": "lib/overseas-location-tree.data.ts",
+          "mustInclude": [
+            "C('fiji'",
+            "C('romania'",
+            "반다르세리베가완"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "register-ingest-reject-day-tour-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "현지 1일 투어(0박1일·당일)는 공통 등록 입구에서 막음(새 유형 없음)",
+      "checks": [
+        {
+          "file": "lib/register-pre-photo-ingest-confirm.ts",
+          "mustInclude": [
+            "REGISTER_INGEST_DAY_TOUR_REJECT_REASON"
+          ]
+        },
+        {
+          "file": "lib/register-ingest-reject-day-tour.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[register-ingest-reject-day-tour-1212]",
+            "isOneDayLocalTour"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trip-nights-from-source-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "박수는 원문(제목·기간·숙박·항공)에서만, 일수-1 짐작 금지, 숙박·항공 다르면 CONFLICT",
+      "checks": [
+        {
+          "file": "lib/register-trip-nights-source.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[trip-nights-from-source-1212]",
+            "CONFLICT"
+          ],
+          "mustNotInclude": [
+            "days - 1 as"
+          ]
+        }
+      ]
     }
   ],
   "vitestSuites": [
