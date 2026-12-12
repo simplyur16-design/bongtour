@@ -37,6 +37,7 @@ async function loadUncached(): Promise<OverseasListEntry[]> {
         countryKey: true,
         // 대표사진 후보(저장된 대표·일차 사진과 장소 메타) — 카드 도시와 맞는 사진 고르기(12/12 20:57)
         bgImageUrl: true,
+        bgImageSourceUrl: true,
         schedule: true,
         // 비교 페이지와 같은 근거(일정 행 수 — 일수를 못 읽을 때만 쓴다)
         itineraryDays: { select: { day: true }, orderBy: { day: 'asc' }, take: 10 },

@@ -112,7 +112,7 @@ const CITY_LABELS = new Set(PLACE_DICT_CITIES.map((c) => c.label))
  * ④ 그것도 없으면 파일 이름 첫 한글 낱말(그 사진을 저장한 장소)이 카드 도시 이름일 때만.
  * 「홍콩_마카오_피크트램」은 첫 낱말이 홍콩이라 마카오 카드 사진이 아니다.
  */
-export type PhotoPlaceVerdict = { ok: boolean; why: 'subject' | 'subjectLandmark' | 'noUrl' | 'contentMismatch' | 'otherCityPrefix' | 'otherCityName' | 'otherCityLandmark' | 'transitDay' | 'noisyQuery' | 'noPlaceEvidence' }
+export type PhotoPlaceVerdict = { ok: boolean; why: 'subject' | 'subjectLandmark' | 'noUrl' | 'contentMismatch' | 'otherCityPrefix' | 'otherCityName' | 'otherCityLandmark' | 'transitDay' | 'noisyQuery' | 'noPlaceEvidence' | 'sourceOtherPlace' | 'sourceNoPlace' }
 
 /** 명소(영문) → 그 명소가 있는 도시 영문명. pexels-keyword POI 표의 「명소 + 도시」 값에서만(예: West Lake Hangzhou → west lake/hangzhou) */
 const CITY_EN_NAMES = [...new Set([...Object.values(CARD_CITY_EN).flat().map((e) => e.toLowerCase()), ...PLACE_DICT_CITIES.map((c) => c.cityKey.toLowerCase().replace(/-/g, ' '))])].filter((n) => n.length >= 4).sort((a, b) => b.length - a.length)
@@ -147,7 +147,37 @@ const KO_CITY_KEY = new Map<string, string>([...PLACE_DICT_CITIES.map((c) => [c.
  * ③ 맞음은 검색어 부분이 카드 도시 이름·카드 도시 명소를 말할 때만. ④ 메타(일차 꼬리표 imageKeyword 등)도 상품 일정에서 붙인 꼬리표라 맞음의 증거로 쓰지 않고, 다른 도시·다른 명소를 말할 때 빼는 데만 쓴다(이름에 장소가 없는 「pkg-yb-0067_D1_pexels-…」 장가계 정자 사진).
  * ⑤ 눈으로 확인한 내용 불일치 사진(overseas-list-photo-content-mismatch)은 아님.
  */
-export function photoPlaceVerdict(url: string | null | undefined, city: string | null | undefined, meta?: string | null): PhotoPlaceVerdict {
+export function photoPlaceVerdict(url: string | null | undefined, city: string | null | undefined, meta?: string | null, source?: string | null): PhotoPlaceVerdict {
+  const no0 = (why: PhotoPlaceVerdict['why']): PhotoPlaceVerdict => ({ ok: false, why })
+  const v = photoPlaceVerdictByName(url, city, meta, source)
+  if (!v.ok || !source) return v
+  // ⑥ 원본 페이지 이름(사진 자체의 제목·꼬리표) — 저장 이름은 검색어일 뿐이라(오키나와 「Kokusai_Street」 = pixabay old-town-buildings-street-twilight, 프라하 골목),
+  // 원본 페이지 이름이 있으면 그 이름이 카드 도시·그 도시 명소를 말해야 맞음. 다른 도시면 아님.
+  const st = sourceTitleWords(source)
+  if (!st) return v
+  const names = enNamesOf(city)
+  const own = new Set(names.map(norm))
+  const isOwn = (k: string) => own.has(k) || [...own].some((o) => o.includes(k) || k.includes(o))
+  const l = norm(st)
+  const w = words(st)
+  const lms = LANDMARKS.filter((m) => w.includes(' ' + m.landmark + ' '))
+  if (OTHER_EN.some((k) => !isOwn(k) && l.includes(k)) || lms.some((m) => !isOwn(norm(m.cityEn)))) return no0('sourceOtherPlace')
+  if (textMatchesEn(st, names) || lms.some((m) => isOwn(norm(m.cityEn)))) return v
+  return no0('sourceNoPlace')
+}
+
+/** 원본 페이지 주소 → 사진 제목 낱말. pixabay.com/photos/<제목>-<id>/ · pexels.com/photo/<제목>-<id>/ · unsplash.com/photos/<제목>-<id> · commons.wikimedia.org/wiki/File:<파일 이름>. 그 밖·제목 없음은 '' */
+export function sourceTitleWords(source: string | null | undefined): string {
+  const u = String(source ?? '').trim()
+  if (!u) return ''
+  let m = /(?:pixabay\.com\/(?:[a-z]{2}\/)?(?:photos|illustrations|vectors)|pexels\.com\/(?:[a-z-]{2,5}\/)?photo|unsplash\.com\/photos)\/([^/?#]+)/i.exec(u)
+  if (m) { const t = decodeURIComponent(m[1]!).replace(/-?[A-Za-z0-9]{0,3}\d{3,}$/, '').replace(/[-_]+/g, ' ').trim(); return /[a-z]{3,}/i.test(t) ? t : '' }
+  m = /wikimedia\.org\/wiki\/File:([^?#]+)/i.exec(u)
+  if (m) { let t = m[1]!; try { t = decodeURIComponent(t) } catch { /* 그대로 */ } return t.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').trim() }
+  return ''
+}
+
+function photoPlaceVerdictByName(url: string | null | undefined, city: string | null | undefined, meta?: string | null, _source?: string | null): PhotoPlaceVerdict {
   const no = (why: PhotoPlaceVerdict['why']): PhotoPlaceVerdict => ({ ok: false, why })
   if (!url) return no('noUrl')
   let file = String(url).split('?')[0]!.split('/').pop() ?? ''
@@ -202,8 +232,8 @@ export function photoPlaceVerdict(url: string | null | undefined, city: string |
   return no('noPlaceEvidence')
 }
 
-export function photoMatchesCardCity(url: string | null | undefined, city: string | null | undefined, meta?: string | null): boolean {
-  return photoPlaceVerdict(url, city, meta).ok
+export function photoMatchesCardCity(url: string | null | undefined, city: string | null | undefined, meta?: string | null, source?: string | null): boolean {
+  return photoPlaceVerdict(url, city, meta, source).ok
 }
 
 /** 사진 내용 지문(dHash 16진 16자리) 두 개가 거의 같은 사진인지(해밍 거리 ≤ 6) */
@@ -223,7 +253,7 @@ export function cardSubtitleOf(cityName: string | null, lengthLabel: string, tri
   return cityName + ' ' + tripDays + '일'
 }
 
-export type OverseasListCardCheckCard = { label: string; city: string | null; title: string | null; coverUrl: string | null; coverMeta?: string | null; coverHash?: string | null }
+export type OverseasListCardCheckCard = { label: string; city: string | null; title: string | null; coverUrl: string | null; coverMeta?: string | null; coverSource?: string | null; coverHash?: string | null }
 export type OverseasListCardCheckBlock = { country: string; cards: readonly OverseasListCardCheckCard[] }
 
 /**
@@ -243,7 +273,7 @@ export function auditOverseasListCards(blocks: readonly OverseasListCardCheckBlo
       const cc = cardCityCountryLabel(c.city)
       if (c.city && cc && cc !== b.country && c.city !== b.country) cityNotInBlock.push({ country: b.country, label: c.label, cityCountry: cc })
       if (c.city && c.coverUrl) {
-        const v = photoPlaceVerdict(c.coverUrl, c.city, c.coverMeta)
+        const v = photoPlaceVerdict(c.coverUrl, c.city, c.coverMeta, c.coverSource)
         if (!v.ok) photoNotCity.push({ country: b.country, label: c.label, coverUrl: c.coverUrl, why: v.why })
       }
       if (c.coverUrl) {

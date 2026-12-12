@@ -44,7 +44,7 @@ export type OverseasListProductRow = {
 }
 
 /** 목록 대표사진 후보 — 이미 저장된 사진만(외부 요청 0) */
-export type OverseasListPhoto = { url: string; meta: string | null; hash?: string | null }
+export type OverseasListPhoto = { url: string; meta: string | null; hash?: string | null; source?: string | null }
 
 /** 상품 하나의 목록 뼈대 — 클라이언트로 넘기는 작은 JSON */
 export type OverseasListEntry = {
@@ -124,7 +124,7 @@ export function buildOverseasListEntries(rows: readonly OverseasListProductRow[]
       similarGroupKind(row) === 'package' &&
       isSimilarCompareSupplierKey(supplierKey)
     const areaLabel = city ? null : overseasListAreaLabel(row)
-    const photos = city ? (row.photos ?? []).filter((ph) => photoMatchesCardCity(ph.url, city, ph.meta)).slice(0, 2) : []
+    const photos = city ? (row.photos ?? []).filter((ph) => photoMatchesCardCity(ph.url, city, ph.meta, ph.source)).slice(0, 2) : []
     return { id: row.id, city, placeKey: place?.key ?? null, areaLabel, lengthLabel: len.label, lengthSort: len.sort, supplierKey, duration: comparable ? duration : '', comparable, dayTrip, ...(photos.length ? { photos } : {}) }
   })
 }
@@ -158,6 +158,7 @@ export type OverseasListCard<T extends OverseasListCatalogItem = OverseasListCat
   coverUrl: string | null
   /** 고른 대표사진의 저장 장소 메타(일차 사진 imageKeyword 등) — 검사용 */
   coverMeta?: string | null
+  coverSource?: string | null
   /** 고른 대표사진의 내용 지문(dHash) — 중복 검사용 */
   coverHash?: string | null
   minPriceKrw: number | null
@@ -229,7 +230,7 @@ function pickCardCover(cands: readonly OverseasListPhoto[], city: string | null,
   if (!city) return null
   for (const ph of cands) {
     const hash = ph.hash ?? hashByUrl.get(ph.url) ?? null
-    if (usedUrls.has(ph.url) || (hash && usedHashes.some((h) => sameImageHash(h, hash))) || !photoMatchesCardCity(ph.url, city, ph.meta)) continue
+    if (usedUrls.has(ph.url) || (hash && usedHashes.some((h) => sameImageHash(h, hash))) || !photoMatchesCardCity(ph.url, city, ph.meta, ph.source)) continue
     usedUrls.add(ph.url)
     if (hash) usedHashes.push(hash)
     return { ...ph, hash }
@@ -412,7 +413,7 @@ export function buildOverseasCountryCityNightsView<T extends OverseasListCatalog
   for (const e of entries ?? []) for (const ph of e.photos ?? []) if (ph.hash) hashByUrl.set(ph.url, ph.hash)
   const usedUrls = new Set<string>()
   const usedHashes: string[] = []
-  const setCover = (c: OverseasListCard<T>, ph: OverseasListPhoto | null) => { c.coverUrl = ph?.url ?? null; c.coverMeta = ph?.meta ?? null; c.coverHash = ph?.hash ?? null }
+  const setCover = (c: OverseasListCard<T>, ph: OverseasListPhoto | null) => { c.coverUrl = ph?.url ?? null; c.coverMeta = ph?.meta ?? null; c.coverSource = ph?.source ?? null; c.coverHash = ph?.hash ?? null }
   // 1차: 카드 자기 상품 사진 중 맞는 것, 2차: 아직 비었으면 목록의 다른 저장 사진 중 안 쓴 것(남의 카드 사진을 먼저 가져가지 않게)
   for (const b of blocks) for (const c of b.cards) setCover(c, pickCardCover(coverPhotosOf(c.items, byEntry), c.city, hashByUrl, usedUrls, usedHashes))
   for (const b of blocks) for (const c of b.cards) if (!c.coverUrl) setCover(c, pickCardCover(pool, c.city, hashByUrl, usedUrls, usedHashes))

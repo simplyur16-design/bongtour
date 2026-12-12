@@ -35,7 +35,7 @@ export async function auditOverseasListCardsLive(prisma: PrismaClient): Promise<
   const { imageDHashMany } = await import('@/lib/image-dhash-server')
   const rows = await prisma.product.findMany({
     where: publicProductSsrIndexWhere('overseas_package'),
-    select: { id: true, slug: true, title: true, duration: true, tripNights: true, tripDays: true, listingKind: true, productType: true, originSource: true, primaryDestination: true, destination: true, cityKey: true, countryKey: true, bgImageUrl: true, schedule: true, itineraryDays: { select: { day: true }, orderBy: { day: 'asc' }, take: 10 } },
+    select: { id: true, slug: true, title: true, duration: true, tripNights: true, tripDays: true, listingKind: true, productType: true, originSource: true, primaryDestination: true, destination: true, cityKey: true, countryKey: true, bgImageUrl: true, bgImageSourceUrl: true, schedule: true, itineraryDays: { select: { day: true }, orderBy: { day: 'asc' }, take: 10 } },
     take: 3000,
   })
   // photos 칸은 목록 서버(lib/overseas-list-entries-server.ts)와 같은 저장 사진 후보 — 목록 코드가 그 칸을 읽는다
