@@ -50,6 +50,8 @@ describe('한진 행사 상세 → 출발 행 항공 칸', () => {
     expect(w.outboundFlightNo).toBe('KE2189')
     expect(w.inboundFlightNo).toBe('KE2190')
     expect(w.outboundDepartureAt).toBeInstanceOf(Date)
+    // 원문 벽시계 시각 그대로(서버 시간대 무관, 모두투어 저장과 같은 방식)
+    expect((w.outboundDepartureAt as Date).toISOString()).toBe('2026-12-04T07:50:00.000Z')
     expect(w.inboundArrivalAt).toBeInstanceOf(Date)
     expect('outboundArrivalAt' in w).toBe(false) // 원문에 날짜 없는 시각은 짓지 않음
     expect(hanjintourFlightWrite(null)).toEqual({})

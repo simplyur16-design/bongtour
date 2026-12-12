@@ -101,12 +101,17 @@ export function hanjintourFlightWrite(f: HanjintourEventFlight | null | undefine
   if (f.outboundFlightNo) out.outboundFlightNo = f.outboundFlightNo
   if (f.outboundDepartureAirport) out.outboundDepartureAirport = f.outboundDepartureAirport
   if (f.outboundArrivalAirport) out.outboundArrivalAirport = f.outboundArrivalAirport
-  const ob = parseDepartureDateTime(f.outboundDepartureAt)
+  // 원문 현지 시각을 서버 시간대와 상관없이 같은 값으로(다른 공급사 저장과 같은 방식: 벽시계 시각을 UTC 값으로 저장)
+  const wall = (s: string | null) => {
+    const m = s ? /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})$/.exec(s.trim()) : null
+    return m ? parseDepartureDateTime(m[1] + 'T' + m[2] + ':' + m[3] + ':00.000Z') : null
+  }
+  const ob = wall(f.outboundDepartureAt)
   if (ob) out.outboundDepartureAt = ob
   if (f.inboundFlightNo) out.inboundFlightNo = f.inboundFlightNo
   if (f.inboundDepartureAirport) out.inboundDepartureAirport = f.inboundDepartureAirport
   if (f.inboundArrivalAirport) out.inboundArrivalAirport = f.inboundArrivalAirport
-  const ia = parseDepartureDateTime(f.inboundArrivalAt)
+  const ia = wall(f.inboundArrivalAt)
   if (ia) out.inboundArrivalAt = ia
   return out
 }
