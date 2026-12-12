@@ -1,6 +1,7 @@
 'use client'
 
 import OverseasHubCatalogGallery from '@/app/components/travel/overseas/OverseasHubCatalogGallery'
+import OverseasCountryCityNightsList from '@/app/components/travel/overseas/OverseasCountryCityNightsList'
 import type { ResultItem } from '@/components/products/ProductResultsList'
 import { filterOverseasHubCatalogByUrl } from '@/lib/overseas-hub-client-catalog-filter'
 import {
@@ -23,6 +24,13 @@ import {
   buildOverseasHubBrowseQueryKey,
   overseasHubUrlNeedsServerGeoFetch,
 } from '@/lib/products-browse-hub-query'
+import {
+  buildOverseasCountryCityNightsView,
+  isOverseasCountryCityNightsListUrl,
+  type OverseasCountryBlock,
+  type OverseasListCatalogItem,
+  type OverseasListEntry,
+} from '@/lib/overseas-country-city-nights-list'
 import { SITE_CONTENT_CLASS } from '@/lib/site-content-layout'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 
@@ -34,6 +42,8 @@ type Props = {
    * REGRESSION-FREEZE[seo-list-ssr-index]: 카탈로그 로딩 중 자리에 서버 렌더 상품 목록(JS 없이도 HTML 에 상품 링크) — manifest
    */
   ssrFallback?: ReactNode
+  /** 나라 → 도시+박일 묶음 항목(서버 계산). 없거나 비면 기존 섹션 목록 */
+  listEntries?: OverseasListEntry[]
 }
 
 /**
@@ -51,6 +61,7 @@ export default function OverseasHubCatalogRoot({
   initialSearchParamsString,
   hubGalleryRotationSeed,
   ssrFallback,
+  listEntries,
 }: Props) {
   const serverSearchParamsRef = useRef(initialSearchParamsString)
   const searchParamsString = useSyncExternalStore(
@@ -61,10 +72,13 @@ export default function OverseasHubCatalogRoot({
   const [catalogItems, setCatalogItems] = useState<ResultItem[]>(EMPTY_OVERSEAS_HUB_CATALOG)
   const [catalogLoading, setCatalogLoading] = useState(true)
   const [sections, setSections] = useState<OverseasHubCatalogSection[]>([])
+  const [listBlocks, setListBlocks] = useState<OverseasCountryBlock<OverseasListCatalogItem>[] | null>(null)
   const [sectionsBusy, setSectionsBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const rotationSeedRef = useRef(hubGalleryRotationSeed)
-  const sectionsCacheRef = useRef(new Map<string, OverseasHubCatalogSection[]>())
+  const sectionsCacheRef = useRef(
+    new Map<string, { sections: OverseasHubCatalogSection[]; blocks: OverseasCountryBlock<OverseasListCatalogItem>[] | null }>(),
+  )
   const geoFetchGenRef = useRef(0)
 
   useEffect(() => {
@@ -165,11 +179,12 @@ export default function OverseasHubCatalogRoot({
 
   useEffect(() => {
     sectionsCacheRef.current.clear()
-  }, [catalogItems])
+  }, [catalogItems, listEntries])
 
   useEffect(() => {
     if (catalogItems.length === 0) {
       setSections([])
+      setListBlocks(null)
       setSectionsBusy(false)
       return
     }
@@ -177,7 +192,8 @@ export default function OverseasHubCatalogRoot({
     const cacheKey = searchParamsString
     const cached = sectionsCacheRef.current.get(cacheKey)
     if (cached) {
-      setSections(cached)
+      setSections(cached.sections)
+      setListBlocks(cached.blocks)
       setSectionsBusy(false)
       return
     }
@@ -192,8 +208,13 @@ export default function OverseasHubCatalogRoot({
       // (서버 geo 결과도 동일 URL 필터로 재적용 — 과다 노출 방지)
       const filtered = filterOverseasHubCatalogByUrl(catalogItems, sp)
       const built = buildOverseasHubCatalogSectionsForUrl(filtered, sp)
-      sectionsCacheRef.current.set(cacheKey, built)
+      const blocks =
+        listEntries && listEntries.length > 0 && filtered.length > 0 && isOverseasCountryCityNightsListUrl(sp)
+          ? buildOverseasCountryCityNightsView<OverseasListCatalogItem>(filtered, listEntries)
+          : null
+      sectionsCacheRef.current.set(cacheKey, { sections: built, blocks })
       setSections(built)
+      setListBlocks(blocks)
       setSectionsBusy(false)
     }
 
@@ -203,7 +224,7 @@ export default function OverseasHubCatalogRoot({
       cancelled = true
       clearTimeout(t)
     }
-  }, [catalogItems, searchParamsString])
+  }, [catalogItems, searchParamsString, listEntries])
 
   const emptyMessage =
     error != null
@@ -239,11 +260,15 @@ export default function OverseasHubCatalogRoot({
             <p className="mt-10 text-center text-sm text-slate-500">불러오는 중…</p>
           ) : null}
           {/* REGRESSION-FREEZE[mobile-departure-group-actual-airport]: 검색창 아래 패키지/자유여행 토글 없음 — manifest */}
-          <OverseasHubCatalogGallery
-            sections={sections}
-            rotationSeed={rotationSeedRef.current}
-            emptyMessage={emptyMessage}
-          />
+          {listBlocks ? (
+            <OverseasCountryCityNightsList blocks={listBlocks} />
+          ) : (
+            <OverseasHubCatalogGallery
+              sections={sections}
+              rotationSeed={rotationSeedRef.current}
+              emptyMessage={emptyMessage}
+            />
+          )}
         </>
       ) : null}
     </div>

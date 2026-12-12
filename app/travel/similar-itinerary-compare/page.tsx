@@ -25,6 +25,7 @@ type PageProps = {
     kind?: string
     week?: string
     from?: string
+    group?: string
   }>
 }
 
@@ -52,6 +53,8 @@ export default async function SimilarItineraryComparePage({ searchParams }: Page
   // REGRESSION-FREEZE[similar-itinerary-compare-week]: 같은 출발 주간 — week=YYYY-MM-DD, 기본 가까운 주 — manifest
   const week = String(sp.week || '').trim()
   const from = String(sp.from || '').trim()
+  // group=묶음 기준 상품(slug|id) — 해외여행 목록의 묶음 카드에서 옴. from 과 달리 그 상품을 표에서 빼지 않는다.
+  const group = String(sp.group || '').trim()
   const bundle = await loadSimilarItineraryCompare({
     place,
     duration,
@@ -63,6 +66,8 @@ export default async function SimilarItineraryComparePage({ searchParams }: Page
     excludeSlug: from || null,
     excludeId: from || null,
     groupAnchor: from || null,
+    // 해외여행 목록 묶음 카드(group=기준 상품): 기준 상품을 표에서 빼지 않고 그 묶음만 보인다(from 이 있으면 from 이 우선)
+    ...(group && !from ? { groupAnchor: group } : {}),
     // 기준 상품 없이 열어도 새 묶음 기준(사장님 2026-12-11 22:18 「새 기준으로 바꿔」)
     groupWhenNoAnchor: true,
   })
@@ -70,6 +75,7 @@ export default async function SimilarItineraryComparePage({ searchParams }: Page
   const weekHref = (ws: string) => {
     const qs = new URLSearchParams({ place, duration, kind, week: ws })
     if (from) qs.set('from', from)
+    if (group) qs.set('group', group)
     return `${SIMILAR_ITINERARY_COMPARE_PATH}?${qs.toString()}`
   }
   const hasQuery = Boolean(place && duration)
