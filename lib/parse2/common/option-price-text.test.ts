@@ -78,3 +78,14 @@ describe('요금 칸 금액 여러 개 (노랑 해양스포츠 12/12)', () => {
     expect(readOptionalTourPriceFromPriceField('130유로')?.amounts).toBeUndefined()
   })
 })
+
+describe('요금 변경 문구 — 바뀐 금액(12/12 앤텔로프 캐년)', () => {
+  it("'기존 $75 -> 변경 $85' 는 85, 문구 그대로, '$'만이라 통화는 정하지 않음", () => {
+    const raw = '앤텔로프 캐년에서 나바호 원주민(Native American) 투어 가이드와 함께 약 1시간 가량 앤텔로프 캐년의 구석 구석을 둘러봅니다. ※현지인 가이드팁 별도 : U$2 / 1인 **2026년 3월 입장부터 기존 $75 -> 변경 $85로 요금 인상되었습니다.'
+    const r = readOptionalTourPriceFromDescription(raw)
+    expect(r?.amount).toBe(85)
+    expect(r?.text).toBe('기존 $75 -> 변경 $85')
+    expect(r?.currency).toBeNull()
+  })
+})
+
