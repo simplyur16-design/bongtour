@@ -1,0 +1,60 @@
+/**
+ * fix-all-1212 전체 검사(해외 상품 전부, DB 읽기만·쓰기 0·공급사 요청 0) — 봉실장 12/12.
+ * 항목: 박 · 출발공항 · 선택관광 금액 · 핵심 포인트 · 오스트리아(다국가 제목 대표 나라) · '그 외'(국가 미분류·권역만) · 당일투어 · 국내.
+ * 원문에 없어 빈 상품은 코드와 확인한 원문 위치로 따로 적는다. 서버 실행은 요청 행 `fix-all-1212-audit:request` 이 있을 때만(tickFixAll1212Audit).
+ * REGRESSION-FREEZE[fix-all-1212-audit]
+ */
+import { blankCells } from '@/lib/register-supplier7-fill'
+import { earlyMatchTitleListedMainCountry, matchProductToOverseasNode } from '@/lib/match-overseas-product'
+import { isOneDayLocalTour } from '@/lib/register-ingest-reject-day-tour'
+import { detectDomesticKoreaProduct } from '@/lib/register-ingest-reject-domestic-korea'
+import { optionalPriceMissing, type FixAllProduct } from '@/lib/fix-all-1212'
+import { keyPointsSourceLocation } from '@/lib/parse2/common/key-points-text'
+
+export const FIX_ALL_1212_AUDIT = { requestKey: 'fix-all-1212-audit:request', runKey: 'fix-all-1212-audit:run', prefix: 'fix-all-1212-audit' }
+export const AUDIT_ITEMS = ['nights', 'departureAirport', 'optionalTourPrice', 'keyPoints', 'austriaMainCountry', 'unclassified', 'dayTour', 'domestic'] as const
+export type AuditItem = (typeof AUDIT_ITEMS)[number]
+
+export type AuditRow = { code: string; src: string; item: AuditItem; at: string }
+export type AuditReport = { products: number; missing: Record<AuditItem, Record<string, number>>; total: Record<AuditItem, number>; rows: AuditRow[] }
+
+const has = (v: unknown) => typeof v === 'string' && v.trim().length > 0
+const PUBLIC = new Set(['registered', 'pending', 'pre_photo_blocked'])
+
+export function auditOverseasProducts(products: FixAllProduct[]): AuditReport {
+  const missing = Object.fromEntries(AUDIT_ITEMS.map((k) => [k, {} as Record<string, number>])) as AuditReport['missing']
+  const rows: AuditRow[] = []
+  const add = (p: FixAllProduct, item: AuditItem, at: string) => {
+    missing[item][p.originSource] = (missing[item][p.originSource] ?? 0) + 1
+    rows.push({ code: p.originCode, src: p.originSource, item, at })
+  }
+  for (const p of products) {
+    if (!PUBLIC.has(String(p.registrationStatus ?? ''))) continue
+    const dayTour = isOneDayLocalTour({ title: p.title, duration: p.duration ?? null, tripNights: p.tripNights ?? null, tripDays: p.tripDays ?? null })
+    if (dayTour) add(p, 'dayTour', 'title·duration·tripNights/tripDays (내리기 규칙 대상)')
+    const dom = detectDomesticKoreaProduct({ title: p.title, countryKey: p.countryKey ?? null, travelScope: p.travelScope ?? null, destination: p.destination ?? null, primaryDestination: p.primaryDestination ?? null, originSource: p.originSource, originCode: p.originCode } as never)
+    if (dom.domestic) add(p, 'domestic', 'detectDomesticKoreaProduct: ' + dom.reason)
+    if (dayTour || dom.domestic) continue
+    if (p.tripNights == null) add(p, 'nights', 'title·duration·NCloud 기간·항공·일차 숙박·기내 박 표시')
+    if (blankCells(p).departureAirport) add(p, 'departureAirport', 'originalTitle·flightAdminJson·ProductDeparture 출발공항·NCloud 가는편')
+    if (optionalPriceMissing(p) || (!has(p.optionalToursStructured) && p.hasOptionalTours === true)) add(p, 'optionalTourPrice', 'optionalToursStructured[] 요금·설명 글')
+    if (!has(p.highlightPointsRaw) && !has(p.highlightPoints)) add(p, 'keyPoints', keyPointsSourceLocation(p.originSource))
+    const m = matchProductToOverseasNode(p as never)
+    if (!m || m.scope === 'group') add(p, 'unclassified', 'matchProductToOverseasNode: ' + (m ? 'group ' + m.groupKey : 'null'))
+    if (m && m.countryKey === 'austria') {
+      const e = earlyMatchTitleListedMainCountry(p as never)
+      if (e && e.countryKey !== 'austria') add(p, 'austriaMainCountry', '제목 첫 나라 ' + e.countryKey)
+    }
+  }
+  const total = Object.fromEntries(AUDIT_ITEMS.map((k) => [k, Object.values(missing[k]).reduce((a, b) => a + b, 0)])) as AuditReport['total']
+  return { products: products.length, missing, total, rows }
+}
+
+export function renderAuditMd(r: AuditReport, meta: { runAt: string }): string {
+  const sups = [...new Set(AUDIT_ITEMS.flatMap((k) => Object.keys(r.missing[k])))].sort()
+  const L = [`# fix-all-1212 전체 검사 — ${meta.runAt}`, '', `해외 상품 ${r.products}`, '', '| 항목 | 합계 | ' + sups.join(' | ') + ' |', '|---|---|' + sups.map(() => '---|').join('')]
+  for (const k of AUDIT_ITEMS) L.push(`| ${k} | ${r.total[k]} | ` + sups.map((s) => String(r.missing[k][s] ?? 0)).join(' | ') + ' |')
+  L.push('', '## 빈 상품(코드·확인한 원문 위치)', '', '| 항목 | 공급사 | 코드 | 원문 위치 |', '|---|---|---|---|')
+  for (const x of r.rows) L.push(`| ${x.item} | ${x.src} | ${x.code} | ${x.at.replace(/\|/g, '/')} |`)
+  return L.join('\n') + '\n'
+}

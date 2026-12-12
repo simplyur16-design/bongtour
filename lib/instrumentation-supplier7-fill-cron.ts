@@ -34,6 +34,7 @@ async function tickSupplier7FillCron() {
     // 출발공항 칸 채우기(사장님 2026-12-11 19:24) — 자기 요청 행 `departure-airport-fill-1211:request` 이 있을 때만(배포만으로는 안 돈다)
     await tickDepartureAirportFillCron(prisma)
     await tickFixAll1212Cron(prisma)
+    await tickFixAll1212AuditCron(prisma)
     // 출발공항 충돌 5개 → 항공편 기준 인천(사장님 2026-12-11 22:18) — 자기 요청 행이 있을 때만 한 번
     await tickDepartureAirportIncheon5Cron(prisma)
     // 차단 상태만 남은 9개 → 등록대기(사장님 2026-12-11 22:48 ⑤) — 자기 요청 행이 있을 때만 한 번
@@ -52,6 +53,16 @@ async function tickDepartureAirportFillCron(prisma: import('@prisma/client').Pri
     if (d.ran) console.log('[departure-airport-fill-1211] done', { prefix: d.prefix, products: d.products, errors: d.errors })
   } catch (e) {
     console.error('[departure-airport-fill-1211] error', e instanceof Error ? e.message : String(e))
+  }
+}
+
+async function tickFixAll1212AuditCron(prisma: import('@prisma/client').PrismaClient) {
+  try {
+    const { tickFixAll1212Audit } = await import('@/lib/fix-all-1212-tick')
+    const d = await tickFixAll1212Audit(prisma)
+    if (d.ran) console.log('[fix-all-1212-audit] done', { prefix: d.prefix, total: d.total })
+  } catch (e) {
+    console.error('[fix-all-1212-audit] error', e instanceof Error ? e.message : String(e))
   }
 }
 

@@ -49,11 +49,12 @@ describe('fix-all-1212 서버 작업', () => {
     expect(log.filter((l) => l.startsWith('write:') || l.startsWith('delete:'))).toEqual([])
     expect(r.results.some((x) => x.status === 'backup_failed')).toBe(true)
   })
-  it('당일투어 내리기는 승인 13개 코드만 — 같은 규칙의 새 상품(CXX72026120100E)은 내리지 않음', async () => {
+  it('당일투어 내리기는 규칙(0박1일·당일)으로 — 새로 들어온 CXX72026120100E 도 내림, 삭제는 AKP616 만', async () => {
     const { d, log } = deps()
     await runFixAll1212(d)
     expect(log.some((l) => l.startsWith('write:HHX790261015001:') && l.includes('registrationStatus'))).toBe(true)
-    expect(log.some((l) => l.startsWith('write:CXX72026120100E:') && l.includes('registrationStatus'))).toBe(false)
+    expect(log.some((l) => l.startsWith('write:CXX72026120100E:') && l.includes('registrationStatus'))).toBe(true)
+    expect(log.some((l) => l.startsWith('write:AKP616261212003:'))).toBe(false)
   })
   it('쓰는 칸은 정해진 칸만', async () => {
     const { d, log } = deps()

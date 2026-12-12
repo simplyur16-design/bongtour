@@ -20,16 +20,12 @@ import { parseModetourContentFromStored } from '@/lib/parse2/modetour/content'
 import { parseVerygoodContentFromText } from '@/lib/parse2/verygoodtour/content'
 import { hasValue } from '@/lib/parse2/common/spec'
 import type { Parse2OptionalTour } from '@/lib/parse2/common/content'
+import { readOptionalTourPriceFromRow } from '@/lib/parse2/common/option-price-text'
+import { keyPointsFromStoredSignals, keyPointsSourceLocation } from '@/lib/parse2/common/key-points-text'
 
 export const FIX_ALL_1212 = { requestKey: 'fix-all-1212:request', runKey: 'fix-all-1212:run', prefix: 'fix-all-1212' } as const
 /** 사장님 12/12 12:49 「삭제해」 — 이 코드 1건만 */
 export const FIX_ALL_1212_DELETE = { originSource: 'hanatour', originCode: 'AKP616261212003' } as const
-/** 내리기 승인 범위(2026-12-12 하나투어 0박1일 13개) — 이 코드 밖은 같은 규칙에 걸려도 내리지 않고 보고만(등록 입구는 isOneDayLocalTour 로 막음) */
-export const FIX_ALL_1212_DAY_TOUR_CODES: ReadonlySet<string> = new Set([
-  'HHX790261015001', 'CSX77026120100B', 'JKX71026120100W', 'JWX71026121700Y', 'JKX71026112800C', 'JOX71026120200F', 'AVX75126120100G',
-  'HWX72426120100A', 'JKX71026121500N', 'APX72126120200B', 'APX72126120300D', 'JKX71026121300W', 'JOX71026121700G',
-])
-
 export const FIX_ALL_1212_FIELDS = ['tripNights', 'optionalTourPrice', 'highlightPoints', 'departureAirport', 'country', 'dayTourUnpublish', 'domesticDelete'] as const
 export type FixAllField = (typeof FIX_ALL_1212_FIELDS)[number]
 export const DAY_TOUR_UNPUBLISH_REASON = 'fix-all-1212: 1일 현지 투어 수집 제외(사장님 12/11 15:17)'
@@ -109,8 +105,17 @@ export function planOptionalAmounts(p: FixAllProduct, raw: RawContent | null): {
     const nm = String(r.tourName ?? r.name ?? '').trim()
     const pr = parsed ? (parsed.find((x) => x.name === nm) ?? parsed[i]) : undefined
     if (!pr || !hasValue(pr.adult)) {
-      missing++
-      return r
+      // 파서 출력에 없으면 저장 행 자기 글(요금·소요 칸 → 설명 글)에서 통화 붙은 금액만(공통 함수, 환산·추정 없음)
+      const str = (k: string) => (typeof (r as Record<string, unknown>)[k] === 'string' ? ((r as Record<string, unknown>)[k] as string) : null)
+      const t = readOptionalTourPriceFromRow([str('priceText'), str('durationText'), str('minPaxText')], [str('raw'), str('description'), str('descriptionText'), str('noteText')])
+      if (!t) {
+        missing++
+        return r
+      }
+      let tc = t.currency
+      if (!tc && DOLLAR_ONLY.test(t.text) && !OTHER_CODE.test(t.text)) tc = dollarCurrencyForCountry(p.countryKey)
+      filled++
+      return { ...r, adultPrice: t.amount, ...(tc ? { currency: tc } : {}), priceText: t.text, ...(t.amounts?.length ? { priceAmounts: t.amounts } : {}) }
     }
     let cur: string | null = hasValue(pr.currency) ? pr.currency.value : null
     const pt = pr.priceText ?? (typeof r.priceText === 'string' ? r.priceText : '')
@@ -145,11 +150,12 @@ function withDollarRule(json: string, countryKey: string | null | undefined): st
   }
 }
 
+/** 저장 선택관광 행 중 금액 칸이 빈 행이 하나라도 있으면 빈 칸(채우기와 같은 기준 — 참좋은 3 vs 12 불일치 교정) */
 export function optionalPriceMissing(p: Pick<FixAllProduct, 'optionalToursStructured'>): boolean {
   if (optionalStructuredBlank(p.optionalToursStructured)) return false
   try {
     const rows = JSON.parse(p.optionalToursStructured!) as StoredRow[]
-    return rows.some((r) => amountOf(r) == null && /\d/.test(String(r.priceText ?? '') + String(r.raw ?? '') + String(r.description ?? '')) && /(USD|EUR|JPY|CNY|\$|€|유로|달러|불|엔|위안|바트)/i.test(String(r.priceText ?? '') + String(r.raw ?? '') + String(r.description ?? '')))
+    return Array.isArray(rows) && rows.some((r) => r && typeof r === 'object' && amountOf(r) == null)
   } catch {
     return false
   }
@@ -176,6 +182,8 @@ export type FixAllPlan = {
   notInRaw: Partial<Record<FixAllField, string>>
   blankBefore: Partial<Record<FixAllField, boolean>>
   deleteProduct?: boolean
+  /** 칸별 근거(원문 칸·위치) — 박 수 근거 기록(사장님 12/12 13:15) */
+  evidence?: Partial<Record<FixAllField, string>>
 }
 
 export function planFixAll(p: FixAllProduct, raw: RawContent | null): FixAllPlan {
@@ -194,7 +202,8 @@ export function planFixAll(p: FixAllProduct, raw: RawContent | null): FixAllPlan
       plan.data.tripNights = t.patch.tripNights
       plan.data.tripDays = t.patch.tripDays
       plan.fields.push('tripNights')
-    } else plan.notInRaw.tripNights = 'Product.title(# 앞)·originalTitle·duration·NCloud 원문 박·일·schedule[].hotelText·ItineraryDay.hotelText·ProductDeparture 항공 시각' + (t.reason === 'CONFLICT' ? ' (호텔·항공 박 수 다름)' : '')
+      plan.evidence = { ...(plan.evidence ?? {}), tripNights: (t.basis ?? '') + ': ' + (t.evidence ?? '') }
+    } else plan.notInRaw.tripNights = 'Product.title(# 앞)·originalTitle·duration·NCloud 원문(한진 trPrdLodgNody·노랑 scheduleDetailTm 날짜·롯데 여행기간)·ProductDeparture 항공 시각·schedule[].hotelText·ItineraryDay.hotelText·기내 박 표시' + (raw ? ' (NCloud 확인함)' : ' (NCloud 원문 없음)')
   }
   // 선택관광 금액
   plan.blankBefore.optionalTourPrice = optionalPriceMissing(p) || (optionalStructuredBlank(p.optionalToursStructured) && p.hasOptionalTours === true)
@@ -202,16 +211,24 @@ export function planFixAll(p: FixAllProduct, raw: RawContent | null): FixAllPlan
   if (o.json) {
     plan.data.optionalToursStructured = o.json
     plan.fields.push('optionalTourPrice')
-  } else if (plan.blankBefore.optionalTourPrice) plan.notInRaw.optionalTourPrice = 'Product.optionalToursStructured[].priceText·raw·description' + (raw ? '·NCloud 원문' : '')
+  } else if (plan.blankBefore.optionalTourPrice) plan.notInRaw.optionalTourPrice = 'Product.optionalToursStructured[].priceText·durationText·raw·description(통화 붙은 금액 없음)·rawMeta.structuredSignals 파서 출력' + (raw ? '·NCloud 원문' : '')
   // 핵심 포인트
   const kpBlank = !has(p.highlightPointsRaw) && !has(p.highlightPoints)
   plan.blankBefore.highlightPoints = kpBlank
   if (kpBlank) {
-    const v = raw?.product.highlightPointsRaw ?? verygoodHighlight(p)
+    const ss = (() => {
+      try {
+        const m = p.rawMeta ? (JSON.parse(p.rawMeta) as Record<string, unknown>) : {}
+        return (m.structuredSignals ?? null) as Record<string, unknown> | null
+      } catch {
+        return null
+      }
+    })()
+    const v = raw?.product.highlightPointsRaw ?? verygoodHighlight(p) ?? keyPointsFromStoredSignals(p.originSource, ss)?.text ?? null
     if (v) {
       plan.data.highlightPointsRaw = v
       plan.fields.push('highlightPoints')
-    } else plan.notInRaw.highlightPoints = raw ? 'NCloud 원문 핵심 포인트 칸' : p.originSource === 'verygoodtour' ? 'rawMeta.structuredSignals.flightStructured.rawFlightLines(추천 포인트·POINT)' : 'NCloud 원문 없음'
+    } else plan.notInRaw.highlightPoints = keyPointsSourceLocation(p.originSource) + (raw ? ' (NCloud 원문 확인함)' : ' (NCloud 원문 없음·서버에서 다시 확인)')
   }
   // 출발공항(원문만, 인천 짐작 0)
   const b = blankCells(p)
@@ -236,7 +253,7 @@ export function planFixAll(p: FixAllProduct, raw: RawContent | null): FixAllPlan
   }
   // 1일 현지 투어 → 자동 비공개(상태만)
   const st = p.registrationStatus ?? ''
-  if (['registered', 'pending', 'pre_photo_blocked'].includes(st) && FIX_ALL_1212_DAY_TOUR_CODES.has(p.originCode) && isOneDayLocalTour({ title: p.title, duration: p.duration ?? null })) {
+  if (['registered', 'pending', 'pre_photo_blocked'].includes(st) && isOneDayLocalTour({ title: p.title, duration: p.duration ?? null })) {
     plan.blankBefore.dayTourUnpublish = true
     plan.data.registrationStatus = 'auto_unpublished'
     plan.data.autoUnpublishedReason = DAY_TOUR_UNPUBLISH_REASON
@@ -245,7 +262,7 @@ export function planFixAll(p: FixAllProduct, raw: RawContent | null): FixAllPlan
   return plan
 }
 
-export type FixAllResult = { id: string; src: string; code: string; status: 'written' | 'dry_run' | 'nothing' | 'backup_failed' | 'write_skipped' | 'deleted' | 'delete_refused' | 'error'; fields: FixAllField[]; notInRaw: Partial<Record<FixAllField, string>>; error?: string; values?: Record<string, unknown> }
+export type FixAllResult = { id: string; src: string; code: string; status: 'written' | 'dry_run' | 'nothing' | 'backup_failed' | 'write_skipped' | 'deleted' | 'delete_refused' | 'error'; fields: FixAllField[]; notInRaw: Partial<Record<FixAllField, string>>; error?: string; values?: Record<string, unknown>; evidence?: Partial<Record<FixAllField, string>> }
 
 export type FixAllTable = {
   products: number
@@ -320,7 +337,7 @@ export async function runFixAll1212(deps: FixAllDeps, opts: { dryRun?: boolean; 
       }
       const plan = planFixAll(p, raw)
       blank.set(p.id, plan.blankBefore)
-      const base = { id: p.id, src: p.originSource, code: p.originCode, fields: plan.fields, notInRaw: plan.notInRaw }
+      const base = { id: p.id, src: p.originSource, code: p.originCode, fields: plan.fields, notInRaw: plan.notInRaw, ...(plan.evidence ? { evidence: plan.evidence } : {}) }
       if (!plan.fields.length) {
         results.push({ ...base, status: 'nothing' })
         continue

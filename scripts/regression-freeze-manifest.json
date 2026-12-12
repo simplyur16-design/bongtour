@@ -39178,7 +39178,7 @@
           "mustInclude": [
             "REGRESSION-FREEZE[fix-all-1212]",
             "await deps.backup(",
-            "FIX_ALL_1212_DAY_TOUR_CODES",
+            "isOneDayLocalTour(",
             "AKP616261212003"
           ],
           "mustNotInclude": [
@@ -39270,16 +39270,76 @@
         "prebuild",
         "ci"
       ],
-      "summary": "박수는 원문(제목·기간·숙박·항공)에서만, 일수-1 짐작 금지, 숙박·항공 다르면 CONFLICT",
+      "summary": "박수는 원문에서만: 명시 박·기간(제목·duration·NCloud 한진 trPrdLodgNody·노랑 scheduleDetailTm 날짜·롯데 여행기간) → 항공 출·귀국 날짜(호텔과 다르면 항공) → 일차 숙박 줄 → 명시된 기내 박 표시+일수, 일수-1 짐작 금지(사장님 12/12 13:15)",
       "checks": [
         {
           "file": "lib/register-trip-nights-source.ts",
           "mustInclude": [
             "REGRESSION-FREEZE[trip-nights-from-source-1212]",
-            "CONFLICT"
+            "overnightFlightMarker",
+            "basis: 'flights'"
           ],
           "mustNotInclude": [
             "days - 1 as"
+          ]
+        },
+        {
+          "file": "lib/register-supplier7-raw.ts",
+          "mustInclude": [
+            "ybtourRawPeriod",
+            "lottetourRawPeriod"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "key-points-stored-text-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "핵심 포인트를 DB 저장 원문(rawMeta.structuredSignals)에서 글자 그대로: 하나 mustKnowItems 핵심포인트·노랑 여행포인트·모두 상품 핵심 포인트 탭·참좋은 핵심 포인트, 없으면 확인한 원문 위치를 남김",
+      "checks": [
+        {
+          "file": "lib/parse2/common/key-points-text.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[key-points-stored-text-1212]",
+            "keyPointsFromStoredSignals",
+            "keyPointsSourceLocation"
+          ],
+          "mustNotInclude": [
+            "fetch(",
+            "openai",
+            "gemini"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fix-all-1212-audit",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "전체 검사(요청 행 fix-all-1212-audit:request 이 있을 때만, DB 읽기만): 박·출발공항·선택관광 금액·핵심 포인트·오스트리아·'그 외'·당일투어·국내 빈 수와 코드·원문 위치",
+      "checks": [
+        {
+          "file": "lib/fix-all-1212-audit.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[fix-all-1212-audit]",
+            "auditOverseasProducts",
+            "fix-all-1212-audit:request"
+          ],
+          "mustNotInclude": [
+            "fetch(",
+            ".update(",
+            "deleteMany("
+          ]
+        },
+        {
+          "file": "lib/fix-all-1212-tick.ts",
+          "mustInclude": [
+            "tickFixAll1212Audit"
           ]
         }
       ]

@@ -133,3 +133,45 @@ export async function tickFixAll1212(prisma: PrismaClient): Promise<FixAllTickRe
     await prisma.scraperSupplierState.update({ where: { supplierKey: k.runKey }, data: { lastFinishedAt: new Date() } })
   }
 }
+
+/** 전체 검사 서버 실행 — 요청 행 `fix-all-1212-audit:request` 이 있을 때만, DB 읽기만(쓰기는 실행 행·NCloud 결과뿐) */
+export async function tickFixAll1212Audit(prisma: PrismaClient): Promise<{ ran: false; why: string } | { ran: true; prefix: string; total: Record<string, number> }> {
+  const { FIX_ALL_1212_AUDIT, auditOverseasProducts, renderAuditMd } = await import('@/lib/fix-all-1212-audit')
+  const k = FIX_ALL_1212_AUDIT
+  const req = await prisma.scraperSupplierState.findUnique({ where: { supplierKey: k.requestKey } })
+  if (!req?.lastStartedAt) return { ran: false, why: 'not_requested' }
+  const now = new Date()
+  const prev = await prisma.scraperSupplierState.findUnique({ where: { supplierKey: k.runKey } })
+  if (!prev) {
+    try {
+      await prisma.scraperSupplierState.create({ data: { supplierKey: k.runKey, lastStartedAt: now } })
+    } catch {
+      return { ran: false, why: 'already_claimed' }
+    }
+  } else {
+    const c = await prisma.scraperSupplierState.updateMany({
+      where: { supplierKey: k.runKey, lastFinishedAt: { not: null }, lastStartedAt: { lt: req.lastStartedAt } },
+      data: { lastStartedAt: now, lastFinishedAt: null },
+    })
+    if (c.count !== 1 && !(await reclaimStaleRun(prisma, k.runKey, prev, now))) return { ran: false, why: 'already_claimed' }
+  }
+  const { uploadStorageObjectPrivate } = await import('@/lib/object-storage')
+  const prefix = `${k.prefix}/${now.toISOString().replace(/[:.]/g, '-')}`
+  const put = (key: string, v: unknown) =>
+    uploadStorageObjectPrivate({ objectKey: `${prefix}/${key}`, body: Buffer.from(typeof v === 'string' ? v : JSON.stringify(v), 'utf8'), contentType: typeof v === 'string' ? 'text/markdown; charset=utf-8' : 'application/json; charset=utf-8' })
+  try {
+    const deps = liveFixAllDeps(prisma, async () => undefined)
+    const refs = await deps.listProducts()
+    const products: FixAllProduct[] = []
+    for (const r of refs) {
+      const p = await deps.loadProduct(r.id)
+      if (p) products.push(p)
+    }
+    const report = auditOverseasProducts(products)
+    await put('audit.json', report)
+    await put('audit.md', renderAuditMd(report, { runAt: now.toISOString() }))
+    return { ran: true, prefix, total: report.total }
+  } finally {
+    await prisma.scraperSupplierState.update({ where: { supplierKey: k.runKey }, data: { lastFinishedAt: new Date() } })
+  }
+}

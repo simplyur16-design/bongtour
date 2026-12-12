@@ -25,7 +25,7 @@ export type TripNightsSourceInput = {
   flights?: Array<{ outboundDepartureAt?: string | Date | null; outboundArrivalAt?: string | Date | null; inboundDepartureAt?: string | Date | null; inboundArrivalAt?: string | Date | null }>
 }
 
-export type TripNightsBasis = 'title' | 'originalTitle' | 'duration' | 'ncloudRaw' | 'scheduleHotels' | 'itineraryHotels' | 'flights'
+export type TripNightsBasis = 'title' | 'originalTitle' | 'duration' | 'ncloudRaw' | 'scheduleHotels' | 'itineraryHotels' | 'flights' | 'overnightFlightMarker'
 export type TripNightsSourceResult =
   | { ok: true; nights: number; days: number; basis: TripNightsBasis; evidence: string }
   | { ok: false; reason: 'NOT_IN_RAW' | 'CONFLICT'; days: number | null; checked: string[]; detail?: string }
@@ -39,7 +39,8 @@ function hasHotel(h: string | null | undefined): boolean {
   const t = String(h ?? '').replace(/\s+/g, ' ').trim()
   if (!t) return false
   if (NO_HOTEL.test(t)) return false
-  if (/^기내/.test(t)) return false
+  // 기내 박·숙박 없음·귀국·해산 표시는 숙박 아님(글자 그대로의 표시만)
+  if (/기내|숙박\s*없음|귀국|해산|공항\s*도착/.test(t)) return false
   return true
 }
 
@@ -63,6 +64,8 @@ function hotelNights(rows: Array<{ day: number; hotel: string | null }>, knownDa
   if (r.length < 1) return null
   const days = knownDays ?? r.length
   const flags = r.map((x) => hasHotel(x.hotel))
+  // 마지막 날(귀국일)은 밤이 없다 — 일차 칸에 앞날 호텔 글이 그대로 이어 적힌 경우 마지막 날은 세지 않는다
+  if (r.length >= 2 && r.length === days && flags[flags.length - 1]) flags[flags.length - 1] = false
   const h = flags.filter(Boolean).length
   // 1일차부터 이어서 호텔이 적혀 있어야 함(중간이 빈 칸이면 원문 누락일 수 있어 쓰지 않는다)
   const firstGap = flags.indexOf(false)
@@ -70,7 +73,8 @@ function hotelNights(rows: Array<{ day: number; hotel: string | null }>, knownDa
   // 첫날 밤 비행(1일차 호텔 없음) 모양도 허용: 1일차만 비고 그 뒤 이어서
   const contiguousFrom2 = !flags[0] && flags.slice(1).indexOf(false) >= 0 ? flags.slice(1 + flags.slice(1).indexOf(false)).every((f) => !f) : !flags[0] && flags.slice(1).every(Boolean)
   if (!(contiguous || contiguousFrom2)) return null
-  if (days === 1 && h === 0) return { nights: 0, days: 1, ev: '1일차 호텔 없음' }
+  // 0박1일은 제목·기간이 1일일 때만(일정 행이 1개뿐인 것만으로 정하지 않는다 — JWP1139)
+  if (days === 1 && h === 0) return knownDays === 1 ? { nights: 0, days: 1, ev: '1일차 호텔 없음' } : null
   if (h < 1 || h > days - 1 || h < days - 2) return null
   if (r.length !== days && knownDays != null && Math.abs(r.length - days) > 0) return null
   return { nights: h, days, ev: `호텔 적힌 일차 ${h}/${r.length}` }
@@ -91,8 +95,10 @@ function flightNights(fl: NonNullable<TripNightsSourceInput['flights']>, knownDa
     const n = idp - oa
     const d = ia - od + 1
     if (!(d >= 1 && n >= 0 && n <= d - 1 && n >= d - 2 && d <= 40)) continue
-    if (knownDays != null && d !== knownDays) continue
-    const k = `${n}|${d}`
+    // 제목·기간의 일수와 항공 일수가 다르면 제목 일수를 두고 박 수가 그 안에 들 때만
+    const dd = knownDays != null && d !== knownDays ? knownDays : d
+    if (!(n <= dd - 1 && n >= dd - 2)) continue
+    const k = `${n}|${dd}`
     c.set(k, (c.get(k) ?? 0) + 1)
   }
   const best = [...c.entries()].sort((a, b) => b[1] - a[1])[0]
@@ -123,11 +129,31 @@ export function extractTripNightsFromSource(inp: TripNightsSourceInput): TripNig
   checked.push('flights')
   const fh = inp.flights?.length ? flightNights(inp.flights, knownDays ?? sh?.days ?? ih?.days ?? null) : null
   const h = sh ?? ih
-  if (h && fh && (h.nights !== fh.nights || h.days !== fh.days)) {
-    return { ok: false, reason: 'CONFLICT', days: knownDays, checked, detail: `호텔 ${h.nights}박${h.days}일 ≠ 항공 ${fh.nights}박${fh.days}일` }
-  }
+  // 사장님 12/12 13:15 — 순서: 명시 박·기간 → 항공 출·귀국 날짜(호텔과 다르면 항공) → 일차 숙박 줄 → 명시된 기내 박 표시 + 일수
+  if (fh) return { ok: true, nights: fh.nights, days: fh.days, basis: 'flights', evidence: fh.ev + (h && h.nights !== fh.nights ? ' (호텔 줄 ' + h.nights + '박과 다름 → 항공 기준)' : '') }
   if (h) return { ok: true, nights: h.nights, days: h.days, basis: sh ? 'scheduleHotels' : 'itineraryHotels', evidence: h.ev }
-  if (fh) return { ok: true, nights: fh.nights, days: fh.days, basis: 'flights', evidence: fh.ev }
+  checked.push('overnightFlightMarker')
+  // 일차 숙박 칸 중 글이 있는 쪽(일정 JSON → ItineraryDay), 같은 일차는 첫 행만
+  const pick = [inp.scheduleHotels ?? [], inp.itineraryHotels ?? []].find((rs) => rs.some((x) => String(x.hotel ?? '').trim())) ?? []
+  const byDay = new Map<number, string>()
+  for (const x of pick) if (Number.isFinite(x.day) && !byDay.has(x.day)) byDay.set(x.day, String(x.hotel ?? '').trim())
+  if (knownDays != null && knownDays >= 2 && byDay.size >= knownDays) {
+    const FLIGHT_NIGHT = /기내\s*(?:숙박|박)|기내\s*1박|야간\s*비행|밤\s*비행/
+    let inFlight = 0
+    let ok = true
+    for (let d = 1; d < knownDays; d += 1) {
+      const t = byDay.get(d) ?? ''
+      if (FLIGHT_NIGHT.test(t)) inFlight += 1
+      else if (!t || /숙박\s*없음|귀국/.test(t)) ok = false
+    }
+    const last = byDay.get(knownDays) ?? ''
+    const lastNone = !last || /숙박\s*없음|귀국|도착/.test(last)
+    // 기내 박 표시가 원문에 명시돼 있고, 나머지 밤은 모두 숙박 줄이 있을 때만
+    if (ok && inFlight >= 1 && lastNone) {
+      const n = knownDays - 1 - inFlight
+      if (n >= 0) return { ok: true, nights: n, days: knownDays, basis: 'overnightFlightMarker', evidence: '일수 ' + knownDays + ' − 귀국일 1 − 기내 박 표시 ' + inFlight + '(일차 숙박 칸)' }
+    }
+  }
   return { ok: false, reason: 'NOT_IN_RAW', days: knownDays, checked }
 }
 
