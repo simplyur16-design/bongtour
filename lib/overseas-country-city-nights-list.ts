@@ -18,7 +18,7 @@ import { cityKeyFromGroupKey } from '@/lib/similar-itinerary-compare-citykey-key
 import { overseasListAreaLabel } from '@/lib/overseas-list-area-label'
 import { buildSimilarItineraryCompareHref, SIMILAR_ITINERARY_COMPARE_PATH } from '@/lib/similar-itinerary-compare-href'
 import { isSimilarCompareSupplierKey, similarGroupKind } from '@/lib/similar-itinerary-group-criteria'
-import { cardCityCountryLabel, cardSubtitleOf, photoMatchesCardCity, sameImageHash } from '@/lib/overseas-list-card-checks'
+import { cardCityCountryLabel, cardSubtitleOf, isAiPhotoUrl, photoMatchesCardCity, sameImageHash } from '@/lib/overseas-list-card-checks'
 
 /** 서버가 DB 에서 읽어 오는 상품 한 줄 (저장된 칸만) */
 export type OverseasListProductRow = {
@@ -44,7 +44,7 @@ export type OverseasListProductRow = {
 }
 
 /** 목록 대표사진 후보 — 이미 저장된 사진만(외부 요청 0) */
-export type OverseasListPhoto = { url: string; meta: string | null; hash?: string | null; source?: string | null }
+export type OverseasListPhoto = { url: string; meta: string | null; hash?: string | null; source?: string | null; /** 저장 출처 기록에 AI 생성 표시 — 대표사진 후보에서 뺀다 */ ai?: boolean }
 
 /** 상품 하나의 목록 뼈대 — 클라이언트로 넘기는 작은 JSON */
 export type OverseasListEntry = {
@@ -111,7 +111,7 @@ export function attachPoolPhotosToEntries(entries: OverseasListEntry[], pool: re
       for (const ph of pool) {
         if (c.length >= 3) break
         // Gemini 생성 사진·원본 주소 없는 사진 제외, 같은 주소·같은 내용 지문은 한 번만, 내용 불일치 목록·도시 검사는 photoMatchesCardCity
-        if (!ph.source || /gemini/i.test(ph.url) || seen.has(ph.url)) continue
+        if (!ph.source || ph.ai || isAiPhotoUrl(ph.url) || seen.has(ph.url)) continue
         if (ph.hash && hashes.some((h) => sameImageHash(h, ph.hash))) continue
         if (!photoMatchesCardCity(ph.url, e.city, ph.meta, ph.source)) continue
         seen.add(ph.url)
@@ -157,7 +157,7 @@ export function buildOverseasListEntries(rows: readonly OverseasListProductRow[]
       similarGroupKind(row) === 'package' &&
       isSimilarCompareSupplierKey(supplierKey)
     const areaLabel = city ? null : overseasListAreaLabel(row)
-    const ok = city ? (row.photos ?? []).filter((ph) => photoMatchesCardCity(ph.url, city, ph.meta, ph.source)) : []
+    const ok = city ? (row.photos ?? []).filter((ph) => !ph.ai && photoMatchesCardCity(ph.url, city, ph.meta, ph.source)) : []
     const photos = ok.slice(0, 2)
     // 원본 제목까지 보고 떨어진 저장 사진 주소 — 화면 쪽 카탈로그 대표 주소(출처 칸 없음)로 같은 사진이 다시 들어오지 않게(미야코지마 버섯바위 12/12 23:55)
     const rejectedPhotoUrls = city ? [...new Set((row.photos ?? []).filter((ph) => !ok.includes(ph)).map((ph) => ph.url))] : []
@@ -267,7 +267,7 @@ function pickCardCover(cands: readonly OverseasListPhoto[], city: string | null,
   if (!city) return null
   for (const ph of cands) {
     const hash = ph.hash ?? hashByUrl.get(ph.url) ?? null
-    if (usedUrls.has(ph.url) || (hash && usedHashes.some((h) => sameImageHash(h, hash))) || !photoMatchesCardCity(ph.url, city, ph.meta, ph.source)) continue
+    if (ph.ai || usedUrls.has(ph.url) || (hash && usedHashes.some((h) => sameImageHash(h, hash))) || !photoMatchesCardCity(ph.url, city, ph.meta, ph.source)) continue
     usedUrls.add(ph.url)
     if (hash) usedHashes.push(hash)
     return { ...ph, hash }

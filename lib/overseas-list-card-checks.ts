@@ -112,7 +112,7 @@ const CITY_LABELS = new Set(PLACE_DICT_CITIES.map((c) => c.label))
  * ④ 그것도 없으면 파일 이름 첫 한글 낱말(그 사진을 저장한 장소)이 카드 도시 이름일 때만.
  * 「홍콩_마카오_피크트램」은 첫 낱말이 홍콩이라 마카오 카드 사진이 아니다.
  */
-export type PhotoPlaceVerdict = { ok: boolean; why: 'subject' | 'subjectLandmark' | 'noUrl' | 'contentMismatch' | 'otherCityPrefix' | 'otherCityName' | 'otherCityLandmark' | 'transitDay' | 'noisyQuery' | 'noPlaceEvidence' | 'sourceOtherPlace' | 'sourceNoPlace' }
+export type PhotoPlaceVerdict = { ok: boolean; why: 'subject' | 'subjectLandmark' | 'noUrl' | 'contentMismatch' | 'otherCityPrefix' | 'otherCityName' | 'otherCityLandmark' | 'transitDay' | 'noisyQuery' | 'noPlaceEvidence' | 'sourceOtherPlace' | 'sourceNoPlace' | 'aiPhoto' }
 
 /** 명소(영문) → 그 명소가 있는 도시 영문명. pexels-keyword POI 표의 「명소 + 도시」 값에서만(예: West Lake Hangzhou → west lake/hangzhou) */
 const CITY_EN_NAMES = [...new Set([...Object.values(CARD_CITY_EN).flat().map((e) => e.toLowerCase()), ...PLACE_DICT_CITIES.map((c) => c.cityKey.toLowerCase().replace(/-/g, ' '))])].filter((n) => n.length >= 4).sort((a, b) => b.length - a.length)
@@ -147,6 +147,19 @@ const KO_CITY_KEY = new Map<string, string>([...PLACE_DICT_CITIES.map((c) => [c.
  * ③ 맞음은 검색어 부분이 카드 도시 이름·카드 도시 명소를 말할 때만. ④ 메타(일차 꼬리표 imageKeyword 등)도 상품 일정에서 붙인 꼬리표라 맞음의 증거로 쓰지 않고, 다른 도시·다른 명소를 말할 때 빼는 데만 쓴다(이름에 장소가 없는 「pkg-yb-0067_D1_pexels-…」 장가계 정자 사진).
  * ⑤ 눈으로 확인한 내용 불일치 사진(overseas-list-photo-content-mismatch)은 아님.
  */
+/** AI 생성 사진 표시 — 사장님 기준 「AI·Gemini 사진 금지」. 파일 이름 · 저장 사진 출처 기록(PhotoPool source, 일차 imageSource.source·photographer, 대표 bgImageSource 등) · 외부 후보의 제목·꼬리표에서 같은 낱말을 본다 */
+const AI_WORDS = /(gemini|imagen|dall-?e|midjourney|stable[ _-]?diffusion|generated|(?:^|[^a-z0-9])ai(?:[ _-]?(?:gen|generated|image|art|photo))?(?:[^a-z0-9]|$))/i
+export function isAiMarkerText(v: unknown): boolean {
+  return typeof v === 'string' && v.length > 0 && AI_WORDS.test(v)
+}
+/** 저장 사진 주소의 파일 이름에 AI 표시가 있는가(PhotoPool 의 Gemini 578장은 모두 이름에 Gemini 가 들어 있음) */
+export function isAiPhotoUrl(url: string | null | undefined): boolean {
+  if (!url) return false
+  let file = String(url).split('?')[0]!.split('/').pop() ?? ''
+  try { file = decodeURIComponent(file) } catch { /* 그대로 */ }
+  return isAiMarkerText(file.replace(/\.[a-z0-9]+$/i, '').replace(/__[a-z0-9]+$/i, ''))
+}
+
 export function photoPlaceVerdict(url: string | null | undefined, city: string | null | undefined, meta?: string | null, source?: string | null): PhotoPlaceVerdict {
   const no0 = (why: PhotoPlaceVerdict['why']): PhotoPlaceVerdict => ({ ok: false, why })
   const v = photoPlaceVerdictByName(url, city, meta, source)
@@ -189,6 +202,7 @@ function photoPlaceVerdictByName(url: string | null | undefined, city: string | 
   let file = String(url).split('?')[0]!.split('/').pop() ?? ''
   try { file = decodeURIComponent(file) } catch { /* 그대로 */ }
   if (PHOTO_CONTENT_MISMATCH.has(file)) return no('contentMismatch')
+  if (isAiPhotoUrl(url)) return no('aiPhoto')
   const names = enNamesOf(city)
   const own = new Set(names.map(norm))
   const label = cleanCity(city)

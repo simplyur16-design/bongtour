@@ -10,7 +10,7 @@ import { analyzeImageBytes, createHostDownloader, LIST_COVER_EXTERNAL_FILL_1213,
 import type { AutofillCandidate } from '@/lib/photo-autofill-gate'
 
 const toExt = (provider: ExtProvider, xs: readonly AutofillCandidate[]): ExtCandidate[] =>
-  xs.map((c) => ({ provider, id: c.id, url: c.url, pageUrl: c.originalLink ?? c.pageUrl ?? null, title: String(c.title || c.altText || ''), license: String(c.description ?? '') }))
+  xs.map((c) => ({ provider, id: c.id, url: c.url, pageUrl: c.originalLink ?? c.pageUrl ?? null, title: String(c.title || c.altText || ''), license: String(c.description ?? ''), tags: c.tags ?? [], description: c.altText ?? null }))
 
 export function liveListCoverExternalFillDeps(prisma: PrismaClient, put: (key: string, v: unknown) => Promise<unknown>, opts: { dryRun: boolean }): ExtFillDeps {
   const dl = createHostDownloader()

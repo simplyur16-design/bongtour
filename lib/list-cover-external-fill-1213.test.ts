@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BLUR_MIN_LAPLACIAN_STDEV, candidateCityVerdict, candidateLicenseOk, createHostDownloader, DOWNLOAD_MIN_INTERVAL_MS, runListCoverExternalFill, type ExtCandidate, type ExtFillDeps, type ExtProvider } from '@/lib/list-cover-external-fill-1213'
+import { BLUR_MIN_LAPLACIAN_STDEV, candidateCityVerdict, candidateIsAi, candidateLicenseOk, createHostDownloader, DOWNLOAD_MIN_INTERVAL_MS, runListCoverExternalFill, type ExtCandidate, type ExtFillDeps, type ExtProvider } from '@/lib/list-cover-external-fill-1213'
 
 const cand = (provider: ExtProvider, o: Partial<ExtCandidate>): ExtCandidate => ({ provider, id: provider + '-1', url: 'https://cdn.example.org/' + provider + '.jpg', pageUrl: null, title: '', license: provider === 'Pixabay' ? 'Pixabay Content License' : 'CC0', ...o })
 
@@ -82,5 +82,26 @@ describe('목록 카드 외부 사진 채우기 (fixture 응답, 외부 요청 0
     expect(await d.download('https://h3.example/slow.jpg')).toEqual({ ok: false, why: 'timeout_or_network' })
     expect(await d.download('https://h3.example/ok.jpg')).toEqual({ ok: false, why: 'host_stopped' })
     expect(seen.filter((u) => u.includes('h2.example') || u.includes('h3.example'))).toEqual(['https://h2.example/429.jpg', 'https://h3.example/slow.jpg'])
+  })
+  it('AI 생성 사진 제외: 꼬리표·제목·설명·주소에 AI 표시가 있으면 도시가 맞아도 쓰지 않고 다음 후보로', async () => {
+    expect(candidateIsAi(cand('Pixabay', { tags: ['miyakojima', 'ai generated'] }))).toBe(true)
+    expect(candidateIsAi(cand('Pixabay', { tags: ['ai'] }))).toBe(true)
+    expect(candidateIsAi(cand('Openverse', { title: 'Miyakojima beach (Gemini)' }))).toBe(true)
+    expect(candidateIsAi(cand('Openverse', { description: 'AI-generated image' }))).toBe(true)
+    expect(candidateIsAi(cand('Wikimedia', { url: 'https://upload.wikimedia.org/x/Midjourney_Miyakojima.jpg' }))).toBe(true)
+    expect(candidateIsAi(cand('Pixabay', { tags: ['miyakojima', 'beach', 'sea'], pageUrl: 'https://pixabay.com/photos/miyakojima-beach-222222/' }))).toBe(false)
+    const f = fakeDeps({
+      search: {
+        Pixabay: [
+          cand('Pixabay', { id: 'p1', url: 'https://cdn.pixabay.com/p1.jpg', pageUrl: 'https://pixabay.com/photos/miyakojima-beach-111111/', tags: ['miyakojima', 'ai generated'] }),
+          cand('Pixabay', { id: 'p2', url: 'https://cdn.pixabay.com/p2.jpg', pageUrl: 'https://pixabay.com/photos/miyakojima-bridge-222222/', tags: ['miyakojima', 'bridge'] }),
+        ],
+        Openverse: [],
+        Wikimedia: [],
+      },
+    })
+    const r = await runListCoverExternalFill(f.deps)
+    expect(f.saved).toEqual(['https://cdn.pixabay.com/p2.jpg'])
+    expect(f.calls.filter((c) => c === 'get:https://cdn.pixabay.com/p1.jpg')).toEqual([])
   })
 })

@@ -9,7 +9,7 @@
  * - 내용(눈) 확인은 결과 표(새 사진 주소 전부)를 보고 사람이 한다 — 맞지 않는 사진은 내용 불일치 목록에 넣으면 목록에서 빠진다.
  * 서버 실행은 요청 행 'list-cover-external-fill-1213:request' 이 있을 때만(lib/list-cover-external-fill-1213-tick.ts). 배포만으로는 돌지 않는다.
  */
-import { CARD_CITY_EN, sameImageHash, sourceTitleVerdict, sourceTitleWords } from '@/lib/overseas-list-card-checks'
+import { CARD_CITY_EN, isAiMarkerText, isAiPhotoUrl, sameImageHash, sourceTitleVerdict, sourceTitleWords } from '@/lib/overseas-list-card-checks'
 
 export const LIST_COVER_EXTERNAL_FILL_1213 = { requestKey: 'list-cover-external-fill-1213:request', runKey: 'list-cover-external-fill-1213:run', prefix: 'list-cover-external-fill-1213' }
 /** 사진 받기 호스트별 최소 간격 — 고정값 */
@@ -22,7 +22,7 @@ export const MAX_DOWNLOADS_PER_PROVIDER = 3
 export const PROVIDERS = ['Pixabay', 'Openverse', 'Wikimedia'] as const
 export type ExtProvider = (typeof PROVIDERS)[number]
 
-export type ExtCandidate = { provider: ExtProvider; id: string; url: string; pageUrl: string | null; title: string; license: string }
+export type ExtCandidate = { provider: ExtProvider; id: string; url: string; pageUrl: string | null; title: string; license: string; /** 제공처가 단 꼬리표(Pixabay tags · Openverse tags) */ tags?: readonly string[]; /** 제공처가 준 설명·대체 글 */ description?: string | null }
 export type Analyzed = { hash: string; blurScore: number; webp: Buffer }
 export type ExtFillDeps = {
   emptyCities(): Promise<{ city: string; cards: string[] }[]>
@@ -41,6 +41,11 @@ const NO_ATTRIBUTION = /^(pixabay content license|cc0|cc0 1\.0|public domain|pub
 export function candidateLicenseOk(c: ExtCandidate): boolean {
   if (/pexels|unsplash/i.test(c.url + ' ' + (c.pageUrl ?? ''))) return false
   return NO_ATTRIBUTION.test(c.license.trim())
+}
+
+/** AI 생성 사진(사장님 기준: AI·Gemini 사진 금지) — 제목·꼬리표·설명·주소 어디에든 AI 표시가 있으면 제외 */
+export function candidateIsAi(c: ExtCandidate): boolean {
+  return [c.title, c.description, c.id, ...(c.tags ?? [])].some(isAiMarkerText) || isAiPhotoUrl(c.url) || isAiPhotoUrl(c.pageUrl) || /ai-generated|ai-art|\/ai[-_]/i.test(c.url + ' ' + (c.pageUrl ?? ''))
 }
 
 /** 사진 원본 제목(제목 글 + 원본 페이지 주소의 제목 낱말)이 카드 도시를 말하는지 */
@@ -73,6 +78,7 @@ export async function runListCoverExternalFill(deps: ExtFillDeps): Promise<{ row
       let tried = 0
       for (const c of cands) {
         if (!candidateLicenseOk(c)) { row.reasons.push(provider + ' 라이선스'); continue }
+        if (candidateIsAi(c)) { row.reasons.push(provider + ' AI 생성'); continue }
         const v = candidateCityVerdict(c, city)
         if (v !== 'ok') { row.reasons.push(provider + ' 제목 ' + v); continue }
         if (tried >= MAX_DOWNLOADS_PER_PROVIDER) break
