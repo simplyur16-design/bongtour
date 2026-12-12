@@ -92,6 +92,22 @@ export function isOverseasListDayTrip(d: { tripNights: number | null; tripDays: 
   return d.tripDays === 1
 }
 
+/**
+ * 저장 사진 라이브러리(PhotoPool, 우리 NCloud) 사진을 사진 없는 목록 항목에 후보로 붙인다 — 사장님 12/7 사진 순서 ① 저장 사진.
+ * 원본 페이지 주소가 있는 사진만(원본 제목이 카드 도시·명소를 말해야 통과), 카드 도시와 맞는 것만, 항목마다 최대 3장. 외부 요청·DB 쓰기 0.
+ */
+export function attachPoolPhotosToEntries(entries: OverseasListEntry[], pool: readonly OverseasListPhoto[]): number {
+  const byCity = new Map<string, OverseasListPhoto[]>()
+  let n = 0
+  for (const e of entries) {
+    if (!e.city || (e.photos && e.photos.length)) continue
+    let c = byCity.get(e.city)
+    if (!c) { c = pool.filter((ph) => !!ph.source && photoMatchesCardCity(ph.url, e.city, ph.meta, ph.source)).slice(0, 3); byCity.set(e.city, c) }
+    if (c.length) { e.photos = c; n++ }
+  }
+  return n
+}
+
 /** 서버: 상품 → 목록 항목(상품마다 하나). 묶는 일은 화면 쪽(나라 단위)에서 한다. */
 export function buildOverseasListEntries(rows: readonly OverseasListProductRow[]): OverseasListEntry[] {
   return rows.map((row) => {
@@ -215,10 +231,10 @@ function coverPhotosOf(items: readonly OverseasListCatalogItem[], byEntry: Reado
   const out: OverseasListPhoto[] = []
   const seen = new Set<string>()
   const push = (ph: OverseasListPhoto) => { if (!seen.has(ph.url)) { seen.add(ph.url); out.push(ph) } }
-  for (const i of sorted) {
-    for (const u of [i.coverImageUrl, i.bgImageUrl]) if (u) push({ url: u, meta: null })
-    for (const ph of byEntry.get(i.id)?.photos ?? []) push(ph)
-  }
+  // 상품 저장 사진(원본 페이지 주소가 붙은 것)을 먼저 — 같은 주소의 카탈로그 대표 주소(출처 없음)가 먼저 들어가면 원본 제목 검사를 건너뛴다
+  // (봉실장 12/12 23:4x 미야코지마 「Miyakojima_Pexels__1717863」 = pexels brown-rock-formation-above-body-of-water, 샤오류추 화병암)
+  for (const i of sorted) for (const ph of byEntry.get(i.id)?.photos ?? []) push(ph)
+  for (const i of sorted) for (const u of [i.coverImageUrl, i.bgImageUrl]) if (u) push({ url: u, meta: null })
   return out
 }
 

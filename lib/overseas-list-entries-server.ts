@@ -8,12 +8,12 @@ import { prisma } from '@/lib/prisma'
 import { shouldSkipDbAtBuild } from '@/lib/build-time-db'
 import { publicProductSsrIndexWhere } from '@/lib/public-product-ssr-index'
 import {
-  buildOverseasListEntries,
+  buildOverseasListEntries, attachPoolPhotosToEntries,
   type OverseasListEntry,
   type OverseasListProductRow,
 } from '@/lib/overseas-country-city-nights-list'
 import { imageDHashMany } from '@/lib/image-dhash-server'
-import { storedPhotosOfProduct } from '@/lib/overseas-list-photos'
+import { storedPhotosOfProduct, STORED_PHOTO_PREFIX } from '@/lib/overseas-list-photos'
 
 
 
@@ -62,6 +62,13 @@ async function loadUncached(): Promise<OverseasListEntry[]> {
       photos: storedPhotosOfProduct(r),
     }))
     const entries = buildOverseasListEntries(list)
+    // 사진 순서 ① 저장 사진 라이브러리 — 상품 사진에 맞는 게 없는 항목만(Gemini 생성 사진 제외, 원본 주소 있는 것만)
+    const poolRows = await prisma.photoPool.findMany({
+      where: { filePath: { startsWith: STORED_PHOTO_PREFIX }, sourceUrl: { not: null }, NOT: { source: { in: ['Gemini', 'gemini'] } } },
+      select: { filePath: true, sourceUrl: true, cityName: true },
+      take: 20000,
+    })
+    attachPoolPhotosToEntries(entries, poolRows.map((p) => ({ url: p.filePath, meta: p.cityName ?? null, source: p.sourceUrl })))
     // 카드 도시와 맞는 사진만 내용 지문(dHash) — 주소가 달라도 같은 사진이면 목록 카드 중복으로 본다
     const hashes = await imageDHashMany(entries.flatMap((e) => (e.photos ?? []).map((ph) => ph.url)))
     for (const e of entries) if (e.photos) e.photos = e.photos.map((ph) => ({ ...ph, hash: hashes.get(ph.url) ?? null }))

@@ -82,4 +82,28 @@ export const PHOTO_CONTENT_MISMATCH: ReadonlySet<string> = new Set<string>([
   '여행일정_1일_푸꾸옥_pexels__mui3odpv.webp', // 푸꾸옥 4박5일: 눈 확인
   '미서부_로스앤젤레스_라스베이거스_Zion_National_Park_pexels__mp13eh2n.webp', // 로스앤젤레스 5박7일: 눈 확인
   'Fiji_Pexels__25068627.webp', // 난디: 눈 확인
+  '일본_Miyakojima_Pixabay__mxenuo05.webp', // 미야코지마 3박4일: 눈 확인
+  '히로시마_Itsukushima_Shrine_Pexels__mw6ravbf.webp', // 히로시마 2박4일: 눈 확인
+  '센다이_Sendai_Pexels__mwqv5wf2.webp', // 센다이 6박7일: 눈 확인
+  '미지정_Saga_Pexels__mwzk5m0f.webp', // 사가 2박3일: 눈 확인
+  '연태_연태_3_Pexels__mvvphhaa.webp', // 연태 2박3일: 눈 확인
+  '정주_Zhengzhou_Shaolin_Temple_CC0__mwgeevtu.webp', // 정주 3박4일: 눈 확인
+  '정주_Zhengzhou_Shaolin_Temple_CC0__mwgef0if.webp', // 정주 4박5일: 눈 확인
+  '세부_모알보알_Cebu_pexels__mpw67m2z.webp', // 세부 3박5일: 눈 확인
+  '호놀룰루_Diamond_Head_CC0__mwzza5tn.webp', // 호놀룰루 9박11일: 눈 확인
+  '괌_Kona_Pixabay__mxc98794.webp', // 빅아일랜드: 눈 확인
+  '마나도_마나도_5_Pexels__mvvnmhfj.webp', // 마나도 3박5일: 눈 확인
+  '가오슝_가오슝_3_slot2_Pexels__mvvnwff5.webp', // 가오슝 3박4일: 눈 확인
+  '멕시코_Lima_Pexels__mwrs7gx4.webp', // 리마 9박12일: 눈 확인
+  '페루_Larcomar_Miraflores_Lima_ocean_view_CC0__mx016zit.webp', // 리마 14박17일: 눈 확인
+  '바라나시_Varanasi_Khajuraho_Temples_CC0__mx0xu6r8.webp', // 바라나시 7박9일: 눈 확인
+  '괌_Plaza_de_Espana_Guam_Spanish_steps_Pexels__mwrj0xo0.webp', // 괌 3박5일: 눈 확인
+  '멕시코_Cancun_Beach_Pexels__mw6dzg9y.webp', // 칸쿤 16박20일: 눈 확인
+  '호놀룰루_La_Perouse_Bay_Pexels__mvyjwqgv.webp', // 라파스: 눈 확인
+  '스페인_포르투갈_Santiago_de_Compostela_pexels__mpv20xzc.webp', // 산티아고 8박12일: 눈 확인
+  '미야코지마_Miyakojima_CC0__mwz5r0b0.webp', // 미야코지마 6박7일: 눈 확인
+  '괌_Kona_Pixabay__mxc98bu7.webp', // 빅아일랜드: 눈 확인
+  '바라나시_Varanasi_Khajuraho_Temples_CC0__mx0xuabz.webp', // 바라나시 7박9일: 눈 확인
+  '스페인_La_Rambla_Pexels__mwt3yu97.webp', // 라파스: 눈 확인
+  'Miyakojima_Pexels__1717863.webp', // 미야코지마 6박7일: 눈 확인
 ])
