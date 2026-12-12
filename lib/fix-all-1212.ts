@@ -11,6 +11,7 @@
  *  - dryRun: 읽기만(백업·쓰기 0).
  * REGRESSION-FREEZE[fix-all-1212]: 요청 행 있을 때만·백업 후 쓰기·칸 제한·삭제 1건(코드 고정) — manifest
  */
+import { planCountryNameFixes } from '@/lib/country-name-canonical-1212'
 import { blankCells, optionalStructuredBlank, planDepartureAirport, planTripNights, SUPPLIER7, type FillProduct, type RawContent, type Supplier7 } from '@/lib/register-supplier7-fill'
 import { earlyMatchTitleListedMainCountry, matchProductToOverseasNode } from '@/lib/match-overseas-product'
 import { fillEmptyCountry, itineraryCountryContradiction, liveItinCountryCtx, type CityRow, type ItinCountryCtx } from '@/lib/itinerary-country-contradiction'
@@ -28,7 +29,7 @@ import { keyPointsFromStoredSignals, keyPointsSourceLocation } from '@/lib/parse
 export const FIX_ALL_1212 = { requestKey: 'fix-all-1212:request', runKey: 'fix-all-1212:run', prefix: 'fix-all-1212' } as const
 /** 사장님 12/12 12:49 「삭제해」 — 이 코드 1건만 */
 export const FIX_ALL_1212_DELETE = { originSource: 'hanatour', originCode: 'AKP616261212003' } as const
-export const FIX_ALL_1212_FIELDS = ['tripNights', 'optionalTourPrice', 'highlightPoints', 'departureAirport', 'country', 'countryItinerary', 'countryEmpty', 'dayTourUnpublish', 'domesticDelete'] as const
+export const FIX_ALL_1212_FIELDS = ['tripNights', 'optionalTourPrice', 'highlightPoints', 'departureAirport', 'country', 'countryItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName', 'dayTourUnpublish', 'domesticDelete'] as const
 export type FixAllField = (typeof FIX_ALL_1212_FIELDS)[number]
 export const DAY_TOUR_UNPUBLISH_REASON = 'fix-all-1212: 1일 현지 투어 수집 제외(사장님 12/11 15:17)'
 
@@ -288,6 +289,18 @@ export function planFixAll(p: FixAllProduct, raw: RawContent | null, itinCtx?: I
         plan.fields.push('countryEmpty')
         ;(plan.evidence ??= {}).countryEmpty = 'before ' + JSON.stringify({ country: p.country ?? null, countryKey: p.countryKey ?? null }) + ' → after ' + JSON.stringify(e.data) + ' · ' + e.from + ' 나라 ' + JSON.stringify(e.countries)
       } else plan.notInRaw.countryEmpty = e.why + ' ' + JSON.stringify(e.countries) + ' (일차 title·routeText·description → 저장 목적지)'
+    }
+  }
+  // 나라 칸 이름(터키→튀르키예 · 이은 묶음 이름 → 짧은 묶음 이름 · 나라 빈 상품 목적지의 일정 밖 말) — lib/country-name-canonical-1212.ts (사장님 12/12 15:44)
+  {
+    const cur = { ...p, ...(plan.data as Partial<FixAllProduct>) }
+    const fixes = [...planCountryNameFixes(cur).filter((f) => f.item !== 'destinationName'), ...planCountryNameFixes(p).filter((f) => f.item === 'destinationName')]
+    for (const f of fixes) {
+      plan.blankBefore[f.item] = true
+      if ('country' in f.data && 'country' in plan.data) continue
+      Object.assign(plan.data, f.data)
+      plan.fields.push(f.item)
+      ;(plan.evidence ??= {})[f.item] = f.evidence
     }
   }
   // 1일 현지 투어 → 자동 비공개(상태만)

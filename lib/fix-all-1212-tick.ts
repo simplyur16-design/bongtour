@@ -55,6 +55,7 @@ export function liveFixAllDeps(prisma: PrismaClient, put: (key: string, v: unkno
           if ('departureAirportLabel' in d && !blankCells({ ...(cur as unknown as FillProduct), schedule: null, itineraryDays: [] }).departureAirport) return 0
           if ('countryKey' in d && (cur.country !== p.country || cur.countryKey !== (p.countryKey ?? null))) return 0
           if ('country' in d && String(p.country ?? '').trim() === '' && String(cur.country ?? '').trim() !== '') return 0
+          if ('country' in d && (cur.country ?? null) !== (p.country ?? null)) return 0
           if (('destination' in d || 'primaryDestination' in d || 'cityKey' in d) && (cur.destination !== (p.destination ?? null) || cur.primaryDestination !== (p.primaryDestination ?? null) || cur.cityKey !== (p.cityKey ?? null))) return 0
           if ('registrationStatus' in d && cur.registrationStatus !== p.registrationStatus) return 0
           const r = await tx.product.updateMany({

@@ -39242,6 +39242,50 @@
       ]
     },
     {
+      "id": "country-name-canonical-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "사장님 12/12 15:44 — 터키→튀르키예, 이은 묶음 이름(중남미 · 카리브·북유럽-발트·africa-browse-countries)→짧은 묶음 이름, 나라 빈 상품 목적지의 일정 밖 말 제거(브루나이 pkg-vg-0193). fix-all-1212 채우기·전체 검사 항목. 나라 태그 2개 이상 상품은 저장 대표 나라로 좁히지 않음(동유럽 3국)",
+      "checks": [
+        {
+          "file": "lib/country-name-canonical-1212.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[country-name-canonical-1212]",
+            "planCountryNameFixes",
+            "countryAlias",
+            "countryGroupName",
+            "destinationName"
+          ],
+          "mustNotInclude": [
+            "fetch("
+          ]
+        },
+        {
+          "file": "lib/fix-all-1212-audit.ts",
+          "mustInclude": [
+            "planCountryNameFixes"
+          ]
+        },
+        {
+          "file": "lib/fix-all-1212.ts",
+          "mustInclude": [
+            "planCountryNameFixes"
+          ]
+        },
+        {
+          "file": "lib/match-overseas-product.ts",
+          "mustInclude": [
+            "countryTagKeyCount(product) >= 2"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/fix-all-1212-audit.test.ts"
+      ]
+    },
+    {
       "id": "register-ingest-reject-day-tour-1212",
       "tier": [
         "prebuild",

@@ -1,6 +1,6 @@
 /**
  * fix-all-1212 전체 검사(해외 상품 전부, DB 읽기만·쓰기 0·공급사 요청 0) — 봉실장 12/12.
- * 항목: 박 · 출발공항 · 선택관광 금액 · 핵심 포인트 · 오스트리아(다국가 제목 대표 나라) · '그 외'(국가 미분류·권역만) · 당일투어 · 국내.
+ * 항목: 박 · 출발공항 · 선택관광 금액 · 핵심 포인트 · 오스트리아(다국가 제목 대표 나라) · '그 외'(국가 미분류·권역만) · 당일투어 · 국내 · 나라 다른 이름(터키) · 이은 묶음 이름 · 목적지 일정 밖 말(12/12 15:44).
  * 원문에 없어 빈 상품은 코드와 확인한 원문 위치로 따로 적는다. 서버 실행은 요청 행 `fix-all-1212-audit:request` 이 있을 때만(tickFixAll1212Audit).
  * REGRESSION-FREEZE[fix-all-1212-audit]
  */
@@ -12,9 +12,10 @@ import { isOneDayLocalTour } from '@/lib/register-ingest-reject-day-tour'
 import { detectDomesticKoreaProduct } from '@/lib/register-ingest-reject-domestic-korea'
 import { optionalPriceMissing, type FixAllProduct } from '@/lib/fix-all-1212'
 import { keyPointsSourceLocation } from '@/lib/parse2/common/key-points-text'
+import { planCountryNameFixes } from '@/lib/country-name-canonical-1212'
 
 export const FIX_ALL_1212_AUDIT = { requestKey: 'fix-all-1212-audit:request', runKey: 'fix-all-1212-audit:run', prefix: 'fix-all-1212-audit' }
-export const AUDIT_ITEMS = ['nights', 'departureAirport', 'optionalTourPrice', 'keyPoints', 'austriaMainCountry', 'unclassified', 'dayTour', 'domestic', 'countryContradictsItinerary', 'countryEmpty'] as const
+export const AUDIT_ITEMS = ['nights', 'departureAirport', 'optionalTourPrice', 'keyPoints', 'austriaMainCountry', 'unclassified', 'dayTour', 'domestic', 'countryContradictsItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName'] as const
 export type AuditItem = (typeof AUDIT_ITEMS)[number]
 
 export type AuditRow = { code: string; src: string; item: AuditItem; at: string }
@@ -49,6 +50,7 @@ export function auditOverseasProducts(products: FixAllProduct[], opts?: { cities
       else add(p, 'countryEmpty', 'Product.country·countryKey 빈 칸 — 일차 도시 나라 ' + JSON.stringify(e?.countries ?? {}))
     }
     if (ic) add(p, 'countryContradictsItinerary', '일정 일차 도시(title·routeText·description) 나라 ' + JSON.stringify(ic.days) + ' vs 저장 ' + ic.wrong.join('+'))
+    for (const f of planCountryNameFixes(p)) add(p, f.item, f.evidence)
     const m = matchProductToOverseasNode(p as never)
     if (!m || m.scope === 'group') add(p, 'unclassified', 'matchProductToOverseasNode: ' + (m ? 'group ' + m.groupKey : 'null'))
     if (m && m.countryKey === 'austria') {
