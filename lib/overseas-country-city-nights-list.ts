@@ -8,6 +8,7 @@
  * 서버가 `buildOverseasListEntries` 로 상품별 항목을 만들고, 클라이언트가 카탈로그(ResultItem)와 합쳐
  * `buildOverseasCountryCityNightsView` 로 나라 → 카드 목록을 만든다.
  */
+import { PLACE_DICT_CITIES, PLACE_DICT_COUNTRIES } from '@/lib/parse2/common/place-dict'
 import { OVERSEAS_LIST_REGION_MAP, REGION_OTHER, regionNameOfCity, type OverseasListRegionMap } from '@/lib/overseas-list-region-map'
 import { deriveTripNightsDays, formatTripNightsDaysLabel } from '@/lib/derive-trip-nights-days'
 import { normalizeSupplierOrigin } from '@/lib/normalize-supplier-origin'
@@ -171,7 +172,18 @@ export type OverseasCountryBlock<T extends OverseasListCatalogItem = OverseasLis
 
 export function overseasListCountryLabel(it: OverseasListCatalogItem): string {
   const raw = String(it.browseCountry ?? '').trim()
-  return koreanCountryLabelFromBrowseSlug(raw) ?? (raw || String(it.countryRowLabel ?? '').trim() || '기타')
+  const fromSlug = koreanCountryLabelFromBrowseSlug(raw) ?? raw
+  if (fromSlug) return fromSlug
+  const row = String(it.countryRowLabel ?? '').trim()
+  // 화면 칸 이름이 여러 곳을 이은 이름(「산동 · 칭다오 · 연태」「시즈오카 · 이즈(아타미)」)이면 나라 칸 이름으로 쓰지 않는다 → 목적지·칸 이름 속 사전 도시의 나라 (12/12 규칙 3)
+  if (row && !/[·/]/.test(row)) return row
+  for (const name of [it.primaryDestination, ...row.split(/\s*[·/]\s*/)]) {
+    const n = String(name ?? '').replace(/\(.*?\)/g, '').trim()
+    const c = n ? PLACE_DICT_CITIES.find((x) => x.label === n) : undefined
+    const label = c ? PLACE_DICT_COUNTRIES[c.countryKey] : undefined
+    if (label) return label
+  }
+  return '기타'
 }
 
 function productHref(it: OverseasListCatalogItem): string {
