@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'child_process'
+import { assertSupplierSpawnAllowed } from '@/lib/supplier-request-gate'
 import { getCalendarBatchSpawnEnv } from '@/lib/calendar-batch-env'
 import { resolvePythonExecutable } from '@/lib/resolve-python-executable'
 import { runCalendarPriceBatchOnce, type CalendarPriceBatchResult } from '@/lib/calendar-price-batch-runner'
@@ -122,6 +123,8 @@ export async function spawnCalendarPriceBatchDetached(
     SCRAPER_CALENDAR_SEQ_START_INDEX: String(strategy.nextProductIndex ?? 0),
     SCRAPER_BATCH_MODE: strategy.mode,
   })
+  // 공급사 요청 파이썬은 02:00 정기 창 안에서만 띄운다(lib/supplier-request-gate.ts, 사장님 2026-12-12)
+  assertSupplierSpawnAllowed('python:calendar_price_scheduler(batch-lifecycle)')
   const child = spawn(py, ['-m', 'scripts.calendar_price_scheduler', '--once'], {
     cwd,
     env,

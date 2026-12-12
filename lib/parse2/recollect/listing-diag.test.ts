@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { buildListingDiag, parseListingDiagStages, sanitizeStderrTail } from '@/lib/parse2/recollect/listing-diag'
 import { KyowonListingStopError, runKyowonContent, type KyowonContentOps } from '@/lib/parse2/recollect/run-1207-kyowontour-content'
 import { spawnListingDiscoverPython } from '@/lib/register-listing-discover-spawn'
+import { runInSupplierRegularJob } from '@/lib/supplier-request-gate'
 
 // 공급사 호출 0 — 가짜 stderr·stdout·가짜 수집기만. 파이썬은 공급사에 접속하지 않는 가짜 모듈 대신 소스 문자열만 검사.
 describe('목록 진단 값 정리', () => {
@@ -101,7 +102,10 @@ describe('spawn onDiag: 가짜 파이썬 모듈(공급사 접속 0)로 stdout·s
         path.join(real, 'main.py'),
         'import sys, json\nsys.stdin.read()\nprint("[x] last stderr line", file=sys.stderr)\nprint(json.dumps({"ok": True, "results": [{"id": "a", "urls": []}], "diag": [{"s": "slot_end", "ms": 3, "n": 0}]}))\n',
       )
-      {
+      // 02:00 정기 작업 밖에서는 파이썬을 띄우지 않는다(공급사 요청 문)
+      await expect(spawnListingDiscoverPython({ module: `${mod}.main`, slots: [{ id: 'a', searchWord: 'x', seedOriginUrl: '' }], timeoutMs: 20_000 })).rejects.toThrow(/outside 02:00 regular job/)
+      // 운영에서 실제로 띄우는 곳(02:00 정기 작업 안)과 같은 조건에서 onDiag 를 확인한다
+      await runInSupplierRegularJob('price-window-0200', async () => {
         let got: { stdout: string; stderr: string; exitCode: number | null; startedAtMs: number } | null = null
         const out = await spawnListingDiscoverPython({ module: `${mod}.main`, slots: [{ id: 'a', searchWord: 'x', seedOriginUrl: '' }], timeoutMs: 20_000, onDiag: (d) => void (got = d) })
         expect(out).toEqual([{ id: 'a', urls: [] }])
@@ -118,7 +122,7 @@ describe('spawn onDiag: 가짜 파이썬 모듈(공급사 접속 0)로 stdout·s
         expect(b.exitCode).toBe(1)
         expect(sanitizeStderrTail(b.stderr)).toBe('[x] fatal RuntimeError')
         expect(parseListingDiagStages(b.stdout, 0)[0]).toMatchObject({ stage: 'fatal', err: 'RuntimeError' })
-      }
+      })
     } finally {
       fs.rmSync(real, { recursive: true, force: true })
     }

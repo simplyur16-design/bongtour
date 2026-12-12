@@ -61,12 +61,16 @@ function sweepsCalling(log: string[], opts?: { onCall?: (s: string) => Promise<v
 describe('02시 정기 가격 창', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('매일 02:00 KST, 날짜 하드코딩 없음, 한진 신규수집(10:30)은 따로 둔다', () => {
+  it('매일 02:00 KST, 날짜 하드코딩 없음, 한진 신규수집은 같은 02:00 창 추가 단계(10:30 별도 cron 없음)', () => {
     expect(PRICE_WINDOW_CRON).toBe('0 2 * * *')
     const src = readFileSync('lib/price-window-0200.ts', 'utf8') + readFileSync('lib/instrumentation-price-window-0200-cron.ts', 'utf8')
     expect(src).not.toMatch(/(new Date|Date\.parse)\(\s*['"`]2026/)
     expect(src).toContain("PRICE_WINDOW_TIMEZONE = 'Asia/Seoul'")
-    expect(readFileSync('lib/instrumentation-hanjintour-sweep-cron.ts', 'utf8')).toContain('30 10 * * *')
+    // 사장님 2026-12-12 09:09 「서버 크론 3개는 02:00 안으로」: 한진 신규 수집은 02:00 창 추가 단계에서만 돈다
+    const hj = readFileSync('lib/instrumentation-hanjintour-sweep-cron.ts', 'utf8')
+    expect(hj).not.toContain('cron.schedule(')
+    expect(hj).not.toContain('30 10 * * *')
+    expect(readFileSync('lib/price-window-0200-extras.ts', 'utf8')).toContain('runHanjintourDailyIngestInPriceWindow()')
   })
 
   it('연결 실패 쿨다운은 30~60분', () => {
@@ -358,10 +362,11 @@ describe('02시 정기 가격 창', () => {
     expect(supplierDailySweepDueCutoff(now).getTime()).toBe(now - 24 * 3600_000)
   })
 
-  it('등록: 크론탭은 02시 창 + 한진만 등록하고, 예전 공급사별 sweep 등록 호출은 없다', () => {
+  it('등록: 크론탭은 02시 창만 등록하고(한진은 창 안 단계), 예전 공급사별 sweep 등록 호출은 없다', () => {
     const crontab = readFileSync('lib/instrumentation-supplier-sweep-crontab.ts', 'utf8')
     expect(crontab).toContain('startInstrumentationPriceWindowCron()')
-    expect(crontab).toContain('startInstrumentationHanjintourSweepCron()')
+    expect(crontab).not.toContain('startInstrumentationHanjintourSweepCron()')
+    expect(readFileSync('lib/price-window-0200-extras.ts', 'utf8')).toContain('runHanjintourDailyIngestInPriceWindow()')
     for (const n of ['Modetour', 'Hanatour', 'Ybtour', 'Lottetour', 'Verygoodtour', 'Kyowontour', 'Naeiltour']) {
       expect(crontab).not.toContain(`startInstrumentation${n}SweepCron()`)
     }

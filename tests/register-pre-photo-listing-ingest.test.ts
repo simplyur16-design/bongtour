@@ -431,8 +431,11 @@ describe('register-pre-photo-listing-ingest', () => {
       new URL('../lib/instrumentation-register-pre-photo-self-heal-cron.ts', import.meta.url),
       'utf8',
     )
-    assert.ok(cron.includes('* 22-23 * * *'))
-    assert.ok(cron.includes('* 0-9 * * *'))
+    // 사장님 2026-12-12 09:09: 22–23시·0–9시 매분 cron 대신 KST 02:00 정기 창 안 단계(창 22:00–10:00 판정·할당량은 그대로)
+    assert.equal(cron.includes("cron.schedule(REGISTER_PRE_PHOTO_INGEST_NIGHT_CRON"), false)
+    assert.ok(cron.includes('export async function runRegisterPrePhotoIngestInPriceWindow()'))
+    assert.ok(readFileSync(new URL('../lib/price-window-0200-extras.ts', import.meta.url), 'utf8').includes('runRegisterPrePhotoIngestInPriceWindow()'))
+    assert.ok(readFileSync(new URL('../lib/price-window-0200.ts', import.meta.url), 'utf8').includes("PRICE_WINDOW_CRON = '0 2 * * *'"))
     assert.equal(cron.includes("'30 6 * * *'"), false)
     assert.match(cron, /Asia\/Seoul/)
     assert.match(cron, /runRegisterPrePhotoDailyJob/)

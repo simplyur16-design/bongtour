@@ -80,13 +80,22 @@ describe('register-pre-photo-ingest-night-window', () => {
     assert.equal(registerPrePhotoIngestNightTargetMinuteOffset(windowId), target)
   })
 
-  it('instrumentation cron 은 저녁 22–23시·오전 0–9시다', () => {
+  // 사장님 2026-12-12 09:09: 야간 수집은 02:00 정기 창 안 단계로 옮겼다(공급사 요청은 02:00 안에서만). 창 상수는 그대로다.
+  it('instrumentation 야간 수집은 KST 02:00 정기 창 안 단계다(22–23시·0–9시 별도 cron 없음)', () => {
     const cron = readFileSync(
       new URL('../lib/instrumentation-register-pre-photo-self-heal-cron.ts', import.meta.url),
       'utf8',
     )
-    assert.ok(cron.includes(REGISTER_PRE_PHOTO_INGEST_NIGHT_CRON_EVENING))
-    assert.ok(cron.includes(REGISTER_PRE_PHOTO_INGEST_NIGHT_CRON_MORNING))
+    assert.equal(REGISTER_PRE_PHOTO_INGEST_NIGHT_CRON_EVENING, '* 22-23 * * *')
+    assert.equal(REGISTER_PRE_PHOTO_INGEST_NIGHT_CRON_MORNING, '* 0-9 * * *')
+    assert.equal(cron.includes('REGISTER_PRE_PHOTO_INGEST_NIGHT_CRON_EVENING'), false)
+    assert.equal(cron.includes('REGISTER_PRE_PHOTO_INGEST_NIGHT_CRON_MORNING'), false)
+    assert.ok(cron.includes('export async function runRegisterPrePhotoIngestInPriceWindow()'))
+    const extras = readFileSync(new URL('../lib/price-window-0200-extras.ts', import.meta.url), 'utf8')
+    assert.ok(extras.includes("'register-pre-photo-ingest'"))
+    assert.ok(extras.includes('runRegisterPrePhotoIngestInPriceWindow()'))
+    const window = readFileSync(new URL('../lib/price-window-0200.ts', import.meta.url), 'utf8')
+    assert.ok(window.includes("PRICE_WINDOW_CRON = '0 2 * * *'"))
     assert.match(cron, /Asia\/Seoul/)
     assert.match(cron, /shouldRunRegisterPrePhotoIngestNightTick/)
     assert.match(cron, /runRegisterPrePhotoDailyJob/)

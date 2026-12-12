@@ -15,7 +15,11 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import http from 'node:http'
 import https from 'node:https'
+import { createHash, randomBytes } from 'node:crypto'
+import fs from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
+import os from 'node:os'
+import pathMod from 'node:path'
 
 /** 공급사 호스트 — 이 도메인과 하위 도메인(www·api·img·cdn…) 전부 */
 export const SUPPLIER_HOST_SUFFIXES = [
@@ -175,8 +179,60 @@ export function hostOfHttpArgs(args: readonly unknown[]): string | null {
   return fromOpts(a)
 }
 
-/** 지금 02:00 정기 창 문맥 안인지 */
+// ── 02:00 창이 띄운 자식 프로세스(실시간 검사 스크립트 등) ──
+// 환경변수 하나로는 열리지 않는다: 부모가 02:00 문맥 안에서만 만드는 1회용 표(임의 32바이트)의 해시 이름 파일이
+// 임시 폴더에 있고 만료 전이어야 한다. 부모는 자식이 끝나면 표 파일을 지운다.
+export const SUPPLIER_CHILD_TICKET_ENV = 'BONGTOUR_SUPPLIER_WINDOW_TICKET'
+const TICKET_DIR = pathMod.join(os.tmpdir(), 'bongtour-supplier-window-tickets')
+/** 자식 프로세스 공급사 요청 속도: 동시 1, 요청 사이 5초 이상(줄이는 옵션 없음) */
+export const SUPPLIER_CHILD_MIN_GAP_MS = 5_000
+/** 자식이 403·429·빈 응답으로 멈출 때 쓰는 종료코드(부모는 남은 검사를 돌리지 않는다) */
+export const SUPPLIER_CHILD_STOP_EXIT_CODE = 97
+const ticketPath = (token: string) => pathMod.join(TICKET_DIR, createHash('sha256').update(token).digest('hex'))
+type Ticket = { job: string; expiresAt: number; stopFile: string }
+let inheritedTicket: Ticket | null = null
+
+function readInheritedTicket(): Ticket | null {
+  const token = process.env[SUPPLIER_CHILD_TICKET_ENV]
+  if (!token || token.length < 32) return null
+  try {
+    const t = JSON.parse(fs.readFileSync(ticketPath(token), 'utf8')) as Ticket
+    if (t.job !== SUPPLIER_REGULAR_JOB || !(t.expiresAt > Date.now())) return null
+    return t
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 02:00 정기 창 문맥 안에서만: 자식 프로세스에 넘길 1회용 표를 만든다. 표 파일은 cleanup 으로 지운다.
+ * stopped() 는 자식이 403·429·빈 응답으로 멈췄는지.
+ */
+export function issueSupplierChildTicket(ttlMs: number): { env: Record<string, string>; cleanup: () => void; stopped: () => string | null } {
+  if (!insideSupplierRegularJob()) throw new SupplierRequestBlockedError('child-process', 'issueSupplierChildTicket')
+  const token = randomBytes(32).toString('hex')
+  fs.mkdirSync(TICKET_DIR, { recursive: true, mode: 0o700 })
+  const file = ticketPath(token)
+  const stopFile = `${file}.stop`
+  fs.writeFileSync(file, JSON.stringify({ job: SUPPLIER_REGULAR_JOB, expiresAt: Date.now() + ttlMs, stopFile } satisfies Ticket), { mode: 0o600 })
+  return {
+    env: { [SUPPLIER_CHILD_TICKET_ENV]: token },
+    cleanup: () => {
+      for (const f of [file, stopFile]) fs.rmSync(f, { force: true })
+    },
+    stopped: () => {
+      try {
+        return fs.readFileSync(stopFile, 'utf8').slice(0, 300)
+      } catch {
+        return null
+      }
+    },
+  }
+}
+
+/** 지금 02:00 정기 창 문맥 안인지(02:00 창이 띄운 자식 프로세스 포함) */
 export function insideSupplierRegularJob(): boolean {
+  if (inheritedTicket && inheritedTicket.expiresAt > Date.now()) return true
   const ctx = store.getStore()
   return !!ctx && !ctx.oneOff && isAllowedSupplierJob(ctx.job)
 }
@@ -202,6 +258,17 @@ export function assertSupplierRequestAllowed(target: string | URL | null | undef
   if (insideSupplierRegularJob()) return
   if (oneOffAllows(String(host), url)) return
   const err = new SupplierRequestBlockedError(String(host), via)
+  console.error(`[supplier-request-gate] ${err.message}`)
+  throw err
+}
+
+/**
+ * 공급사에 요청하는 파이썬·브라우저 자식 프로세스를 띄우기 직전 확인(Node 관문이 자식 안 요청은 못 보므로 띄우는 곳에서 막는다).
+ * 02:00 정기 창 문맥(또는 그 창이 띄운 자식) 밖이면 이유를 출력하고 던진다.
+ */
+export function assertSupplierSpawnAllowed(via: string): void {
+  if (insideSupplierRegularJob()) return
+  const err = new SupplierRequestBlockedError('child-process', via)
   console.error(`[supplier-request-gate] ${err.message}`)
   throw err
 }
@@ -237,13 +304,50 @@ export function installSupplierRequestGate(): void {
   if (g[INSTALLED]) return
   g[INSTALLED] = true
 
+  inheritedTicket = readInheritedTicket()
   const origFetch = globalThis.fetch
+  // 02:00 창이 띄운 자식이면 공급사 요청을 한 줄로 세우고(동시 1) 5초 이상 띄우며, 403·429·빈 응답이면 표시를 남기고 바로 끝낸다(재시도 0)
+  let childChain: Promise<unknown> = Promise.resolve()
+  let childLastAt = 0
+  const childStop = (why: string): never => {
+    const t = inheritedTicket
+    if (t) {
+      try {
+        fs.writeFileSync(t.stopFile, why)
+      } catch {
+        /* 종료코드로도 알린다 */
+      }
+    }
+    console.error(`[supplier-request-gate] child stop: ${why}`)
+    process.exit(SUPPLIER_CHILD_STOP_EXIT_CODE)
+  }
+  const pacedChildFetch = (input: Parameters<typeof fetch>[0], init: Parameters<typeof fetch>[1], host: string): Promise<Response> => {
+    const run = async () => {
+      const wait = childLastAt + SUPPLIER_CHILD_MIN_GAP_MS - Date.now()
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+      childLastAt = Date.now()
+      const res = await origFetch.call(globalThis, input, init)
+      if (res.status === 403 || res.status === 429) childStop(`${res.status} ${host}`)
+      if (res.status === 200) {
+        const body = await res.clone().text().catch(() => 'x')
+        if (body.trim().length === 0) childStop(`empty 200 ${host}`)
+      }
+      return res
+    }
+    const p = childChain.then(run, run)
+    childChain = p.catch(() => undefined)
+    return p
+  }
   if (typeof origFetch === 'function') {
     const gatedFetch = function gatedFetch(this: unknown, input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) {
       try {
         assertSupplierRequestAllowed(urlOfUrlLike(input) ?? hostOfUrlLike(input), 'fetch')
       } catch (e) {
         return Promise.reject(e)
+      }
+      if (inheritedTicket) {
+        const host = hostOfUrlLike(input)
+        if (host && isSupplierHost(host)) return pacedChildFetch(input, init, host)
       }
       return origFetch.call(this ?? globalThis, input, init)
     } as typeof fetch
@@ -259,10 +363,14 @@ export function installSupplierRequestGate(): void {
     const origGet = m.get
     m.request = function gatedRequest(this: unknown, ...args: unknown[]) {
       assertSupplierRequestAllowed(targetOfHttpArgs(args, name), `${name}.request`)
+      // 자식 프로세스에서는 공급사 요청을 fetch(속도 조절)로만 — node:http(s) 직접은 막는다
+      if (inheritedTicket && isSupplierHost(hostOfHttpArgs(args))) throw new SupplierRequestBlockedError(String(hostOfHttpArgs(args)), `${name}.request(02:00 자식: fetch 만 허용)`)
       return origRequest.apply(this, args)
     }
     m.get = function gatedGet(this: unknown, ...args: unknown[]) {
       assertSupplierRequestAllowed(targetOfHttpArgs(args, name), `${name}.get`)
+      // 자식 프로세스에서는 공급사 요청을 fetch(속도 조절)로만 — node:http(s) 직접은 막는다
+      if (inheritedTicket && isSupplierHost(hostOfHttpArgs(args))) throw new SupplierRequestBlockedError(String(hostOfHttpArgs(args)), `${name}.get(02:00 자식: fetch 만 허용)`)
       return origGet.apply(this, args)
     }
   }

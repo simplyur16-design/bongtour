@@ -10,6 +10,7 @@
  *
  * REGRESSION-FREEZE[lottetour-calendar-month-concurrency]: parallel month fetch (local concurrency) — manifest
  */
+import { assertSupplierSpawnAllowed } from '@/lib/supplier-request-gate'
 import {
   filterRowsBySupplierTripDuration,
   parseSupplierTripDurationLabel,
@@ -289,6 +290,8 @@ async function collectLottetourCalendarViaPythonE2eOnce(args: {
   try {
     // 02시 가격 창 안에서는 브라우저(E2E) 폴백을 쓰지 않는다(가드 밖 다중 화면 요청 방지)
     assertPriceWindowBrowserE2eAllowed()
+    // 공급사 요청 파이썬은 02:00 정기 창 안에서만 띄운다(lib/supplier-request-gate.ts, 사장님 2026-12-12)
+    assertSupplierSpawnAllowed('python:lottetour-departures')
     const r = await execFileAsync(py, argv, {
       cwd,
       timeout: args.timeoutMs,

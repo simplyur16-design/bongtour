@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { applyHanatourFullSyncToProduct } from '@/lib/hanatour-full-sync'
 import { requireAdmin } from '@/lib/require-admin'
+import { adminSupplierCollectBlocked } from '@/lib/admin-supplier-collect-blocked'
 
 /**
  * POST { productId, detailUrl?, maxMonths? }
@@ -10,6 +11,11 @@ import { requireAdmin } from '@/lib/require-admin'
 export async function POST(request: Request) {
   const admin = await requireAdmin()
   if (!admin) return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 })
+  // 관리자 즉시 수집은 막는다 — 공급사 요청은 02:00 정기 수집에서만(사장님 2026-12-12 09:09)
+  {
+    const blocked = adminSupplierCollectBlocked('admin:hanatour-full-sync')
+    if (blocked) return blocked
+  }
 
   let body: { productId?: string; detailUrl?: string | null; maxMonths?: number }
   try {

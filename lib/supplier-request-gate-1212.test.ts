@@ -16,7 +16,10 @@ import {
   hostOfHttpArgs,
   insideSupplierRegularJob,
   isSupplierHost,
+  assertSupplierSpawnAllowed,
   findApprovedOneOffJob,
+  issueSupplierChildTicket,
+  SUPPLIER_CHILD_STOP_EXIT_CODE,
   runInApprovedOneOffSupplierJob,
   runInSupplierRegularJob,
 } from '@/lib/supplier-request-gate'
@@ -27,6 +30,12 @@ import {
   tickRecollect1207ModetourContent,
 } from '@/lib/parse2/recollect/trigger-1207-modetour-content'
 import type { ModetourContentOps } from '@/lib/parse2/recollect/run-1207-modetour-content'
+import { PRICE_WINDOW_LIVE_CHECKS, runPriceWindowLiveChecks } from '@/lib/price-window-0200-live-checks'
+import { PRICE_WINDOW_0200_EXTRA_STEPS, runPriceWindowExtras } from '@/lib/price-window-0200-extras'
+import { adminSupplierCollectBlocked } from '@/lib/admin-supplier-collect-blocked'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 
 const SUPPLIER_URLS = [
   'https://www.modetour.com/package/103887821',
@@ -240,6 +249,178 @@ describe('1회성 예외 — 재수집 틱 연결(가짜 DB·가짜 네트워크
   })
 })
 
+// ── 사장님 2026-12-12 09:09: CI 실시간 검사·서버 크론 3개 → 02:00 창, 관리자 즉시 수집 막음, 파이썬 띄우기 전 확인 ──
+describe('02:00 창 추가 단계', () => {
+  it('순서: 실시간 검사 → 한진 신규 → 1207 재수집 기존 키 → 사진 전 단계 수집, 한 단계 실패해도 다음 단계', async () => {
+    expect(PRICE_WINDOW_0200_EXTRA_STEPS).toEqual(['live-checks', 'hanjintour-daily-ingest', 'recollect-1207-modetour', 'register-pre-photo-ingest'])
+    const seen: string[] = []
+    const r = await runPriceWindowExtras({} as never, {
+      'live-checks': async () => void seen.push('live'),
+      'hanjintour-daily-ingest': async () => {
+        seen.push('hj')
+        throw new Error('boom')
+      },
+      'recollect-1207-modetour': async () => void seen.push('rc'),
+      'register-pre-photo-ingest': async () => void seen.push('ing'),
+    })
+    expect(seen).toEqual(['live', 'hj', 'rc', 'ing'])
+    expect(r.map((x) => [x.step, x.ok])).toEqual([['live-checks', true], ['hanjintour-daily-ingest', false], ['recollect-1207-modetour', true], ['register-pre-photo-ingest', true]])
+  })
+
+  it('예전 창 밖 일정은 없다: 한진 10:30·사진 전 단계 22–23/0–9 cron·5분 cron 의 content3/pidcheck', () => {
+    expect(read('lib/instrumentation-hanjintour-sweep-cron.ts')).not.toContain('cron.schedule(')
+    expect(read('lib/instrumentation-supplier-sweep-crontab.ts')).not.toContain('startInstrumentationHanjintourSweepCron()')
+    expect(read('lib/instrumentation-register-pre-photo-self-heal-cron.ts')).not.toContain('cron.schedule(REGISTER_PRE_PHOTO_INGEST_NIGHT_CRON')
+    const rc = read('lib/instrumentation-parse2-recollect-1206-cron.ts')
+    expect(rc).not.toContain('RECOLLECT_1207_MODETOUR_PIDCHECK')
+    expect(rc).not.toMatch(/tickRecollect1207ModetourContent\(prisma, \(httpCalls\) => createLiveModetourContentOps\(prisma, httpCalls\)\)\n/)
+    expect(rc).toContain('undefined, RECOLLECT_1212_MODETOUR_CMX6)')
+    const ex = read('lib/price-window-0200-extras.ts')
+    expect(ex).toContain('for (const run of [RECOLLECT_1207_MODETOUR_CONTENT, RECOLLECT_1207_MODETOUR_PIDCHECK])')
+  })
+})
+
+describe('실시간 검사 18개(예전 CI) — 02:00 창에서, 내용·기준 그대로', () => {
+  it('목록 18개 = manifest tier window0200, CI·prebuild 에서는 빠짐, 스크립트 파일·npm 스크립트 그대로 있음', () => {
+    expect(PRICE_WINDOW_LIVE_CHECKS).toHaveLength(18)
+    const pkg = JSON.parse(read('package.json')) as { scripts: Record<string, string> }
+    const m = JSON.parse(read('scripts/regression-freeze-manifest.json')) as {
+      npmScripts: { script: string; tier: string[] }[]
+      staticGuards: { npmScripts?: (string | { script: string; tier?: string[] })[] }[]
+    }
+    const tiersOf = (script: string): string[][] => {
+      const out: string[][] = []
+      for (const e of m.npmScripts) if (e.script === script) out.push(e.tier)
+      for (const g of m.staticGuards) for (const e of g.npmScripts ?? []) {
+        if (typeof e === 'string') { if (e === script) out.push(['ci']) } else if (e.script === script) out.push(e.tier ?? ['ci'])
+      }
+      return out
+    }
+    for (const c of PRICE_WINDOW_LIVE_CHECKS) {
+      expect(existsSync(c.file), c.file).toBe(true)
+      expect(pkg.scripts[c.npmScript], c.npmScript).toContain(c.file)
+      const t = tiersOf(c.npmScript)
+      expect(t.length, c.npmScript).toBeGreaterThan(0)
+      for (const x of t) expect(x, c.npmScript).toEqual(['window0200'])
+    }
+  })
+
+  it('하나씩 돌고, 403·429·빈 응답으로 멈춘 자식이 나오면 남은 검사는 돌리지 않는다(네트워크 0)', async () => {
+    const ran: string[] = []
+    const uploads: string[] = []
+    const r = await runPriceWindowLiveChecks({
+      issueTicket: () => ({ env: { T: 'x' }, cleanup: () => undefined, stopped: () => null }),
+      runScript: async (file) => {
+        ran.push(file)
+        if (file.includes('hanatour-price-api-anchor-gate')) return { exitCode: SUPPLIER_CHILD_STOP_EXIT_CODE, output: 'child stop: 429', timedOut: false }
+        if (file.includes('mongolia')) return { exitCode: 0, output: 'SKIP pinned departure is past\n', timedOut: false }
+        return { exitCode: 0, output: 'ok', timedOut: false }
+      },
+      upload: async (k) => void uploads.push(k),
+      sleep: async () => undefined,
+      now: () => new Date('2026-12-12T17:00:00Z'),
+    })
+    expect(ran).toHaveLength(3)
+    expect(r.rows.map((x) => x.status).slice(0, 4)).toEqual(['pass', 'skip', 'stopped', 'not_run'])
+    expect(r.rows.filter((x) => x.status === 'not_run')).toHaveLength(15)
+    expect(r.stop).toMatch(/hanatour-price-api-anchor-gate/)
+    expect(uploads).toEqual(['price-window-0200/live-checks/2026-12-13.json'])
+  })
+
+  it('02:00 문맥 밖에서는 자식용 표를 만들 수 없다', () => {
+    expect(() => issueSupplierChildTicket(1000)).toThrow(SupplierRequestBlockedError)
+  })
+
+  it('표를 받은 자식만 02:00 문맥으로 인정, 가짜 환경변수·표 지운 뒤는 막힘', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gate-probe-'))
+    const probeFile = join(dir, 'probe.ts')
+    writeFileSync(probeFile, `import { insideSupplierRegularJob } from ${JSON.stringify(join(ROOT, 'lib/supplier-request-gate.ts'))}\nconsole.log('inside=' + insideSupplierRegularJob())\n`)
+    const runChild = (env: Record<string, string>) =>
+      spawnSync(process.execPath, ['--import', 'tsx', probeFile], { cwd: ROOT, env: { ...process.env, ...env }, encoding: 'utf8', timeout: 60_000 })
+    const fake = runChild({ BONGTOUR_SUPPLIER_WINDOW_TICKET: 'a'.repeat(64) })
+    expect(fake.stdout).toContain('inside=false')
+    let child: ReturnType<typeof runChild> | null = null
+    await runInSupplierRegularJob('price-window-0200', async () => {
+      const t = issueSupplierChildTicket(60_000)
+      try {
+        child = runChild(t.env)
+      } finally {
+        t.cleanup()
+      }
+    })
+    expect(child!.stdout).toContain('inside=true')
+    const afterCleanup = runChild({})
+    expect(afterCleanup.stdout).toContain('inside=false')
+  }, 120_000)
+})
+
+describe('표를 받은 자식의 공급사 fetch 속도(가짜 fetch, 소켓 없음)', () => {
+  it('동시 1·요청 사이 5초 이상, 429 면 종료코드 97 로 바로 끝나고 다음 요청은 안 나감', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gate-pace-'))
+    const probeFile = join(dir, 'pace.ts')
+    writeFileSync(
+      probeFile,
+      `let n = 0
+const sent: number[] = []
+;(globalThis as any).fetch = async () => { sent.push(Date.now()); n += 1; return new Response(n >= 3 ? '' : 'ok', { status: n >= 3 ? 429 : 200 }) }
+const g = require(${JSON.stringify(join(ROOT, 'lib/supplier-request-gate.ts'))})
+;(async () => {
+  const t0 = Date.now()
+  await Promise.all([fetch('https://www.modetour.com/a'), fetch('https://www.modetour.com/b')])
+  console.log('gap=' + (sent[1] - sent[0]) + ' inside=' + g.insideSupplierRegularJob())
+  await fetch('https://www.modetour.com/c')
+  console.log('after429-should-not-print')
+})()
+`,
+    )
+    let out: ReturnType<typeof spawnSync> | null = null
+    let stopped: string | null = null
+    await runInSupplierRegularJob('price-window-0200', async () => {
+      const t = issueSupplierChildTicket(60_000)
+      try {
+        out = spawnSync(process.execPath, ['--import', 'tsx', probeFile], { cwd: ROOT, env: { ...process.env, ...t.env }, encoding: 'utf8', timeout: 60_000 })
+        stopped = t.stopped()
+      } finally {
+        t.cleanup()
+      }
+    })
+    const stdout = String(out!.stdout)
+    const gap = Number(/gap=(\d+)/.exec(stdout)?.[1])
+    expect(gap).toBeGreaterThanOrEqual(5_000 - 5)
+    expect(stdout).toContain('inside=true')
+    expect(stdout).not.toContain('after429-should-not-print')
+    expect(out!.status).toBe(SUPPLIER_CHILD_STOP_EXIT_CODE)
+    expect(stopped).toMatch(/^429 www\.modetour\.com/)
+  }, 120_000)
+})
+
+describe('관리자 즉시 수집 — 423 과 이유(화면이 깨지지 않는 JSON)', () => {
+  it('02:00 문맥 밖이면 막고, 안이면 통과', async () => {
+    const res = adminSupplierCollectBlocked('admin:test')
+    expect(res?.status).toBe(423)
+    const body = (await res!.json()) as { ok: boolean; blocked: boolean; error: string }
+    expect(body).toMatchObject({ ok: false, blocked: true })
+    expect(body.error).toContain('02:00 정기 수집에서만')
+    await runInSupplierRegularJob('price-window-0200', async () => {
+      expect(adminSupplierCollectBlocked('admin:test')).toBeNull()
+    })
+  })
+  it('하나투어 전체 동기화·월별 출발일·등록 화면 사실 가져오기·가격 동기화 즉시 실행 라우트는 공급사 호출 전에 막는다', () => {
+    for (const f of ['app/api/admin/hanatour/full-sync/route.ts', 'app/api/admin/scheduler/hanatour-month-departures/route.ts', 'app/api/admin/register/fetch-facts/route.ts', 'app/api/admin/scheduler/run-once/route.ts']) {
+      expect(read(f), f).toMatch(/const blocked = adminSupplierCollectBlocked\('admin:[^']+'\)\n\s+if \(blocked\) return blocked/)
+    }
+  })
+})
+
+describe('파이썬 자식 프로세스 — 띄우기 전 02:00 확인', () => {
+  it('문맥 밖이면 막힘, 안이면 통과', async () => {
+    expect(() => assertSupplierSpawnAllowed('python:test')).toThrow(SupplierRequestBlockedError)
+    await runInSupplierRegularJob('price-window-0200', async () => {
+      expect(() => assertSupplierSpawnAllowed('python:test')).not.toThrow()
+    })
+  })
+})
+
 // ── freeze: 관문을 거치지 않는 길이 생기지 않게 ──
 const ROOT = process.cwd()
 function walk(dir: string, out: string[] = []): string[] {
@@ -262,9 +443,10 @@ describe('freeze — 관문 우회 금지', () => {
   it('02:00 정기 창 문맥은 02:00 cron 진입점에서만 연다', () => {
     const callers = SRC.filter((f) => f !== 'lib/supplier-request-gate.ts' && read(f).includes('runInSupplierRegularJob('))
     expect(callers).toEqual(['lib/instrumentation-price-window-0200-cron.ts'])
-    expect(read('lib/instrumentation-price-window-0200-cron.ts')).toContain(
-      "runInSupplierRegularJob('price-window-0200', () => runPriceWindow(prisma))",
-    )
+    const cron = read('lib/instrumentation-price-window-0200-cron.ts')
+    expect(cron).toContain("await runInSupplierRegularJob('price-window-0200', async () => {")
+    expect(cron).toContain('const r = await runPriceWindow(prisma)')
+    expect(cron).toContain('const extras = await runPriceWindowExtras(prisma)')
   })
 
   it('1회성 예외 문맥은 모두투어 재수집 트리거 한 곳에서, cmx6 키일 때만 연다', () => {
@@ -303,6 +485,12 @@ describe('freeze — 관문 우회 금지', () => {
       return (lowLevel && HOST_RE.test(s)) || shellHttp
     })
     expect(bypass).toEqual([])
+  })
+
+  it('파이썬을 띄우는 곳(lib·app)은 띄우기 전에 02:00 확인을 한다', () => {
+    const sites = SRC.filter((f) => !f.startsWith('scripts/') && /(spawn|execFileAsync|execFile)\([^)]*(?:py|pythonExe)\b/.test(read(f)))
+    expect(sites.length).toBeGreaterThanOrEqual(7)
+    for (const f of sites) expect(/assertSupplierSpawnAllowed\(|adminSupplierCollectBlocked\(/.test(read(f)), f).toBe(true)
   })
 
   it('실제 브라우저를 여는 곳은 관문 확인을 먼저 한다', () => {
