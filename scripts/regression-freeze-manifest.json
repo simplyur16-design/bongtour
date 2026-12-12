@@ -39488,6 +39488,42 @@
       ]
     },
     {
+      "id": "niagara-border-1212",
+      "tier": [
+        "prebuild",
+        "ci"
+      ],
+      "summary": "나이아가라 폭포는 미국·캐나다 양쪽: 캐나다 고유 근거(캐나다·토론토·퀘벡 등) 없이 미국 도시와 함께 적힌 나이아가라는 그 나라를 따르고, 일차 세기에서 나이아가라뿐인 일차는 캐나다 근거로 세지 않음(뉴욕·워싱턴·나이아가라 상품이 캐나다 목록에 나오던 문제). 전체 검사 항목 niagaraBorderCountry",
+      "checks": [
+        {
+          "file": "lib/match-overseas-product.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[niagara-border-1212]",
+            "niagaraBorderOnly",
+            "canadaOnlyEvidence"
+          ]
+        },
+        {
+          "file": "lib/itinerary-country-contradiction.ts",
+          "mustInclude": [
+            "REGRESSION-FREEZE[niagara-border-1212]",
+            "niagaraBorderCountryMismatch",
+            "borderDays"
+          ]
+        },
+        {
+          "file": "lib/fix-all-1212-audit.ts",
+          "mustInclude": [
+            "'niagaraBorderCountry'",
+            "niagaraBorderCountryMismatch"
+          ]
+        }
+      ],
+      "vitestSuites": [
+        "lib/niagara-border-1212.test.ts"
+      ]
+    },
+    {
       "id": "ingest-digest-korean-problem-only-1212",
       "tier": [
         "prebuild",

@@ -236,6 +236,8 @@ export type MatchProductToOverseasNodeResult = {
   leafLabel?: string
   /** 매칭에 사용된 토큰 (가장 긴 term 우선) */
   matchedTerm: string
+  /** 나이아가라 폭포는 미국·캐나다 두 나라에 걸친다 — 캐나다 고유 근거(캐나다·토론토·퀘벡 등) 없이 '나이아가라' 하나만으로 캐나다로 읽은 결과(일차 나라 세기에서 약한 근거) */
+  niagaraBorderOnly?: true
 }
 
 function bestTermInHaystack(haystack: string, terms: string[]): string | null {
@@ -449,25 +451,39 @@ export function matchProductToOverseasNode(
   const haystack = buildOverseasProductMatchHaystack(product)
 
   let best: MatchProductToOverseasNodeResult | null = null
+  const leafHits: MatchProductToOverseasNodeResult[] = []
+  let canadaCountryTerm: string | null = null
 
   for (const group of tree) {
     for (const country of group.countries) {
+      if (country.countryKey === 'canada') canadaCountryTerm = bestTermInHaystack(haystack, matchTokensForCountryShallow(country))
       for (const leaf of country.children) {
         const term = bestTermInHaystack(haystack, matchTokensForLeaf(country, leaf))
         if (!term) continue
-        if (!best || term.length > best.matchedTerm.length) {
-          best = {
-            scope: 'leaf',
-            groupKey: group.groupKey,
-            groupLabel: group.groupLabel,
-            countryKey: country.countryKey,
-            countryLabel: country.countryLabel,
-            leafKey: leaf.nodeKey,
-            leafLabel: leaf.nodeLabel,
-            matchedTerm: term,
-          }
+        const hit: MatchProductToOverseasNodeResult = {
+          scope: 'leaf',
+          groupKey: group.groupKey,
+          groupLabel: group.groupLabel,
+          countryKey: country.countryKey,
+          countryLabel: country.countryLabel,
+          leafKey: leaf.nodeKey,
+          leafLabel: leaf.nodeLabel,
+          matchedTerm: term,
         }
+        leafHits.push(hit)
+        if (!best || term.length > best.matchedTerm.length) best = hit
       }
+    }
+  }
+  // REGRESSION-FREEZE[niagara-border-1212]: 나이아가라 폭포는 미국·캐나다에 걸친다. 가장 긴 글자가 이긴다는 규칙 때문에 '뉴욕, 워싱턴, 나이아가라'(미동부) 제목이
+  // 캐나다 나이아가라로 잡혀 캐나다 목록에 뉴욕 카드가 생겼다(사장님 12/12 17:00). 캐나다 고유 근거(캐나다·토론토·퀘벡·밴쿠버 …)가 없으면
+  // 나이아가라는 다른 나라 도시가 함께 있을 때 그 나라를 따르고, 나이아가라뿐이면 기존대로 캐나다(약한 근거 표시).
+  if (best && best.countryKey === 'canada' && best.leafKey === 'niagara') {
+    const canadaOnlyEvidence = !!canadaCountryTerm || leafHits.some((h) => h.countryKey === 'canada' && h.leafKey !== 'niagara')
+    if (!canadaOnlyEvidence) {
+      const others = leafHits.filter((h) => h.countryKey !== 'canada')
+      const alt = others.reduce<MatchProductToOverseasNodeResult | null>((a, h) => (!a || h.matchedTerm.length > a.matchedTerm.length ? h : a), null)
+      best = alt ?? { ...best, niagaraBorderOnly: true }
     }
   }
   if (best) return best

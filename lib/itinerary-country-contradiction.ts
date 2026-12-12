@@ -10,7 +10,7 @@
  * REGRESSION-FREEZE[itinerary-country-contradiction-1212]: manifest
  */
 
-export type DayCountryResolver = (text: string) => { countryKey: string; countryLabel: string; leafKey?: string; leafLabel?: string } | null
+export type DayCountryResolver = (text: string) => { countryKey: string; countryLabel: string; leafKey?: string; leafLabel?: string; niagaraBorderOnly?: boolean } | null
 
 export type ItinCountryInput = {
   title?: string | null
@@ -71,10 +71,14 @@ export function countryFamily(k: string | null | undefined): string {
   return x
 }
 
-export function itineraryDayCountries(schedule: string | null | undefined, resolve: DayCountryResolver): { days: Record<string, number>; labels: Record<string, string>; resolvedDays: number } {
+export function itineraryDayCountries(schedule: string | null | undefined, resolve: DayCountryResolver): { days: Record<string, number>; labels: Record<string, string>; resolvedDays: number; borderDays?: number } {
   const days: Record<string, number> = {}
   const labels: Record<string, string> = {}
   let resolvedDays = 0
+  // REGRESSION-FREEZE[niagara-border-1212]: 나이아가라 폭포는 미국·캐나다에 걸친다. '나이아가라'만 있고 캐나다 고유 근거가 없는 일차(niagaraBorderOnly)는,
+  // 같은 상품에 다른 나라 일차가 있고 캐나다를 직접 가리킨 일차가 하나도 없으면 나라를 정하는 근거로 세지 않는다(뉴욕·워싱턴 + 나이아가라 상품이 캐나다로 잡히는 것 방지).
+  let borderDays = 0
+  let borderFam = ''
   for (const texts of scheduleDayTexts(schedule)) {
     let m: ReturnType<DayCountryResolver> = null
     for (const t of texts) {
@@ -83,11 +87,34 @@ export function itineraryDayCountries(schedule: string | null | undefined, resol
     }
     if (!m?.countryKey) continue
     const f = countryFamily(m.countryKey)
+    if (m.niagaraBorderOnly) {
+      borderDays++
+      borderFam = f
+      if (!labels[f]) labels[f] = m.countryLabel
+      continue
+    }
     resolvedDays++
     days[f] = (days[f] ?? 0) + 1
     if (!labels[f]) labels[f] = m.countryLabel
   }
+  if (borderDays) {
+    const otherCountries = Object.keys(days).some((k) => k !== borderFam)
+    if (otherCountries && !days[borderFam]) return { days, labels, resolvedDays, borderDays }
+    days[borderFam] = (days[borderFam] ?? 0) + borderDays
+    resolvedDays += borderDays
+  }
   return { days, labels, resolvedDays }
+}
+
+/**
+ * 저장 나라가 캐나다인데, 캐나다를 직접 가리킨 일차는 하나도 없고(나이아가라뿐) 다른 나라 일차가 있는 상품 — 전체 검사 항목(niagara-border-1212).
+ * 나이아가라 폭포는 미국·캐나다에 걸쳐 '나이아가라'만으로는 나라를 정할 수 없다.
+ */
+export function niagaraBorderCountryMismatch(p: ItinCountryInput, ctx: ItinCountryCtx): { days: Record<string, number>; borderDays: number } | null {
+  if (countryFamily(p.countryKey) !== 'canada') return null
+  const { days, borderDays } = itineraryDayCountries(p.schedule, ctx.resolve)
+  if (!borderDays || days['canada'] || !Object.keys(days).length) return null
+  return { days, borderDays }
 }
 
 export function itineraryCountryContradiction(p: ItinCountryInput, ctx: ItinCountryCtx): ItinCountryFinding | null {
@@ -154,7 +181,7 @@ export type CityRow = { cityKey: string; countryKey: string; koreanLabel: string
 
 /** 운영·점검 공통 ctx — 해외 위치 트리(matchProductToOverseasNode)·한글 나라 이름(resolveProductCountryToKoreanDisplay)·City 표 */
 export function liveItinCountryCtx(
-  match: (p: { title: string }) => { scope?: string; countryKey?: string; countryLabel?: string; leafKey?: string; leafLabel?: string } | null,
+  match: (p: { title: string }) => { scope?: string; countryKey?: string; countryLabel?: string; leafKey?: string; leafLabel?: string; niagaraBorderOnly?: boolean } | null,
   display: (k: string) => string | null,
   cities: readonly CityRow[] = [],
 ): ItinCountryCtx {
@@ -166,14 +193,15 @@ export function liveItinCountryCtx(
       if (!k) return null
       if (cache.has(k)) return cache.get(k)!
       const m = match({ title: k })
-      const v = m && m.scope !== 'group' && m.countryKey ? { countryKey: m.countryKey, countryLabel: m.countryLabel ?? m.countryKey, ...(m.leafKey ? { leafKey: m.leafKey, leafLabel: m.leafLabel ?? m.leafKey } : {}) } : null
+      const v = m && m.scope !== 'group' && m.countryKey ? { countryKey: m.countryKey, countryLabel: m.countryLabel ?? m.countryKey, ...(m.leafKey ? { leafKey: m.leafKey, leafLabel: m.leafLabel ?? m.leafKey } : {}), ...(m.niagaraBorderOnly ? { niagaraBorderOnly: true } : {}) } : null
       cache.set(k, v)
       return v
     },
     cityCountry: cities.length ? (k) => byKey.get(k)?.koreanLabel ?? null : undefined,
     countryCityKey: cities.length ? (ck) => cities.find((c) => c.countryKey === ck && (c.cityKey.length === 2 || c.cityKey === ck))?.cityKey ?? null : undefined,
-    countryDisplay: display,
-    isStorableCountryKey: (k) => /[가-힣]/.test(display(k) ?? ''),
+    // 저장 값 united-states(미국 상품에 실제로 저장된 키)는 트리 키(usa)가 아니라 한글 이름을 못 얻어 고칠 나라로 쓰지 못했다 — 미국 묶음은 '미국'으로 읽는다(niagara-border-1212)
+    countryDisplay: (k) => display(k) ?? (countryFamily(k) === 'united-states' ? display('usa') : null),
+    isStorableCountryKey: (k) => /[가-힣]/.test((display(k) ?? (countryFamily(k) === 'united-states' ? display('usa') : null)) ?? ''),
   }
 }
 

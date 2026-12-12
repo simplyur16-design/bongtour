@@ -10,7 +10,7 @@ const asProduct = (r: any) => ({ departures: [], itineraryDays: [], schedule: nu
 
 describe('fix-all-1212 전체 검사(CI, 저장 데이터)', () => {
   it('항목 목록이 고정돼 있다', () => {
-    expect(AUDIT_ITEMS).toEqual(['nights', 'departureAirport', 'optionalTourPrice', 'keyPoints', 'austriaMainCountry', 'unclassified', 'dayTour', 'domestic', 'countryContradictsItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName', 'countryTurkey'])
+    expect(AUDIT_ITEMS).toEqual(['nights', 'departureAirport', 'optionalTourPrice', 'keyPoints', 'austriaMainCountry', 'unclassified', 'dayTour', 'domestic', 'countryContradictsItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName', 'countryTurkey', 'niagaraBorderCountry'])
   })
   it("'그 외' 0건(원문으로도 못 정한 KW21815 만 예외)", () => {
     const r = auditOverseasProducts((uncRows as any[]).map(asProduct))

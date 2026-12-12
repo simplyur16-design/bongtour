@@ -4,7 +4,7 @@
  * 원문에 없어 빈 상품은 코드와 확인한 원문 위치로 따로 적는다. 서버 실행은 요청 행 `fix-all-1212-audit:request` 이 있을 때만(tickFixAll1212Audit).
  * REGRESSION-FREEZE[fix-all-1212-audit]
  */
-import { fillEmptyCountry, itineraryCountryContradiction, type CityRow } from '@/lib/itinerary-country-contradiction'
+import { fillEmptyCountry, itineraryCountryContradiction, niagaraBorderCountryMismatch, type CityRow } from '@/lib/itinerary-country-contradiction'
 import { fixAllItinCtx } from '@/lib/fix-all-1212'
 import { blankCells } from '@/lib/register-supplier7-fill'
 import { earlyMatchTitleListedMainCountry, matchProductToOverseasNode } from '@/lib/match-overseas-product'
@@ -15,7 +15,7 @@ import { keyPointsSourceLocation } from '@/lib/parse2/common/key-points-text'
 import { planCountryNameFixes } from '@/lib/country-name-canonical-1212'
 
 export const FIX_ALL_1212_AUDIT = { requestKey: 'fix-all-1212-audit:request', runKey: 'fix-all-1212-audit:run', prefix: 'fix-all-1212-audit' }
-export const AUDIT_ITEMS = ['nights', 'departureAirport', 'optionalTourPrice', 'keyPoints', 'austriaMainCountry', 'unclassified', 'dayTour', 'domestic', 'countryContradictsItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName', 'countryTurkey'] as const
+export const AUDIT_ITEMS = ['nights', 'departureAirport', 'optionalTourPrice', 'keyPoints', 'austriaMainCountry', 'unclassified', 'dayTour', 'domestic', 'countryContradictsItinerary', 'countryEmpty', 'countryAlias', 'countryGroupName', 'destinationName', 'countryTurkey', 'niagaraBorderCountry'] as const
 export type AuditItem = (typeof AUDIT_ITEMS)[number]
 
 export type AuditRow = { code: string; src: string; item: AuditItem; at: string }
@@ -49,6 +49,8 @@ export function auditOverseasProducts(products: FixAllProduct[], opts?: { cities
       if (e && e.data === null && e.why === 'multi_country') rows.push({ code: p.originCode, src: p.originSource, item: 'countryEmpty', at: 'multi_country(예외 목록) ' + JSON.stringify(e.countries) })
       else add(p, 'countryEmpty', 'Product.country·countryKey 빈 칸 — 일차 도시 나라 ' + JSON.stringify(e?.countries ?? {}))
     }
+    const nb = niagaraBorderCountryMismatch(p, fixAllItinCtx(opts?.cities))
+    if (nb) add(p, 'niagaraBorderCountry', '저장 나라 캐나다인데 캐나다를 가리킨 일차 없음(나이아가라 ' + nb.borderDays + '일은 미국·캐나다 양쪽) · 다른 나라 일차 ' + JSON.stringify(nb.days))
     if (ic) add(p, 'countryContradictsItinerary', '일정 일차 도시(title·routeText·description) 나라 ' + JSON.stringify(ic.days) + ' vs 저장 ' + ic.wrong.join('+'))
     for (const f of planCountryNameFixes(p)) add(p, f.item, f.evidence)
     if (String(p.country ?? '').trim() === '터키') add(p, 'countryTurkey', "Product.country '터키' — 튀르키예로 통일(사장님 12/12 15:55)")
