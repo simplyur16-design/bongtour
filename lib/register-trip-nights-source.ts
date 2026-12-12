@@ -91,9 +91,11 @@ function flightNights(fl: NonNullable<TripNightsSourceInput['flights']>, knownDa
   const c = new Map<string, number>()
   for (const f of fl) {
     const oa = ymd(f.outboundArrivalAt), idp = ymd(f.inboundDepartureAt), od = ymd(f.outboundDepartureAt), ia = ymd(f.inboundArrivalAt)
-    if (oa == null || idp == null || od == null || ia == null) continue
+    if (oa == null || idp == null) continue
     const n = idp - oa
-    const d = ia - od + 1
+    // 출발일·귀국 도착일이 없으면 제목·기간 일수로만(그것도 없으면 쓰지 않음)
+    const d = od != null && ia != null ? ia - od + 1 : knownDays
+    if (d == null) continue
     if (!(d >= 1 && n >= 0 && n <= d - 1 && n >= d - 2 && d <= 40)) continue
     // 제목·기간의 일수와 항공 일수가 다르면 제목 일수를 두고 박 수가 그 안에 들 때만
     const dd = knownDays != null && d !== knownDays ? knownDays : d

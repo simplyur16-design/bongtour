@@ -276,6 +276,21 @@ export function optionalStructuredBlank(s: string | null | undefined): boolean {
 }
 
 /** 박·일 — 저장 원문에서만(lib/register-trip-nights-source.ts). 박 수가 이미 있으면 null */
+function rawDayHotels(row: Row): string | null {
+  const so = (row as Record<string, unknown>).supplierOriginal as { rawDay?: { hotels?: unknown } } | null | undefined
+  const hs = Array.isArray(so?.rawDay?.hotels) ? (so!.rawDay!.hotels as unknown[]).filter((h): h is string => typeof h === 'string' && h.trim().length > 0) : []
+  return hs.length ? hs.join(' / ') : null
+}
+
+/** rawMeta.structuredSignals.flightStructured 가는편·오는편 날짜(저장 원문 글자 그대로) */
+function storedFlightStructured(rawMeta: string | null | undefined): Array<{ outboundDepartureAt: string | null; outboundArrivalAt: string | null; inboundDepartureAt: string | null; inboundArrivalAt: string | null }> {
+  const fs = (jsonObj(rawMeta)?.structuredSignals as { flightStructured?: { outbound?: Record<string, unknown> | null; inbound?: Record<string, unknown> | null } } | undefined)?.flightStructured
+  const d = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null)
+  const o = fs?.outbound ?? null, i = fs?.inbound ?? null
+  if (!o || !i || !d(o.arrivalDate) || !d(i.departureDate)) return []
+  return [{ outboundDepartureAt: d(o.departureDate), outboundArrivalAt: d(o.arrivalDate), inboundDepartureAt: d(i.departureDate), inboundArrivalAt: d(i.arrivalDate) }]
+}
+
 export function planTripNights(p: FillProduct, raw: RawContent | null, dayHotelPatch: Record<number, string | undefined> = {}): { patch: { tripNights: number; tripDays: number } | null; basis?: string; evidence?: string; reason?: string } {
   if (p.tripNights != null) return { patch: null, reason: 'NOT_BLANK' }
   const rows = parseScheduleRows(p.schedule)
@@ -285,9 +300,13 @@ export function planTripNights(p: FillProduct, raw: RawContent | null, dayHotelP
     duration: p.duration ?? null,
     rawPeriod: raw && raw.product.tripNights != null && raw.product.tripDays != null ? { nights: raw.product.tripNights, days: raw.product.tripDays, source: "NCloud." + raw.source } : null,
     // 같은 실행에서 원문으로 채울 일차 호텔도 함께 본다(두 번째 실행에서 박 수가 새로 생기지 않게)
-    scheduleHotels: rows.map((row, i) => ({ day: dayNo(row, i), hotel: typeof row.hotelText === 'string' && row.hotelText.trim() ? row.hotelText : dayHotelPatch[dayNo(row, i)] ?? null })),
+    // 일정 JSON 숙박: hotelText → 공급사 원문 일차(supplierOriginal.rawDay.hotels[] — 한진) → 같은 실행 채움
+    scheduleHotels: rows.map((row, i) => ({ day: dayNo(row, i), hotel: typeof row.hotelText === 'string' && row.hotelText.trim() ? row.hotelText : rawDayHotels(row) ?? dayHotelPatch[dayNo(row, i)] ?? null })),
     itineraryHotels: p.itineraryDays.map((d) => ({ day: d.day, hotel: d.hotelText ?? null })),
-    flights: p.departures.map((d) => ({ outboundDepartureAt: d.outboundDepartureAt ?? null, outboundArrivalAt: d.outboundArrivalAt ?? null, inboundDepartureAt: d.inboundDepartureAt ?? null, inboundArrivalAt: d.inboundArrivalAt ?? null })),
+    flights: [
+      ...p.departures.map((d) => ({ outboundDepartureAt: d.outboundDepartureAt ?? null, outboundArrivalAt: d.outboundArrivalAt ?? null, inboundDepartureAt: d.inboundDepartureAt ?? null, inboundArrivalAt: d.inboundArrivalAt ?? null })),
+      ...storedFlightStructured(p.rawMeta),
+    ],
   })
   if (!r.ok) return { patch: null, reason: r.reason }
   // 일 수가 이미 있는데 다르면 쓰지 않는다(덮어쓰기 0)
