@@ -91,6 +91,17 @@ export function tourCountryKeys(input: { countryKey?: string | null; title?: str
   return out
 }
 
+/**
+ * 경유지 도시: 경유 허브 나라(두바이·도하·아디스아바바 등) 도시인데 여행 나라(저장 나라·제목의 나라 이름)에 그 나라가 없음.
+ * 묶음 나라(여러 나라) 상품의 저장 cityKey 가 경유지면 카드 도시가 될 수 없다 — 등록 경로·fix-all 이 같이 쓴다(봉실장 12/12 20:57, F04A260906EK000 두바이).
+ */
+export function isStopoverCityKey(cityKey: string | null | undefined, tour: { countryKey?: string | null; title?: string | null }): boolean {
+  const k = String(cityKey ?? '').trim()
+  const c = k ? dictCityByKey(k) : null
+  if (!c || !HUB_COUNTRIES.has(c.countryKey)) return false
+  return !tourCountryKeys(tour).has(c.countryKey)
+}
+
 /** 이동·귀국일: 묵는 도시가 없고 일정 글에 출발·공항·기내·귀국 표시만 있는 날(모르는 날로 세지 않음) */
 export function isTransitDay(d: MainStayDay): boolean {
   const t = [d.routeText, d.title].map((x) => String(x ?? '')).join(' ')

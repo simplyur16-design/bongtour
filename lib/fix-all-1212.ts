@@ -14,7 +14,7 @@
 import { countryMainStayPlan, hkMacauPlan, HK_MO_LABEL } from '@/lib/parse2/common/country-stay'
 export { countryMainStayPlan, hkMacauPlan } from '@/lib/parse2/common/country-stay'
 import { PLACE_DICT_COUNTRIES } from '@/lib/parse2/common/place-dict'
-import { dictCityByKey, isCountryOnlyCityKey, isDictCityKey, mainStayCity, mainStayDaysFromStored } from '@/lib/parse2/common/main-stay-city'
+import { dictCityByKey, isCountryOnlyCityKey, isDictCityKey, isStopoverCityKey, mainStayCity, mainStayDaysFromStored } from '@/lib/parse2/common/main-stay-city'
 import { inferSportsThemeTagsFromListingHaystack } from '@/lib/product-listing-kind'
 import { planCountryNameFixes } from '@/lib/country-name-canonical-1212'
 import { blankCells, optionalStructuredBlank, planDepartureAirport, planTripNights, SUPPLIER7, type FillProduct, type RawContent, type Supplier7 } from '@/lib/register-supplier7-fill'
@@ -80,7 +80,8 @@ export function themeTagsFromTitle(p: { title?: string | null; originalTitle?: s
 
 /** 카드 도시 계획: need = 저장 cityKey 가 카드 도시가 될 수 없음, city = 일정 원문 대표 도시 */
 export function mainStayCityPlan(p: Pick<FixAllProduct, 'cityKey' | 'countryKey' | 'title' | 'schedule' | 'itineraryDays'>) {
-  const need = !p.cityKey || isCountryOnlyCityKey(p.cityKey) || !isDictCityKey(p.cityKey)
+  // 묶음 나라 상품의 경유지 도시(두바이 등)도 카드 도시가 될 수 없다 — 등록 경로와 같은 isStopoverCityKey
+  const need = !p.cityKey || isCountryOnlyCityKey(p.cityKey) || !isDictCityKey(p.cityKey) || isStopoverCityKey(p.cityKey, { countryKey: p.countryKey ?? null, title: p.title })
   return { need, city: need ? mainStayCity(mainStayDaysFromStored(p.schedule, p.itineraryDays as any), { countryKey: p.countryKey ?? null, title: p.title }) : null }
 }
 

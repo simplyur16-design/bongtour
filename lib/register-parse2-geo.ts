@@ -11,7 +11,7 @@
  *  - 태그는 mode 'replace'(등록 확인: 지우고 다시 씀) / 'insert-only'(빈 칸 채우기: 없는 행만 추가, 다른 기존 행은 지우지 않음).
  * REGRESSION-FREEZE[register-parse2-geo-single-path]: 위 칸의 쓰기는 이 모듈만 — manifest
  */
-import { isCountryOnlyCityKey } from '@/lib/parse2/common/main-stay-city'
+import { isCountryOnlyCityKey, isStopoverCityKey } from '@/lib/parse2/common/main-stay-city'
 import { canonicalCountryName } from '@/lib/country-name-canonical-1212'
 import type { Prisma } from '@prisma/client'
 import type { MultiCountryAutoPlan } from '@/lib/normalize-product-geo-master'
@@ -347,7 +347,8 @@ export function planParse2Geo(geo: Parse2Geo, master: Parse2GeoMaster): Parse2Ge
     nodeKey: primaryCityRow && pRow.countryKey === primaryKey ? primaryCityRow.cityKey : pRow.nodeKey ?? undefined,
     ...(primaryCityRow && pRow.countryKey === primaryKey ? { cityKey: primaryCityRow.cityKey, city: primaryCityRow.koreanLabel } : {}),
     // 마스터 도시를 못 정했거나 나라 단위 행(오스트리아·스위스 등)뿐이면 일정 원문 대표 도시(가장 많이 묵는 도시)를 cityKey 로 — 카드 이름은 도시(봉실장 12/12 18:24 규칙 1)
-    ...((!primaryCity || isCountryOnlyCityKey(primaryCityRow?.cityKey)) && geo.mainStayCity && hasValue(geo.mainStayCity) ? { cityKey: geo.mainStayCity.value.cityKey, city: geo.mainStayCity.value.label } : {}),
+    // 묶음 나라 상품의 경유지 도시(두바이 등)도 대표 도시로 두지 않는다 — fix-all 과 같은 isStopoverCityKey
+    ...((!primaryCity || isCountryOnlyCityKey(primaryCityRow?.cityKey) || isStopoverCityKey(primaryCityRow?.cityKey, { countryKey: pRow.countryKey })) && geo.mainStayCity && hasValue(geo.mainStayCity) ? { cityKey: geo.mainStayCity.value.cityKey, city: geo.mainStayCity.value.label } : {}),
     ...(stay && pRow.countryKey === stay.countryKey ? { cityKey: stay.cityKey, city: master.cities.find((c) => c.cityKey === stay.cityKey)?.koreanLabel ?? stay.cityKey } : {}),
     locationMatchConfidence: 'high',
     locationMatchSource: 'parse2-geo',
