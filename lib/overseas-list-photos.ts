@@ -4,10 +4,14 @@
  */
 export type StoredListPhoto = { url: string; meta: string | null; hash?: string | null }
 
+/** 우리 저장소(NCloud bongtour 버킷) 사진만 후보 — 공급사 주소 사진은 쓰지 않는다(PHOTO-RULES) */
+export const STORED_PHOTO_PREFIX = 'https://kr.object.ncloudstorage.com/bongtour/'
+const ours = (u: string) => u.startsWith(STORED_PHOTO_PREFIX)
+
 export function storedPhotosOfProduct(p: { bgImageUrl?: string | null; schedule?: string | null }): StoredListPhoto[] {
   const out: StoredListPhoto[] = []
   const bg = String(p.bgImageUrl ?? '').trim()
-  if (bg) out.push({ url: bg, meta: null })
+  if (bg && ours(bg)) out.push({ url: bg, meta: null })
   let days: unknown = null
   try { days = p.schedule ? JSON.parse(p.schedule) : null } catch { days = null }
   if (Array.isArray(days)) {
@@ -15,8 +19,8 @@ export function storedPhotosOfProduct(p: { bgImageUrl?: string | null; schedule?
       const str = (k: string) => (typeof d?.[k] === 'string' ? (d[k] as string).trim() : '')
       const m1 = [str('imageKeyword'), str('imageCityName'), str('imagePlaceName'), str('imageDisplayName')].filter(Boolean).join(' · ') || null
       const m2 = [str('imageKeyword2'), str('imageDisplayName2')].filter(Boolean).join(' · ') || null
-      if (str('imageUrl')) out.push({ url: str('imageUrl'), meta: m1 })
-      if (str('imageUrl2')) out.push({ url: str('imageUrl2'), meta: m2 })
+      if (ours(str('imageUrl'))) out.push({ url: str('imageUrl'), meta: m1 })
+      if (ours(str('imageUrl2'))) out.push({ url: str('imageUrl2'), meta: m2 })
     }
   }
   return out

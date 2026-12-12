@@ -99,29 +99,39 @@ function textMatchesEn(text: string, names: readonly string[]): boolean {
   })
 }
 
+const COUNTRY_LABELS = new Set(Object.values(PLACE_DICT_COUNTRIES))
+const CITY_LABELS = new Set(PLACE_DICT_CITIES.map((c) => c.label))
+
 /**
- * 사진이 카드 도시 사진인지(외부 요청 0).
- * ① 저장된 장소 메타(일차 사진 imageKeyword·imageCityName·imagePlaceName·표시 이름)나 파일 이름 로마자 부분에 카드 도시 영문명·별칭이 있음, 또는
- * ② 파일 이름 첫 한글 낱말(그 사진을 저장한 장소)이 카드 도시 이름이고 로마자 부분에 다른 도시 이름이 없음.
+ * 사진이 카드 도시 사진인지(외부 요청 0). 저장 사진 파일 이름이 실제 사진 이름이라 먼저 본다.
+ * ① 파일 이름 로마자 부분이 카드 도시(영문명·별칭·사전 키)를 말하고 다른 도시 이름은 없음 → 맞음.
+ * ② 파일 이름 로마자 부분에 다른 도시 이름이 있으면(「Niagara … New York」「Sendai … Tokyo」) → 아님.
+ * ③ 파일 이름에 도시가 없으면 저장된 장소 메타(일차 사진 imageKeyword·imageCityName·imagePlaceName)로 — 단 파일 이름 첫 한글 낱말이 다른 도시·다른 나라면(「짐바브웨_…」「푸저우_…」) 아님.
+ * ④ 그것도 없으면 파일 이름 첫 한글 낱말(그 사진을 저장한 장소)이 카드 도시 이름일 때만.
  * 「홍콩_마카오_피크트램」은 첫 낱말이 홍콩이라 마카오 카드 사진이 아니다.
  */
 export function photoMatchesCardCity(url: string | null | undefined, city: string | null | undefined, meta?: string | null): boolean {
   if (!url) return false
   const names = enNamesOf(city)
   const label = cleanCity(city)
-  if (meta && (textMatchesEn(meta, names) || (label && meta.split(/[\s,·/_-]+/).includes(label)))) return true
   let file = String(url).split('?')[0]!.split('/').pop() ?? ''
   try { file = decodeURIComponent(file) } catch { /* 그대로 */ }
   const latinText = file.replace(SOURCE_WORDS, ' ').replace(/__[a-z0-9]+(_[a-z0-9]+)*$/i, ' ')
+  const own = new Set(names.map(norm))
+  const latin = norm(latinText)
+  const otherCity = [...ALL_CITY_KEYS, ...ALL_EN].some((k) => !own.has(k) && ![...own].some((o) => o.includes(k) || k.includes(o)) && latin.includes(k))
+  if (otherCity) return false
   if (textMatchesEn(latinText, names)) return true
   const first = file.split(/[_\s]/)[0] ?? ''
-  if (!/^[가-힣]+$/.test(first)) return false
-  const keys = new Set(names.map(norm))
-  const labels = new Set(PLACE_DICT_CITIES.filter((c) => keys.has(norm(c.cityKey))).map((c) => c.label))
+  const labels = new Set(PLACE_DICT_CITIES.filter((c) => own.has(norm(c.cityKey))).map((c) => c.label))
   labels.add(label)
-  if (!labels.has(first)) return false
-  const latin = norm(latinText)
-  return ![...ALL_CITY_KEYS, ...ALL_EN].some((k) => !keys.has(k) && latin.includes(k))
+  const countryLabel = cardCityCountryLabel(city)
+  const firstConflict =
+    (/^[가-힣]+$/.test(first) && !labels.has(first) && first !== countryLabel && (CITY_LABELS.has(first) || COUNTRY_LABELS.has(first))) ||
+    // 파일 이름 한글 낱말 중 다른 도시 이름(「유럽_부다페스트_…」)
+    file.split(/[_\s]/).some((t) => /^[가-힣]+$/.test(t) && CITY_LABELS.has(t) && !labels.has(t))
+  if (meta && !firstConflict && (textMatchesEn(meta, names) || (label && meta.split(/[\s,·/_-]+/).includes(label)))) return true
+  return /^[가-힣]+$/.test(first) && labels.has(first)
 }
 
 /** 사진 내용 지문(dHash 16진 16자리) 두 개가 거의 같은 사진인지(해밍 거리 ≤ 6) */
