@@ -8,6 +8,7 @@
  * 서버가 `buildOverseasListEntries` 로 상품별 항목을 만들고, 클라이언트가 카탈로그(ResultItem)와 합쳐
  * `buildOverseasCountryCityNightsView` 로 나라 → 카드 목록을 만든다.
  */
+import { OVERSEAS_LIST_REGION_MAP, REGION_OTHER, regionNameOfCity, type OverseasListRegionMap } from '@/lib/overseas-list-region-map'
 import { deriveTripNightsDays, formatTripNightsDaysLabel } from '@/lib/derive-trip-nights-days'
 import { normalizeSupplierOrigin } from '@/lib/normalize-supplier-origin'
 import { koreanCountryLabelFromBrowseSlug } from '@/lib/location-url-slugs'
@@ -150,10 +151,14 @@ export type OverseasListCard<T extends OverseasListCatalogItem = OverseasListCat
   lengthSort: number
 }
 
+export type OverseasListRegionSection<T extends OverseasListCatalogItem = OverseasListCatalogItem> = { name: string; cards: OverseasListCard<T>[] }
+
 export type OverseasCountryBlock<T extends OverseasListCatalogItem = OverseasListCatalogItem> = {
   country: string
   productCount: number
   cards: OverseasListCard<T>[]
+  /** 지역 지도(lib/overseas-list-region-map.ts)에 든 나라만 — 지역 제목과 그 아래 카드(cards 와 같은 카드를 지역별로 나눈 것, 순서는 지도 순서) */
+  regions?: OverseasListRegionSection<T>[]
 }
 
 export function overseasListCountryLabel(it: OverseasListCatalogItem): string {
@@ -218,6 +223,7 @@ function shortCountry(country: string): string {
 export function buildOverseasCountryCityNightsView<T extends OverseasListCatalogItem>(
   catalog: readonly T[],
   entries: readonly OverseasListEntry[] | null | undefined,
+  regionMap: OverseasListRegionMap = OVERSEAS_LIST_REGION_MAP,
 ): OverseasCountryBlock<T>[] {
   const byEntry = new Map((entries ?? []).map((e) => [e.id, e]))
   type Placed = { item: T; entry: OverseasListEntry; country: string }
@@ -316,7 +322,21 @@ export function buildOverseasCountryCityNightsView<T extends OverseasListCatalog
       if (a.card.lengthSort !== b.card.lengthSort) return a.card.lengthSort - b.card.lengthSort
       return b.card.count - a.card.count || a.card.key.localeCompare(b.card.key)
     })
-    blocks.push({ country, productCount: rs.reduce((n, r) => n + r.card.count, 0), cards: rs.map((r) => r.card) })
+    const cards = rs.map((r) => r.card)
+    const defs = regionMap[country]
+    let regions: OverseasListRegionSection<T>[] | undefined
+    if (defs) {
+      const order = [...defs.map((d) => d.name), REGION_OTHER]
+      const by = new Map<string, OverseasListCard<T>[]>()
+      for (const c of cards) {
+        const name = regionNameOfCity(regionMap, country, c.city) ?? REGION_OTHER
+        const arr = by.get(name)
+        if (arr) arr.push(c)
+        else by.set(name, [c])
+      }
+      regions = [...new Set(order)].filter((n) => by.has(n)).map((n) => ({ name: n, cards: by.get(n)! }))
+    }
+    blocks.push({ country, productCount: rs.reduce((n, r) => n + r.card.count, 0), cards, ...(regions ? { regions } : {}) })
   }
   blocks.sort((a, b) => b.productCount - a.productCount || a.country.localeCompare(b.country, 'ko'))
   return blocks
